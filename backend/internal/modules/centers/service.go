@@ -2,10 +2,13 @@ package centers
 
 import (
 	"context"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
 
@@ -101,6 +104,155 @@ func (s *Service) List(ctx context.Context, q ListQuery) (ListResponse, error) {
 	}, nil
 }
 
+// Queues — агрегаты платформы для дашборда (PLT-DSH-010): KPI и счётчики очередей.
+// Правила очередей — те же, что и для фильтров списка (rules.go), единый источник истины.
+type Queues struct {
+	Centers      int
+	ActiveSubs   int
+	Overdraft    int
+	SMSRemaining int
+	Expiring     int
+	Churn        int
+	NearLimit    int
+}
+
+// Queues считает сводные показатели по всем центрам одним проходом.
+func (s *Service) Queues(ctx context.Context) (Queues, error) {
+	rows, err := s.repo.AllRows(ctx)
+	if err != nil {
+		return Queues{}, err
+	}
+	q := Queues{Centers: len(rows)}
+	for _, r := range rows {
+		if r.BalanceDiram < 0 {
+			q.Overdraft++
+		}
+		if isActive(r) && r.PlanPriceDiram > 0 {
+			q.ActiveSubs++
+		}
+		if isExpiring(r, expiringWithin) {
+			q.Expiring++
+		}
+		if isChurn(r) {
+			q.Churn++
+		}
+		if nearLimit(r, nearLimitPct) {
+			q.NearLimit++
+		}
+	}
+	sms, err := s.repo.SMSBalances(ctx)
+	if err != nil {
+		return Queues{}, err
+	}
+	for _, v := range sms {
+		q.SMSRemaining += v
+	}
+	return q, nil
+}
+
+// Churn возвращает центры в зоне оттока (PLT-DSH-020) с плитками и фильтром (all|nomanager|contacted).
+// Сортировка — по убыванию риска. Плитки считаются по всей зоне оттока, список — по фильтру.
+func (s *Service) Churn(ctx context.Context, filter string) (ChurnResponse, error) {
+	rows, err := s.repo.AllRows(ctx)
+	if err != nil {
+		return ChurnResponse{}, err
+	}
+	var meta ChurnMeta
+	var selected []Row
+	for _, r := range rows {
+		if isActive(r) {
+			meta.ActiveCenters++
+		}
+		if !isChurn(r) {
+			continue
+		}
+		meta.Total++
+		if riskScore(r) >= 75 {
+			meta.High++
+		}
+		meta.MRRAtRisk += r.PlanPriceDiram
+		if !hasManager(r) {
+			meta.WithoutManager++
+		}
+		if r.Contacted {
+			meta.Contacted++
+		}
+		switch filter {
+		case "nomanager":
+			if hasManager(r) {
+				continue
+			}
+		case "contacted":
+			if !r.Contacted {
+				continue
+			}
+		}
+		selected = append(selected, r)
+	}
+	sort.SliceStable(selected, func(i, j int) bool {
+		return riskScore(selected[i]) > riskScore(selected[j])
+	})
+	items := make([]DTO, 0, len(selected))
+	for _, r := range selected {
+		items = append(items, toDTO(r))
+	}
+	return ChurnResponse{Items: items, Meta: meta}, nil
+}
+
+// Expiring возвращает центры с истекающей подпиской в окне withinDays (PLT-DSH-030) с плитками.
+// Сортировка — по возрастанию дней до конца подписки (раньше истекает — выше).
+func (s *Service) Expiring(ctx context.Context, withinDays int) (ExpiringResponse, error) {
+	if withinDays <= 0 {
+		withinDays = expiringWithin
+	}
+	rows, err := s.repo.AllRows(ctx)
+	if err != nil {
+		return ExpiringResponse{}, err
+	}
+	invoiced, err := s.repo.RenewalInvoicedCenters(ctx)
+	if err != nil {
+		return ExpiringResponse{}, err
+	}
+	var meta ExpiringMeta
+	var selected []Row
+	for _, r := range rows {
+		if isExpiring(r, 7) {
+			meta.Within7++
+		}
+		if !isExpiring(r, withinDays) {
+			continue
+		}
+		meta.Count++
+		meta.Amount += r.PlanPriceDiram
+		if invoiced[r.ID] {
+			meta.Invoiced++
+		}
+		if ed := expiresInDays(r.ExpiresAt); ed != nil && *ed < 0 {
+			meta.Expired++
+		}
+		selected = append(selected, r)
+	}
+	sort.SliceStable(selected, func(i, j int) bool {
+		return derefInt(expiresInDays(selected[i].ExpiresAt)) < derefInt(expiresInDays(selected[j].ExpiresAt))
+	})
+	items := make([]DTO, 0, len(selected))
+	for _, r := range selected {
+		items = append(items, toDTO(r))
+	}
+	return ExpiringResponse{Items: items, Meta: meta}, nil
+}
+
+func hasManager(r Row) bool {
+	return r.ManagerName != nil && strings.TrimSpace(*r.ManagerName) != ""
+}
+
+func derefInt(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
 func matches(r Row, term, plan, city, filter string) bool {
 	if term != "" {
 		hay := strings.ToLower(r.Name + " " + r.City + " " + r.Owner)
@@ -183,6 +335,83 @@ func (s *Service) MarkContacted(ctx context.Context, id int64) (DTO, error) {
 		return DTO{}, err
 	}
 	return s.byID(ctx, id)
+}
+
+// SetStatus блокирует или разблокирует центр (PLT-CTR-030, BR-011/BR-012, A7). Причина обязательна;
+// повтор того же статуса — конфликт. Разблокировка допускается с причиной и записью в аудит (A7).
+func (s *Service) SetStatus(ctx context.Context, actor audit.Actor, id int64, status, reason string) (DTO, error) {
+	status = strings.TrimSpace(status)
+	if status != "active" && status != "blocked" {
+		return DTO{}, apierr.Field("Недопустимый статус", "status", "active | blocked")
+	}
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) < 5 {
+		return DTO{}, apierr.Field("Укажите причину (не короче 5 символов)", "reason", "мин. 5 символов")
+	}
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return DTO{}, err
+	}
+	if c.Status == status {
+		return DTO{}, apierr.Conflict("Центр уже " + statusLabel(status))
+	}
+	before := c.Status
+	c.Status = status
+	if err := s.repo.Save(ctx, c); err != nil {
+		return DTO{}, err
+	}
+	action := "center.blocked"
+	if status == "active" {
+		action = "center.unblocked"
+	}
+	if err := s.audit.Log(ctx, s.repo.DB(), audit.Event{
+		Actor:      actor,
+		Action:     action,
+		EntityType: "center",
+		EntityID:   itoa(c.ID),
+		EntityName: c.Name,
+		Before:     map[string]any{"status": before},
+		After:      map[string]any{"status": status},
+		Reason:     reason,
+	}); err != nil {
+		return DTO{}, err
+	}
+	return s.byID(ctx, id)
+}
+
+// EnterSupport фиксирует вход SuperAdmin в режим поддержки центра (PLT-CTR-050). Причина обязательна
+// (критерий 4), заблокированный центр недоступен (BR-012). Запись идёт в журнал аудита (support.entered).
+// Сессионный токен и enforcement режима «только чтение» — отложено (Q-NNN).
+func (s *Service) EnterSupport(ctx context.Context, actor audit.Actor, id int64, reason string) (SupportSession, error) {
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) < 5 {
+		return SupportSession{}, apierr.Field("Укажите причину входа (не короче 5 символов)", "reason", "мин. 5 символов")
+	}
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return SupportSession{}, err
+	}
+	if c.Status != "active" {
+		return SupportSession{}, apierr.Conflict("Центр заблокирован: вход в режим поддержки недоступен")
+	}
+	if err := s.audit.Log(ctx, s.repo.DB(), audit.Event{
+		Actor:      actor,
+		Action:     "support.entered",
+		EntityType: "center",
+		EntityID:   itoa(c.ID),
+		EntityName: c.Name,
+		Reason:     reason,
+	}); err != nil {
+		return SupportSession{}, err
+	}
+	return SupportSession{OK: true, CenterID: c.ID, Center: c.Name, ExpiresAt: time.Now().UTC().Add(30 * time.Minute)}, nil
+}
+
+func statusLabel(status string) string {
+	if status == "blocked" {
+		return "заблокирован"
+	}
+	return "активен"
 }
 
 // DTOByID возвращает centerDto одного центра (используется finance.get).
