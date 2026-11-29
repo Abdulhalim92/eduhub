@@ -90,6 +90,9 @@ type Payment struct {
 	ReconciledAt   *time.Time `gorm:"column:reconciled_at"`
 	ReconciledBy   *int64     `gorm:"column:reconciled_by"`
 	SelfReconciled bool       `gorm:"column:self_reconciled"`
+	// Привязка к начислению месяца (CTR-FIN-020): сколько ушло в переплату — для корректного сторно.
+	ChargeID     *int64      `gorm:"column:charge_id"`
+	OverpayDiram money.Diram `gorm:"column:overpay_diram"`
 }
 
 // TableName задаёт имя таблицы для GORM.
