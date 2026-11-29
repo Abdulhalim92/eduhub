@@ -76,9 +76,7 @@ func TestCTR_FIN_070_ReportReconciliationLines(t *testing.T) {
 	_, center, _, _, students := journalGroup(t, db)
 	svc := newCashier(db)
 	ctx := context.Background()
-	if err := db.Exec("UPDATE students SET coin = 1000 WHERE id = ?", students[0]).Error; err != nil {
-		t.Fatal(err)
-	}
+	seedCoinLot(t, db, center, students[0], 1000)
 
 	charge := func(uid int64, amount int64, discountCoin int) cashier.PaymentDTO {
 		t.Helper()

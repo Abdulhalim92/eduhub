@@ -156,7 +156,7 @@ func (s *Service) GrantPoints(ctx context.Context, actor audit.Actor, centerID, 
 		if req.Amount > remaining {
 			return apierr.Field(fmt.Sprintf("Превышен бюджет баллов группы: доступно %d", remaining), "amount", "Недостаточно бюджета")
 		}
-		coin, err := s.repo.AddStudentCoin(ctx, tx, req.StudentID, int64(req.Amount))
+		coin, err := s.points.GrantPoints(ctx, tx, centerID, req.StudentID, req.Amount, "teacher", reason)
 		if err != nil {
 			return err
 		}

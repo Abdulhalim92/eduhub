@@ -287,7 +287,7 @@ func (s *Service) GrantCoin(ctx context.Context, actor audit.Actor, centerID, st
 			return apierr.Conflict("Ученик заблокирован: начислять coin нельзя")
 		}
 		before := st.Coin
-		newCoin, err := s.repo.AddStudentCoin(ctx, tx, st.ID, amount)
+		newCoin, err := s.points.GrantPoints(ctx, tx, centerID, st.ID, amount, "manual", reason)
 		if err != nil {
 			return err
 		}

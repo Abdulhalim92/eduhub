@@ -18,12 +18,18 @@ type ConductHook interface {
 	OnConducted(ctx context.Context, tx *gorm.DB, lesson Lesson, presentStudentIDs []int64) error
 }
 
+// PointsGranter начисляет баллы лотом в переданной транзакции (реализует cashier.Service, CTR-FIN-030).
+type PointsGranter interface {
+	GrantPoints(ctx context.Context, tx *gorm.DB, centerID, studentID int64, amount int, source, note string) (int, error)
+}
+
 // Service реализует операции журнала.
 type Service struct {
-	db    *gorm.DB
-	repo  *Repository
-	audit *audit.Recorder
-	hook  ConductHook
+	db     *gorm.DB
+	repo   *Repository
+	audit  *audit.Recorder
+	hook   ConductHook
+	points PointsGranter
 }
 
 // NewService создаёт сервис журнала.
@@ -33,6 +39,9 @@ func NewService(repo *Repository, rec *audit.Recorder) *Service {
 
 // SetConductHook подключает побочки «Проведён» (вызывается при сборке сервера).
 func (s *Service) SetConductHook(h ConductHook) { s.hook = h }
+
+// SetPointsGranter подключает начисление баллов лотами (CTR-FIN-030).
+func (s *Service) SetPointsGranter(g PointsGranter) { s.points = g }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 

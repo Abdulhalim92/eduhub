@@ -99,11 +99,51 @@ func (r *Repository) StudentCoinForUpdate(ctx context.Context, tx *gorm.DB, stud
 	return coin, nil
 }
 
-// SpendStudentCoin списывает баллы ученика (для скидки).
-func (r *Repository) SpendStudentCoin(ctx context.Context, tx *gorm.DB, studentID int64, amount int) error {
-	err := tx.WithContext(ctx).Exec("UPDATE students SET coin = coin - ?, updated_at = now() WHERE id = ?", amount, studentID).Error
+// AddCoinCache изменяет кэш баллов ученика (students.coin) на delta (может быть отрицательным).
+func (r *Repository) AddCoinCache(ctx context.Context, tx *gorm.DB, studentID int64, delta int) error {
+	err := tx.WithContext(ctx).Exec("UPDATE students SET coin = coin + ?, updated_at = now() WHERE id = ?", delta, studentID).Error
 	if err != nil {
-		return fmt.Errorf("cashier: spend coin: %w", err)
+		return fmt.Errorf("cashier: coin cache: %w", err)
+	}
+	return nil
+}
+
+// CreateLot вставляет лот баллов.
+func (r *Repository) CreateLot(ctx context.Context, tx *gorm.DB, l *PointLot) error {
+	if err := tx.WithContext(ctx).Create(l).Error; err != nil {
+		return fmt.Errorf("cashier: create lot: %w", err)
+	}
+	return nil
+}
+
+// ActiveLotsForUpdate блокирует лоты ученика с остатком > 0 в порядке FIFO по сроку (без срока — в конце).
+func (r *Repository) ActiveLotsForUpdate(ctx context.Context, tx *gorm.DB, centerID, studentID int64) ([]PointLot, error) {
+	var out []PointLot
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("center_id = ? AND student_id = ? AND remaining > 0", centerID, studentID).
+		Order("expires_at ASC NULLS LAST, id ASC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: active lots: %w", err)
+	}
+	return out, nil
+}
+
+// ExpiredLotsForUpdate блокирует лоты с истёкшим сроком и остатком > 0 (для сгорания).
+func (r *Repository) ExpiredLotsForUpdate(ctx context.Context, tx *gorm.DB, centerID int64, now time.Time) ([]PointLot, error) {
+	var out []PointLot
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("center_id = ? AND remaining > 0 AND expires_at IS NOT NULL AND expires_at <= ?", centerID, now).
+		Order("id").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: expired lots: %w", err)
+	}
+	return out, nil
+}
+
+// SaveLot сохраняет изменения лота.
+func (r *Repository) SaveLot(ctx context.Context, tx *gorm.DB, l *PointLot) error {
+	if err := tx.WithContext(ctx).Save(l).Error; err != nil {
+		return fmt.Errorf("cashier: save lot: %w", err)
 	}
 	return nil
 }
@@ -127,7 +167,7 @@ func (r *Repository) Settings(ctx context.Context, tx *gorm.DB, centerID int64) 
 func (r *Repository) UpsertSettings(ctx context.Context, tx *gorm.DB, s *CashSettings) error {
 	err := tx.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "center_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"coin_rate", "max_discount_pct", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"coin_rate", "max_discount_pct", "coin_ttl_days", "updated_at"}),
 	}).Create(s).Error
 	if err != nil {
 		return fmt.Errorf("cashier: upsert settings: %w", err)
