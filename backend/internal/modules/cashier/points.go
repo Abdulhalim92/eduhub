@@ -96,6 +96,7 @@ func (s *Service) BurnExpiredPoints(ctx context.Context, actor audit.Actor, cent
 		for i := range lots {
 			amt := lots[i].Remaining
 			lots[i].Remaining = 0
+			lots[i].Burned += amt
 			if err := s.repo.SaveLot(ctx, tx, &lots[i]); err != nil {
 				return err
 			}
