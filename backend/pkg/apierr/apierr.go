@@ -16,6 +16,9 @@ const (
 
 	// CodeSelfReconcile — попытка сверить собственный платёж без подтверждения (BR-040, CTR-FIN-070).
 	CodeSelfReconcile = "SELF_RECONCILE"
+
+	// CodeTxDuplicate — повтор номера p2p-транзакции в пределах центра (BR-033, CTR-FIN-060).
+	CodeTxDuplicate = "TX_DUPLICATE"
 )
 
 // Error — доменная ошибка с кодом, сообщением и пофайловыми пояснениями (fields).
@@ -53,7 +56,7 @@ func (e *Error) HTTPStatus() int {
 	switch e.Code {
 	case CodeValidation:
 		return http.StatusBadRequest
-	case CodeConflict, CodeSelfReconcile:
+	case CodeConflict, CodeSelfReconcile, CodeTxDuplicate:
 		return http.StatusConflict
 	case CodeNotFound:
 		return http.StatusNotFound

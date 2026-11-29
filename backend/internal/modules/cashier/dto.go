@@ -38,6 +38,10 @@ type PaymentDTO struct {
 	// Сверка платежа (CTR-FIN-070, BR-040).
 	ReconciledAt   *time.Time `json:"reconciledAt,omitempty"`
 	SelfReconciled bool       `json:"selfReconciled"`
+	// p2p-реквизиты (CTR-FIN-060): номер транзакции, маска карты (last4), дата перевода.
+	TxNo      string     `json:"txNo,omitempty"`
+	CardLast4 string     `json:"cardLast4,omitempty"`
+	PaidAt    *time.Time `json:"paidAt,omitempty"`
 }
 
 func paymentToDTO(p *Payment) PaymentDTO {
@@ -47,6 +51,7 @@ func paymentToDTO(p *Payment) PaymentDTO {
 		Method: p.Method, Lessons: p.Lessons, ShiftID: p.ShiftID, Status: p.Status, RefundReason: p.RefundReason,
 		CashierName: p.CashierName, CreatedAt: p.CreatedAt, RefundedAt: p.RefundedAt,
 		ReconciledAt: p.ReconciledAt, SelfReconciled: p.SelfReconciled,
+		TxNo: p.TxNo, CardLast4: p.CardLast4, PaidAt: p.PaidAt,
 	}
 }
 
