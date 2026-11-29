@@ -53,6 +53,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers/:id/charges", both, h.listCharges)
 	r.PATCH("/centers/:id/charges/:cid", both, h.correctCharge)
 	r.POST("/centers/:id/charges/generate", both, h.generateCharges)
+	r.POST("/centers/:id/students/:sid/transfer-debt", both, h.transferDebt)
 }
 
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }
@@ -296,6 +297,22 @@ func (h *Handler) generateCharges(c *gin.Context) {
 	}
 	created, err := h.svc.GenerateMonthlyCharges(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
 	reply(c, gin.H{"created": created}, err)
+}
+
+func (h *Handler) transferDebt(c *gin.Context) {
+	id, sid, ok := centerAndParam(c, "sid")
+	if !ok {
+		return
+	}
+	var req struct {
+		FromGroupID int64 `json:"fromGroupId"`
+		ToGroupID   int64 `json:"toGroupId"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	n, err := h.svc.TransferDebt(c.Request.Context(), auth.ActorFrom(c), id, sid, req.FromGroupID, req.ToGroupID)
+	reply(c, gin.H{"transferred": n}, err)
 }
 
 func (h *Handler) profitReport(c *gin.Context) {

@@ -181,6 +181,97 @@ func (s *Service) CorrectCharge(ctx context.Context, actor audit.Actor, centerID
 	return out, err
 }
 
+// TransferDebt переносит остаток долга ученика из группы fromGroupID в toGroupID (CTR-STU-010, BR-028):
+// по каждому открытому месяцу остаток добавляется в связку новой группы (корректировкой «перевод»), у
+// старого начисления остаток обнуляется (запись сохраняется). Закрытые месяцы не трогаются. Одна
+// транзакция. Возвращает число перенесённых месяцев.
+func (s *Service) TransferDebt(ctx context.Context, actor audit.Actor, centerID, studentID, fromGroupID, toGroupID int64) (int, error) {
+	if fromGroupID == toGroupID {
+		return 0, apierr.Field("Группы перевода должны отличаться", "toGroupId", "Другая группа")
+	}
+	transferred := 0
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if err := writable(center, "переносить долг"); err != nil {
+			return err
+		}
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID); err != nil {
+			return err
+		} else if !ok {
+			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
+		}
+		for _, gid := range []int64{fromGroupID, toGroupID} {
+			if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, gid); err != nil {
+				return err
+			} else if !ok {
+				return apierr.Field("Группа не найдена в этом центре", "groupId", "Неизвестная группа")
+			}
+		}
+
+		charges, err := s.repo.ChargesForStudentGroup(ctx, tx, centerID, studentID, fromGroupID)
+		if err != nil {
+			return err
+		}
+		for i := range charges {
+			period := charges[i].Period
+			from, _, err := s.repo.FindChargeForUpdate(ctx, tx, centerID, studentID, fromGroupID, period)
+			if err != nil {
+				return err
+			}
+			outstanding := from.TotalDiram - from.PaidDiram
+			if outstanding <= 0 {
+				continue // закрытый месяц не переносим
+			}
+			// В новую связку: к существующему начислению прибавляем остаток, иначе создаём.
+			to, ok, err := s.repo.FindChargeForUpdate(ctx, tx, centerID, studentID, toGroupID, period)
+			if err != nil {
+				return err
+			}
+			if ok {
+				to.TotalDiram += outstanding
+				if err := s.repo.SaveCharge(ctx, tx, to); err != nil {
+					return err
+				}
+			} else {
+				to = &Charge{
+					CenterID: centerID, StudentID: studentID, GroupID: toGroupID, Period: period,
+					BaseDiram: outstanding, TotalDiram: outstanding, Source: ChargeManual,
+					Note: "перевод из группы " + itoa(fromGroupID), CreatedAt: time.Now().UTC(),
+				}
+				if err := s.repo.CreateCharge(ctx, tx, to); err != nil {
+					return err
+				}
+			}
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "charge.transferred_in", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+				After:  map[string]any{"charge": to.ID, "student": studentID, "group": toGroupID, "amount": outstanding.Somoni()},
+				Reason: "Перенос долга из группы " + itoa(fromGroupID),
+			}); err != nil {
+				return err
+			}
+			// У старого начисления остаток обнуляем (запись сохраняется).
+			wasTotal := from.TotalDiram
+			from.TotalDiram = from.PaidDiram
+			if err := s.repo.SaveCharge(ctx, tx, from); err != nil {
+				return err
+			}
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "charge.transferred_out", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+				Before: map[string]any{"total": wasTotal.Somoni()}, After: map[string]any{"charge": from.ID, "total": from.TotalDiram.Somoni()},
+				Reason: "Перенос долга в группу " + itoa(toGroupID),
+			}); err != nil {
+				return err
+			}
+			transferred++
+		}
+		return nil
+	})
+	return transferred, err
+}
+
 // ListCharges возвращает начисления центра с опциональными фильтрами по ученику и месяцу.
 func (s *Service) ListCharges(ctx context.Context, centerID, studentID int64, period string) ([]ChargeDTO, error) {
 	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
