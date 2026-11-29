@@ -55,6 +55,7 @@ type PointLot struct {
 	StudentID int64      `gorm:"column:student_id"`
 	Amount    int        `gorm:"column:amount"`
 	Remaining int        `gorm:"column:remaining"`
+	Burned    int        `gorm:"column:burned"` // сколько сгорело по сроку (для аналитики, CTR-COI-010)
 	GrantedAt time.Time  `gorm:"column:granted_at"`
 	ExpiresAt *time.Time `gorm:"column:expires_at"`
 	Source    string     `gorm:"column:source"`
