@@ -192,6 +192,54 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 	})
 }
 
+// acquiringActor — системный актор платежей эквайринга (платёж создаётся без участия человека).
+var acquiringActor = audit.Actor{Name: "Эквайринг", Role: "Система", Device: "webhook"}
+
+// RecordAcquiringPayment создаёт платёж «Принят» из вебхука эквайринга (INT-ACQ-010) в переданной
+// транзакции tx (атомарно с идемпотентным захватом event_id). Выполняется от системного актора: без
+// guard блокировки (A13 — факт оплаты не теряется в любом состоянии подписки, BR-026) и без кассовой
+// смены (A6). Если ученик не найден в центре — matched=false, платёж не создаётся. Деньги — только маска.
+func (s *Service) RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, centerID, studentID int64, groupID *int64, amount money.Diram, cardLast4 string) (int64, bool, error) {
+	center, err := s.repo.Center(ctx, tx, centerID)
+	if err != nil {
+		return 0, false, err
+	}
+	if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID); err != nil {
+		return 0, false, err
+	} else if !ok {
+		return 0, false, nil
+	}
+	// Группу из тела вебхука принимаем только если она принадлежит этому центру (иначе игнорируем —
+	// факт оплаты при этом не теряем, BR-026).
+	if groupID != nil {
+		if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, *groupID); err != nil {
+			return 0, false, err
+		} else if !ok {
+			groupID = nil
+		}
+	}
+	receiptNo, err := s.repo.NextReceiptNo(ctx, tx)
+	if err != nil {
+		return 0, false, err
+	}
+	p := &Payment{
+		CenterID: centerID, StudentID: studentID, GroupID: groupID, Purpose: "Эквайринг",
+		AmountDiram: amount, FinalDiram: amount, Method: MethodAcquiring, Status: PayPaid,
+		ReceiptNo: receiptNo, CardLast4: cardLast4, CreatedAt: time.Now().UTC(),
+	}
+	if err := s.repo.CreatePayment(ctx, tx, p); err != nil {
+		return 0, false, err
+	}
+	if err := s.audit.Log(ctx, tx, audit.Event{
+		Actor: acquiringActor, Action: "payment.accepted", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+		After:  map[string]any{"payment": p.ID, "receipt": receiptNo, "student": studentID, "amount": amount.Somoni(), "method": MethodAcquiring},
+		Reason: "Платёж эквайринга",
+	}); err != nil {
+		return 0, false, err
+	}
+	return p.ID, true, nil
+}
+
 // Refund оформляет возврат по чеку: сторно (статус refunded, запись не удаляется), причина обязательна.
 // Возврат снимает начисленные уроки (не ниже 0) и возвращает списанные баллы.
 func (s *Service) Refund(ctx context.Context, actor audit.Actor, centerID, paymentID int64, reason string) (PaymentDTO, error) {
