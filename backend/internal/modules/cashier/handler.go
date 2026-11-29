@@ -8,6 +8,7 @@ import (
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
+	"github.com/line/eduhub-backend/pkg/money"
 )
 
 // Handler обслуживает маршруты кассы и зарплат.
@@ -47,6 +48,11 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/centers/:id/expenses/recurring/run", both, h.runRecurring)
 
 	r.GET("/centers/:id/reports/profit", both, h.profitReport)
+
+	r.POST("/centers/:id/charges", both, h.createCharge)
+	r.GET("/centers/:id/charges", both, h.listCharges)
+	r.PATCH("/centers/:id/charges/:cid", both, h.correctCharge)
+	r.POST("/centers/:id/charges/generate", both, h.generateCharges)
 }
 
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }
@@ -235,6 +241,60 @@ func (h *Handler) runRecurring(c *gin.Context) {
 		return
 	}
 	created, err := h.svc.MaterializeRecurring(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
+	reply(c, gin.H{"created": created}, err)
+}
+
+func (h *Handler) createCharge(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req CreateChargeRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CreateCharge(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) listCharges(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
+	res, err := h.svc.ListCharges(c.Request.Context(), id, studentID, c.Query("period"))
+	reply(c, res, err)
+}
+
+func (h *Handler) correctCharge(c *gin.Context) {
+	id, cid, ok := centerAndParam(c, "cid")
+	if !ok {
+		return
+	}
+	var req struct {
+		Amount money.Diram `json:"amount"`
+		Reason string      `json:"reason"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CorrectCharge(c.Request.Context(), auth.ActorFrom(c), id, cid, req.Amount, req.Reason)
+	reply(c, res, err)
+}
+
+func (h *Handler) generateCharges(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Period string `json:"period"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	created, err := h.svc.GenerateMonthlyCharges(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
 	reply(c, gin.H{"created": created}, err)
 }
 

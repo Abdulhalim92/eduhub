@@ -123,6 +123,33 @@ type ReversalLineDTO struct {
 	ReversedAt *time.Time  `json:"reversedAt,omitempty"`
 }
 
+// ChargeDTO — начисление ученику (CTR-FIN-050). Суммы — целые сомони; долг и просрочка вычисляются.
+type ChargeDTO struct {
+	ID          int64       `json:"id"`
+	StudentID   int64       `json:"studentId"`
+	GroupID     int64       `json:"groupId"`
+	Period      string      `json:"period"` // YYYY-MM
+	Base        money.Diram `json:"base"`
+	Total       money.Diram `json:"total"`
+	Paid        money.Diram `json:"paid"`
+	Outstanding money.Diram `json:"outstanding"`
+	Overdue     bool        `json:"overdue"`
+	Source      string      `json:"source"`
+	Note        string      `json:"note"`
+}
+
+func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
+	outstanding := c.TotalDiram - c.PaidDiram
+	if outstanding < 0 {
+		outstanding = 0
+	}
+	return ChargeDTO{
+		ID: c.ID, StudentID: c.StudentID, GroupID: c.GroupID, Period: c.Period.Format("2006-01"),
+		Base: c.BaseDiram, Total: c.TotalDiram, Paid: c.PaidDiram, Outstanding: outstanding,
+		Overdue: overdue, Source: c.Source, Note: c.Note,
+	}
+}
+
 // ShiftDTO — кассовая смена.
 type ShiftDTO struct {
 	ID          int64      `json:"id"`

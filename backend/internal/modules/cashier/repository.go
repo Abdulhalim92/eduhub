@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -429,6 +430,88 @@ func (r *Repository) ActiveRecurring(ctx context.Context, tx *gorm.DB, centerID 
 	err := tx.WithContext(ctx).Where("center_id = ? AND active", centerID).Order("id").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cashier: active recurring: %w", err)
+	}
+	return out, nil
+}
+
+// --- начисления (CTR-FIN-050) ---
+
+// StudentGroupPrice — активный ученик с группой и ценой группы для месячной задачи.
+type StudentGroupPrice struct {
+	StudentID  int64       `gorm:"column:student_id"`
+	GroupID    int64       `gorm:"column:group_id"`
+	PriceDiram money.Diram `gorm:"column:price_diram"`
+}
+
+// ActiveStudentsWithGroup возвращает активных учеников центра с активной группой и заданной ценой (>0).
+func (r *Repository) ActiveStudentsWithGroup(ctx context.Context, tx *gorm.DB, centerID int64) ([]StudentGroupPrice, error) {
+	var out []StudentGroupPrice
+	err := tx.WithContext(ctx).Raw(`
+		SELECT s.id AS student_id, s.group_id AS group_id, g.price_diram AS price_diram
+		FROM students s JOIN groups g ON g.id = s.group_id
+		WHERE s.center_id = ? AND s.status = 'active' AND g.status = 'active' AND g.price_diram > 0
+		ORDER BY s.id`, centerID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: active students with group: %w", err)
+	}
+	return out, nil
+}
+
+// MaterializeCharge вставляет начисление идемпотентно: при конфликте (центр, ученик, группа, месяц)
+// ничего не делает. Возвращает true, если строка создана.
+func (r *Repository) MaterializeCharge(ctx context.Context, tx *gorm.DB, c *Charge) (bool, error) {
+	res := tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(c)
+	if res.Error != nil {
+		return false, fmt.Errorf("cashier: materialize charge: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// CreateCharge вставляет начисление; повтор (центр, ученик, группа, месяц) → CONFLICT (BR-028).
+func (r *Repository) CreateCharge(ctx context.Context, tx *gorm.DB, c *Charge) error {
+	if err := tx.WithContext(ctx).Create(c).Error; err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "uq_charge_period" {
+			return apierr.Conflict("Начисление на этот месяц уже есть")
+		}
+		return fmt.Errorf("cashier: create charge: %w", err)
+	}
+	return nil
+}
+
+// FindCharge возвращает начисление центра или NOT_FOUND.
+func (r *Repository) FindCharge(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Charge, error) {
+	var c Charge
+	err := tx.WithContext(ctx).First(&c, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Начисление не найдено")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: find charge: %w", err)
+	}
+	return &c, nil
+}
+
+// SaveCharge сохраняет изменения начисления.
+func (r *Repository) SaveCharge(ctx context.Context, tx *gorm.DB, c *Charge) error {
+	if err := tx.WithContext(ctx).Save(c).Error; err != nil {
+		return fmt.Errorf("cashier: save charge: %w", err)
+	}
+	return nil
+}
+
+// Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
+func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
+	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
+	if studentID != 0 {
+		q = q.Where("student_id = ?", studentID)
+	}
+	if period != nil {
+		q = q.Where("period = ?", *period)
+	}
+	var out []Charge
+	if err := q.Order("period DESC, id DESC").Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("cashier: charges: %w", err)
 	}
 	return out, nil
 }

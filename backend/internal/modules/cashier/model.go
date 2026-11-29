@@ -26,6 +26,9 @@ const (
 
 	ExpenseActive   = "active"
 	ExpenseReversed = "reversed"
+
+	ChargeMonthly = "monthly"
+	ChargeManual  = "manual"
 )
 
 // baseExpenseCategories — базовые категории расходов (CTR-FIN-080); центр может вводить свои.
@@ -138,6 +141,25 @@ type Expense struct {
 
 // TableName задаёт имя таблицы для GORM.
 func (Expense) TableName() string { return "expenses" }
+
+// Charge — начисление ученику за месяц на связку «ученик + группа» (CTR-FIN-050). base — цена группы
+// на момент создания; total — сумма после корректировок; paid заполняет привязка платежей (3.6).
+type Charge struct {
+	ID         int64       `gorm:"column:id;primaryKey"`
+	CenterID   int64       `gorm:"column:center_id"`
+	StudentID  int64       `gorm:"column:student_id"`
+	GroupID    int64       `gorm:"column:group_id"`
+	Period     time.Time   `gorm:"column:period"`
+	BaseDiram  money.Diram `gorm:"column:base_diram"`
+	TotalDiram money.Diram `gorm:"column:total_diram"`
+	PaidDiram  money.Diram `gorm:"column:paid_diram"`
+	Source     string      `gorm:"column:source"`
+	Note       string      `gorm:"column:note"`
+	CreatedAt  time.Time   `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (Charge) TableName() string { return "charges" }
 
 // SalaryScheme — схема расчёта зарплаты преподавателя (CTR-PAY-010).
 type SalaryScheme struct {
