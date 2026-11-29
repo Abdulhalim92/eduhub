@@ -539,6 +539,17 @@ func (r *Repository) AddStudentOverpay(ctx context.Context, tx *gorm.DB, student
 	return nil
 }
 
+// ChargesForStudentGroup возвращает начисления связки «ученик + группа» (для переноса долга).
+func (r *Repository) ChargesForStudentGroup(ctx context.Context, tx *gorm.DB, centerID, studentID, groupID int64) ([]Charge, error) {
+	var out []Charge
+	err := tx.WithContext(ctx).Where("center_id = ? AND student_id = ? AND group_id = ?", centerID, studentID, groupID).
+		Order("period").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: charges for student group: %w", err)
+	}
+	return out, nil
+}
+
 // Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
 func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
 	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
