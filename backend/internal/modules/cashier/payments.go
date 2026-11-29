@@ -115,6 +115,7 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			AmountDiram: req.Amount, DiscountCoin: coinsSpent, DiscountDiram: discount, FinalDiram: final,
 			Method: req.Method, Lessons: req.Lessons, ShiftID: shiftID, Status: PayPaid,
 			ReceiptNo: receiptNo, CashierName: req.CashierName, CreatedAt: time.Now().UTC(),
+			RecordedBy: actorUID(actor),
 		}
 		if err := s.repo.CreatePayment(ctx, tx, p); err != nil {
 			return PaymentDTO{}, err

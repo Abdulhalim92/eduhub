@@ -317,6 +317,106 @@ func (r *Repository) UpsertScheme(ctx context.Context, tx *gorm.DB, s *SalarySch
 	return nil
 }
 
+// --- расходы (CTR-FIN-080) ---
+
+// CreateExpense вставляет расход.
+func (r *Repository) CreateExpense(ctx context.Context, tx *gorm.DB, e *Expense) error {
+	if err := tx.WithContext(ctx).Create(e).Error; err != nil {
+		return fmt.Errorf("cashier: create expense: %w", err)
+	}
+	return nil
+}
+
+// MaterializeExpense вставляет расход из шаблона идемпотентно: при конфликте по уникальному индексу
+// (center_id, recurring_id, period) ничего не делает. Возвращает true, если строка создана.
+func (r *Repository) MaterializeExpense(ctx context.Context, tx *gorm.DB, e *Expense) (bool, error) {
+	res := tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(e)
+	if res.Error != nil {
+		return false, fmt.Errorf("cashier: materialize expense: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// FindExpense возвращает расход центра или NOT_FOUND.
+func (r *Repository) FindExpense(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Expense, error) {
+	var e Expense
+	err := tx.WithContext(ctx).First(&e, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Расход не найден")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: find expense: %w", err)
+	}
+	return &e, nil
+}
+
+// SaveExpense сохраняет изменения расхода.
+func (r *Repository) SaveExpense(ctx context.Context, tx *gorm.DB, e *Expense) error {
+	if err := tx.WithContext(ctx).Save(e).Error; err != nil {
+		return fmt.Errorf("cashier: save expense: %w", err)
+	}
+	return nil
+}
+
+// Expenses возвращает расходы центра (новые сверху).
+func (r *Repository) Expenses(ctx context.Context, centerID int64) ([]Expense, error) {
+	var out []Expense
+	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: expenses: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRecurring вставляет шаблон повторяющегося расхода.
+func (r *Repository) CreateRecurring(ctx context.Context, tx *gorm.DB, rec *RecurringExpense) error {
+	if err := tx.WithContext(ctx).Create(rec).Error; err != nil {
+		return fmt.Errorf("cashier: create recurring: %w", err)
+	}
+	return nil
+}
+
+// FindRecurring возвращает шаблон центра или NOT_FOUND.
+func (r *Repository) FindRecurring(ctx context.Context, tx *gorm.DB, centerID, id int64) (*RecurringExpense, error) {
+	var rec RecurringExpense
+	err := tx.WithContext(ctx).First(&rec, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Шаблон расхода не найден")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: find recurring: %w", err)
+	}
+	return &rec, nil
+}
+
+// SaveRecurring сохраняет изменения шаблона.
+func (r *Repository) SaveRecurring(ctx context.Context, tx *gorm.DB, rec *RecurringExpense) error {
+	if err := tx.WithContext(ctx).Save(rec).Error; err != nil {
+		return fmt.Errorf("cashier: save recurring: %w", err)
+	}
+	return nil
+}
+
+// ListRecurring возвращает шаблоны центра (новые сверху).
+func (r *Repository) ListRecurring(ctx context.Context, centerID int64) ([]RecurringExpense, error) {
+	var out []RecurringExpense
+	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: recurring list: %w", err)
+	}
+	return out, nil
+}
+
+// ActiveRecurring возвращает активные шаблоны центра для материализации.
+func (r *Repository) ActiveRecurring(ctx context.Context, tx *gorm.DB, centerID int64) ([]RecurringExpense, error) {
+	var out []RecurringExpense
+	err := tx.WithContext(ctx).Where("center_id = ? AND active", centerID).Order("id").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: active recurring: %w", err)
+	}
+	return out, nil
+}
+
 // Schemes возвращает схемы преподавателя (или все центра, если teacherID=0).
 func (r *Repository) Schemes(ctx context.Context, centerID, teacherID int64) ([]SalaryScheme, error) {
 	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
