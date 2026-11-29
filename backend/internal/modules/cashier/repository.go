@@ -500,6 +500,45 @@ func (r *Repository) SaveCharge(ctx context.Context, tx *gorm.DB, c *Charge) err
 	return nil
 }
 
+// FindChargeForUpdate блокирует (FOR UPDATE) начисление за месяц для связки «ученик + группа».
+// ok=false, если начисления нет. Используется при распределении платежа (CTR-FIN-020, конкурентность).
+func (r *Repository) FindChargeForUpdate(ctx context.Context, tx *gorm.DB, centerID, studentID, groupID int64, period time.Time) (*Charge, bool, error) {
+	var c Charge
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		First(&c, "center_id = ? AND student_id = ? AND group_id = ? AND period = ?", centerID, studentID, groupID, period).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("cashier: lock charge: %w", err)
+	}
+	return &c, true, nil
+}
+
+// LockChargeByID блокирует (FOR UPDATE) начисление центра по id (для сторно платежа).
+func (r *Repository) LockChargeByID(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Charge, error) {
+	var c Charge
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		First(&c, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Начисление не найдено")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: lock charge by id: %w", err)
+	}
+	return &c, nil
+}
+
+// AddStudentOverpay изменяет лишний остаток ученика (не ниже 0).
+func (r *Repository) AddStudentOverpay(ctx context.Context, tx *gorm.DB, studentID int64, delta money.Diram) error {
+	err := tx.WithContext(ctx).Table("students").Where("id = ?", studentID).
+		Update("overpay_diram", gorm.Expr("GREATEST(overpay_diram + ?, 0)", int64(delta))).Error
+	if err != nil {
+		return fmt.Errorf("cashier: add overpay: %w", err)
+	}
+	return nil
+}
+
 // Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
 func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
 	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)

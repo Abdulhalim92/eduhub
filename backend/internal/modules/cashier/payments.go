@@ -26,6 +26,9 @@ type ChargeRequest struct {
 	TxNo      string `json:"txNo"`
 	CardLast4 string `json:"cardLast4"`
 	P2PDate   string `json:"p2pDate"` // дата перевода, YYYY-MM-DD
+	// Period (YYYY-MM, опционально): месяц, который покрывает платёж (CTR-FIN-020). Если задан, платёж
+	// распределяется на начисление (ученик+группа+месяц); иначе — свободный платёж (прежнее поведение).
+	Period string `json:"period"`
 }
 
 // isFourDigits сообщает, что строка — ровно 4 десятичные цифры (маска карты/кошелька для p2p).
@@ -80,6 +83,19 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			return PaymentDTO{}, apierr.Field("Дата перевода не может быть в будущем", "p2pDate", "Не позже сегодня")
 		}
 		p2pPaidAt = &d
+	}
+
+	// Привязка к месяцу (CTR-FIN-020): начисление ведётся на связку «ученик + группа».
+	var allocPeriod *time.Time
+	if req.Period != "" {
+		if req.GroupID == nil {
+			return PaymentDTO{}, apierr.Field("Для оплаты за месяц укажите группу", "groupId", "Группа обязательна")
+		}
+		m, err := time.Parse("2006-01", req.Period)
+		if err != nil {
+			return PaymentDTO{}, apierr.Field("Месяц оплаты в формате ГГГГ-ММ", "period", "ГГГГ-ММ")
+		}
+		allocPeriod = &m
 	}
 
 	return idempotency.Do(ctx, s.db, s.idem, "cashier.charge", idemKey, func(tx *gorm.DB) (PaymentDTO, error) {
@@ -154,6 +170,29 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			}
 		}
 
+		// Распределение на начисление месяца: гасим долг суммой платежа, остаток — в переплату (BR-029).
+		var allocCharge *Charge
+		var allocated, overpay money.Diram
+		if allocPeriod != nil {
+			ch, ok, err := s.repo.FindChargeForUpdate(ctx, tx, centerID, req.StudentID, *req.GroupID, *allocPeriod)
+			if err != nil {
+				return PaymentDTO{}, err
+			}
+			if !ok {
+				return PaymentDTO{}, apierr.Field("Нет начисления за этот месяц", "period", "Сначала создайте начисление")
+			}
+			outstanding := ch.TotalDiram - ch.PaidDiram
+			if outstanding < 0 {
+				outstanding = 0
+			}
+			allocated = req.Amount
+			if allocated > outstanding {
+				allocated = outstanding
+			}
+			overpay = req.Amount - allocated
+			allocCharge = ch
+		}
+
 		receiptNo, err := s.repo.NextReceiptNo(ctx, tx)
 		if err != nil {
 			return PaymentDTO{}, err
@@ -166,9 +205,24 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			ReceiptNo: receiptNo, CashierName: req.CashierName, CreatedAt: time.Now().UTC(),
 			RecordedBy: actorUID(actor),
 			TxNo:       p2pTxNo, CardLast4: p2pLast4, PaidAt: p2pPaidAt,
+			OverpayDiram: overpay,
+		}
+		if allocCharge != nil {
+			p.ChargeID = &allocCharge.ID
 		}
 		if err := s.repo.CreatePayment(ctx, tx, p); err != nil {
 			return PaymentDTO{}, err
+		}
+		if allocCharge != nil {
+			allocCharge.PaidDiram += allocated
+			if err := s.repo.SaveCharge(ctx, tx, allocCharge); err != nil {
+				return PaymentDTO{}, err
+			}
+			if overpay > 0 {
+				if err := s.repo.AddStudentOverpay(ctx, tx, req.StudentID, overpay); err != nil {
+					return PaymentDTO{}, err
+				}
+			}
 		}
 		if coinsSpent > 0 {
 			if err := s.repo.SpendStudentCoin(ctx, tx, req.StudentID, coinsSpent); err != nil {
@@ -183,7 +237,8 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "payment.created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
 			After: map[string]any{"payment": p.ID, "receipt": receiptNo, "student": req.StudentID, "amount": req.Amount.Somoni(),
-				"discount": discount.Somoni(), "final": final.Somoni(), "lessons": req.Lessons, "method": req.Method},
+				"discount": discount.Somoni(), "final": final.Somoni(), "lessons": req.Lessons, "method": req.Method,
+				"period": req.Period, "allocated": allocated.Somoni(), "overpay": overpay.Somoni()},
 			Reason: "Принята оплата",
 		}); err != nil {
 			return PaymentDTO{}, err
@@ -275,6 +330,25 @@ func (s *Service) Refund(ctx context.Context, actor audit.Actor, centerID, payme
 		if p.DiscountCoin > 0 {
 			if err := s.repo.SpendStudentCoin(ctx, tx, p.StudentID, -p.DiscountCoin); err != nil {
 				return err
+			}
+		}
+		// Откат распределения на начисление месяца (CTR-FIN-020): восстановить долг и снять переплату.
+		if p.ChargeID != nil {
+			ch, err := s.repo.LockChargeByID(ctx, tx, centerID, *p.ChargeID)
+			if err != nil {
+				return err
+			}
+			ch.PaidDiram -= (p.AmountDiram - p.OverpayDiram)
+			if ch.PaidDiram < 0 {
+				ch.PaidDiram = 0
+			}
+			if err := s.repo.SaveCharge(ctx, tx, ch); err != nil {
+				return err
+			}
+			if p.OverpayDiram > 0 {
+				if err := s.repo.AddStudentOverpay(ctx, tx, p.StudentID, -p.OverpayDiram); err != nil {
+					return err
+				}
 			}
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{

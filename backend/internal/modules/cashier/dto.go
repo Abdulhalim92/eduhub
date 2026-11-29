@@ -42,6 +42,8 @@ type PaymentDTO struct {
 	TxNo      string     `json:"txNo,omitempty"`
 	CardLast4 string     `json:"cardLast4,omitempty"`
 	PaidAt    *time.Time `json:"paidAt,omitempty"`
+	// Переплата сверх долга месяца (CTR-FIN-020), ушедшая в лишний остаток ученика.
+	Overpay money.Diram `json:"overpay,omitempty"`
 }
 
 func paymentToDTO(p *Payment) PaymentDTO {
@@ -51,7 +53,7 @@ func paymentToDTO(p *Payment) PaymentDTO {
 		Method: p.Method, Lessons: p.Lessons, ShiftID: p.ShiftID, Status: p.Status, RefundReason: p.RefundReason,
 		CashierName: p.CashierName, CreatedAt: p.CreatedAt, RefundedAt: p.RefundedAt,
 		ReconciledAt: p.ReconciledAt, SelfReconciled: p.SelfReconciled,
-		TxNo: p.TxNo, CardLast4: p.CardLast4, PaidAt: p.PaidAt,
+		TxNo: p.TxNo, CardLast4: p.CardLast4, PaidAt: p.PaidAt, Overpay: p.OverpayDiram,
 	}
 }
 
