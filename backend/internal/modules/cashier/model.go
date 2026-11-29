@@ -8,10 +8,11 @@ import (
 
 // Способы оплаты, статусы чека/смены и типы схем зарплаты (CTR-FIN/CTR-PAY).
 const (
-	MethodCash = "cash"
-	MethodPOS  = "pos"
-	MethodCard = "card"
-	MethodP2P  = "p2p" // перевод на кошелёк/карту сотрудника (CTR-FIN-060)
+	MethodCash      = "cash"
+	MethodPOS       = "pos"
+	MethodCard      = "card"
+	MethodP2P       = "p2p" // перевод на кошелёк/карту сотрудника (CTR-FIN-060)
+	MethodAcquiring = "acq" // эквайринг центра: платёж из подписанного вебхука (INT-ACQ-010)
 
 	PayPaid     = "paid"
 	PayRefunded = "refunded"
@@ -30,7 +31,7 @@ const (
 // baseExpenseCategories — базовые категории расходов (CTR-FIN-080); центр может вводить свои.
 var baseExpenseCategories = []string{"rent", "salary", "utilities", "ads", "inventory", "tax", "other"}
 
-var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true, MethodP2P: true}
+var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true, MethodP2P: true, MethodAcquiring: true}
 
 // CashSettings — настройки кассы центра (курс баллов, потолок скидки).
 type CashSettings struct {

@@ -11,6 +11,7 @@ import (
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/middleware"
+	"github.com/line/eduhub-backend/internal/modules/acquiring"
 	"github.com/line/eduhub-backend/internal/modules/auditlog"
 	"github.com/line/eduhub-backend/internal/modules/billing"
 	"github.com/line/eduhub-backend/internal/modules/cabinet"
@@ -109,8 +110,17 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Касса центра и зарплаты (изолированы от платформы, BR-022). Хук списывает оплаченные уроки
 	// и начисляет зарплату при «Проведён» занятия — внедряется в журнал.
 	cashierRepo := cashier.NewRepository(db)
-	cashier.NewHandler(cashier.NewService(cashierRepo, rec, idem)).Register(api)
+	cashierSvc := cashier.NewService(cashierRepo, rec, idem)
+	cashier.NewHandler(cashierSvc).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
+
+	// Эквайринг центра (INT-ACQ-010): публичный вебхук + управление подключениями. Платёж из вебхука
+	// создаётся через cashier от системного актора.
+	acqH := acquiring.NewHandler(acquiring.NewService(acquiring.NewRepository(db), cashierSvc, idem, rec, cfg.AcquiringKey))
+	// Вебхук — на отдельном лимите с запасом под всплески ретраев провайдера (свой счётчик, не общий с
+	// /auth и /catalog). Многоэкземплярный лимит — через Redis (ADR 0023), пока память процесса.
+	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
+	acqH.RegisterProtected(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
