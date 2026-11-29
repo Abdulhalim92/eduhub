@@ -225,7 +225,7 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			}
 		}
 		if coinsSpent > 0 {
-			if err := s.repo.SpendStudentCoin(ctx, tx, req.StudentID, coinsSpent); err != nil {
+			if err := s.spendFIFO(ctx, tx, centerID, req.StudentID, coinsSpent); err != nil {
 				return PaymentDTO{}, err
 			}
 		}
@@ -328,7 +328,7 @@ func (s *Service) Refund(ctx context.Context, actor audit.Actor, centerID, payme
 			}
 		}
 		if p.DiscountCoin > 0 {
-			if err := s.repo.SpendStudentCoin(ctx, tx, p.StudentID, -p.DiscountCoin); err != nil {
+			if err := s.restoreLot(ctx, tx, centerID, int(p.StudentID), p.DiscountCoin); err != nil {
 				return err
 			}
 		}

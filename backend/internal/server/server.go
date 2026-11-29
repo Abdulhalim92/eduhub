@@ -101,7 +101,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Кабинет центра: профиль, сотрудники, ученики, группы, расписание, дашборд, выдача доступа.
 	creds := credentials.New(cfg.BcryptCost)
-	cabinet.NewHandler(cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)).Register(api)
+	cabinetSvc := cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)
+	cabinet.NewHandler(cabinetSvc).Register(api)
 
 	// Электронный журнал: занятия, посещаемость, смены, баллы за успехи, тесты.
 	journalSvc := journal.NewService(journal.NewRepository(db), rec)
@@ -113,6 +114,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	cashierSvc := cashier.NewService(cashierRepo, rec, idem)
 	cashier.NewHandler(cashierSvc).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
+	// Баллы лотами (CTR-FIN-030): начисление из журнала и кабинета создаёт лот через cashier.
+	journalSvc.SetPointsGranter(cashierSvc)
+	cabinetSvc.SetPointsGranter(cashierSvc)
 
 	// Эквайринг центра (INT-ACQ-010): публичный вебхук + управление подключениями. Платёж из вебхука
 	// создаётся через cashier от системного актора.

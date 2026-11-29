@@ -54,6 +54,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.PATCH("/centers/:id/charges/:cid", both, h.correctCharge)
 	r.POST("/centers/:id/charges/generate", both, h.generateCharges)
 	r.POST("/centers/:id/students/:sid/transfer-debt", both, h.transferDebt)
+	r.POST("/centers/:id/points/pay", both, h.payWithPoints)
+	r.POST("/centers/:id/points/burn", both, h.burnPoints)
 }
 
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }
@@ -297,6 +299,28 @@ func (h *Handler) generateCharges(c *gin.Context) {
 	}
 	created, err := h.svc.GenerateMonthlyCharges(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
 	reply(c, gin.H{"created": created}, err)
+}
+
+func (h *Handler) payWithPoints(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req PayPointsRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) burnPoints(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	burned, err := h.svc.BurnExpiredPoints(c.Request.Context(), auth.ActorFrom(c), id)
+	reply(c, gin.H{"burned": burned}, err)
 }
 
 func (h *Handler) transferDebt(c *gin.Context) {

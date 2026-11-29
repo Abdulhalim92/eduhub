@@ -10,10 +10,11 @@ import (
 type SettingsDTO struct {
 	CoinRate       int `json:"coinRate"`
 	MaxDiscountPct int `json:"maxDiscountPct"`
+	CoinTTLDays    int `json:"coinTtlDays"`
 }
 
 func settingsToDTO(s *CashSettings) SettingsDTO {
-	return SettingsDTO{CoinRate: s.CoinRate, MaxDiscountPct: s.MaxDiscountPct}
+	return SettingsDTO{CoinRate: s.CoinRate, MaxDiscountPct: s.MaxDiscountPct, CoinTTLDays: s.CoinTTLDays}
 }
 
 // PaymentDTO — чек/оплата.
@@ -104,8 +105,9 @@ func recurringToDTO(r *RecurringExpense) RecurringDTO {
 type ProfitReportDTO struct {
 	Period         string                 `json:"period"`
 	MoneyReceived  money.Diram            `json:"moneyReceived"`
-	PointsUsed     money.Diram            `json:"pointsUsed"`
-	Discounts      money.Diram            `json:"discounts"` // ручные скидки (CTR-FIN-100) не реализованы → 0
+	PointsUsed     money.Diram            `json:"pointsUsed"` // баллы как скидка на кассовый платёж
+	PointsPaid     money.Diram            `json:"pointsPaid"` // оплата месяца баллами (CTR-FIN-030)
+	Discounts      money.Diram            `json:"discounts"`  // ручные скидки (CTR-FIN-100) не реализованы → 0
 	ByMethod       map[string]money.Diram `json:"byMethod"`
 	ExpensesDirect money.Diram            `json:"expensesDirect"`
 	Salary         money.Diram            `json:"salary"`

@@ -46,5 +46,5 @@ func writable(center *CenterInfo, what string) error {
 
 // defaultSettings — значения по умолчанию, если настройки кассы не заданы.
 func defaultSettings(centerID int64) *CashSettings {
-	return &CashSettings{CenterID: centerID, CoinRate: 10, MaxDiscountPct: 25}
+	return &CashSettings{CenterID: centerID, CoinRate: 10, MaxDiscountPct: 25, CoinTTLDays: 180}
 }

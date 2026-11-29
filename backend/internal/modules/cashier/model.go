@@ -11,8 +11,9 @@ const (
 	MethodCash      = "cash"
 	MethodPOS       = "pos"
 	MethodCard      = "card"
-	MethodP2P       = "p2p" // перевод на кошелёк/карту сотрудника (CTR-FIN-060)
-	MethodAcquiring = "acq" // эквайринг центра: платёж из подписанного вебхука (INT-ACQ-010)
+	MethodP2P       = "p2p"    // перевод на кошелёк/карту сотрудника (CTR-FIN-060)
+	MethodAcquiring = "acq"    // эквайринг центра: платёж из подписанного вебхука (INT-ACQ-010)
+	MethodPoints    = "points" // оплата месяца баллами (CTR-FIN-030)
 
 	PayPaid     = "paid"
 	PayRefunded = "refunded"
@@ -36,14 +37,33 @@ var baseExpenseCategories = []string{"rent", "salary", "utilities", "ads", "inve
 
 var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true, MethodP2P: true, MethodAcquiring: true}
 
-// CashSettings — настройки кассы центра (курс баллов, потолок скидки).
+// CashSettings — настройки кассы центра (курс баллов, потолок скидки, срок жизни баллов).
 type CashSettings struct {
 	CenterID       int64     `gorm:"column:center_id;primaryKey"`
 	CoinRate       int       `gorm:"column:coin_rate"`        // баллов за 1 сомони
 	MaxDiscountPct int       `gorm:"column:max_discount_pct"` // потолок скидки, %
+	CoinTTLDays    int       `gorm:"column:coin_ttl_days"`    // срок жизни новых лотов баллов, дней
 	CreatedAt      time.Time `gorm:"column:created_at"`
 	UpdatedAt      time.Time `gorm:"column:updated_at"`
 }
+
+// PointLot — лот баллов ученика со сроком (CTR-FIN-030). Списание — FIFO по expires_at; остаток
+// истёкшего лота сгорает.
+type PointLot struct {
+	ID        int64      `gorm:"column:id;primaryKey"`
+	CenterID  int64      `gorm:"column:center_id"`
+	StudentID int64      `gorm:"column:student_id"`
+	Amount    int        `gorm:"column:amount"`
+	Remaining int        `gorm:"column:remaining"`
+	GrantedAt time.Time  `gorm:"column:granted_at"`
+	ExpiresAt *time.Time `gorm:"column:expires_at"`
+	Source    string     `gorm:"column:source"`
+	Note      string     `gorm:"column:note"`
+	CreatedAt time.Time  `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (PointLot) TableName() string { return "point_lots" }
 
 // TableName задаёт имя таблицы для GORM.
 func (CashSettings) TableName() string { return "cash_settings" }

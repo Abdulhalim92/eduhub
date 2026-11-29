@@ -36,6 +36,11 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 			if !inPeriod(p.CreatedAt, start, end) {
 				continue
 			}
+			if p.Method == MethodPoints {
+				// Оплата баллами — отдельная строка, не деньги (CTR-FIN-030).
+				rep.PointsPaid += p.FinalDiram
+				continue
+			}
 			rep.MoneyReceived += p.FinalDiram
 			rep.PointsUsed += p.DiscountDiram
 			rep.ByMethod[p.Method] += p.FinalDiram
