@@ -11,6 +11,7 @@ const (
 	MethodCash = "cash"
 	MethodPOS  = "pos"
 	MethodCard = "card"
+	MethodP2P  = "p2p" // перевод на кошелёк/карту сотрудника (CTR-FIN-060)
 
 	PayPaid     = "paid"
 	PayRefunded = "refunded"
@@ -29,7 +30,7 @@ const (
 // baseExpenseCategories — базовые категории расходов (CTR-FIN-080); центр может вводить свои.
 var baseExpenseCategories = []string{"rent", "salary", "utilities", "ads", "inventory", "tax", "other"}
 
-var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true}
+var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true, MethodP2P: true}
 
 // CashSettings — настройки кассы центра (курс баллов, потолок скидки).
 type CashSettings struct {
@@ -76,6 +77,10 @@ type Payment struct {
 	CashierName   string      `gorm:"column:cashier_name"`
 	RefundedAt    *time.Time  `gorm:"column:refunded_at"`
 	CreatedAt     time.Time   `gorm:"column:created_at"`
+	// p2p-реквизиты (CTR-FIN-060). Храним только маску (last4), не полный номер карты.
+	TxNo      string     `gorm:"column:tx_no"`
+	CardLast4 string     `gorm:"column:card_last4"`
+	PaidAt    *time.Time `gorm:"column:paid_at"`
 	// Сверка платежа (CTR-FIN-070, BR-040). RecordedBy — автор платежа (uid), для правила самосверки.
 	RecordedBy     *int64     `gorm:"column:recorded_by"`
 	ReconciledAt   *time.Time `gorm:"column:reconciled_at"`

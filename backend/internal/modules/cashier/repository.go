@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -188,12 +189,27 @@ func (r *Repository) NextReceiptNo(ctx context.Context, tx *gorm.DB) (string, er
 	return "R-" + strconv.FormatInt(n, 10), nil
 }
 
-// CreatePayment вставляет чек.
+// CreatePayment вставляет чек. Нарушение уникального индекса номера p2p-транзакции (BR-033) переводится
+// в TX_DUPLICATE — защита от гонок, когда pre-check прошли два параллельных запроса.
 func (r *Repository) CreatePayment(ctx context.Context, tx *gorm.DB, p *Payment) error {
 	if err := tx.WithContext(ctx).Create(p).Error; err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "uq_payment_tx" {
+			return apierr.New(apierr.CodeTxDuplicate, "Этот номер транзакции уже внесён в центре")
+		}
 		return fmt.Errorf("cashier: create payment: %w", err)
 	}
 	return nil
+}
+
+// P2PTxExists сообщает, есть ли в центре платёж с таким номером p2p-транзакции (BR-033).
+func (r *Repository) P2PTxExists(ctx context.Context, tx *gorm.DB, centerID int64, txNo string) (bool, error) {
+	var n int64
+	err := tx.WithContext(ctx).Model(&Payment{}).Where("center_id = ? AND tx_no = ?", centerID, txNo).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("cashier: p2p tx exists: %w", err)
+	}
+	return n > 0, nil
 }
 
 // FindPayment возвращает чек центра или NOT_FOUND.

@@ -2,6 +2,7 @@ package cashier
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
@@ -21,6 +22,23 @@ type ChargeRequest struct {
 	Lessons      int         `json:"lessons"`
 	DiscountCoin int         `json:"discountCoin"`
 	CashierName  string      `json:"cashierName"`
+	// p2p-реквизиты (CTR-FIN-060): заполняются при method == p2p.
+	TxNo      string `json:"txNo"`
+	CardLast4 string `json:"cardLast4"`
+	P2PDate   string `json:"p2pDate"` // дата перевода, YYYY-MM-DD
+}
+
+// isFourDigits сообщает, что строка — ровно 4 десятичные цифры (маска карты/кошелька для p2p).
+func isFourDigits(s string) bool {
+	if len(s) != 4 {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // Charge принимает оплату: считает скидку за баллы, печатает чек, начисляет оплаченные уроки,
@@ -40,6 +58,28 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 	}
 	if req.Lessons > 0 && req.GroupID == nil {
 		return PaymentDTO{}, apierr.Field("Для оплаты уроков укажите группу", "groupId", "Группа обязательна")
+	}
+
+	// p2p-реквизиты: номер транзакции, маска карты (ровно 4 цифры) и дата перевода (не в будущем).
+	var p2pTxNo, p2pLast4 string
+	var p2pPaidAt *time.Time
+	if req.Method == MethodP2P {
+		p2pTxNo = strings.TrimSpace(req.TxNo)
+		if p2pTxNo == "" {
+			return PaymentDTO{}, apierr.Field("Укажите номер транзакции перевода", "txNo", "Номер обязателен")
+		}
+		p2pLast4 = strings.TrimSpace(req.CardLast4)
+		if !isFourDigits(p2pLast4) {
+			return PaymentDTO{}, apierr.Field("Укажите последние 4 цифры карты или кошелька", "cardLast4", "Ровно 4 цифры")
+		}
+		d, err := time.Parse("2006-01-02", req.P2PDate)
+		if err != nil {
+			return PaymentDTO{}, apierr.Field("Дата перевода в формате ГГГГ-ММ-ДД", "p2pDate", "ГГГГ-ММ-ДД")
+		}
+		if d.After(time.Now().UTC()) {
+			return PaymentDTO{}, apierr.Field("Дата перевода не может быть в будущем", "p2pDate", "Не позже сегодня")
+		}
+		p2pPaidAt = &d
 	}
 
 	return idempotency.Do(ctx, s.db, s.idem, "cashier.charge", idemKey, func(tx *gorm.DB) (PaymentDTO, error) {
@@ -105,6 +145,15 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 		if open != nil {
 			shiftID = &open.ID
 		}
+		// BR-033: номер p2p-транзакции уникален в пределах центра (повтор отклоняется до вставки).
+		if req.Method == MethodP2P {
+			if exists, err := s.repo.P2PTxExists(ctx, tx, centerID, p2pTxNo); err != nil {
+				return PaymentDTO{}, err
+			} else if exists {
+				return PaymentDTO{}, apierr.New(apierr.CodeTxDuplicate, "Этот номер транзакции уже внесён в центре")
+			}
+		}
+
 		receiptNo, err := s.repo.NextReceiptNo(ctx, tx)
 		if err != nil {
 			return PaymentDTO{}, err
@@ -116,6 +165,7 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			Method: req.Method, Lessons: req.Lessons, ShiftID: shiftID, Status: PayPaid,
 			ReceiptNo: receiptNo, CashierName: req.CashierName, CreatedAt: time.Now().UTC(),
 			RecordedBy: actorUID(actor),
+			TxNo:       p2pTxNo, CardLast4: p2pLast4, PaidAt: p2pPaidAt,
 		}
 		if err := s.repo.CreatePayment(ctx, tx, p); err != nil {
 			return PaymentDTO{}, err
