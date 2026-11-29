@@ -35,6 +35,9 @@ type PaymentDTO struct {
 	CashierName  string      `json:"cashierName"`
 	CreatedAt    time.Time   `json:"createdAt"`
 	RefundedAt   *time.Time  `json:"refundedAt,omitempty"`
+	// Сверка платежа (CTR-FIN-070, BR-040).
+	ReconciledAt   *time.Time `json:"reconciledAt,omitempty"`
+	SelfReconciled bool       `json:"selfReconciled"`
 }
 
 func paymentToDTO(p *Payment) PaymentDTO {
@@ -43,7 +46,76 @@ func paymentToDTO(p *Payment) PaymentDTO {
 		Amount: p.AmountDiram, DiscountCoin: p.DiscountCoin, Discount: p.DiscountDiram, Final: p.FinalDiram,
 		Method: p.Method, Lessons: p.Lessons, ShiftID: p.ShiftID, Status: p.Status, RefundReason: p.RefundReason,
 		CashierName: p.CashierName, CreatedAt: p.CreatedAt, RefundedAt: p.RefundedAt,
+		ReconciledAt: p.ReconciledAt, SelfReconciled: p.SelfReconciled,
 	}
+}
+
+// ExpenseDTO — расход центра (CTR-FIN-080).
+type ExpenseDTO struct {
+	ID             int64       `json:"id"`
+	Category       string      `json:"category"`
+	Amount         money.Diram `json:"amount"`
+	Note           string      `json:"note"`
+	SpentOn        time.Time   `json:"spentOn"`
+	Period         *time.Time  `json:"period,omitempty"`
+	RecurringID    *int64      `json:"recurringId,omitempty"`
+	Status         string      `json:"status"`
+	ReversalReason string      `json:"reversalReason,omitempty"`
+	ReversedAt     *time.Time  `json:"reversedAt,omitempty"`
+	CreatedAt      time.Time   `json:"createdAt"`
+}
+
+func expenseToDTO(e *Expense) ExpenseDTO {
+	return ExpenseDTO{
+		ID: e.ID, Category: e.Category, Amount: e.AmountDiram, Note: e.Note, SpentOn: e.SpentOn,
+		Period: e.Period, RecurringID: e.RecurringID, Status: e.Status,
+		ReversalReason: e.ReversalReason, ReversedAt: e.ReversedAt, CreatedAt: e.CreatedAt,
+	}
+}
+
+// ExpenseListDTO — список расходов и доступные базовые категории.
+type ExpenseListDTO struct {
+	Items      []ExpenseDTO `json:"items"`
+	Categories []string     `json:"categories"`
+}
+
+// RecurringDTO — шаблон повторяющегося расхода.
+type RecurringDTO struct {
+	ID       int64       `json:"id"`
+	Category string      `json:"category"`
+	Amount   money.Diram `json:"amount"`
+	Note     string      `json:"note"`
+	Active   bool        `json:"active"`
+}
+
+func recurringToDTO(r *RecurringExpense) RecurringDTO {
+	return RecurringDTO{ID: r.ID, Category: r.Category, Amount: r.AmountDiram, Note: r.Note, Active: r.Active}
+}
+
+// ProfitReportDTO — отчёт о прибыли владельцу за период (CTR-FIN-080, CTR-FIN-070).
+// Деньги и баллы раздельно; расходы (прямые) и зарплата раздельно; прибыль считается по деньгам.
+type ProfitReportDTO struct {
+	Period         string                 `json:"period"`
+	MoneyReceived  money.Diram            `json:"moneyReceived"`
+	PointsUsed     money.Diram            `json:"pointsUsed"`
+	Discounts      money.Diram            `json:"discounts"` // ручные скидки (CTR-FIN-100) не реализованы → 0
+	ByMethod       map[string]money.Diram `json:"byMethod"`
+	ExpensesDirect money.Diram            `json:"expensesDirect"`
+	Salary         money.Diram            `json:"salary"`
+	ExpensesTotal  money.Diram            `json:"expensesTotal"`
+	Profit         money.Diram            `json:"profit"`
+	Unreconciled   money.Diram            `json:"unreconciled"`
+	SelfReconciled money.Diram            `json:"selfReconciled"`
+	Reversals      []ReversalLineDTO      `json:"reversals"`
+}
+
+// ReversalLineDTO — строка списка сторнированных платежей.
+type ReversalLineDTO struct {
+	PaymentID  int64       `json:"paymentId"`
+	ReceiptNo  string      `json:"receiptNo"`
+	Amount     money.Diram `json:"amount"`
+	Reason     string      `json:"reason"`
+	ReversedAt *time.Time  `json:"reversedAt,omitempty"`
 }
 
 // ShiftDTO — кассовая смена.

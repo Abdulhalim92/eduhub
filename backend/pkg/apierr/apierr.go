@@ -13,6 +13,9 @@ const (
 	CodeForbidden    = "FORBIDDEN"
 	CodeLocked       = "LOCKED"
 	CodeInternal     = "INTERNAL"
+
+	// CodeSelfReconcile — попытка сверить собственный платёж без подтверждения (BR-040, CTR-FIN-070).
+	CodeSelfReconcile = "SELF_RECONCILE"
 )
 
 // Error — доменная ошибка с кодом, сообщением и пофайловыми пояснениями (fields).
@@ -50,7 +53,7 @@ func (e *Error) HTTPStatus() int {
 	switch e.Code {
 	case CodeValidation:
 		return http.StatusBadRequest
-	case CodeConflict:
+	case CodeConflict, CodeSelfReconcile:
 		return http.StatusConflict
 	case CodeNotFound:
 		return http.StatusNotFound

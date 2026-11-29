@@ -21,7 +21,13 @@ const (
 	SchemeFixed    = "fixed"
 	SchemePerHead  = "perhead"
 	SchemeRevShare = "revshare"
+
+	ExpenseActive   = "active"
+	ExpenseReversed = "reversed"
 )
+
+// baseExpenseCategories — базовые категории расходов (CTR-FIN-080); центр может вводить свои.
+var baseExpenseCategories = []string{"rent", "salary", "utilities", "ads", "inventory", "tax", "other"}
 
 var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true}
 
@@ -70,6 +76,11 @@ type Payment struct {
 	CashierName   string      `gorm:"column:cashier_name"`
 	RefundedAt    *time.Time  `gorm:"column:refunded_at"`
 	CreatedAt     time.Time   `gorm:"column:created_at"`
+	// Сверка платежа (CTR-FIN-070, BR-040). RecordedBy — автор платежа (uid), для правила самосверки.
+	RecordedBy     *int64     `gorm:"column:recorded_by"`
+	ReconciledAt   *time.Time `gorm:"column:reconciled_at"`
+	ReconciledBy   *int64     `gorm:"column:reconciled_by"`
+	SelfReconciled bool       `gorm:"column:self_reconciled"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -85,6 +96,42 @@ type LessonBalance struct {
 
 // TableName задаёт имя таблицы для GORM.
 func (LessonBalance) TableName() string { return "lesson_balances" }
+
+// RecurringExpense — шаблон повторяющегося расхода (CTR-FIN-080). Материализуется в expenses за период.
+type RecurringExpense struct {
+	ID          int64       `gorm:"column:id;primaryKey"`
+	CenterID    int64       `gorm:"column:center_id"`
+	Category    string      `gorm:"column:category"`
+	AmountDiram money.Diram `gorm:"column:amount_diram"`
+	Note        string      `gorm:"column:note"`
+	Active      bool        `gorm:"column:active"`
+	CreatedAt   time.Time   `gorm:"column:created_at"`
+	DisabledAt  *time.Time  `gorm:"column:disabled_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (RecurringExpense) TableName() string { return "recurring_expenses" }
+
+// Expense — расход центра. recurring_id/period заполнены только у материализованных из шаблона.
+// Отмена — сторно (status='reversed') с причиной, запись не удаляется (BR-031).
+type Expense struct {
+	ID             int64       `gorm:"column:id;primaryKey"`
+	CenterID       int64       `gorm:"column:center_id"`
+	Category       string      `gorm:"column:category"`
+	AmountDiram    money.Diram `gorm:"column:amount_diram"`
+	Note           string      `gorm:"column:note"`
+	SpentOn        time.Time   `gorm:"column:spent_on"`
+	Period         *time.Time  `gorm:"column:period"`
+	RecurringID    *int64      `gorm:"column:recurring_id"`
+	Status         string      `gorm:"column:status"`
+	ReversalReason string      `gorm:"column:reversal_reason"`
+	ReversedAt     *time.Time  `gorm:"column:reversed_at"`
+	RecordedBy     *int64      `gorm:"column:recorded_by"`
+	CreatedAt      time.Time   `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (Expense) TableName() string { return "expenses" }
 
 // SalaryScheme — схема расчёта зарплаты преподавателя (CTR-PAY-010).
 type SalaryScheme struct {
