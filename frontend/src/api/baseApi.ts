@@ -1,15 +1,10 @@
 /* Один createApi на всё приложение. Запросы экранов к нему добавляются в их собственных файлах
    (features/<экран>/api/<экран>Api.ts → baseApi.injectEndpoints): новый маршрут сервера — новый endpoint в файле своего экрана.
 
-   Источник данных задаёт VITE_API_MODE:
-   - http — сервер «Линия» (backend/ ветки dev): VITE_API_URL, по умолчанию /api (Vite проксирует на :8080);
-   - mock (по умолчанию) — те же REST-запросы обслуживает mock прототипа в памяти страницы (src/mocks/mock-fetch.ts):
-     демо без сервера, тесты, e2e. Экраны и endpoints от режима не зависят. */
+   Данные — с сервера «Линия» (backend/): VITE_API_URL, по умолчанию /api (Vite проксирует на :8080). */
 import { createApi, fetchBaseQuery, type BaseQueryFn, type FetchArgs, type FetchBaseQueryError } from '@reduxjs/toolkit/query/react'
 import { clearSession, getToken } from '@/lib/session'
 import type { ApiError } from './errors'
-
-export const API_MODE: 'http' | 'mock' = import.meta.env.VITE_API_MODE === 'http' ? 'http' : 'mock'
 
 const NOT_IMPLEMENTED = 'Раздел ещё не подключён к серверу'
 const NETWORK = 'Нет связи с сервером. Проверьте соединение и повторите.'
@@ -24,12 +19,6 @@ const rawBaseQuery = fetchBaseQuery({
     const token = getToken()
     if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
     return headers
-  },
-  // mock-режим: запрос не уходит в сеть, его обслуживает mock прототипа (импорт — только когда нужен)
-  fetchFn: async (input, init) => {
-    if (API_MODE === 'http') return fetch(input, init)
-    const { mockFetch } = await import('@/mocks/mock-fetch')
-    return mockFetch(input instanceof Request ? input : new Request(input, init))
   },
 })
 
@@ -62,7 +51,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (arg
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Center', 'Attention', 'Finance', 'Invoice', 'PlanChange', 'Sms', 'Moderation', 'Dictionaries', 'CabinetCenters'],
+  tagTypes: ['Center', 'Attention', 'Finance', 'Invoice', 'PlanChange', 'Plans', 'Sms', 'Moderation', 'Dictionaries', 'CabinetCenters', 'Courses', 'Cabinet', 'CenterPeople', 'Groups', 'CoinRules'],
   // данные экрана свежие 30 с: переход туда-обратно не дёргает сервер
   refetchOnMountOrArgChange: 30,
   endpoints: () => ({}),

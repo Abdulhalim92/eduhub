@@ -1,6 +1,12 @@
 /* Счета платформы центру (PLT-BIL): карточка счёта, подтверждение оплаты, отмена, оплата с баланса, онлайн-оплата (демо). */
 import { baseApi, centerMoneyTags } from '@/api/baseApi'
-import type { ConfirmPaymentPayload, InvoiceDto } from './types'
+import type { ConfirmPaymentPayload, InvoiceDto, InvoiceResponse } from './types'
+
+/** Счёт сервера → счёт экрана: автор события — всегда actorName/actorRole. */
+export const toInvoice = ({ events, ...i }: InvoiceResponse): InvoiceDto => ({
+  ...i,
+  events: events?.map(e => ({ at: e.at, type: e.type, text: e.text, actorName: e.actorName ?? '', actorRole: e.actorRole ?? '' })),
+})
 
 /** После операции со счётом устаревает всё, где видны деньги и тариф его центра. */
 const afterInvoice = (r: InvoiceDto | undefined) => (r ? [...centerMoneyTags(r.centerId)] : ['Invoice' as const])
@@ -9,6 +15,7 @@ export const billingApi = baseApi.injectEndpoints({
   endpoints: build => ({
     getInvoice: build.query<InvoiceDto, string>({
       query: id => `/billing/invoices/${encodeURIComponent(id)}`,
+      transformResponse: toInvoice,
       providesTags: ['Invoice'],
     }),
     /** Деньги поступили вне системы (BR-002): сумма должна совпасть со счётом. */
