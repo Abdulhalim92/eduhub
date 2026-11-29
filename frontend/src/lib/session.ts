@@ -1,7 +1,6 @@
 /* Сессия после входа: пользователь и токен доступа сервера — в sessionStorage (живёт до закрытия вкладки).
-   Сервер выдаёт токен в теле ответа (backend/internal/auth); на проде лучше httpOnly-cookie — это решение бэкенда, тогда модуль упростится.
-   Без сервера (mock) токена нет, кабинеты открыты (демо, Q-023). */
-import type { Session } from '@/features/auth/api/types'
+   Сервер выдаёт токен в теле ответа (backend/internal/auth); на проде лучше httpOnly-cookie — это решение бэкенда, тогда модуль упростится. */
+import type { Session } from '@/pages/auth/api/types'
 
 const KEY = 'liniya.session'
 const TOKEN = 'liniya.token'
@@ -20,6 +19,15 @@ export function saveSession(s: Session, token?: string | null) {
     if (token) sessionStorage.setItem(TOKEN, token)
   } catch {
     /* без хранилища сессия не запомнится */
+  }
+}
+
+/** Кто вошёл: имя и роль для карточки пользователя в сайдбаре. */
+export function getSession(): Pick<Session, 'login' | 'role' | 'name' | 'centerId'> | null {
+  try {
+    return JSON.parse(read(KEY) ?? 'null')
+  } catch {
+    return null
   }
 }
 

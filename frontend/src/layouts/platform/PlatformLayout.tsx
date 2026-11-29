@@ -2,7 +2,7 @@
 import { Building, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { DEMO_SESSION } from '@/app/demo-session'
+import { getSession } from '@/lib/session'
 import { PLATFORM_NAV } from '@/app/navigation'
 import { useActiveNavPath, useScreen } from '@/app/route-handle'
 import { Button } from '@/components/ui/button'
@@ -24,7 +24,7 @@ function PlatformSidebar() {
   return (
     <Sidebar
       header={<PlatformLogo />}
-      footer={<SidebarUser name={DEMO_SESSION.platform.name} role={t('layout.roles.superAdmin')} />}
+      footer={<SidebarUser name={getSession()?.name ?? ''} role={t('layout.roles.superAdmin')} />}
     >
       {PLATFORM_NAV.map((g, i) => {
         const open = isOpen(g)

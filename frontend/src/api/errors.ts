@@ -1,4 +1,4 @@
-/* Ошибка api в одном виде для всех экранов: {code, message, fields} — как отдаёт сервер (backend/pkg/apierr) и mock.
+/* Ошибка api в одном виде для всех экранов: {code, message, fields} — как отдаёт сервер (backend/pkg/apierr).
    Обычный объект, а не класс: RTK Query хранит ошибки в store, им нужна сериализуемость. */
 
 export interface ApiError {
