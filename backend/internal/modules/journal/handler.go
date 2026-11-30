@@ -25,6 +25,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers/:id/lessons/:lid", both, h.getLesson)
 	r.PATCH("/centers/:id/lessons/:lid", both, h.conduct)
 	r.PUT("/centers/:id/lessons/:lid/attendance", both, h.setAttendance)
+	r.POST("/centers/:id/lessons/:lid/substitute", both, h.substitute)
 
 	r.POST("/centers/:id/shifts/start", both, h.startShift)
 	r.POST("/centers/:id/shifts/:sid/end", both, h.endShift)
@@ -75,6 +76,21 @@ func (h *Handler) conduct(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Conduct(c.Request.Context(), auth.ActorFrom(c), id, lid)
+	reply(c, res, err)
+}
+
+func (h *Handler) substitute(c *gin.Context) {
+	id, lid, ok := centerAndParam(c, "lid")
+	if !ok {
+		return
+	}
+	var req struct {
+		TeacherID int64 `json:"teacherId"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.Substitute(c.Request.Context(), auth.ActorFrom(c), id, lid, req.TeacherID)
 	reply(c, res, err)
 }
 

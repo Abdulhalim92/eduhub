@@ -182,6 +182,18 @@ func (r *Repository) LessonByGroupDate(ctx context.Context, tx *gorm.DB, groupID
 	return &l, nil
 }
 
+// TeacherLessonsOnDate возвращает занятия преподавателя центра на дату (для проверки занятости, CTR-SCH-020).
+func (r *Repository) TeacherLessonsOnDate(ctx context.Context, tx *gorm.DB, centerID, teacherID int64, date time.Time) ([]Lesson, error) {
+	var out []Lesson
+	err := tx.WithContext(ctx).
+		Where("center_id = ? AND teacher_id = ? AND date = ?", centerID, teacherID, date).
+		Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("journal: teacher lessons on date: %w", err)
+	}
+	return out, nil
+}
+
 // CreateLesson вставляет занятие.
 func (r *Repository) CreateLesson(ctx context.Context, tx *gorm.DB, l *Lesson) error {
 	if err := tx.WithContext(ctx).Create(l).Error; err != nil {
