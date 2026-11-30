@@ -59,8 +59,6 @@ internal/
   idempotency      Idempotency-Key: безопасный повтор денежных мутаций
   modules/
     dictionaries   GET /dictionaries
-    auditlog       журнал аудита платформы (PLT-AUD): чтение audit_log с поиском и фильтрами (SuperAdmin)
-    overview       дашборд платформы (PLT-DSH-010): KPI и виджет «Требует внимания» (SuperAdmin)
     plans          GET/POST/PATCH /plans  (эталонный срез)
     centers        GET /centers, name-available, manager, contact
     billing        счета, оплата (ручная/с баланса/онлайн), отмена, смена тарифа, продление
@@ -77,8 +75,6 @@ internal/
     catalog        публичный каталог филиалов на карте (LRN-CAT) и заявки на пробный урок (CTR-CRM)
     student        кабинет ученика (LRN-PRN-030): расписание, материалы, тесты, баллы, финансы/чеки
     parent         кабинет родителя (LRN-PRN-020): дети и по каждому — финансы и расписание
-    nps            оценка качества уроков (LRN-PRN-040): ученик/родитель ставят 1–5 звёзд,
-                   директор видит оценки и тревожные сигналы (≤3, CTR-ANL-010)
   credentials      выдача логина/пароля сотрудникам и ученикам (BR-025)
   integration      интеграционные тесты против реального Postgres (деньги, маркетплейс, SMS, модерация, кабинет, журнал, касса, identity, каталог, ученик)
 pkg/
@@ -94,17 +90,11 @@ pkg/
 | `auth.login`             | `POST /auth/login`                 | публичный   |
 | `auth.changePassword`    | `POST /auth/password`              | публичный   |
 | `dictionaries.get`       | `GET /dictionaries`                | авторизован |
-| `audit.list`             | `GET /audit?q=&action=&entityType=&days=&page=&pageSize=` | SuperAdmin |
-| дашборд платформы        | `GET /dashboard`                   | SuperAdmin  |
 | `plans.list`             | `GET /plans`                       | авторизован |
 | `plans.create`           | `POST /plans`                      | SuperAdmin  |
 | `plans.update`           | `PATCH /plans/{id}`                | SuperAdmin  |
 | `centers.list`           | `GET /centers?q=&plan=&city=&filter=&page=&pageSize=` | SuperAdmin |
 | `centers.nameAvailable`  | `GET /centers/name-available?name=`| SuperAdmin  |
-| `centers.churn`          | `GET /centers/churn?filter=all\|nomanager\|contacted` | SuperAdmin |
-| `centers.expiring`       | `GET /centers/expiring?withinDays=` | SuperAdmin |
-| `centers.setStatus`      | `POST /centers/{id}/status` (status, reason) | SuperAdmin |
-| `support.enter`          | `POST /support/sessions` (centerId, reason) | SuperAdmin |
 | `centers.setManager`     | `PUT /centers/{id}/manager`        | SuperAdmin  |
 | `centers.markContacted`  | `POST /centers/{id}/contact`       | SuperAdmin  |
 | `billing.list`           | `GET /billing/invoices?status=&kind=&q=` | SuperAdmin |
@@ -171,9 +161,6 @@ pkg/
 | кабинет ученика          | `GET /me/schedule\|materials\|tests\|tests/{id}\|points\|finance`, `POST /me/tests/{id}/submit` | ученик |
 | опекуны ученика          | `GET\|POST /centers/{id}/students/{sid}/guardians`, `DELETE .../guardians/{aid}` | админ центра / SuperAdmin |
 | кабинет родителя         | `GET /me/children`, `GET /me/children/{sid}/finance\|schedule` | родитель |
-| оценка качества (NPS)    | `POST /me/nps` | ученик |
-| оценка качества (NPS)    | `POST /me/children/{sid}/nps` | родитель |
-| оценки центра (NPS)      | `GET /centers/{id}/nps?kind=&period=&alertOnly=&page=&pageSize=` | админ центра / SuperAdmin (поддержка) |
 
 Ошибки — JSON `{code, message, fields}` с HTTP-статусом (400/401/403/404/409/429), совместимо с
 фронтовым `ApiError`. Вход возвращает `sessionDto` + `token`/`refreshToken` (расширение контракта).
@@ -351,72 +338,6 @@ pkg/
 - **Кабинет родителя (LRN-PRN-020, role=parent):** `GET /me/children` (привязанные дети: центр, группа),
   `GET /me/children/{sid}/finance` и `GET /me/children/{sid}/schedule` — данные ребёнка переиспользуются
   из модуля `student` после проверки связи опеки; доступ только к своим детям.
-
-### Статусы центра и режим поддержки (PLT-CTR-030/050)
-
-- **Статус (PLT-CTR-030):** `POST /centers/{id}/status` `{status: active|blocked, reason}` (SuperAdmin) —
-  блок/разблок с обязательной причиной (≥5, `BR-011`) и аудитом `center.blocked`/`center.unblocked`.
-  Разблокировка допускается с причиной (`A7`); повтор того же статуса → `CONFLICT`. Заблокированному центру
-  мутации кабинета и покупки запрещены на уровне модулей (`BR-012`).
-- **Режим поддержки (PLT-CTR-050):** `POST /support/sessions` `{centerId, reason}` (SuperAdmin) —
-  фиксирует вход с обязательной причиной (критерий №4), заблокированный центр недоступен (`BR-012`), пишет
-  аудит `support.entered`, возвращает `expiresAt` (+30 мин).
-- **Отложено (`Q-NNN`):** сессионный токен поддержки и enforcement режима «только чтение» (критерии №5/№6),
-  отдельная запись в журнал самого центра — в этом бэкенде SuperAdmin и так имеет доступ к кабинету
-  (`centerCtx`), токенов сессий/отзыва нет (общий gap `sessions`/ADR 0009).
-
-### Дашборд платформы (PLT-DSH-010)
-
-- `GET /dashboard` (SuperAdmin) — сводный эндпоинт поверх агрегатов `centers` и `moderation` (модуль
-  `overview`, зависимости через интерфейсы, без циклов). Ответ: `kpi` (`centers`, `activeSubs`, `overdraft`,
-  `smsRemaining`) и виджет `attention` (`moderationPending`, `expiring`, `churn`, `nearLimit`, `total`).
-- Очереди считаются теми же правилами, что и фильтры реестра (`centers/rules.go`): `expiring` — активный
-  платный центр с подпиской ≤14 дней; `churn` — активный, не входивший >10 дней; `nearLimit` — любой лимит
-  тарифа заполнен ≥80%.
-- **Границы среза:** реализован сводный эндпоинт `PLT-DSH-010` (KPI + «Требует внимания»). KPI `выручка
-  платформы` и `отправлено SMS` опущены: в прототипе демонстрационные, достоверного источника нет (кандидат
-  в `Q-NNN`).
-
-### Риск оттока и истекающие подписки (PLT-DSH-020/030)
-
-- `GET /centers/churn?filter=all|nomanager|contacted` (SuperAdmin) — центры в зоне оттока (активные, не
-  входившие >10 дней), сортировка по убыванию риска; плитки `meta`: `total`, `high` (риск ≥75),
-  `mrrAtRisk` (сумма месячных тарифов), `withoutManager`, `contacted`, `activeCenters`. Фильтры совпадают
-  с прототипом (`all`/`nomanager`/`contacted`). Назначение менеджера и отметка контакта — существующие
-  `PUT /centers/{id}/manager` и `POST /centers/{id}/contact`.
-- `GET /centers/expiring?withinDays=` (SuperAdmin, по умолчанию 14) — активные платные центры с подпиской
-  в окне; сортировка по возрастанию дней; плитки `meta`: `count`, `within7`, `amount` (сумма тарифов),
-  `invoiced` (есть открытый счёт-продление `kind=renewal`), `expired` (уже просрочены). Выставление счёта
-  на продление и напоминание — существующие `POST /centers/{id}/invoice` и `billing.remind`.
-
-### Журнал аудита платформы (PLT-AUD-010/020)
-
-- Чтение неизменяемого `audit_log` (запись — пакет `internal/audit`, immutable-триггер на UPDATE/DELETE). Только
-  SuperAdmin: `GET /audit?q=&action=&entityType=&days=&page=&pageSize=`.
-- **Фильтры (PLT-AUD-020):** `q` — поиск по имени объекта, исполнителю, причине и действию (ILIKE);
-  `action` — точное действие или префикс (`invoice` матчит `invoice.paid`); `entityType` — тип объекта
-  (`center`/`plan`/`course`/`sms-package`/…); `days` — последние N дней (0 — за всё время); пагинация
-  (дефолт 10). Ответ: `items`, `total` (по фильтрам), `allTotal` (всего), `page`, `pageSize`,
-  `actions` (уникальные действия по алфавиту) — форма зеркалит прототип `api.audit.list`.
-- **Расхождение:** `entity.id` отдаётся строкой (в БД `audit_log.entity_id` — TEXT); прототип местами
-  использует число — кандидат в `Q-NNN`.
-
-### Оценка качества уроков (NPS, LRN-PRN-040) — greenfield (в прототипе/контракте отсутствует, статус спеки «план»)
-
-- **Кто ставит.** Ученик о себе: `POST /me/nps` (role=student, studentId/tenantId из токена, заблокированный
-  ученик — `FORBIDDEN`). Родитель о ребёнке: `POST /me/children/{sid}/nps` (role=parent) — только после
-  проверки активной связи опеки (`student_guardians`); чужой ребёнок — `NOT_FOUND`.
-- **Опрос.** `kind` ∈ {`monthly`, `trial`}, `stars` 1..5, `comment` ≤ 500. Для `monthly` период — первое
-  число текущего месяца; повтор за тот же месяц отклоняется (`CONFLICT`, пред-проверка + уникальный индекс
-  `uq_nps_monthly` как страховка от гонок). `alert = stars ≤ 3`.
-- **Сторона директора (CTR-ANL-010).** `GET /centers/{id}/nps?kind=&period=YYYY-MM&alertOnly=&page=&pageSize=`
-  — страница оценок (новые сверху) и сводка (`count`, `avgStars`, `distribution[1..5]`, `alertCount`).
-  Доступ — администратор своего центра или SuperAdmin в режиме поддержки.
-- **Решения-кандидаты в `Q-NNN`.** (1) Тревожный сигнал директору пока виден только через `alertOnly=true`;
-  доставка уведомления (SMS/Telegram/Push) — отдельный модуль уведомлений. (2) Запись в `audit_log` не
-  делается: оценка качества не денежное/правовое действие (`BR-010`). (3) Период `monthly` считается по
-  текущему месяцу UTC; точный часовой пояс `Asia/Dushanbe` (A4/ADR 0018) — уточнение. (4) Статус центра
-  (`BR-012`) приём оценки не блокирует (обратная связь), блокируется только по статусу ученика.
 
 ## Зафиксированные решения и расхождения (кандидаты в Q-NNN спецификации)
 
