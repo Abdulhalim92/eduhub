@@ -19,6 +19,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/catalog"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/internal/modules/dictionaries"
+	"github.com/line/eduhub-backend/internal/modules/files"
 	"github.com/line/eduhub-backend/internal/modules/finance"
 	"github.com/line/eduhub-backend/internal/modules/identity"
 	"github.com/line/eduhub-backend/internal/modules/journal"
@@ -30,6 +31,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/plans"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
+	"github.com/line/eduhub-backend/pkg/filestore"
 	"gorm.io/gorm"
 )
 
@@ -125,6 +127,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// /auth и /catalog). Многоэкземплярный лимит — через Redis (ADR 0023), пока память процесса.
 	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
 	acqH.RegisterProtected(api)
+
+	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание, стаб-бэкенд.
+	files.NewHandler(files.NewService(files.NewRepository(db), filestore.StubStorage{}, rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
