@@ -117,6 +117,16 @@ func (s *Service) ReverseExpense(ctx context.Context, actor audit.Actor, centerI
 		if err := s.repo.SaveExpense(ctx, tx, e); err != nil {
 			return err
 		}
+		// Сигнал крупного сторно (SYS-AUD-040): сумма расхода ≥ порога центра.
+		if set, err := s.repo.Settings(ctx, tx, centerID); err != nil {
+			return err
+		} else if set != nil && set.LargeReversal > 0 && e.AmountDiram.Somoni() >= int64(set.LargeReversal) {
+			if err := s.raiseAlert(ctx, tx, actor, center, AlertLargeReversal, map[string]any{
+				"expense": e.ID, "amount": e.AmountDiram.Somoni(),
+			}); err != nil {
+				return err
+			}
+		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "expense.reversed", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
 			Before: map[string]any{"status": ExpenseActive}, After: map[string]any{"expense": e.ID, "amount": e.AmountDiram.Somoni()},

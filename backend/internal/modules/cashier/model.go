@@ -40,9 +40,10 @@ var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: 
 // CashSettings — настройки кассы центра (курс баллов, потолок скидки, срок жизни баллов).
 type CashSettings struct {
 	CenterID       int64     `gorm:"column:center_id;primaryKey"`
-	CoinRate       int       `gorm:"column:coin_rate"`        // баллов за 1 сомони
-	MaxDiscountPct int       `gorm:"column:max_discount_pct"` // потолок скидки, %
-	CoinTTLDays    int       `gorm:"column:coin_ttl_days"`    // срок жизни новых лотов баллов, дней
+	CoinRate       int       `gorm:"column:coin_rate"`             // баллов за 1 сомони
+	MaxDiscountPct int       `gorm:"column:max_discount_pct"`      // потолок скидки, %
+	CoinTTLDays    int       `gorm:"column:coin_ttl_days"`         // срок жизни новых лотов баллов, дней
+	LargeReversal  int       `gorm:"column:large_reversal_somoni"` // порог крупного сторно для сигнала, сомони (0 — выкл)
 	CreatedAt      time.Time `gorm:"column:created_at"`
 	UpdatedAt      time.Time `gorm:"column:updated_at"`
 }

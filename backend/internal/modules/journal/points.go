@@ -92,6 +92,10 @@ func (s *Service) GetBudget(ctx context.Context, centerID, groupID int64) (Budge
 }
 
 // GrantPointsRequest — тело начисления бонусных баллов.
+// massPointsGrantThreshold — порог одного начисления баллов для сигнала (SYS-AUD-040). Настройкой центра
+// не выносим (кросс-доменную cash_settings в journal не тащим).
+const massPointsGrantThreshold = 1000
+
 type GrantPointsRequest struct {
 	StudentID int64  `json:"studentId"`
 	Amount    int    `json:"amount"`
@@ -159,6 +163,16 @@ func (s *Service) GrantPoints(ctx context.Context, actor audit.Actor, centerID, 
 		coin, err := s.points.GrantPoints(ctx, tx, centerID, req.StudentID, req.Amount, "teacher", reason)
 		if err != nil {
 			return err
+		}
+		// Сигнал крупного начисления баллов одним преподавателем (SYS-AUD-040). Доставка — шаг 4.5.
+		if req.Amount >= massPointsGrantThreshold {
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "security.alert", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+				After:  map[string]any{"kind": "mass_points", "student": req.StudentID, "amount": req.Amount},
+				Reason: "Сигнал подозрительной активности: mass_points",
+			}); err != nil {
+				return err
+			}
 		}
 		if err := s.repo.CreatePointGrant(ctx, tx, &PointGrant{CenterID: centerID, GroupID: groupID, StudentID: req.StudentID, LessonID: req.LessonID, Amount: req.Amount, Reason: reason, At: time.Now().UTC()}); err != nil {
 			return err

@@ -100,7 +100,12 @@ func (h *Handler) closeShift(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.CloseShift(c.Request.Context(), auth.ActorFrom(c), id, sid)
+	// Необязательный пересчёт наличности: {countedCash} — при расхождении поднимается сигнал.
+	var req struct {
+		CountedCash *money.Diram `json:"countedCash"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.svc.CloseShift(c.Request.Context(), auth.ActorFrom(c), id, sid, req.CountedCash)
 	reply(c, res, err)
 }
 

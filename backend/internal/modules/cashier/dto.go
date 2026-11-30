@@ -8,13 +8,14 @@ import (
 
 // SettingsDTO — настройки кассы центра.
 type SettingsDTO struct {
-	CoinRate       int `json:"coinRate"`
-	MaxDiscountPct int `json:"maxDiscountPct"`
-	CoinTTLDays    int `json:"coinTtlDays"`
+	CoinRate            int `json:"coinRate"`
+	MaxDiscountPct      int `json:"maxDiscountPct"`
+	CoinTTLDays         int `json:"coinTtlDays"`
+	LargeReversalSomoni int `json:"largeReversalSomoni"`
 }
 
 func settingsToDTO(s *CashSettings) SettingsDTO {
-	return SettingsDTO{CoinRate: s.CoinRate, MaxDiscountPct: s.MaxDiscountPct, CoinTTLDays: s.CoinTTLDays}
+	return SettingsDTO{CoinRate: s.CoinRate, MaxDiscountPct: s.MaxDiscountPct, CoinTTLDays: s.CoinTTLDays, LargeReversalSomoni: s.LargeReversal}
 }
 
 // PaymentDTO — чек/оплата.

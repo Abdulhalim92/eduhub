@@ -351,6 +351,16 @@ func (s *Service) Refund(ctx context.Context, actor audit.Actor, centerID, payme
 				}
 			}
 		}
+		// Сигнал крупного сторно (SYS-AUD-040): сумма возврата ≥ порога центра.
+		if set, err := s.repo.Settings(ctx, tx, centerID); err != nil {
+			return err
+		} else if set != nil && set.LargeReversal > 0 && p.FinalDiram.Somoni() >= int64(set.LargeReversal) {
+			if err := s.raiseAlert(ctx, tx, actor, center, AlertLargeReversal, map[string]any{
+				"payment": p.ID, "amount": p.FinalDiram.Somoni(), "receipt": p.ReceiptNo,
+			}); err != nil {
+				return err
+			}
+		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "payment.refunded", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
 			Before: map[string]any{"status": PayPaid}, After: map[string]any{"payment": p.ID, "receipt": p.ReceiptNo, "final": p.FinalDiram.Somoni()},
