@@ -190,7 +190,7 @@ func TestShiftZReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	z, err := svc.CloseShift(ctx, actor(), center, sh.ID)
+	z, err := svc.CloseShift(ctx, actor(), center, sh.ID, nil)
 	if err != nil || z.Shift.Status != cashier.ShiftClosed {
 		t.Fatalf("смена должна закрыться с Z-отчётом: %+v / %v", z, err)
 	}
@@ -201,7 +201,7 @@ func TestShiftZReport(t *testing.T) {
 		t.Fatalf("возвраты/итог Z-отчёта неверны: %+v", z)
 	}
 	// Повторное закрытие — не ошибка, тот же Z-отчёт.
-	z2, err := svc.CloseShift(ctx, actor(), center, sh.ID)
+	z2, err := svc.CloseShift(ctx, actor(), center, sh.ID, nil)
 	if err != nil || z2.Net.Somoni() != 200 {
 		t.Fatalf("повторное закрытие должно быть идемпотентным: %+v / %v", z2, err)
 	}

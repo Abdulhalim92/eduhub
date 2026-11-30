@@ -167,7 +167,7 @@ func (r *Repository) Settings(ctx context.Context, tx *gorm.DB, centerID int64) 
 func (r *Repository) UpsertSettings(ctx context.Context, tx *gorm.DB, s *CashSettings) error {
 	err := tx.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "center_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"coin_rate", "max_discount_pct", "coin_ttl_days", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"coin_rate", "max_discount_pct", "coin_ttl_days", "large_reversal_somoni", "updated_at"}),
 	}).Create(s).Error
 	if err != nil {
 		return fmt.Errorf("cashier: upsert settings: %w", err)
