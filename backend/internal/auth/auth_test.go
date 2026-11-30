@@ -71,6 +71,38 @@ func TestVerifyRejectsTampered(t *testing.T) {
 	}
 }
 
+func TestReissueFromRefresh(t *testing.T) {
+	ts := NewTokenService("secret", time.Minute, time.Hour)
+	tid := int64(42)
+	_, refresh, err := ts.Issue(User{ID: 1, Login: "admin", Role: RoleSuperAdmin, Name: "Алексей К.", TenantID: &tid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	access2, refresh2, err := ts.ReissueFromRefresh(refresh)
+	if err != nil {
+		t.Fatalf("обмен refresh-токена должен проходить: %v", err)
+	}
+	if access2 == "" || refresh2 == "" {
+		t.Fatal("должна выпускаться новая пара токенов")
+	}
+	claims, err := ts.Verify(access2)
+	if err != nil {
+		t.Fatalf("новый access-токен должен быть валиден: %v", err)
+	}
+	if claims.Role != RoleSuperAdmin || claims.UID != 1 || claims.TenantID == nil || *claims.TenantID != 42 {
+		t.Fatalf("claims должны сохраняться: %+v", claims)
+	}
+	// Access-токен не принимается как refresh.
+	access, _, _ := ts.Issue(User{ID: 1, Login: "admin", Role: RoleSuperAdmin})
+	if _, _, err := ts.ReissueFromRefresh(access); err == nil {
+		t.Fatal("access-токен не должен обмениваться как refresh")
+	}
+	// Мусор отклоняется.
+	if _, _, err := ts.ReissueFromRefresh("not-a-token"); err == nil {
+		t.Fatal("некорректный токен должен отклоняться")
+	}
+}
+
 func asAPIErr(err error, target **apierr.Error) bool {
 	if ae, ok := err.(*apierr.Error); ok {
 		*target = ae

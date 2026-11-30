@@ -101,6 +101,31 @@ func (t *TokenService) signClaims(base Claims, ttl time.Duration, kind string) (
 	return signed, nil
 }
 
+// ReissueFromRefresh проверяет refresh-токен и выпускает новую пару access/refresh,
+// сохраняя полезные claims. Без состояния: ротация и отзыв refresh — отдельно (ADR 0009).
+func (t *TokenService) ReissueFromRefresh(refreshToken string) (access, refresh string, err error) {
+	claims, err := t.Verify(refreshToken)
+	if err != nil {
+		return "", "", err
+	}
+	if claims.ID != "refresh" {
+		return "", "", apierr.New(apierr.CodeUnauthorized, "Ожидался refresh-токен")
+	}
+	base := Claims{
+		UID: claims.UID, Login: claims.Login, Role: claims.Role, Name: claims.Name,
+		TenantID: claims.TenantID, AccountID: claims.AccountID, StudentID: claims.StudentID,
+	}
+	access, err = t.signClaims(base, t.accessTTL, "access")
+	if err != nil {
+		return "", "", err
+	}
+	refresh, err = t.signClaims(base, t.refreshTTL, "refresh")
+	if err != nil {
+		return "", "", err
+	}
+	return access, refresh, nil
+}
+
 // Verify разбирает и проверяет access-токен, возвращая его claims.
 func (t *TokenService) Verify(tokenString string) (*Claims, error) {
 	claims := &Claims{}

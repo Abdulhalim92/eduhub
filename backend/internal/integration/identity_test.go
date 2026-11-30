@@ -69,6 +69,10 @@ func TestOtpLoginAutolinksStudent(t *testing.T) {
 	if res.Session.TenantID != center || res.Session.Token == "" {
 		t.Fatalf("сессия некорректна: %+v", res.Session)
 	}
+	// Как и вход по паролю, OTP-сессия несёт подпись роли и флаг веб-кабинета.
+	if res.Session.RoleLabel != "Студент" || res.Session.Cabinet {
+		t.Fatalf("ожидались roleLabel=Студент и cabinet=false: %+v", res.Session)
+	}
 	// Ученик привязан к аккаунту и заведено членство student.
 	var accountID int64
 	db.Raw("SELECT account_id FROM students WHERE id = ?", studentID).Scan(&accountID)
