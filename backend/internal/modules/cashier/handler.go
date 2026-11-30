@@ -48,6 +48,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/centers/:id/expenses/recurring/run", both, h.runRecurring)
 
 	r.GET("/centers/:id/reports/profit", both, h.profitReport)
+	r.GET("/centers/:id/reports/debtors", both, h.debtors)
 
 	r.POST("/centers/:id/charges", both, h.createCharge)
 	r.GET("/centers/:id/charges", both, h.listCharges)
@@ -342,6 +343,15 @@ func (h *Handler) transferDebt(c *gin.Context) {
 	}
 	n, err := h.svc.TransferDebt(c.Request.Context(), auth.ActorFrom(c), id, sid, req.FromGroupID, req.ToGroupID)
 	reply(c, gin.H{"transferred": n}, err)
+}
+
+func (h *Handler) debtors(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.DebtorsSummary(c.Request.Context(), id)
+	reply(c, res, err)
 }
 
 func (h *Handler) profitReport(c *gin.Context) {
