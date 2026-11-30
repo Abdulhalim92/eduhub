@@ -22,6 +22,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/files"
 	"github.com/line/eduhub-backend/internal/modules/finance"
 	"github.com/line/eduhub-backend/internal/modules/identity"
+	"github.com/line/eduhub-backend/internal/modules/inventory"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
@@ -134,6 +135,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Реальные каналы — 4.2/4.3.
 	notify.NewHandler(notify.NewService(notify.NewRepository(db), map[string]notify.Channel{"log": notify.LogChannel{}}, rec)).Register(api)
+
+	// Инвентарь центра (CTR-AST-010): реестр активов и выдача/возврат; включается модулем тарифа.
+	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
