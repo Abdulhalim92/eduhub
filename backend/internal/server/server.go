@@ -25,6 +25,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
+	"github.com/line/eduhub-backend/internal/modules/notify"
 	"github.com/line/eduhub-backend/internal/modules/nps"
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
@@ -130,6 +131,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание, стаб-бэкенд.
 	files.NewHandler(files.NewService(files.NewRepository(db), filestore.StubStorage{}, rec)).Register(api)
+
+	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Реальные каналы — 4.2/4.3.
+	notify.NewHandler(notify.NewService(notify.NewRepository(db), map[string]notify.Channel{"log": notify.LogChannel{}}, rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
