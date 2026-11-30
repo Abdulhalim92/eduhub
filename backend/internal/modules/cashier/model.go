@@ -8,9 +8,12 @@ import (
 
 // Способы оплаты, статусы чека/смены и типы схем зарплаты (CTR-FIN/CTR-PAY).
 const (
-	MethodCash = "cash"
-	MethodPOS  = "pos"
-	MethodCard = "card"
+	MethodCash      = "cash"
+	MethodPOS       = "pos"
+	MethodCard      = "card"
+	MethodP2P       = "p2p"    // перевод на кошелёк/карту сотрудника (CTR-FIN-060)
+	MethodAcquiring = "acq"    // эквайринг центра: платёж из подписанного вебхука (INT-ACQ-010)
+	MethodPoints    = "points" // оплата месяца баллами (CTR-FIN-030)
 
 	PayPaid     = "paid"
 	PayRefunded = "refunded"
@@ -21,18 +24,48 @@ const (
 	SchemeFixed    = "fixed"
 	SchemePerHead  = "perhead"
 	SchemeRevShare = "revshare"
+
+	ExpenseActive   = "active"
+	ExpenseReversed = "reversed"
+
+	ChargeMonthly = "monthly"
+	ChargeManual  = "manual"
 )
 
-var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true}
+// baseExpenseCategories — базовые категории расходов (CTR-FIN-080); центр может вводить свои.
+var baseExpenseCategories = []string{"rent", "salary", "utilities", "ads", "inventory", "tax", "other"}
 
-// CashSettings — настройки кассы центра (курс баллов, потолок скидки).
+var payMethods = map[string]bool{MethodCash: true, MethodPOS: true, MethodCard: true, MethodP2P: true, MethodAcquiring: true}
+
+// CashSettings — настройки кассы центра (курс баллов, потолок скидки, срок жизни баллов).
 type CashSettings struct {
 	CenterID       int64     `gorm:"column:center_id;primaryKey"`
-	CoinRate       int       `gorm:"column:coin_rate"`        // баллов за 1 сомони
-	MaxDiscountPct int       `gorm:"column:max_discount_pct"` // потолок скидки, %
+	CoinRate       int       `gorm:"column:coin_rate"`             // баллов за 1 сомони
+	MaxDiscountPct int       `gorm:"column:max_discount_pct"`      // потолок скидки, %
+	CoinTTLDays    int       `gorm:"column:coin_ttl_days"`         // срок жизни новых лотов баллов, дней
+	LargeReversal  int       `gorm:"column:large_reversal_somoni"` // порог крупного сторно для сигнала, сомони (0 — выкл)
 	CreatedAt      time.Time `gorm:"column:created_at"`
 	UpdatedAt      time.Time `gorm:"column:updated_at"`
 }
+
+// PointLot — лот баллов ученика со сроком (CTR-FIN-030). Списание — FIFO по expires_at; остаток
+// истёкшего лота сгорает.
+type PointLot struct {
+	ID        int64      `gorm:"column:id;primaryKey"`
+	CenterID  int64      `gorm:"column:center_id"`
+	StudentID int64      `gorm:"column:student_id"`
+	Amount    int        `gorm:"column:amount"`
+	Remaining int        `gorm:"column:remaining"`
+	Burned    int        `gorm:"column:burned"` // сколько сгорело по сроку (для аналитики, CTR-COI-010)
+	GrantedAt time.Time  `gorm:"column:granted_at"`
+	ExpiresAt *time.Time `gorm:"column:expires_at"`
+	Source    string     `gorm:"column:source"`
+	Note      string     `gorm:"column:note"`
+	CreatedAt time.Time  `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (PointLot) TableName() string { return "point_lots" }
 
 // TableName задаёт имя таблицы для GORM.
 func (CashSettings) TableName() string { return "cash_settings" }
@@ -70,6 +103,18 @@ type Payment struct {
 	CashierName   string      `gorm:"column:cashier_name"`
 	RefundedAt    *time.Time  `gorm:"column:refunded_at"`
 	CreatedAt     time.Time   `gorm:"column:created_at"`
+	// p2p-реквизиты (CTR-FIN-060). Храним только маску (last4), не полный номер карты.
+	TxNo      string     `gorm:"column:tx_no"`
+	CardLast4 string     `gorm:"column:card_last4"`
+	PaidAt    *time.Time `gorm:"column:paid_at"`
+	// Сверка платежа (CTR-FIN-070, BR-040). RecordedBy — автор платежа (uid), для правила самосверки.
+	RecordedBy     *int64     `gorm:"column:recorded_by"`
+	ReconciledAt   *time.Time `gorm:"column:reconciled_at"`
+	ReconciledBy   *int64     `gorm:"column:reconciled_by"`
+	SelfReconciled bool       `gorm:"column:self_reconciled"`
+	// Привязка к начислению месяца (CTR-FIN-020): сколько ушло в переплату — для корректного сторно.
+	ChargeID     *int64      `gorm:"column:charge_id"`
+	OverpayDiram money.Diram `gorm:"column:overpay_diram"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -85,6 +130,61 @@ type LessonBalance struct {
 
 // TableName задаёт имя таблицы для GORM.
 func (LessonBalance) TableName() string { return "lesson_balances" }
+
+// RecurringExpense — шаблон повторяющегося расхода (CTR-FIN-080). Материализуется в expenses за период.
+type RecurringExpense struct {
+	ID          int64       `gorm:"column:id;primaryKey"`
+	CenterID    int64       `gorm:"column:center_id"`
+	Category    string      `gorm:"column:category"`
+	AmountDiram money.Diram `gorm:"column:amount_diram"`
+	Note        string      `gorm:"column:note"`
+	Active      bool        `gorm:"column:active"`
+	CreatedAt   time.Time   `gorm:"column:created_at"`
+	DisabledAt  *time.Time  `gorm:"column:disabled_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (RecurringExpense) TableName() string { return "recurring_expenses" }
+
+// Expense — расход центра. recurring_id/period заполнены только у материализованных из шаблона.
+// Отмена — сторно (status='reversed') с причиной, запись не удаляется (BR-031).
+type Expense struct {
+	ID             int64       `gorm:"column:id;primaryKey"`
+	CenterID       int64       `gorm:"column:center_id"`
+	Category       string      `gorm:"column:category"`
+	AmountDiram    money.Diram `gorm:"column:amount_diram"`
+	Note           string      `gorm:"column:note"`
+	SpentOn        time.Time   `gorm:"column:spent_on"`
+	Period         *time.Time  `gorm:"column:period"`
+	RecurringID    *int64      `gorm:"column:recurring_id"`
+	Status         string      `gorm:"column:status"`
+	ReversalReason string      `gorm:"column:reversal_reason"`
+	ReversedAt     *time.Time  `gorm:"column:reversed_at"`
+	RecordedBy     *int64      `gorm:"column:recorded_by"`
+	CreatedAt      time.Time   `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (Expense) TableName() string { return "expenses" }
+
+// Charge — начисление ученику за месяц на связку «ученик + группа» (CTR-FIN-050). base — цена группы
+// на момент создания; total — сумма после корректировок; paid заполняет привязка платежей (3.6).
+type Charge struct {
+	ID         int64       `gorm:"column:id;primaryKey"`
+	CenterID   int64       `gorm:"column:center_id"`
+	StudentID  int64       `gorm:"column:student_id"`
+	GroupID    int64       `gorm:"column:group_id"`
+	Period     time.Time   `gorm:"column:period"`
+	BaseDiram  money.Diram `gorm:"column:base_diram"`
+	TotalDiram money.Diram `gorm:"column:total_diram"`
+	PaidDiram  money.Diram `gorm:"column:paid_diram"`
+	Source     string      `gorm:"column:source"`
+	Note       string      `gorm:"column:note"`
+	CreatedAt  time.Time   `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (Charge) TableName() string { return "charges" }
 
 // SalaryScheme — схема расчёта зарплаты преподавателя (CTR-PAY-010).
 type SalaryScheme struct {

@@ -22,8 +22,12 @@ func (h *Handler) Register(r gin.IRouter) {
 	admin := auth.RequireRole(auth.RoleSuperAdmin)
 	r.GET("/centers", admin, h.list)
 	r.GET("/centers/name-available", admin, h.nameAvailable)
+	r.GET("/centers/churn", admin, h.churn)
+	r.GET("/centers/expiring", admin, h.expiring)
 	r.PUT("/centers/:id/manager", admin, h.setManager)
 	r.POST("/centers/:id/contact", admin, h.markContacted)
+	r.POST("/centers/:id/status", admin, h.setStatus)
+	r.POST("/support/sessions", admin, h.enterSupport)
 }
 
 func (h *Handler) list(c *gin.Context) {
@@ -36,6 +40,25 @@ func (h *Handler) list(c *gin.Context) {
 		Page:     page.Page,
 		PageSize: page.PageSize,
 	})
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) churn(c *gin.Context) {
+	res, err := h.svc.Churn(c.Request.Context(), c.Query("filter"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) expiring(c *gin.Context) {
+	within, _ := strconv.Atoi(c.Query("withinDays"))
+	res, err := h.svc.Expiring(c.Request.Context(), within)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -83,6 +106,39 @@ func (h *Handler) markContacted(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, dto)
+}
+
+func (h *Handler) setStatus(c *gin.Context) {
+	id, err := idParam(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var req StatusRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	dto, err := h.svc.SetStatus(c.Request.Context(), auth.ActorFrom(c), id, req.Status, req.Reason)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, dto)
+}
+
+func (h *Handler) enterSupport(c *gin.Context) {
+	var req SupportRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.EnterSupport(c.Request.Context(), auth.ActorFrom(c), req.CenterID, req.Reason)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func idParam(c *gin.Context) (int64, error) {

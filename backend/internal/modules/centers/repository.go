@@ -53,6 +53,22 @@ func (r *Repository) PendingPlanChanges(ctx context.Context) (map[int64]PendingC
 	return m, nil
 }
 
+// RenewalInvoicedCenters возвращает центры с открытым счётом на продление (center_id → true).
+func (r *Repository) RenewalInvoicedCenters(ctx context.Context) (map[int64]bool, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).Table("invoices").
+		Where("kind = ? AND status = ?", "renewal", "pending").
+		Distinct("center_id").Pluck("center_id", &ids).Error
+	if err != nil {
+		return nil, fmt.Errorf("centers: renewal invoiced: %w", err)
+	}
+	m := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		m[id] = true
+	}
+	return m, nil
+}
+
 // PendingPlanChangeFor возвращает открытый счёт на смену тарифа одного центра (nil, если нет).
 func (r *Repository) PendingPlanChangeFor(ctx context.Context, centerID int64) (*PendingChange, error) {
 	return r.pendingPlanChangeFor(ctx, r.db, centerID)
@@ -99,7 +115,7 @@ const rowJoins = `FROM centers c
 func (r *Repository) AllRows(ctx context.Context) ([]Row, error) {
 	var rows []Row
 	err := r.db.WithContext(ctx).
-		Raw("SELECT "+rowSelect+" "+rowJoins+" ORDER BY c.id").
+		Raw("SELECT " + rowSelect + " " + rowJoins + " ORDER BY c.id").
 		Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("centers: all rows: %w", err)

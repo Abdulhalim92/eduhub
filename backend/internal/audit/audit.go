@@ -32,12 +32,15 @@ type Entry struct {
 // TableName задаёт имя таблицы для GORM.
 func (Entry) TableName() string { return "audit_log" }
 
-// Actor — кто совершил действие (ФИО, роль, IP, устройство).
+// Actor — кто совершил действие (ФИО, роль, IP, устройство). UID — идентификатор пользователя;
+// по нему определяется авторство действий (например, самосверка платежа, BR-040). 0 — актор без
+// учётной записи (система, публичный вызов).
 type Actor struct {
 	Name   string
 	Role   string
 	IP     string
 	Device string
+	UID    int64
 }
 
 // Event — описание аудируемого действия.
@@ -48,7 +51,7 @@ type Event struct {
 	EntityID   string
 	EntityName string
 	Before     any
-	After       any
+	After      any
 	Reason     string
 }
 

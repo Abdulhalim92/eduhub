@@ -2,11 +2,13 @@ package cashier
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
+	"github.com/line/eduhub-backend/pkg/money"
 )
 
 // Handler обслуживает маршруты кассы и зарплат.
@@ -31,10 +33,29 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/centers/:id/payments", both, h.charge)
 	r.GET("/centers/:id/payments", both, h.listPayments)
 	r.POST("/centers/:id/payments/:pid/refund", both, h.refund)
+	r.POST("/centers/:id/payments/:pid/reconcile", both, h.reconcile)
 
 	r.GET("/centers/:id/salary/schemes", both, h.listSchemes)
 	r.PUT("/centers/:id/salary/schemes", both, h.upsertScheme)
 	r.GET("/centers/:id/salary/accruals", both, h.listAccruals)
+
+	r.POST("/centers/:id/expenses", both, h.addExpense)
+	r.GET("/centers/:id/expenses", both, h.listExpenses)
+	r.POST("/centers/:id/expenses/:eid/reverse", both, h.reverseExpense)
+	r.GET("/centers/:id/expenses/recurring", both, h.listRecurring)
+	r.POST("/centers/:id/expenses/recurring", both, h.createRecurring)
+	r.POST("/centers/:id/expenses/recurring/:rid/disable", both, h.disableRecurring)
+	r.POST("/centers/:id/expenses/recurring/run", both, h.runRecurring)
+
+	r.GET("/centers/:id/reports/profit", both, h.profitReport)
+
+	r.POST("/centers/:id/charges", both, h.createCharge)
+	r.GET("/centers/:id/charges", both, h.listCharges)
+	r.PATCH("/centers/:id/charges/:cid", both, h.correctCharge)
+	r.POST("/centers/:id/charges/generate", both, h.generateCharges)
+	r.POST("/centers/:id/students/:sid/transfer-debt", both, h.transferDebt)
+	r.POST("/centers/:id/points/pay", both, h.payWithPoints)
+	r.POST("/centers/:id/points/burn", both, h.burnPoints)
 }
 
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }
@@ -79,7 +100,12 @@ func (h *Handler) closeShift(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.CloseShift(c.Request.Context(), auth.ActorFrom(c), id, sid)
+	// Необязательный пересчёт наличности: {countedCash} — при расхождении поднимается сигнал.
+	var req struct {
+		CountedCash *money.Diram `json:"countedCash"`
+	}
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.svc.CloseShift(c.Request.Context(), auth.ActorFrom(c), id, sid, req.CountedCash)
 	reply(c, res, err)
 }
 
@@ -126,6 +152,208 @@ func (h *Handler) refund(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Refund(c.Request.Context(), auth.ActorFrom(c), id, pid, req.Reason)
+	reply(c, res, err)
+}
+
+func (h *Handler) reconcile(c *gin.Context) {
+	id, pid, ok := centerAndParam(c, "pid")
+	if !ok {
+		return
+	}
+	var req struct {
+		SelfConfirm bool `json:"selfConfirm"`
+	}
+	// Тело необязательно: отсутствие selfConfirm равнозначно false.
+	_ = c.ShouldBindJSON(&req)
+	res, err := h.svc.Reconcile(c.Request.Context(), auth.ActorFrom(c), id, pid, req.SelfConfirm)
+	reply(c, res, err)
+}
+
+func (h *Handler) addExpense(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req AddExpenseRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.AddExpense(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) listExpenses(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListExpenses(c.Request.Context(), id, c.Query("period"), c.Query("status"))
+	reply(c, res, err)
+}
+
+func (h *Handler) reverseExpense(c *gin.Context) {
+	id, eid, ok := centerAndParam(c, "eid")
+	if !ok {
+		return
+	}
+	var req struct {
+		Reason string `json:"reason"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.ReverseExpense(c.Request.Context(), auth.ActorFrom(c), id, eid, req.Reason)
+	reply(c, res, err)
+}
+
+func (h *Handler) listRecurring(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListRecurring(c.Request.Context(), id)
+	reply(c, res, err)
+}
+
+func (h *Handler) createRecurring(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req CreateRecurringRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CreateRecurring(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) disableRecurring(c *gin.Context) {
+	id, rid, ok := centerAndParam(c, "rid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.DisableRecurring(c.Request.Context(), auth.ActorFrom(c), id, rid)
+	reply(c, res, err)
+}
+
+func (h *Handler) runRecurring(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Period string `json:"period"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	created, err := h.svc.MaterializeRecurring(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
+	reply(c, gin.H{"created": created}, err)
+}
+
+func (h *Handler) createCharge(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req CreateChargeRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CreateCharge(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) listCharges(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
+	res, err := h.svc.ListCharges(c.Request.Context(), id, studentID, c.Query("period"))
+	reply(c, res, err)
+}
+
+func (h *Handler) correctCharge(c *gin.Context) {
+	id, cid, ok := centerAndParam(c, "cid")
+	if !ok {
+		return
+	}
+	var req struct {
+		Amount money.Diram `json:"amount"`
+		Reason string      `json:"reason"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CorrectCharge(c.Request.Context(), auth.ActorFrom(c), id, cid, req.Amount, req.Reason)
+	reply(c, res, err)
+}
+
+func (h *Handler) generateCharges(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req struct {
+		Period string `json:"period"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	created, err := h.svc.GenerateMonthlyCharges(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
+	reply(c, gin.H{"created": created}, err)
+}
+
+func (h *Handler) payWithPoints(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req PayPointsRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) burnPoints(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	burned, err := h.svc.BurnExpiredPoints(c.Request.Context(), auth.ActorFrom(c), id)
+	reply(c, gin.H{"burned": burned}, err)
+}
+
+func (h *Handler) transferDebt(c *gin.Context) {
+	id, sid, ok := centerAndParam(c, "sid")
+	if !ok {
+		return
+	}
+	var req struct {
+		FromGroupID int64 `json:"fromGroupId"`
+		ToGroupID   int64 `json:"toGroupId"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	n, err := h.svc.TransferDebt(c.Request.Context(), auth.ActorFrom(c), id, sid, req.FromGroupID, req.ToGroupID)
+	reply(c, gin.H{"transferred": n}, err)
+}
+
+func (h *Handler) profitReport(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	period := c.Query("period")
+	if period == "" {
+		period = time.Now().UTC().Format("2006-01")
+	}
+	res, err := h.svc.ProfitReport(c.Request.Context(), id, period)
 	reply(c, res, err)
 }
 
