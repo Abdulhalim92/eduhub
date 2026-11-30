@@ -1,0 +1,157 @@
+// Package files — файловое хранилище центра (ADR 0019, 2.12): предподписанная загрузка/скачивание,
+// allow-list типов и размера, проверка принадлежности центру, учёт объёма в лимите тарифа (A1).
+package files
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/filestore"
+	"gorm.io/gorm"
+)
+
+const (
+	maxFileBytes = 10 << 20 // 10 МБ на файл
+	gib          = 1 << 30
+)
+
+// allowedTypes — разрешённые MIME-типы загрузки (allow-list).
+var allowedTypes = map[string]bool{"image/png": true, "image/jpeg": true, "application/pdf": true}
+
+// Service реализует операции файлового хранилища.
+type Service struct {
+	repo  *Repository
+	store filestore.Storage
+	audit *audit.Recorder
+}
+
+// NewService создаёт сервис файлов.
+func NewService(repo *Repository, store filestore.Storage, rec *audit.Recorder) *Service {
+	return &Service{repo: repo, store: store, audit: rec}
+}
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// RequestUpload проверяет тип, размер и квоту и выдаёт предподписанную ссылку на загрузку.
+func (s *Service) RequestUpload(ctx context.Context, actor audit.Actor, centerID int64, req UploadRequest) (UploadDTO, error) {
+	if !allowedTypes[req.ContentType] {
+		return UploadDTO{}, apierr.Field("Недопустимый тип файла", "contentType", "png, jpeg или pdf")
+	}
+	if req.SizeBytes <= 0 || req.SizeBytes > maxFileBytes {
+		return UploadDTO{}, apierr.Field("Размер файла — до 10 МБ", "sizeBytes", "1..10485760")
+	}
+	limitGB, err := s.repo.CenterStorageLimitGB(ctx, centerID)
+	if err != nil {
+		return UploadDTO{}, err
+	}
+	used, err := s.repo.UsedBytes(ctx, centerID)
+	if err != nil {
+		return UploadDTO{}, err
+	}
+	if used+req.SizeBytes > int64(limitGB)*gib {
+		return UploadDTO{}, apierr.Conflict("Превышен лимит хранилища тарифа")
+	}
+	key, err := storageKey()
+	if err != nil {
+		return UploadDTO{}, err
+	}
+	f := &File{
+		CenterID: centerID, Kind: req.Kind, ContentType: req.ContentType, SizeBytes: req.SizeBytes,
+		StorageKey: key, Status: StatusPending, CreatedAt: time.Now().UTC(),
+	}
+	if err := s.repo.CreateFile(ctx, f); err != nil {
+		return UploadDTO{}, err
+	}
+	url, err := s.store.UploadURL(key)
+	if err != nil {
+		return UploadDTO{}, apierr.New(apierr.CodeInternal, "Не удалось выдать ссылку на загрузку")
+	}
+	if err := s.audit.Log(ctx, s.repo.DB(), audit.Event{
+		Actor: actor, Action: "file.requested", EntityType: "center", EntityID: itoa(centerID),
+		After: map[string]any{"file": f.ID, "kind": req.Kind, "size": req.SizeBytes}, Reason: "Запрошена загрузка файла",
+	}); err != nil {
+		return UploadDTO{}, err
+	}
+	return UploadDTO{FileID: f.ID, UploadURL: url}, nil
+}
+
+// ConfirmUpload помечает файл загруженным и пересчитывает использование хранилища центра (A1).
+func (s *Service) ConfirmUpload(ctx context.Context, actor audit.Actor, centerID, fileID int64) (FileDTO, error) {
+	var out FileDTO
+	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
+		f, err := s.repo.FindFile(ctx, tx, centerID, fileID)
+		if err != nil {
+			return err
+		}
+		if f.Status != StatusUploaded {
+			f.Status = StatusUploaded
+			if err := s.repo.SaveFile(ctx, tx, f); err != nil {
+				return err
+			}
+			used, err := s.repo.UsedBytes(ctx, centerID)
+			if err != nil {
+				return err
+			}
+			if err := s.repo.SetStorageUsedGB(ctx, tx, centerID, int(used/gib)); err != nil {
+				return err
+			}
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "file.uploaded", EntityType: "center", EntityID: itoa(centerID),
+				After: map[string]any{"file": f.ID, "size": f.SizeBytes}, Reason: "Файл загружен",
+			}); err != nil {
+				return err
+			}
+		}
+		out = fileToDTO(f)
+		return nil
+	})
+	return out, err
+}
+
+// DownloadURL выдаёт предподписанную ссылку на скачивание файла центра.
+func (s *Service) DownloadURL(ctx context.Context, centerID, fileID int64) (string, error) {
+	f, err := s.repo.FindFile(ctx, s.repo.DB(), centerID, fileID)
+	if err != nil {
+		return "", err
+	}
+	url, err := s.store.DownloadURL(f.StorageKey)
+	if err != nil {
+		return "", apierr.New(apierr.CodeInternal, "Не удалось выдать ссылку на скачивание")
+	}
+	return url, nil
+}
+
+// List возвращает файлы центра с использованием и лимитом хранилища.
+func (s *Service) List(ctx context.Context, centerID int64) (ListDTO, error) {
+	limitGB, err := s.repo.CenterStorageLimitGB(ctx, centerID)
+	if err != nil {
+		return ListDTO{}, err
+	}
+	used, err := s.repo.UsedBytes(ctx, centerID)
+	if err != nil {
+		return ListDTO{}, err
+	}
+	fs, err := s.repo.ListFiles(ctx, centerID)
+	if err != nil {
+		return ListDTO{}, err
+	}
+	items := make([]FileDTO, 0, len(fs))
+	for i := range fs {
+		items = append(items, fileToDTO(&fs[i]))
+	}
+	return ListDTO{Items: items, UsedBytes: used, LimitGB: limitGB}, nil
+}
+
+func storageKey() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("files: key: %w", err)
+	}
+	return hex.EncodeToString(b), nil
+}
