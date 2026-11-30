@@ -431,6 +431,24 @@ func (r *Repository) AddStudentCoin(ctx context.Context, tx *gorm.DB, studentID 
 	return coin, nil
 }
 
+// PointTotals агрегирует лоты баллов центра: всего выдано, потрачено (не сгорание) и сгорело (CTR-COI-010).
+func (r *Repository) PointTotals(ctx context.Context, centerID int64) (granted, spent, burned int, err error) {
+	var row struct {
+		Granted int `gorm:"column:granted"`
+		Spent   int `gorm:"column:spent"`
+		Burned  int `gorm:"column:burned"`
+	}
+	e := r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount),0) AS granted,
+		       COALESCE(SUM(amount - remaining - burned),0) AS spent,
+		       COALESCE(SUM(burned),0) AS burned
+		FROM point_lots WHERE center_id = ?`, centerID).Scan(&row).Error
+	if e != nil {
+		return 0, 0, 0, fmt.Errorf("cabinet: point totals: %w", e)
+	}
+	return row.Granted, row.Spent, row.Burned, nil
+}
+
 // --- группы ---
 
 // GroupsList возвращает группы центра по фильтрам и общее число.

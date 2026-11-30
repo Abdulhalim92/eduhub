@@ -2,6 +2,7 @@
 package config
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"strconv"
@@ -17,6 +18,7 @@ type Config struct {
 	JWTAccessTTL  time.Duration
 	JWTRefreshTTL time.Duration
 	BcryptCost    int
+	AcquiringKey  []byte // 32-байтный ключ для шифрования секретов эквайринга (NFR-SEC-040)
 }
 
 // IsProd сообщает, что сервис запущен в продакшене (строгие логи без диагностических секретов).
@@ -37,6 +39,13 @@ func Load() (Config, error) {
 	if cfg.JWTSecret == "" {
 		return Config{}, fmt.Errorf("config: JWT_SECRET обязателен")
 	}
+	// Мастер-ключ эквайринга: в проде обязан прийти из окружения (security.md). Строку приводим к 32
+	// байтам через SHA-256. В dev подставляем безопасный для разработки дефолт.
+	if cfg.IsProd() && os.Getenv("ACQUIRING_MASTER_KEY") == "" {
+		return Config{}, fmt.Errorf("config: ACQUIRING_MASTER_KEY обязателен в проде")
+	}
+	sum := sha256.Sum256([]byte(env("ACQUIRING_MASTER_KEY", "dev-insecure-acquiring-key-change-me")))
+	cfg.AcquiringKey = sum[:]
 	return cfg, nil
 }
 

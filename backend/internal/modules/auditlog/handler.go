@@ -1,0 +1,44 @@
+package auditlog
+
+import (
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/line/eduhub-backend/internal/auth"
+	"github.com/line/eduhub-backend/pkg/httpx"
+)
+
+// Handler обслуживает чтение журнала аудита платформы (только SuperAdmin).
+type Handler struct {
+	svc *Service
+}
+
+// NewHandler создаёт обработчик журнала.
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+// Register подключает маршрут журнала.
+func (h *Handler) Register(r gin.IRouter) {
+	r.GET("/audit", auth.RequireRole(auth.RoleSuperAdmin), h.list)
+}
+
+func (h *Handler) list(c *gin.Context) {
+	pg := httpx.ParsePage(c)
+	days, err := strconv.Atoi(c.Query("days"))
+	if err != nil || days < 0 {
+		days = 0
+	}
+	q := ListQuery{
+		Q:          c.Query("q"),
+		Action:     c.Query("action"),
+		EntityType: c.Query("entityType"),
+		Days:       days,
+		Page:       pg.Page,
+		PageSize:   pg.PageSize,
+	}
+	res, err := h.svc.List(c.Request.Context(), q)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}

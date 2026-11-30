@@ -11,6 +11,8 @@ import (
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/middleware"
+	"github.com/line/eduhub-backend/internal/modules/acquiring"
+	"github.com/line/eduhub-backend/internal/modules/auditlog"
 	"github.com/line/eduhub-backend/internal/modules/billing"
 	"github.com/line/eduhub-backend/internal/modules/cabinet"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
@@ -22,6 +24,8 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
+	"github.com/line/eduhub-backend/internal/modules/nps"
+	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
 	"github.com/line/eduhub-backend/internal/modules/sms"
@@ -64,6 +68,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	dictionaries.NewHandler(dictionaries.NewService(db)).Register(api)
 
+	// Журнал аудита платформы (PLT-AUD-010/020): чтение неизменяемого audit_log с поиском и фильтрами.
+	auditlog.NewHandler(auditlog.NewService(auditlog.NewRepository(db))).Register(api)
+
 	plansSvc := plans.NewService(plans.NewRepository(db), rec)
 	plans.NewHandler(plansSvc).Register(api)
 
@@ -86,11 +93,16 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	sms.NewHandler(sms.NewService(sms.NewRepository(db), rec, idem)).Register(api)
 
 	// Модерация каталога: очередь заявок филиалов и решения; подача заявок из кабинета центра.
-	moderation.NewHandler(moderation.NewService(moderation.NewRepository(db), rec)).Register(api)
+	moderationSvc := moderation.NewService(moderation.NewRepository(db), rec)
+	moderation.NewHandler(moderationSvc).Register(api)
+
+	// Дашборд платформы (PLT-DSH-010): KPI и виджет «Требует внимания» поверх агрегатов centers и moderation.
+	overview.NewHandler(overview.NewService(centersSvc, moderationSvc)).Register(api)
 
 	// Кабинет центра: профиль, сотрудники, ученики, группы, расписание, дашборд, выдача доступа.
 	creds := credentials.New(cfg.BcryptCost)
-	cabinet.NewHandler(cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)).Register(api)
+	cabinetSvc := cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)
+	cabinet.NewHandler(cabinetSvc).Register(api)
 
 	// Электронный журнал: занятия, посещаемость, смены, баллы за успехи, тесты.
 	journalSvc := journal.NewService(journal.NewRepository(db), rec)
@@ -99,8 +111,20 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Касса центра и зарплаты (изолированы от платформы, BR-022). Хук списывает оплаченные уроки
 	// и начисляет зарплату при «Проведён» занятия — внедряется в журнал.
 	cashierRepo := cashier.NewRepository(db)
-	cashier.NewHandler(cashier.NewService(cashierRepo, rec, idem)).Register(api)
+	cashierSvc := cashier.NewService(cashierRepo, rec, idem)
+	cashier.NewHandler(cashierSvc).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
+	// Баллы лотами (CTR-FIN-030): начисление из журнала и кабинета создаёт лот через cashier.
+	journalSvc.SetPointsGranter(cashierSvc)
+	cabinetSvc.SetPointsGranter(cashierSvc)
+
+	// Эквайринг центра (INT-ACQ-010): публичный вебхук + управление подключениями. Платёж из вебхука
+	// создаётся через cashier от системного актора.
+	acqH := acquiring.NewHandler(acquiring.NewService(acquiring.NewRepository(db), cashierSvc, idem, rec, cfg.AcquiringKey))
+	// Вебхук — на отдельном лимите с запасом под всплески ретраев провайдера (свой счётчик, не общий с
+	// /auth и /catalog). Многоэкземплярный лимит — через Redis (ADR 0023), пока память процесса.
+	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
+	acqH.RegisterProtected(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
@@ -108,6 +132,10 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Кабинет родителя (LRN-PRN-020, role=parent): дети и их финансы/расписание — данные ребёнка из student.
 	parent.NewHandler(parent.NewService(parent.NewRepository(db), studentSvc)).Register(api)
+
+	// Оценка качества уроков (LRN-PRN-040): ученик/родитель ставят 1–5 звёзд; директор видит оценки
+	// и тревожные сигналы (≤3, CTR-ANL-010) через GET /centers/{id}/nps.
+	nps.NewHandler(nps.NewService(nps.NewRepository(db))).Register(api)
 
 	return r
 }
