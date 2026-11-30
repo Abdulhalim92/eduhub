@@ -26,3 +26,14 @@ type ChangePasswordRequest struct {
 	Password    string `json:"password"`
 	NewPassword string `json:"newPassword"`
 }
+
+// RefreshRequest — тело POST /auth/refresh.
+type RefreshRequest struct {
+	RefreshToken string `json:"refreshToken"`
+}
+
+// RefreshResult — новая пара токенов после обмена refresh-токена.
+type RefreshResult struct {
+	Token        string `json:"token"`
+	RefreshToken string `json:"refreshToken"`
+}

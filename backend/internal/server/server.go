@@ -33,15 +33,23 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/plans"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
+	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/filestore"
+	"github.com/line/eduhub-backend/pkg/httpx"
 	"gorm.io/gorm"
 )
+
+// notFound отдаёт неизвестный маршрут в общем JSON-формате ошибок, а не текстом gin.
+func notFound(c *gin.Context) {
+	httpx.Fail(c, apierr.New(apierr.CodeNotFound, "Маршрут не найден"))
+}
 
 // New собирает gin-движок со всеми маршрутами.
 func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Logger(), middleware.Recover(), middleware.CORS())
+	r.NoRoute(notFound)
 
 	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 

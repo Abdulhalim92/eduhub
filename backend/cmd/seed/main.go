@@ -222,6 +222,15 @@ func seedCabinet(ctx context.Context, db *gorm.DB) error {
 		if len(teacherIDs) == 0 {
 			continue
 		}
+		// Группа должна стоять в реальном филиале центра (branch_submissions), иначе фильтр по филиалу
+		// в кабинете не находит группы. Филиалы уже засеяны (seedModeration идёт раньше seedCabinet).
+		var branchName string
+		if err := db.WithContext(ctx).Table("branch_submissions").Where("center_id = ?", cid).Order("id").Limit(1).Pluck("branch", &branchName).Error; err != nil {
+			return err
+		}
+		if branchName == "" {
+			branchName = "Главный филиал"
+		}
 		groupCount := 2
 		if len(teacherIDs) < 2 {
 			groupCount = 1
@@ -232,7 +241,7 @@ func seedCabinet(ctx context.Context, db *gorm.DB) error {
 			endsAt := time.Now().UTC().AddDate(0, 0, 90)
 			grp := cabinet.Group{
 				CenterID: cid, Name: groupCourses[g%len(groupCourses)] + " · группа " + strconv.Itoa(g+1), Course: groupCourses[g%len(groupCourses)],
-				Branch: "Главный филиал", TeacherID: &tid, Status: "active", Days: seedSchedules[g%len(seedSchedules)],
+				Branch: branchName, TeacherID: &tid, Status: "active", Days: seedSchedules[g%len(seedSchedules)],
 				StartTime: fmt.Sprintf("%02d:00", 9+g*2), DurationMin: 90, HWPoints: 5, VisitPoints: 1, ExamDay: 5, ExamPoints: 50,
 				Capacity: 16, StartsAt: &startsAt, EndsAt: &endsAt,
 			}
@@ -335,6 +344,12 @@ func seedModeration(ctx context.Context, db *gorm.DB) error {
 	if err := bumpSequence(ctx, db, "branch_submissions"); err != nil {
 		return err
 	}
+	// branches_used центра должен совпадать с числом его филиалов (branch_submissions),
+	// иначе показатель расходится с /centers/{id}/branches.
+	if err := db.WithContext(ctx).Exec(
+		`UPDATE centers c SET branches_used = (SELECT count(*) FROM branch_submissions b WHERE b.center_id = c.id)`).Error; err != nil {
+		return err
+	}
 	slog.Info("moderation seed done", "submissions", len(subs))
 	return nil
 }
@@ -359,10 +374,10 @@ func seedSMS(ctx context.Context, db *gorm.DB) error {
 	pkgPrice := map[string]int64{"sms500": 120, "sms1000": 210, "sms5000": 900}
 	pkgCount := map[string]int{"sms500": 500, "sms1000": 1000, "sms5000": 5000}
 	type saleSeed struct {
-		centerID             int64
-		packageID            string
-		remaining, days      int
-		method, reference    string
+		centerID          int64
+		packageID         string
+		remaining, days   int
+		method, reference string
 	}
 	seeds := []saleSeed{
 		{1, "sms1000", 820, 6, "Списание с баланса на платформе", "Подписка"},
@@ -554,13 +569,13 @@ func seedCenters(ctx context.Context, db *gorm.DB, managerIDs map[string]int64) 
 
 // courseDemo — данные демо-курса (как db.courses в api.js).
 type courseDemo struct {
-	id                       int64
-	title, direction, note   string
-	lessons, tests           int
-	status                   string
-	price                    int64
-	buyersOther              int
-	description              string
+	id                     int64
+	title, direction, note string
+	lessons, tests         int
+	status                 string
+	price                  int64
+	buyersOther            int
+	description            string
 }
 
 func seedMarketplace(ctx context.Context, db *gorm.DB) error {
