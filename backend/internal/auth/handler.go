@@ -18,6 +18,7 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Register(r gin.IRoutes) {
 	r.POST("/auth/login", h.login)
 	r.POST("/auth/password", h.changePassword)
+	r.POST("/auth/refresh", h.refresh)
 }
 
 func (h *Handler) login(c *gin.Context) {
@@ -32,6 +33,24 @@ func (h *Handler) login(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, sess)
+}
+
+func (h *Handler) refresh(c *gin.Context) {
+	var req RefreshRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	if req.RefreshToken == "" {
+		httpx.Fail(c, apierr.Field("Нужен refresh-токен", "refreshToken", "Обязательное поле"))
+		return
+	}
+	res, err := h.svc.Refresh(req.RefreshToken)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func (h *Handler) changePassword(c *gin.Context) {
