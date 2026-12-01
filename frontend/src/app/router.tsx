@@ -17,7 +17,14 @@ import { CabinetIndexRedirect, CenterLayout } from '@/layouts/center/CenterLayou
 import { PlatformLayout } from '@/layouts/platform/PlatformLayout'
 import { Login } from '@/pages/auth/login/Login'
 import { Register } from '@/pages/auth/register/Register'
+import { Acquiring } from '@/pages/center/acquiring/Acquiring'
 import { Analytics } from '@/pages/center/analytics/Analytics'
+import { Cash } from '@/pages/center/cash/Cash'
+import { Charges } from '@/pages/center/charges/Charges'
+import { Expenses } from '@/pages/center/expenses/Expenses'
+import { Inventory } from '@/pages/center/inventory/Inventory'
+import { Nps } from '@/pages/center/nps/Nps'
+import { Audit } from '@/pages/platform/audit/Audit'
 import { Balance } from '@/pages/center/balance/Balance'
 import { Branches } from '@/pages/center/branches/Branches'
 import { CoinRules } from '@/pages/center/coin-rules/CoinRules'
@@ -73,7 +80,7 @@ export const routes: RouteObject[] = [
       { path: 'marketplace/courses/:courseId', element: <Course />, handle: { title: 'screens.platform.course', parent: marketplace } satisfies RouteHandle },
       { path: 'sms', element: <Sms />, handle: { title: 'screens.platform.sms' } satisfies RouteHandle },
       { path: 'broadcast', ...screen('screens.platform.broadcast', 'platform/broadcast.js') },
-      { path: 'audit', ...screen('screens.platform.audit', 'platform/audit.js') },
+      { path: 'audit', element: <Audit />, handle: { title: 'screens.platform.audit' } satisfies RouteHandle },
       { path: 'settings', ...screen('screens.platform.settings', 'platform/settings.js') },
     ],
   },
@@ -100,6 +107,12 @@ export const routes: RouteObject[] = [
       { path: 'rewards', ...screen('screens.center.rewards', 'cabinet/center-rewards.js') },
       { path: 'coin-rules', element: <CoinRules />, handle: { title: 'screens.center.coinRules' } satisfies RouteHandle },
       { path: 'analytics', element: <Analytics />, handle: { title: 'screens.center.analytics' } satisfies RouteHandle },
+      { path: 'cash', element: <Cash />, handle: { title: 'screens.center.cash' } satisfies RouteHandle },
+      { path: 'charges', element: <Charges />, handle: { title: 'screens.center.charges' } satisfies RouteHandle },
+      { path: 'expenses', element: <Expenses />, handle: { title: 'screens.center.expenses' } satisfies RouteHandle },
+      { path: 'acquiring', element: <Acquiring />, handle: { title: 'screens.center.acquiring' } satisfies RouteHandle },
+      { path: 'nps', element: <Nps />, handle: { title: 'screens.center.nps' } satisfies RouteHandle },
+      { path: 'inventory', element: <Inventory />, handle: { title: 'screens.center.inventory' } satisfies RouteHandle },
       { path: 'balance', element: <Balance />, handle: { title: 'screens.center.balance' } satisfies RouteHandle },
     ],
   },

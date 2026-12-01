@@ -40,7 +40,7 @@ export function GroupFormDialog({ open, centerId, options, group, onClose }: Pro
 }
 
 type Values = Record<Exclude<keyof GroupInput, 'status'>, string> & { status: string }
-const NUMBERS = ['teacherId', 'durationMin', 'hwPoints', 'visitPoints', 'examDay', 'examPoints', 'capacity'] as const
+const NUMBERS = ['teacherId', 'durationMin', 'hwPoints', 'visitPoints', 'examDay', 'examPoints', 'capacity', 'price'] as const
 const day = (iso: string) => iso.slice(0, 10)
 const inDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
 
@@ -58,6 +58,7 @@ function defaults(o: GroupOptions, g?: Group): Values {
     examDay: String(g?.examDay ?? 0),
     examPoints: String(g?.examPoints ?? 100),
     capacity: String(g?.capacity ?? 20),
+    price: String(g?.price ?? 0),
     startsAt: g ? day(g.startsAt) : inDays(0),
     endsAt: g ? day(g.endsAt) : inDays(90),
     status: g?.status ?? 'active',
@@ -153,8 +154,11 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
         )}
         {input('examPoints', t('groups.form.examPoints'), { type: 'number' })}
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4">
         {input('capacity', t('groups.form.capacity'), { type: 'number', required: true })}
+        {input('price', t('groups.form.price'), { type: 'number', hint: t('groups.form.priceHint') })}
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {input('startsAt', t('groups.form.startsAt'), { type: 'date', required: true })}
         {input('endsAt', t('groups.form.endsAt'), { type: 'date', required: true })}
       </div>

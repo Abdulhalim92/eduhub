@@ -3,7 +3,7 @@
 import { baseApi } from '@/api/baseApi'
 import type { CenterApplication, CenterApplicationPayload, OtpRequested, OtpResult, OtpSessionResponse, OtpVerifyResponse, Session, SessionResponse, SignedIn } from './types'
 
-/** Роли с веб-кабинетом центра. Пока сервер не присылает признак cabinet во входе по коду, решает этот список (ученик и родитель — в мобильном приложении). */
+/** Роли с веб-кабинетом центра — на случай ответа без признака cabinet (ученик и родитель — в мобильном приложении). */
 const WEB_CABINET_ROLES = ['owner', 'admin', 'center_admin']
 
 /** Сессия входа по коду → та же сессия, что после входа по паролю: экран входа работает с одной формой. */
@@ -19,9 +19,10 @@ const otpSignedIn = (r: OtpSessionResponse): SignedIn => ({
     cabinet: r.cabinet ?? WEB_CABINET_ROLES.includes(r.role),
   },
   token: r.token,
+  refreshToken: r.refreshToken ?? null,
 })
 
-const signedIn = ({ token, refreshToken: _refresh, ...session }: SessionResponse): SignedIn => ({ session: session as Session, token: token ?? null })
+const signedIn = ({ token, refreshToken, ...session }: SessionResponse): SignedIn => ({ session: session as Session, token: token ?? null, refreshToken: refreshToken ?? null })
 
 export const authApi = baseApi.injectEndpoints({
   endpoints: build => ({

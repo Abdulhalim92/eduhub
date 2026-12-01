@@ -24,7 +24,7 @@ export interface AnalyticsQuery {
 export interface AnalyticsResponse {
   items: RatedStudent[]
   total: number
-  /** Итоги по выборке: учеников, всего баллов, в среднем на ученика. */
-  totals: { students: number; coin: number; avg: number }
+  /** Итоги: учеников, остаток баллов, в среднем на ученика; выдано, потрачено, сгорело — по лотам баллов центра. */
+  totals: { students: number; coin: number; avg: number; granted: number; spent: number; burned: number }
   groups: { id: number; name: string }[]
 }

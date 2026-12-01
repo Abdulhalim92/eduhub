@@ -27,6 +27,8 @@ export interface Group {
   startsAt: string
   endsAt: string
   capacity: number
+  /** Цена группы в месяц, сомони (CTR-FIN-050); 0 — не задана. */
+  price: number
   members: number
   /** Занято меньше половины мест — решает сервер. */
   lowFill: boolean
@@ -87,6 +89,8 @@ export interface GroupInput {
   examDay: number
   examPoints: number
   capacity: number
+  /** Цена в месяц, сомони: 0–100 000. Без неё сервер обнулит цену при правке. */
+  price: number
   startsAt: string
   endsAt: string
   status?: GroupStatus

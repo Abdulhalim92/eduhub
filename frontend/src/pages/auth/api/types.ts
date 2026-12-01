@@ -26,7 +26,7 @@ export interface Membership {
   branchId?: number
 }
 
-/** Сессия входа по коду (MobileSession сервера). roleLabel и cabinet сервер пока не присылает. */
+/** Сессия входа по коду (MobileSession сервера) с подписью роли и признаком веб-кабинета. */
 export interface OtpSessionResponse {
   accountId: number
   phone: string
@@ -74,8 +74,10 @@ export interface SessionResponse extends Session {
   refreshToken?: string
 }
 
-/** Вход для экрана: пользователь отдельно, токен — только для хранилища сессии. */
+/** Вход для экрана: пользователь отдельно, токены — только для хранилища сессии. */
 export interface SignedIn {
   session: Session
   token: string | null
+  /** Для обмена на новый access-токен без повторного входа (POST /auth/refresh). */
+  refreshToken: string | null
 }
