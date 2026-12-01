@@ -71,4 +71,6 @@ type Row struct {
 	ManagerName         *string     `gorm:"column:manager_name"`
 	Contacted           bool        `gorm:"column:contacted"`
 	Reminded            bool        `gorm:"column:reminded"`
+	OfferPlanID         *string     `gorm:"column:offer_plan_id"`
+	OfferPlanName       *string     `gorm:"column:offer_plan_name"`
 }

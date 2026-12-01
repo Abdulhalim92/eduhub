@@ -68,17 +68,7 @@ func caller(c *gin.Context) Caller {
 
 // authorizeCenter пропускает SuperAdmin (поддержка) или администратора этого же центра.
 func authorizeCenter(c *gin.Context, centerID int64) error {
-	p, ok := auth.Principal(c)
-	if !ok {
-		return apierr.New(apierr.CodeUnauthorized, "Требуется авторизация")
-	}
-	if p.Role == auth.RoleSuperAdmin {
-		return nil
-	}
-	if p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == centerID {
-		return nil
-	}
-	return apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру")
+	return auth.AuthorizeCenter(c, centerID)
 }
 
 func int64Param(c *gin.Context, name string) (int64, error) {
