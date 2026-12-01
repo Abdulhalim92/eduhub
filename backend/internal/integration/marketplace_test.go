@@ -282,7 +282,7 @@ func TestUnpublishKeepsAccess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, it := range catalog {
+	for _, it := range catalog.Items {
 		if it.ID == courseID {
 			t.Fatal("снятый с публикации курс не должен быть в каталоге")
 		}

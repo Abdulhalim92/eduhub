@@ -88,6 +88,22 @@ func (r *Repository) AllTotal(ctx context.Context) (int64, error) {
 	return n, nil
 }
 
+// VerifyRow — результат SQL-функции audit_verify().
+type VerifyRow struct {
+	OK       bool   `gorm:"column:ok"`
+	Checked  int64  `gorm:"column:checked"`
+	BrokenID *int64 `gorm:"column:broken_id"`
+}
+
+// Verify проверяет целостность хеш-цепочки журнала средствами БД (единая канонизация).
+func (r *Repository) Verify(ctx context.Context) (VerifyRow, error) {
+	var row VerifyRow
+	if err := r.db.WithContext(ctx).Raw("SELECT ok, checked, broken_id FROM audit_verify()").Scan(&row).Error; err != nil {
+		return VerifyRow{}, fmt.Errorf("auditlog: verify: %w", err)
+	}
+	return row, nil
+}
+
 // DistinctActions — уникальные действия журнала по алфавиту (для выпадающего фильтра).
 func (r *Repository) DistinctActions(ctx context.Context) ([]string, error) {
 	var actions []string

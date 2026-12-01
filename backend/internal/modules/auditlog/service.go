@@ -57,6 +57,15 @@ func (s *Service) List(ctx context.Context, q ListQuery) (ListResponse, error) {
 	}, nil
 }
 
+// Verify проверяет тампер-эвидентную хеш-цепочку журнала (POST /audit/verify, SYS-AUD).
+func (s *Service) Verify(ctx context.Context) (VerifyResult, error) {
+	row, err := s.repo.Verify(ctx)
+	if err != nil {
+		return VerifyResult{}, err
+	}
+	return VerifyResult(row), nil
+}
+
 func toDTO(r Row) EntryDTO {
 	return EntryDTO{
 		ID:     r.ID,

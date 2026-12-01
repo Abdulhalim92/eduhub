@@ -192,6 +192,14 @@ func (r *Repository) Save(ctx context.Context, c *Center) error {
 	return nil
 }
 
+// CreateTx вставляет новый центр в переданной транзакции (подключение центра, PLT-CTR-020).
+func (r *Repository) CreateTx(ctx context.Context, tx *gorm.DB, c *Center) error {
+	if err := tx.WithContext(ctx).Create(c).Error; err != nil {
+		return fmt.Errorf("centers: create: %w", err)
+	}
+	return nil
+}
+
 // DB возвращает соединение для записи аудита в том же контексте.
 func (r *Repository) DB() *gorm.DB { return r.db }
 

@@ -393,7 +393,7 @@ func (h *Handler) catalog(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Catalog(c.Request.Context(), id)
-	reply(c, gin.H{"items": res}, err)
+	reply(c, res, err)
 }
 
 func (h *Handler) createOwn(c *gin.Context) {

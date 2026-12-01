@@ -19,6 +19,16 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 // Register подключает маршрут журнала.
 func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/audit", auth.RequireRole(auth.RoleSuperAdmin), h.list)
+	r.POST("/audit/verify", auth.RequireRole(auth.RoleSuperAdmin), h.verify)
+}
+
+func (h *Handler) verify(c *gin.Context) {
+	res, err := h.svc.Verify(c.Request.Context())
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func (h *Handler) list(c *gin.Context) {

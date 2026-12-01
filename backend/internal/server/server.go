@@ -87,6 +87,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	plans.NewHandler(plansSvc).Register(api)
 
 	centersSvc := centers.NewService(centers.NewRepository(db), rec)
+	// Подключение центра (PLT-CTR-020) выдаёт владельцу доступ через auth (инъекция вместо цикла).
+	centersSvc.SetAdminProvisioner(authSvc)
 	centers.NewHandler(centersSvc).Register(api)
 
 	// Денежное ядро: счета/оплата/смена тарифа и баланс/овердрафт.
