@@ -134,6 +134,15 @@ func (s *Service) ChangePassword(ctx context.Context, req ChangePasswordRequest)
 	return s.session(ctx, u)
 }
 
+// Refresh обменивает refresh-токен на новую пару (POST /auth/refresh).
+func (s *Service) Refresh(refreshToken string) (RefreshResult, error) {
+	access, refresh, err := s.tokens.ReissueFromRefresh(refreshToken)
+	if err != nil {
+		return RefreshResult{}, err
+	}
+	return RefreshResult{Token: access, RefreshToken: refresh}, nil
+}
+
 func (s *Service) session(ctx context.Context, u *User) (Session, error) {
 	access, refresh, err := s.tokens.Issue(*u)
 	if err != nil {

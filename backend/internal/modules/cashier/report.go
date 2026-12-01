@@ -2,6 +2,7 @@ package cashier
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -84,6 +85,51 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 	rep.ExpensesTotal = rep.ExpensesDirect + rep.Salary
 	rep.Profit = rep.MoneyReceived - rep.ExpensesTotal
 	return rep, nil
+}
+
+// DebtorsSummary — свод должников центра (CTR-ANL-010): по каждому ученику суммарный остаток долга и
+// просроченная часть (по начислениям с остатком). Ученики без долга исключены; сортировка по убыванию.
+func (s *Service) DebtorsSummary(ctx context.Context, centerID int64) ([]DebtorDTO, error) {
+	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
+		return nil, err
+	}
+	charges, err := s.repo.Charges(ctx, centerID, 0, nil)
+	if err != nil {
+		return nil, err
+	}
+	type agg struct {
+		outstanding, overdue money.Diram
+		count                int
+	}
+	byStudent := map[int64]*agg{}
+	for i := range charges {
+		c := &charges[i]
+		out := c.TotalDiram - c.PaidDiram
+		if out <= 0 {
+			continue
+		}
+		a := byStudent[c.StudentID]
+		if a == nil {
+			a = &agg{}
+			byStudent[c.StudentID] = a
+		}
+		a.outstanding += out
+		a.count++
+		if chargeOverdue(c.Period, out) {
+			a.overdue += out
+		}
+	}
+	out := make([]DebtorDTO, 0, len(byStudent))
+	for sid, a := range byStudent {
+		out = append(out, DebtorDTO{StudentID: sid, Outstanding: a.outstanding, Overdue: a.overdue, Charges: a.count})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Outstanding != out[j].Outstanding {
+			return out[i].Outstanding > out[j].Outstanding
+		}
+		return out[i].StudentID < out[j].StudentID
+	})
+	return out, nil
 }
 
 // inPeriod проверяет, что момент t попадает в полуинтервал [start, end).

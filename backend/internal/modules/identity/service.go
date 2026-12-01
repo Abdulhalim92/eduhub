@@ -296,7 +296,8 @@ func (s *Service) buildSession(ctx context.Context, tx *gorm.DB, account *Accoun
 	}
 	return &MobileSession{
 		AccountID: account.ID, Phone: account.Phone, Name: name, TenantID: m.TenantID, TenantName: m.TenantName,
-		Role: m.Role, StudentID: studentID, Token: access, RefreshToken: refresh,
+		Role: m.Role, RoleLabel: auth.RoleLabel(m.Role), Cabinet: auth.HasCabinet(m.Role),
+		StudentID: studentID, Token: access, RefreshToken: refresh,
 	}, nil
 }
 

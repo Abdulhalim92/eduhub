@@ -57,8 +57,8 @@ func (s *Service) CreateLead(ctx context.Context, in CreateLeadInput) (LeadDTO, 
 		}
 		// Телефон/имя — минимальные ПДн, в аудит не кладём (security.md); фиксируем факт заявки.
 		if err := s.audit.Log(ctx, tx, audit.Event{
-			Actor:      audit.Actor{Name: "Каталог", Role: "public"},
-			Action:     "lead.created", EntityType: "center", EntityID: strconv.FormatInt(in.TenantID, 10), EntityName: center.Name,
+			Actor:  audit.Actor{Name: "Каталог", Role: "public"},
+			Action: "lead.created", EntityType: "center", EntityID: strconv.FormatInt(in.TenantID, 10), EntityName: center.Name,
 			After:  map[string]any{"lead": l.ID, "source": "catalog"},
 			Reason: "Заявка на пробный урок из каталога",
 		}); err != nil {
@@ -104,6 +104,32 @@ func (s *Service) Transition(ctx context.Context, actor audit.Actor, tenantID, l
 		}
 		if l.Status == LeadEnrolled || l.Status == LeadLost {
 			return apierr.Conflict("Заявка уже в конечном статусе")
+		}
+		// Зачисление создаёт ученика и родителя (CTR-CRM-010); гейтится модулем CRM тарифа.
+		// Допущение: lead.name — ученик, lead.phone — контакт родителя.
+		if action == "enroll" {
+			if on, err := s.repo.ModuleCRMEnabled(ctx, tx, tenantID); err != nil {
+				return err
+			} else if !on {
+				return apierr.New(apierr.CodeForbidden, "Модуль CRM не подключён тарифом")
+			}
+			if strings.TrimSpace(l.Phone) == "" {
+				return apierr.Field("Для зачисления нужен телефон родителя", "phone", "Телефон обязателен")
+			}
+			studentID, err := s.repo.CreateStudent(ctx, tx, tenantID, l.Name, l.GroupID)
+			if err != nil {
+				return err
+			}
+			accountID, err := s.repo.FindOrCreateAccount(ctx, tx, l.Phone, "")
+			if err != nil {
+				return err
+			}
+			if err := s.repo.EnsureParentMembership(ctx, tx, accountID, tenantID); err != nil {
+				return err
+			}
+			if err := s.repo.CreateGuardian(ctx, tx, tenantID, studentID, accountID); err != nil {
+				return err
+			}
 		}
 		before := l.Status
 		l.Status = target

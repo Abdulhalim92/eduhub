@@ -1,0 +1,95 @@
+package files
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/line/eduhub-backend/pkg/apierr"
+	"gorm.io/gorm"
+)
+
+// Repository — доступ к данным файлов.
+type Repository struct{ db *gorm.DB }
+
+// NewRepository создаёт репозиторий файлов.
+func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
+
+// CenterStorageLimitGB возвращает лимит хранилища центра (ГБ) из тарифа (plans.limit_storage_gb).
+func (r *Repository) CenterStorageLimitGB(ctx context.Context, centerID int64) (int, error) {
+	var row struct {
+		Limit int `gorm:"column:limit_storage_gb"`
+	}
+	res := r.db.WithContext(ctx).Raw(
+		"SELECT p.limit_storage_gb FROM centers c JOIN plans p ON p.id = c.plan_id WHERE c.id = ?", centerID).Scan(&row)
+	if res.Error != nil {
+		return 0, fmt.Errorf("files: center limit: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return 0, apierr.NotFound("Центр не найден")
+	}
+	return row.Limit, nil
+}
+
+// UsedBytes возвращает суммарный объём загруженных файлов центра.
+func (r *Repository) UsedBytes(ctx context.Context, centerID int64) (int64, error) {
+	var used int64
+	err := r.db.WithContext(ctx).Table("files").
+		Where("center_id = ? AND status = ?", centerID, StatusUploaded).
+		Select("COALESCE(SUM(size_bytes),0)").Scan(&used).Error
+	if err != nil {
+		return 0, fmt.Errorf("files: used bytes: %w", err)
+	}
+	return used, nil
+}
+
+// SetStorageUsedGB обновляет денормализованное использование хранилища центра (A1).
+func (r *Repository) SetStorageUsedGB(ctx context.Context, tx *gorm.DB, centerID int64, gb int) error {
+	err := tx.WithContext(ctx).Table("centers").Where("id = ?", centerID).Update("storage_used_gb", gb).Error
+	if err != nil {
+		return fmt.Errorf("files: set storage used: %w", err)
+	}
+	return nil
+}
+
+// CreateFile вставляет запись файла.
+func (r *Repository) CreateFile(ctx context.Context, f *File) error {
+	if err := r.db.WithContext(ctx).Create(f).Error; err != nil {
+		return fmt.Errorf("files: create: %w", err)
+	}
+	return nil
+}
+
+// FindFile возвращает файл центра или NOT_FOUND (чужой центр не раскрывается).
+func (r *Repository) FindFile(ctx context.Context, tx *gorm.DB, centerID, id int64) (*File, error) {
+	var f File
+	err := tx.WithContext(ctx).First(&f, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Файл не найден")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("files: find: %w", err)
+	}
+	return &f, nil
+}
+
+// SaveFile сохраняет изменения файла.
+func (r *Repository) SaveFile(ctx context.Context, tx *gorm.DB, f *File) error {
+	if err := tx.WithContext(ctx).Save(f).Error; err != nil {
+		return fmt.Errorf("files: save: %w", err)
+	}
+	return nil
+}
+
+// ListFiles возвращает файлы центра (новые сверху).
+func (r *Repository) ListFiles(ctx context.Context, centerID int64) ([]File, error) {
+	var out []File
+	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("files: list: %w", err)
+	}
+	return out, nil
+}
+
+// DB возвращает соединение для транзакций.
+func (r *Repository) DB() *gorm.DB { return r.db }

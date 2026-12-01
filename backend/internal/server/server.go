@@ -19,25 +19,37 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/catalog"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/internal/modules/dictionaries"
+	"github.com/line/eduhub-backend/internal/modules/files"
 	"github.com/line/eduhub-backend/internal/modules/finance"
 	"github.com/line/eduhub-backend/internal/modules/identity"
+	"github.com/line/eduhub-backend/internal/modules/inventory"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
+	"github.com/line/eduhub-backend/internal/modules/notify"
 	"github.com/line/eduhub-backend/internal/modules/nps"
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
+	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/filestore"
+	"github.com/line/eduhub-backend/pkg/httpx"
 	"gorm.io/gorm"
 )
+
+// notFound отдаёт неизвестный маршрут в общем JSON-формате ошибок, а не текстом gin.
+func notFound(c *gin.Context) {
+	httpx.Fail(c, apierr.New(apierr.CodeNotFound, "Маршрут не найден"))
+}
 
 // New собирает gin-движок со всеми маршрутами.
 func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Logger(), middleware.Recover(), middleware.CORS())
+	r.NoRoute(notFound)
 
 	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 
@@ -125,6 +137,15 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// /auth и /catalog). Многоэкземплярный лимит — через Redis (ADR 0023), пока память процесса.
 	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
 	acqH.RegisterProtected(api)
+
+	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание, стаб-бэкенд.
+	files.NewHandler(files.NewService(files.NewRepository(db), filestore.StubStorage{}, rec)).Register(api)
+
+	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Реальные каналы — 4.2/4.3.
+	notify.NewHandler(notify.NewService(notify.NewRepository(db), map[string]notify.Channel{"log": notify.LogChannel{}}, rec)).Register(api)
+
+	// Инвентарь центра (CTR-AST-010): реестр активов и выдача/возврат; включается модулем тарифа.
+	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
