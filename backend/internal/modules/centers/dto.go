@@ -18,12 +18,15 @@ type PendingChange struct {
 }
 
 // UsageItem — использование одного лимита (как в api.js usageOf).
+// Near — «У лимита» (>= порога, но не исчерпан), Full — «Лимит исчерпан» (BR-021).
 type UsageItem struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 	Used  int    `json:"used"`
 	Limit int    `json:"limit"`
 	Pct   int    `json:"pct"`
+	Near  bool   `json:"near"`
+	Full  bool   `json:"full"`
 }
 
 // Limits — лимиты тарифа центра.
@@ -139,6 +142,22 @@ type StatusRequest struct {
 	Reason string `json:"reason"`
 }
 
+// ConnectInput — данные мастера подключения центра (PLT-CTR-020).
+type ConnectInput struct {
+	Name       string `json:"name"`
+	City       string `json:"city"`
+	Owner      string `json:"owner"`
+	Phone      string `json:"phone"`
+	AdminLogin string `json:"adminLogin"`
+}
+
+// ConnectResult — созданный центр и одноразовые данные входа администратора (показываются единожды).
+type ConnectResult struct {
+	Center   DTO    `json:"center"`
+	Login    string `json:"login"`
+	Password string `json:"password"`
+}
+
 // SupportRequest — тело POST /support/sessions (вход в режим поддержки).
 type SupportRequest struct {
 	CenterID int64  `json:"centerId"`
@@ -159,6 +178,10 @@ func toDTO(r Row) DTO {
 		{Key: "staff", Label: "Сотрудники", Used: r.StaffUsed, Limit: r.LimitStaff, Pct: pct(r.StaffUsed, r.LimitStaff)},
 		{Key: "storage", Label: "Хранилище, ГБ", Used: r.StorageUsedGB, Limit: r.LimitStorageGB, Pct: pct(r.StorageUsedGB, r.LimitStorageGB)},
 		{Key: "branches", Label: "Филиалы", Used: r.BranchesUsed, Limit: r.LimitBranches, Pct: pct(r.BranchesUsed, r.LimitBranches)},
+	}
+	for i := range usage {
+		usage[i].Near = usage[i].Pct >= nearLimitPct && usage[i].Pct < 100
+		usage[i].Full = usage[i].Pct >= 100
 	}
 	worst := usage[0]
 	for _, u := range usage[1:] {

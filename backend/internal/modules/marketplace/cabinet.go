@@ -52,25 +52,31 @@ func (s *Service) CenterCourses(ctx context.Context, centerID int64) (CabinetCou
 	return CabinetCourses{Items: items, Own: ownDTO}, nil
 }
 
+// CatalogResponse — каталог курсов для центра и список направлений для фильтра (PLT-MKT-060).
+type CatalogResponse struct {
+	Items      []CatalogItem `json:"items"`
+	Directions []string      `json:"directions"`
+}
+
 // Catalog возвращает опубликованные курсы платформы со статусом владения для центра (PLT-MKT-060).
-func (s *Service) Catalog(ctx context.Context, centerID int64) ([]CatalogItem, error) {
+func (s *Service) Catalog(ctx context.Context, centerID int64) (CatalogResponse, error) {
 	courses, err := s.repo.PublishedPlatform(ctx)
 	if err != nil {
-		return nil, err
+		return CatalogResponse{}, err
 	}
 	items := make([]CatalogItem, 0, len(courses))
 	for _, c := range courses {
 		cdto, err := s.courseDTO(ctx, c)
 		if err != nil {
-			return nil, err
+			return CatalogResponse{}, err
 		}
 		item := CatalogItem{CourseDTO: cdto, State: "available"}
 		if a, err := s.repo.ActiveAccess(ctx, centerID, c.ID); err != nil {
-			return nil, err
+			return CatalogResponse{}, err
 		} else if a != nil {
 			item.State = "owned"
 		} else if r, err := s.repo.OpenRequest(ctx, s.db, centerID, c.ID); err != nil {
-			return nil, err
+			return CatalogResponse{}, err
 		} else if r != nil {
 			id := r.ID
 			item.RequestID = &id
@@ -82,7 +88,8 @@ func (s *Service) Catalog(ctx context.Context, centerID int64) ([]CatalogItem, e
 		}
 		items = append(items, item)
 	}
-	return items, nil
+	directions := append([]string(nil), courseDirections...)
+	return CatalogResponse{Items: items, Directions: directions}, nil
 }
 
 // CreateOwn создаёт собственный курс центра (BR-016): виден только центру, не в магазине.

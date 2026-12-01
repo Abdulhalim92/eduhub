@@ -22,6 +22,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
 	r.GET("/cabinet/centers", both, h.profileCenters)
 	r.GET("/centers/:id/profile", both, h.profile)
+	r.GET("/centers/:id/people", both, h.people)
 	r.GET("/centers/:id/dashboard", both, h.dashboard)
 	r.GET("/centers/:id/schedule", both, h.schedule)
 
@@ -175,6 +176,15 @@ func (h *Handler) profile(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Profile(c.Request.Context(), id)
+	reply(c, res, err)
+}
+
+func (h *Handler) people(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.People(c.Request.Context(), id)
 	reply(c, res, err)
 }
 
