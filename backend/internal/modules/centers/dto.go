@@ -78,9 +78,15 @@ type DTO struct {
 	RiskScore  *int        `json:"riskScore"`
 	RiskLevel  *string     `json:"riskLevel"`
 
-	// offer — под модуль адресных предложений (near-limit), пока null.
-	Offer         *struct{}      `json:"offer"`
+	// offer — адресное предложение смены тарифа (near-limit); null, если оффера нет.
+	Offer         *Offer         `json:"offer"`
 	PendingChange *PendingChange `json:"pendingChange"`
+}
+
+// Offer — предложенный центру тариф (PLT-DSH, near-limit).
+type Offer struct {
+	PlanID   string `json:"planId"`
+	PlanName string `json:"planName"`
 }
 
 // ListMeta — сводка над списком центров.
@@ -158,6 +164,18 @@ type ConnectResult struct {
 	Password string `json:"password"`
 }
 
+// SendOffersRequest — тело POST /centers/offers: кому и какой тариф предложить (planId пуст — рекомендованный).
+type SendOffersRequest struct {
+	IDs    []int64 `json:"ids"`
+	PlanID string  `json:"planId"`
+}
+
+// SendOffersResult — сколько предложений отправлено и сколько пропущено (неподходящие центры).
+type SendOffersResult struct {
+	Sent    int `json:"sent"`
+	Skipped int `json:"skipped"`
+}
+
 // SupportRequest — тело POST /support/sessions (вход в режим поддержки).
 type SupportRequest struct {
 	CenterID int64  `json:"centerId"`
@@ -210,6 +228,15 @@ func toDTO(r Row) DTO {
 		}
 	}
 
+	var offer *Offer
+	if r.OfferPlanID != nil {
+		name := ""
+		if r.OfferPlanName != nil {
+			name = *r.OfferPlanName
+		}
+		offer = &Offer{PlanID: *r.OfferPlanID, PlanName: name}
+	}
+
 	churn := isChurn(r)
 	var scorePtr *int
 	var levelPtr *string
@@ -258,5 +285,6 @@ func toDTO(r Row) DTO {
 		Worst:      worst,
 		RiskScore:  scorePtr,
 		RiskLevel:  levelPtr,
+		Offer:      offer,
 	}
 }

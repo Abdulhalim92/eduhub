@@ -22,6 +22,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	admin := auth.RequireRole(auth.RoleSuperAdmin)
 	r.GET("/centers", admin, h.list)
 	r.POST("/centers", admin, h.connect)
+	r.POST("/centers/offers", admin, h.sendOffers)
 	r.GET("/centers/name-available", admin, h.nameAvailable)
 	r.GET("/centers/churn", admin, h.churn)
 	r.GET("/centers/expiring", admin, h.expiring)
@@ -74,6 +75,20 @@ func (h *Handler) connect(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Connect(c.Request.Context(), auth.ActorFrom(c), req)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) sendOffers(c *gin.Context) {
+	var req SendOffersRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.SendOffers(c.Request.Context(), auth.ActorFrom(c), req.IDs, req.PlanID)
 	if err != nil {
 		httpx.Fail(c, err)
 		return

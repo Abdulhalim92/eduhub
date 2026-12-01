@@ -7,6 +7,7 @@ import (
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/internal/modules/centers"
+	"github.com/line/eduhub-backend/internal/modules/settings"
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
@@ -70,5 +71,78 @@ func TestCTR_CTR_060_People(t *testing.T) {
 	}
 	if len(res.Staff) != 1 || res.Staff[0].Role == "" {
 		t.Fatalf("сотрудники: %+v", res.Staff)
+	}
+}
+
+// PLT-DSH: адресное предложение ставит оффер высшего тарифа; DTO центра отдаёт {planId, planName}.
+func TestCenterOffer(t *testing.T) {
+	db, _ := freshDB(t)
+	seedStartPlan(t, db)
+	seedProPlan(t, db)
+	c := centers.NewService(centers.NewRepository(db), audit.New())
+	ctx := context.Background()
+	center := makeCenter(t, db, "start", 0, 0, 0) // на «Старт», активен
+
+	res, err := c.SendOffers(ctx, actor(), []int64{center}, "pro")
+	if err != nil {
+		t.Fatalf("отправка оффера: %v", err)
+	}
+	if res.Sent != 1 || res.Skipped != 0 {
+		t.Fatalf("ожидалось sent=1 skipped=0: %+v", res)
+	}
+	dto, err := c.DTOByID(ctx, center)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dto.Offer == nil || dto.Offer.PlanID != "pro" || dto.Offer.PlanName != "Про" {
+		t.Fatalf("оффер в DTO: %+v", dto.Offer)
+	}
+
+	// Тариф не выше текущего (сам «Старт») — предложить нельзя, центр пропускается.
+	skip, err := c.SendOffers(ctx, actor(), []int64{center}, "start")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skip.Sent != 0 || skip.Skipped != 1 {
+		t.Fatalf("тариф не выше текущего должен пропускаться: %+v", skip)
+	}
+}
+
+// Настройки платформы: список с дефолтом, изменение известного ключа, неизвестный ключ — NOT_FOUND.
+func TestPlatformSettings(t *testing.T) {
+	db, _ := freshDB(t)
+	svc := settings.NewService(settings.NewRepository(db), audit.New())
+	ctx := context.Background()
+
+	list, err := svc.List(ctx)
+	if err != nil {
+		t.Fatalf("список настроек: %v", err)
+	}
+	var age *settings.Item
+	for i := range list.Items {
+		if list.Items[i].Key == "child_self_login_age" {
+			age = &list.Items[i]
+		}
+	}
+	if age == nil || age.Value != "14" || age.Default != "14" {
+		t.Fatalf("возраст по умолчанию должен быть 14: %+v", age)
+	}
+
+	if _, err := svc.Set(ctx, actor(), "child_self_login_age", "16"); err != nil {
+		t.Fatalf("изменение настройки: %v", err)
+	}
+	after, _ := svc.List(ctx)
+	for _, it := range after.Items {
+		if it.Key == "child_self_login_age" && it.Value != "16" {
+			t.Fatalf("значение должно стать 16: %+v", it)
+		}
+	}
+	// Некорректное значение — VALIDATION.
+	if _, err := svc.Set(ctx, actor(), "child_self_login_age", "99"); asAPIError(t, err).Code != apierr.CodeValidation {
+		t.Fatal("возраст вне диапазона должен отклоняться")
+	}
+	// Неизвестный ключ — NOT_FOUND.
+	if _, err := svc.Set(ctx, actor(), "unknown_key", "x"); asAPIError(t, err).Code != apierr.CodeNotFound {
+		t.Fatal("неизвестный ключ должен давать NOT_FOUND")
 	}
 }

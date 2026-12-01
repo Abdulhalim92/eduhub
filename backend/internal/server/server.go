@@ -31,6 +31,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
+	"github.com/line/eduhub-backend/internal/modules/settings"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -82,6 +83,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Журнал аудита платформы (PLT-AUD-010/020): чтение неизменяемого audit_log с поиском и фильтрами.
 	auditlog.NewHandler(auditlog.NewService(auditlog.NewRepository(db))).Register(api)
+
+	// Настройки платформы (ключ-значение, allow-list): возраст самостоятельного входа ребёнка и т.п.
+	settings.NewHandler(settings.NewService(settings.NewRepository(db), rec)).Register(api)
 
 	plansSvc := plans.NewService(plans.NewRepository(db), rec)
 	plans.NewHandler(plansSvc).Register(api)
