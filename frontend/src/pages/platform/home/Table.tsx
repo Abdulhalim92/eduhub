@@ -48,7 +48,7 @@ export function Table() {
 
   const actions = (c: CenterDto): RowAction[] => [
     { label: t('home.activity.openInRegistry'), hint: t('home.activity.openInRegistryHint'), icon: ExternalLink, onSelect: () => navigate(registryUrl(c)) },
-    ...(c.status === 'blocked' ? [] : [{ label: t('support.enterFull'), hint: t('support.enterMenuHint'), icon: LogIn, onSelect: () => support.enter(c.id) }]),
+    ...(c.status === 'blocked' ? [] : [{ label: t('support.enterFull'), hint: t('support.enterMenuHint'), icon: LogIn, onSelect: () => support.enter(c) }]),
     {
       label: t('finance.menu.finance'),
       hint: t('finance.menu.financeHintShort', { balance: formatMoney(c.balance) }),
@@ -82,6 +82,7 @@ export function Table() {
         tableFrom="md"
       />
       {finance.ui}
+      {support.ui}
     </Panel>
   )
 }

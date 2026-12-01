@@ -26,7 +26,7 @@ const QUEUES: Queue[] = [
 export function AttentionWidget() {
   const { t } = useTranslation()
   const { data, error, refetch } = useGetAttentionQuery()
-  const total = data ? QUEUES.reduce((s, q) => s + q.count(data), 0) : null
+  const total = data ? data.total : null
 
   return (
     <Panel className="flex flex-col p-4 sm:p-5" aria-labelledby="attention-title">

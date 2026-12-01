@@ -7,11 +7,12 @@ import { useGetAttentionQuery } from '@/pages/platform/home/api/homeApi'
 import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
 import { CENTER_FILTERS, type useCentersFilters } from './use-centers-filters'
 
-const CHIP_COUNT: Record<Exclude<CenterFilter, 'all'>, (a: Attention) => number> = {
+/** Счётчик чипа из сводки сервера; null — сервер такой счётчик не присылает (чип без числа). */
+const CHIP_COUNT: Record<Exclude<CenterFilter, 'all'>, (a: Attention) => number | null> = {
   overdraft: a => a.overdraft,
   expiring: a => a.expiring,
   churn: a => a.churn,
-  blocked: a => a.blocked,
+  blocked: () => null,
 }
 
 export function Filters({ state }: { state: ReturnType<typeof useCentersFilters> }) {

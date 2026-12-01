@@ -1,19 +1,23 @@
-/** GET /platform/attention — счётчики очередей «Требует внимания». */
+/** GET /dashboard — показатели и очереди «Требует внимания» (backend/internal/modules/overview). */
+export interface DashboardResponse {
+  kpi: { centers: number; activeSubs: number; overdraft: number; smsRemaining: number }
+  attention: { moderationPending: number; expiring: number; churn: number; nearLimit: number; total: number }
+}
+
+/** Счётчики очередей «Требует внимания» и быстрых фильтров реестра. */
 export interface Attention {
-  totalCenters: number
   /** Филиалы, ожидающие модерации каталога. */
   moderation: number
   /** Подписка истекает в ближайшие 14 дней (BR: isExpiring). */
   expiring: number
-  expiring7: number
   /** Не заходили больше 10 дней (Churn Risk). */
   churn: number
-  blocked: number
   /** Использование лимита тарифа ≥ 80 % (BR-021). */
   nearLimit: number
   /** Баланс на платформе ушёл в минус. */
   overdraft: number
-  pendingInvoices: number
+  /** Сумма очередей «Требует внимания» — считает сервер. */
+  total: number
 }
 
 /** Показатели «Главной» из данных сервера: реестр центров, каталог тарифов, SMS-пакеты. */

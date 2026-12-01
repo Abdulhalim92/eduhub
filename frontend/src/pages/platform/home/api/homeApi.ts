@@ -3,12 +3,20 @@
 import { baseApi } from '@/api/baseApi'
 import type { ApiError } from '@/api/errors'
 import type { CenterDto } from '@/features/centers/api/types'
-import type { Attention, HomeKpi } from './types'
+import type { Attention, DashboardResponse, HomeKpi } from './types'
 
 export const homeApi = baseApi.injectEndpoints({
   endpoints: build => ({
     getAttention: build.query<Attention, void>({
-      query: () => '/platform/attention',
+      query: () => '/dashboard',
+      transformResponse: ({ kpi, attention: a }: DashboardResponse): Attention => ({
+        moderation: a.moderationPending,
+        expiring: a.expiring,
+        churn: a.churn,
+        nearLimit: a.nearLimit,
+        overdraft: kpi.overdraft,
+        total: a.total,
+      }),
       providesTags: ['Attention'],
     }),
     /** Плитки «Главной»: отдельного метода сводки у сервера нет — собираем из реестра, тарифов и SMS-пакетов. */

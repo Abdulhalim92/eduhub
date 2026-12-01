@@ -41,8 +41,8 @@ export function Login() {
   const [method, setMethod] = useState<Method>(state?.login ? 'password' : 'sms')
   const roleLabel = useRoleLabel()
 
-  const enter = ({ session: u, token }: SignedIn) => {
-    saveSession(u, token)
+  const enter = ({ session: u, token, refreshToken }: SignedIn) => {
+    saveSession(u, token, refreshToken)
     // SuperAdmin — в кабинет платформы (или туда, где истекла сессия), владелец и админ центра — в кабинет центра
     if (u.role === 'superadmin') navigate(safeNext(params.get('next')) ?? '/platform')
     else if (u.cabinet) navigate(`/center/profile?center=${u.centerId}`)

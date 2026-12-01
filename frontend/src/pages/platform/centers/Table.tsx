@@ -54,7 +54,7 @@ export function Table({ state }: { state: ReturnType<typeof useCentersFilters> }
           onRetry={list.refetch}
           empty={{ text: t('centers.empty'), onReset: reset }}
           primaryAction={actions.enterButton}
-          actions={c => compact([actions.item.finance(c), actions.item.topUp(c), actions.item.sms(c), actions.item.planChange(c), actions.item.modules(c)])}
+          actions={c => compact([actions.item.finance(c), actions.item.topUp(c), actions.item.sms(c), actions.item.planChange(c), actions.item.modules(c), actions.item.status(c)])}
           refreshing={refreshing}
           skeletonRows={6}
           // ячейки плотнее общего стиля: 8 столбцов должны поместиться на ноутбуке 1280 px
