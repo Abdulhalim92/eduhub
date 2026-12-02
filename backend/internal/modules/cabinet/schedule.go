@@ -7,12 +7,13 @@ import (
 	"sort"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 )
 
-// tjZone — деловой пояс Таджикистана (UTC+5, без перехода на летнее время). Расписание —
-// настенное время центра, поэтому «сегодня/завтра/через N мин» считаются в этом поясе (ADR 0018).
-var tjZone = time.FixedZone("Asia/Dushanbe", 5*3600)
+// tjZone — деловой пояс Таджикистана (UTC+5), единый источник — пакет clock (ADR 0018). Расписание —
+// настенное время центра, поэтому «сегодня/завтра/через N мин» считаются в этом поясе.
+var tjZone = clock.Dushanbe()
 
 // UpcomingLesson — ближайшее занятие для дашборда (CTR-DSH-010).
 type UpcomingLesson struct {

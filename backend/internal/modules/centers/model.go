@@ -24,6 +24,7 @@ type Center struct {
 	LastLoginAt         *time.Time  `gorm:"column:last_login_at"`
 	Lessons7d           int         `gorm:"column:lessons_7d"`
 	Status              string      `gorm:"column:status"`
+	SubscriptionState   string      `gorm:"column:subscription_state;default:active"`
 	ExpiresAt           *time.Time  `gorm:"column:expires_at"`
 	ManagerID           *int64      `gorm:"column:manager_id"`
 	Contacted           bool        `gorm:"column:contacted"`

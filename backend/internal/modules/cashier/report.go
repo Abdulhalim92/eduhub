@@ -73,6 +73,15 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 		rep.ExpensesDirect += e.AmountDiram
 	}
 
+	// Ручные скидки начислений периода — отдельной строкой (CTR-FIN-100), информативно.
+	charges, err := s.repo.Charges(ctx, centerID, 0, &start)
+	if err != nil {
+		return ProfitReportDTO{}, err
+	}
+	for i := range charges {
+		rep.Discounts += charges[i].DiscountDiram
+	}
+
 	endInclusive := end.Add(-time.Nanosecond)
 	accruals, err := s.repo.Accruals(ctx, centerID, 0, &start, &endInclusive)
 	if err != nil {
