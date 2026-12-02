@@ -20,10 +20,11 @@ export function Profit({ centerId, period }: { centerId: number; period: string 
   const methods = Object.entries(r.byMethod)
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
         <StatTile label={t('expenses.profit.received')} value={formatMoney(r.moneyReceived)} sub={t('expenses.profit.receivedSub')} />
         <StatTile label={t('expenses.profit.expenses')} value={formatMoney(r.expensesTotal)} sub={t('expenses.profit.expensesSub', { direct: formatMoney(r.expensesDirect), salary: formatMoney(r.salary) })} />
         <StatTile label={t('expenses.profit.points')} value={formatMoney(r.pointsUsed + r.pointsPaid)} sub={t('expenses.profit.pointsSub', { discount: formatMoney(r.pointsUsed), paid: formatMoney(r.pointsPaid) })} />
+        <StatTile label={t('expenses.profit.discounts')} value={formatMoney(r.discounts)} sub={t('expenses.profit.discountsSub')} />
         <StatTile
           label={t('expenses.profit.profit')}
           value={formatMoney(r.profit)}

@@ -8,6 +8,9 @@ export interface UsageItem {
   used: number
   limit: number
   pct: number
+  /** Порог «у лимита» достигнут (BR-021) и лимит исчерпан — решает сервер. */
+  near?: boolean
+  full?: boolean
 }
 
 /** Открытый счёт на смену тарифа (тариф сменится после оплаты, BR-001; при отсрочке — уже сменён, ждёт оплаты, PLT-TRF-030). */

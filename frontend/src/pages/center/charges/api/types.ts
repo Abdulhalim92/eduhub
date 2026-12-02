@@ -8,6 +8,8 @@ export interface Charge {
   /** YYYY-MM */
   period: string
   base: number
+  /** Ручная скидка центра отдельной строкой (CTR-FIN-100); total — уже со скидкой. */
+  discount?: number
   total: number
   paid: number
   outstanding: number

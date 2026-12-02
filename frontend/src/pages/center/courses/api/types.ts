@@ -17,6 +17,8 @@ export interface CenterRequest {
   note: string
   createdAt: string
   invoiceId: string | null
+  /** Счёт по заявке: номер и сумма, сомони. */
+  invoice?: { id: string; amount: number } | null
   reason: string
   course: Course | null
 }
