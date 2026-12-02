@@ -57,6 +57,93 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/centers/:id/students/:sid/transfer-debt", both, h.transferDebt)
 	r.POST("/centers/:id/points/pay", both, h.payWithPoints)
 	r.POST("/centers/:id/points/burn", both, h.burnPoints)
+
+	// Ручные скидки центра (CTR-FIN-100, BR-037): правила и назначения ученикам.
+	r.GET("/centers/:id/discount-rules", both, h.listRules)
+	r.POST("/centers/:id/discount-rules", both, h.createRule)
+	r.POST("/centers/:id/discount-rules/:rid/archive", both, h.archiveRule)
+	r.GET("/centers/:id/students/:sid/discounts", both, h.listStudentDiscounts)
+	r.POST("/centers/:id/students/:sid/discounts", both, h.assignDiscount)
+	r.POST("/centers/:id/students/:sid/family-discounts", both, h.assignFamilyDiscount)
+	r.POST("/centers/:id/discount-assignments/:aid/revoke", both, h.revokeDiscount)
+}
+
+func (h *Handler) listRules(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListRules(c.Request.Context(), id)
+	reply(c, res, err)
+}
+
+func (h *Handler) createRule(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req CreateRuleRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CreateRule(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) archiveRule(c *gin.Context) {
+	id, rid, ok := centerAndParam(c, "rid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ArchiveRule(c.Request.Context(), auth.ActorFrom(c), id, rid)
+	reply(c, res, err)
+}
+
+func (h *Handler) listStudentDiscounts(c *gin.Context) {
+	id, sid, ok := centerAndParam(c, "sid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ListStudentDiscounts(c.Request.Context(), id, sid)
+	reply(c, res, err)
+}
+
+func (h *Handler) assignDiscount(c *gin.Context) {
+	id, sid, ok := centerAndParam(c, "sid")
+	if !ok {
+		return
+	}
+	var req AssignRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.AssignDiscount(c.Request.Context(), auth.ActorFrom(c), id, sid, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) assignFamilyDiscount(c *gin.Context) {
+	id, sid, ok := centerAndParam(c, "sid")
+	if !ok {
+		return
+	}
+	var req AssignRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.AssignFamilyDiscount(c.Request.Context(), auth.ActorFrom(c), id, sid, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) revokeDiscount(c *gin.Context) {
+	id, aid, ok := centerAndParam(c, "aid")
+	if !ok {
+		return
+	}
+	if err := h.svc.RevokeDiscount(c.Request.Context(), auth.ActorFrom(c), id, aid); err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, gin.H{"status": "revoked"})
 }
 
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }
@@ -406,19 +493,11 @@ func centerCtx(c *gin.Context) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	p, authed := auth.Principal(c)
-	if !authed {
-		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация"))
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		httpx.Fail(c, err)
 		return 0, false
 	}
-	if p.Role == auth.RoleSuperAdmin {
-		return id, true
-	}
-	if p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == id {
-		return id, true
-	}
-	httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру"))
-	return 0, false
+	return id, true
 }
 
 func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {

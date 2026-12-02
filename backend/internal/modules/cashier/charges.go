@@ -6,31 +6,21 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 )
 
-// dushanbe — бизнес-календарь центра (A4). Границы месяца и суток считаются в этой зоне (BR-029).
-// Единого clock в коде нет (ADR 0018 не реализован) — используем зону напрямую здесь.
-var dushanbe = loadDushanbe()
-
-func loadDushanbe() *time.Location {
-	loc, err := time.LoadLocation("Asia/Dushanbe")
-	if err != nil {
-		return time.UTC
-	}
-	return loc
-}
-
 // chargeOverdue сообщает, просрочено ли начисление: есть непогашенный остаток и наступило 1-е число
-// месяца, следующего за периодом начисления (по зоне Asia/Dushanbe, BR-029).
+// месяца, следующего за периодом начисления (по бизнес-календарю Asia/Dushanbe, BR-029).
 func chargeOverdue(period time.Time, outstanding money.Diram) bool {
 	if outstanding <= 0 {
 		return false
 	}
-	dueStart := time.Date(period.Year(), period.Month(), 1, 0, 0, 0, 0, dushanbe).AddDate(0, 1, 0)
-	return !time.Now().In(dushanbe).Before(dueStart)
+	tz := clock.Dushanbe()
+	dueStart := time.Date(period.Year(), period.Month(), 1, 0, 0, 0, 0, tz).AddDate(0, 1, 0)
+	return !time.Now().In(tz).Before(dueStart)
 }
 
 func chargeDTO(c *Charge) ChargeDTO {
@@ -65,9 +55,16 @@ func (s *Service) GenerateMonthlyCharges(ctx context.Context, actor audit.Actor,
 			return err
 		}
 		for _, r := range rows {
+			// Ручные скидки ученика снимают часть начисления отдельной строкой (CTR-FIN-100): база
+			// сохраняется, к оплате — база минус скидки. Значение фиксируется в начислении (снимок).
+			disc, err := s.computeDiscount(ctx, tx, centerID, r.StudentID, month, r.PriceDiram)
+			if err != nil {
+				return err
+			}
 			c := &Charge{
 				CenterID: centerID, StudentID: r.StudentID, GroupID: r.GroupID, Period: month,
-				BaseDiram: r.PriceDiram, TotalDiram: r.PriceDiram, Source: ChargeMonthly, CreatedAt: time.Now().UTC(),
+				BaseDiram: r.PriceDiram, DiscountDiram: disc, TotalDiram: r.PriceDiram - disc,
+				Source: ChargeMonthly, CreatedAt: time.Now().UTC(),
 			}
 			ok, err := s.repo.MaterializeCharge(ctx, tx, c)
 			if err != nil {

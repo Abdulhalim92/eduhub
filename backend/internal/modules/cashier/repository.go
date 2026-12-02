@@ -25,17 +25,18 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // DB возвращает соединение для транзакций.
 func (r *Repository) DB() *gorm.DB { return r.db }
 
-// CenterInfo — срез центра (статус, название).
+// CenterInfo — срез центра (статус, состояние подписки, название).
 type CenterInfo struct {
-	ID     int64  `gorm:"column:id"`
-	Name   string `gorm:"column:name"`
-	Status string `gorm:"column:status"`
+	ID                int64  `gorm:"column:id"`
+	Name              string `gorm:"column:name"`
+	Status            string `gorm:"column:status"`
+	SubscriptionState string `gorm:"column:subscription_state"`
 }
 
 // Center читает срез центра или NOT_FOUND.
 func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*CenterInfo, error) {
 	var c CenterInfo
-	res := tx.WithContext(ctx).Table("centers").Select("id, name, status").Where("id = ?", id).Scan(&c)
+	res := tx.WithContext(ctx).Table("centers").Select("id, name, status, subscription_state").Where("id = ?", id).Scan(&c)
 	if res.Error != nil {
 		return nil, fmt.Errorf("cashier: center: %w", res.Error)
 	}

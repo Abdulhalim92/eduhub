@@ -42,6 +42,14 @@ type ListResponse struct {
 	Actions  []string   `json:"actions"` // уникальные действия, по алфавиту
 }
 
+// VerifyResult — результат проверки целостности хеш-цепочки журнала (POST /audit/verify).
+// Ok — цепочка цела; Checked — сколько записей проверено; BrokenID — id первой расходящейся записи.
+type VerifyResult struct {
+	OK       bool   `json:"ok"`
+	Checked  int64  `json:"checked"`
+	BrokenID *int64 `json:"brokenId"`
+}
+
 // ListQuery — разобранные параметры запроса GET /audit.
 type ListQuery struct {
 	Q          string // поиск по центру/сотруднику/причине/действию
