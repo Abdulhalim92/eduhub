@@ -174,11 +174,12 @@ type Charge struct {
 	CenterID   int64       `gorm:"column:center_id"`
 	StudentID  int64       `gorm:"column:student_id"`
 	GroupID    int64       `gorm:"column:group_id"`
-	Period     time.Time   `gorm:"column:period"`
-	BaseDiram  money.Diram `gorm:"column:base_diram"`
-	TotalDiram money.Diram `gorm:"column:total_diram"`
-	PaidDiram  money.Diram `gorm:"column:paid_diram"`
-	Source     string      `gorm:"column:source"`
+	Period        time.Time   `gorm:"column:period"`
+	BaseDiram     money.Diram `gorm:"column:base_diram"`
+	DiscountDiram money.Diram `gorm:"column:discount_diram"` // снимок ручных скидок (CTR-FIN-100); total = base − discount
+	TotalDiram    money.Diram `gorm:"column:total_diram"`
+	PaidDiram     money.Diram `gorm:"column:paid_diram"`
+	Source        string      `gorm:"column:source"`
 	Note       string      `gorm:"column:note"`
 	CreatedAt  time.Time   `gorm:"column:created_at"`
 }

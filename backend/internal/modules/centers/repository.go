@@ -175,8 +175,13 @@ func (r *Repository) ManagerByName(ctx context.Context, name string) (*Manager, 
 
 // FindByID возвращает запись центра для изменения.
 func (r *Repository) FindByID(ctx context.Context, id int64) (*Center, error) {
+	return r.FindByIDTx(ctx, r.db, id)
+}
+
+// FindByIDTx — то же через соединение транзакции.
+func (r *Repository) FindByIDTx(ctx context.Context, tx *gorm.DB, id int64) (*Center, error) {
 	var c Center
-	err := r.db.WithContext(ctx).First(&c, "id = ?", id).Error
+	err := tx.WithContext(ctx).First(&c, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Центр не найден")
 	}
@@ -188,10 +193,38 @@ func (r *Repository) FindByID(ctx context.Context, id int64) (*Center, error) {
 
 // Save сохраняет изменения центра.
 func (r *Repository) Save(ctx context.Context, c *Center) error {
-	if err := r.db.WithContext(ctx).Save(c).Error; err != nil {
+	return r.SaveTx(ctx, r.db, c)
+}
+
+// SaveTx — то же через соединение транзакции.
+func (r *Repository) SaveTx(ctx context.Context, tx *gorm.DB, c *Center) error {
+	if err := tx.WithContext(ctx).Save(c).Error; err != nil {
 		return fmt.Errorf("centers: save: %w", err)
 	}
 	return nil
+}
+
+// WriteState возвращает статус платформы и состояние подписки центра (для общего гейта записи,
+// BR-012/BR-034). found=false — центра нет.
+func (r *Repository) WriteState(ctx context.Context, id int64) (status, subscriptionState string, found bool, err error) {
+	var row struct {
+		Status            string `gorm:"column:status"`
+		SubscriptionState string `gorm:"column:subscription_state"`
+	}
+	res := r.db.WithContext(ctx).Table("centers").Select("status, subscription_state").Where("id = ?", id).Scan(&row)
+	if res.Error != nil {
+		return "", "", false, fmt.Errorf("centers: write state: %w", res.Error)
+	}
+	return row.Status, row.SubscriptionState, res.RowsAffected > 0, nil
+}
+
+// AllCenterIDs возвращает идентификаторы всех центров (для перебора планировщиком).
+func (r *Repository) AllCenterIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	if err := r.db.WithContext(ctx).Table("centers").Order("id").Pluck("id", &ids).Error; err != nil {
+		return nil, fmt.Errorf("centers: all ids: %w", err)
+	}
+	return ids, nil
 }
 
 // PlanRef — краткая ссылка на тариф для подбора предложения.

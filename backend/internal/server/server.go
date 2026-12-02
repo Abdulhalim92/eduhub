@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -75,6 +76,21 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Защищённые маршруты: требуется валидный токен.
 	api := r.Group("/", auth.Middleware(tokens))
+
+	// Общий гейт записи центра (BR-034, BR-012): мутирующие запросы к /centers/:id/... отклоняются,
+	// если подписка истекла (read_only/suspended) или центр заблокирован. SuperAdmin не ограничен
+	// (платформа выставляет счёт и разблокирует центр). Применяется до регистрации маршрутов модулей.
+	gateRepo := centers.NewRepository(db)
+	api.Use(middleware.CenterWritable(func(ctx context.Context, id int64) (bool, error) {
+		status, sub, found, err := gateRepo.WriteState(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if !found {
+			return true, nil // несуществующий центр — пусть обработчик вернёт NOT_FOUND
+		}
+		return centers.CenterWritable(status, sub), nil
+	}))
 
 	identityH.RegisterProtected(api) // /auth/membership, /me
 	catalogH.RegisterProtected(api)  // управление заявками центра
@@ -154,7 +170,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
-	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
+	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc, cashierSvc)
 	student.NewHandler(studentSvc).Register(api)
 
 	// Кабинет родителя (LRN-PRN-020, role=parent): дети и их финансы/расписание — данные ребёнка из student.

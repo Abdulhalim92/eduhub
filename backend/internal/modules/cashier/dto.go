@@ -108,7 +108,7 @@ type ProfitReportDTO struct {
 	MoneyReceived  money.Diram            `json:"moneyReceived"`
 	PointsUsed     money.Diram            `json:"pointsUsed"` // баллы как скидка на кассовый платёж
 	PointsPaid     money.Diram            `json:"pointsPaid"` // оплата месяца баллами (CTR-FIN-030)
-	Discounts      money.Diram            `json:"discounts"`  // ручные скидки (CTR-FIN-100) не реализованы → 0
+	Discounts      money.Diram            `json:"discounts"`  // ручные скидки начислений периода (CTR-FIN-100)
 	ByMethod       map[string]money.Diram `json:"byMethod"`
 	ExpensesDirect money.Diram            `json:"expensesDirect"`
 	Salary         money.Diram            `json:"salary"`
@@ -135,6 +135,7 @@ type ChargeDTO struct {
 	GroupID     int64       `json:"groupId"`
 	Period      string      `json:"period"` // YYYY-MM
 	Base        money.Diram `json:"base"`
+	Discount    money.Diram `json:"discount"` // ручные скидки отдельной строкой (CTR-FIN-100)
 	Total       money.Diram `json:"total"`
 	Paid        money.Diram `json:"paid"`
 	Outstanding money.Diram `json:"outstanding"`
@@ -150,7 +151,7 @@ func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
 	}
 	return ChargeDTO{
 		ID: c.ID, StudentID: c.StudentID, GroupID: c.GroupID, Period: c.Period.Format("2006-01"),
-		Base: c.BaseDiram, Total: c.TotalDiram, Paid: c.PaidDiram, Outstanding: outstanding,
+		Base: c.BaseDiram, Discount: c.DiscountDiram, Total: c.TotalDiram, Paid: c.PaidDiram, Outstanding: outstanding,
 		Overdue: overdue, Source: c.Source, Note: c.Note,
 	}
 }

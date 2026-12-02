@@ -6,14 +6,19 @@ package parent
 import (
 	"context"
 
+	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/student"
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
-// ChildData отдаёт данные ребёнка (реализуется student.Service): финансы и расписание по (ученик, центр).
+// ChildData отдаёт данные ребёнка (реализуется student.Service): финансы, расписание, долг и оплата
+// месяца баллами (этап 4.4) по (ученик, центр).
 type ChildData interface {
 	Finance(ctx context.Context, studentID, tenantID int64) (student.FinanceResponse, error)
 	ScheduleFor(ctx context.Context, studentID, tenantID int64, from, to string) (student.ScheduleResponse, error)
+	ChargesFor(ctx context.Context, studentID, tenantID int64) ([]cashier.ChargeDTO, error)
+	PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req student.PayPointsRequest) (cashier.PaymentDTO, error)
 }
 
 // Service реализует кабинет родителя.
@@ -61,6 +66,25 @@ func (s *Service) ChildSchedule(ctx context.Context, accountID, studentID int64,
 		return student.ScheduleResponse{}, err
 	}
 	return s.child.ScheduleFor(ctx, studentID, tenantID, from, to)
+}
+
+// ChildCharges возвращает начисления ребёнка (долг по месяцам) после проверки связи опеки.
+func (s *Service) ChildCharges(ctx context.Context, accountID, studentID int64) ([]cashier.ChargeDTO, error) {
+	tenantID, err := s.authorizeChild(ctx, accountID, studentID)
+	if err != nil {
+		return nil, err
+	}
+	return s.child.ChargesFor(ctx, studentID, tenantID)
+}
+
+// PayChildWithPoints оплачивает месяц ребёнка баллами от имени родителя (этап 4.4) после проверки
+// связи опеки.
+func (s *Service) PayChildWithPoints(ctx context.Context, actor audit.Actor, accountID, studentID int64, req student.PayPointsRequest) (cashier.PaymentDTO, error) {
+	tenantID, err := s.authorizeChild(ctx, accountID, studentID)
+	if err != nil {
+		return cashier.PaymentDTO{}, err
+	}
+	return s.child.PayWithPoints(ctx, actor, studentID, tenantID, req)
 }
 
 // authorizeChild проверяет активную связь опеки аккаунта с ребёнком и возвращает центр ребёнка.

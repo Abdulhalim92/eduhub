@@ -267,7 +267,22 @@ func (s *Service) autoLinkStudents(ctx context.Context, tx *gorm.DB, accountID i
 	return nil
 }
 
+// centerLoginBlocked сообщает, что вход в центр запрещён (BR-034, A12): платформенная блокировка
+// (status=blocked) или истёкшая подписка (subscription_state=suspended) закрывают вход всем ролям
+// членства, кроме владельца (role=owner), которому доступ сохраняется ради оплаты счёта. Режим
+// «только чтение» вход не блокирует. Роль берётся из словаря членств (owner|admin|cashier|teacher|
+// student|parent), а не из auth.users (где владелец — center_admin).
+func centerLoginBlocked(centerStatus, subscriptionState, role string) bool {
+	if centerStatus != "blocked" && subscriptionState != "suspended" {
+		return false
+	}
+	return role != "owner"
+}
+
 func (s *Service) buildSession(ctx context.Context, tx *gorm.DB, account *Account, m MembershipRow) (*MobileSession, error) {
+	if centerLoginBlocked(m.CenterStatus, m.SubscriptionState, m.Role) {
+		return nil, apierr.New(apierr.CodeForbidden, "Центр недоступен. Обратитесь к центру")
+	}
 	var studentID *int64
 	if m.Role == RoleStudent {
 		id, status, ok, err := s.repo.StudentForAccountCenter(ctx, tx, account.ID, m.TenantID)
