@@ -3,6 +3,8 @@ package student
 import (
 	"context"
 
+	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
@@ -18,16 +20,51 @@ type TestGrader interface {
 	SubmitTest(ctx context.Context, centerID, testID int64, req journal.SubmitRequest) (journal.SubmitResult, error)
 }
 
+// Billing — долг и оплата месяца баллами (реализуется cashier.Service). Самообслуживание ученика/
+// родителя (этап 4.4): касса — единый источник правил оплаты баллами (CTR-FIN-030).
+type Billing interface {
+	ListCharges(ctx context.Context, centerID, studentID int64, period string) ([]cashier.ChargeDTO, error)
+	PayWithPoints(ctx context.Context, actor audit.Actor, centerID int64, req cashier.PayPointsRequest) (cashier.PaymentDTO, error)
+}
+
 // Service реализует кабинет ученика.
 type Service struct {
 	repo     *Repository
 	schedule Schedule
 	grader   TestGrader
+	billing  Billing
 }
 
 // NewService создаёт сервис кабинета ученика.
-func NewService(repo *Repository, schedule Schedule, grader TestGrader) *Service {
-	return &Service{repo: repo, schedule: schedule, grader: grader}
+func NewService(repo *Repository, schedule Schedule, grader TestGrader, billing Billing) *Service {
+	return &Service{repo: repo, schedule: schedule, grader: grader, billing: billing}
+}
+
+// PayPointsRequest — тело самостоятельной оплаты месяца баллами (ученик/родитель).
+type PayPointsRequest struct {
+	GroupID int64  `json:"groupId"`
+	Period  string `json:"period"`
+	Points  int    `json:"points"`
+}
+
+// ChargesFor возвращает начисления ученика (долг по месяцам) — для самообслуживания (этап 4.4).
+func (s *Service) ChargesFor(ctx context.Context, studentID, tenantID int64) ([]cashier.ChargeDTO, error) {
+	if _, err := s.ctxStudent(ctx, studentID, tenantID); err != nil {
+		return nil, err
+	}
+	return s.billing.ListCharges(ctx, tenantID, studentID, "")
+}
+
+// PayWithPoints оплачивает месяц ученика его баллами от имени actor (сам ученик или родитель, этап
+// 4.4). studentID задаётся сервером из токена/связи опеки — тело запроса его не несёт (защита от
+// оплаты чужого месяца). Правила оплаты баллами — в кассе (CTR-FIN-030).
+func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req PayPointsRequest) (cashier.PaymentDTO, error) {
+	if _, err := s.ctxStudent(ctx, studentID, tenantID); err != nil {
+		return cashier.PaymentDTO{}, err
+	}
+	return s.billing.PayWithPoints(ctx, actor, tenantID, cashier.PayPointsRequest{
+		StudentID: studentID, GroupID: req.GroupID, Period: req.Period, Points: req.Points,
+	})
 }
 
 // ctxStudent читает ученика и проверяет доступ (активен, принадлежит центру токена).

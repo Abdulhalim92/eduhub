@@ -105,11 +105,13 @@ const rowSelect = `c.id, c.name, c.city, c.owner, c.phone, c.plan_id,
 	c.balance_diram, c.overdraft_limit_diram,
 	c.staff_used, c.storage_used_gb, c.branches_used,
 	c.last_login_at, c.lessons_7d, c.status, c.expires_at,
-	m.name AS manager_name, c.contacted, c.reminded`
+	m.name AS manager_name, c.contacted, c.reminded,
+	c.offer_plan_id, po.name AS offer_plan_name`
 
 const rowJoins = `FROM centers c
 	JOIN plans p ON p.id = c.plan_id
-	LEFT JOIN managers m ON m.id = c.manager_id`
+	LEFT JOIN managers m ON m.id = c.manager_id
+	LEFT JOIN plans po ON po.id = c.offer_plan_id`
 
 // AllRows загружает все центры с полями тарифа и менеджера (масштаб прототипа).
 func (r *Repository) AllRows(ctx context.Context) ([]Row, error) {
@@ -173,8 +175,13 @@ func (r *Repository) ManagerByName(ctx context.Context, name string) (*Manager, 
 
 // FindByID возвращает запись центра для изменения.
 func (r *Repository) FindByID(ctx context.Context, id int64) (*Center, error) {
+	return r.FindByIDTx(ctx, r.db, id)
+}
+
+// FindByIDTx — то же через соединение транзакции.
+func (r *Repository) FindByIDTx(ctx context.Context, tx *gorm.DB, id int64) (*Center, error) {
 	var c Center
-	err := r.db.WithContext(ctx).First(&c, "id = ?", id).Error
+	err := tx.WithContext(ctx).First(&c, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Центр не найден")
 	}
@@ -186,8 +193,72 @@ func (r *Repository) FindByID(ctx context.Context, id int64) (*Center, error) {
 
 // Save сохраняет изменения центра.
 func (r *Repository) Save(ctx context.Context, c *Center) error {
-	if err := r.db.WithContext(ctx).Save(c).Error; err != nil {
+	return r.SaveTx(ctx, r.db, c)
+}
+
+// SaveTx — то же через соединение транзакции.
+func (r *Repository) SaveTx(ctx context.Context, tx *gorm.DB, c *Center) error {
+	if err := tx.WithContext(ctx).Save(c).Error; err != nil {
 		return fmt.Errorf("centers: save: %w", err)
+	}
+	return nil
+}
+
+// WriteState возвращает статус платформы и состояние подписки центра (для общего гейта записи,
+// BR-012/BR-034). found=false — центра нет.
+func (r *Repository) WriteState(ctx context.Context, id int64) (status, subscriptionState string, found bool, err error) {
+	var row struct {
+		Status            string `gorm:"column:status"`
+		SubscriptionState string `gorm:"column:subscription_state"`
+	}
+	res := r.db.WithContext(ctx).Table("centers").Select("status, subscription_state").Where("id = ?", id).Scan(&row)
+	if res.Error != nil {
+		return "", "", false, fmt.Errorf("centers: write state: %w", res.Error)
+	}
+	return row.Status, row.SubscriptionState, res.RowsAffected > 0, nil
+}
+
+// AllCenterIDs возвращает идентификаторы всех центров (для перебора планировщиком).
+func (r *Repository) AllCenterIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	if err := r.db.WithContext(ctx).Table("centers").Order("id").Pluck("id", &ids).Error; err != nil {
+		return nil, fmt.Errorf("centers: all ids: %w", err)
+	}
+	return ids, nil
+}
+
+// PlanRef — краткая ссылка на тариф для подбора предложения.
+type PlanRef struct {
+	ID         string      `gorm:"column:id"`
+	Name       string      `gorm:"column:name"`
+	PriceDiram money.Diram `gorm:"column:price_diram"`
+}
+
+// ActivePlansAbove возвращает активные тарифы дороже заданной цены, от дешёвого к дорогому
+// (первый — рекомендованное повышение на следующий уровень).
+func (r *Repository) ActivePlansAbove(ctx context.Context, tx *gorm.DB, price money.Diram) ([]PlanRef, error) {
+	var out []PlanRef
+	err := tx.WithContext(ctx).Table("plans").Select("id, name, price_diram").
+		Where("active = true AND price_diram > ?", int64(price)).Order("price_diram").Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("centers: plans above: %w", err)
+	}
+	return out, nil
+}
+
+// SetOfferTx записывает предложенный центру тариф (подбор предложения, PLT-DSH).
+func (r *Repository) SetOfferTx(ctx context.Context, tx *gorm.DB, centerID int64, planID string) error {
+	err := tx.WithContext(ctx).Exec("UPDATE centers SET offer_plan_id = ?, updated_at = now() WHERE id = ?", planID, centerID).Error
+	if err != nil {
+		return fmt.Errorf("centers: set offer: %w", err)
+	}
+	return nil
+}
+
+// CreateTx вставляет новый центр в переданной транзакции (подключение центра, PLT-CTR-020).
+func (r *Repository) CreateTx(ctx context.Context, tx *gorm.DB, c *Center) error {
+	if err := tx.WithContext(ctx).Create(c).Error; err != nil {
+		return fmt.Errorf("centers: create: %w", err)
 	}
 	return nil
 }

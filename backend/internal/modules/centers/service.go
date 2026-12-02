@@ -24,16 +24,26 @@ type ListQuery struct {
 	PageSize int
 }
 
+// AdminProvisioner создаёт владельца центра с одноразовым паролем в транзакции подключения
+// (реализует auth; инъекция избегает цикла centers↔auth, PLT-CTR-020).
+type AdminProvisioner interface {
+	ProvisionCenterAdmin(ctx context.Context, tx *gorm.DB, centerID int64, name, login string) (normLogin, password string, err error)
+}
+
 // Service — чтение и правка центров (нефинансовая часть этого инкремента).
 type Service struct {
-	repo  *Repository
-	audit *audit.Recorder
+	repo        *Repository
+	audit       *audit.Recorder
+	provisioner AdminProvisioner
 }
 
 // NewService создаёт сервис центров.
 func NewService(repo *Repository, rec *audit.Recorder) *Service {
 	return &Service{repo: repo, audit: rec}
 }
+
+// SetAdminProvisioner внедряет выдачу доступа администратору (вызывается при сборке сервера).
+func (s *Service) SetAdminProvisioner(p AdminProvisioner) { s.provisioner = p }
 
 // List фильтрует, сортирует и пагинирует центры. Правила (отток, истечение,
 // у лимита) считаются в Go — единый источник истины с DTO (rules.go).
@@ -289,6 +299,130 @@ func (s *Service) NameAvailable(ctx context.Context, name string) (bool, error) 
 		return false, err
 	}
 	return !exists, nil
+}
+
+// Connect подключает новый центр на бесплатном «Старт» и выдаёт владельцу одноразовый доступ
+// (PLT-CTR-020, BR-039). Создание центра и администратора атомарно (одна транзакция).
+func (s *Service) Connect(ctx context.Context, actor audit.Actor, in ConnectInput) (ConnectResult, error) {
+	if s.provisioner == nil {
+		return ConnectResult{}, apierr.New(apierr.CodeInternal, "Выдача доступа администратору не настроена")
+	}
+	name := strings.TrimSpace(in.Name)
+	fields := map[string]string{}
+	if n := len([]rune(name)); n < 3 || n > 80 {
+		fields["name"] = "Название — от 3 до 80 символов"
+	}
+	if strings.TrimSpace(in.City) == "" {
+		fields["city"] = "Укажите город"
+	}
+	if strings.TrimSpace(in.Owner) == "" {
+		fields["owner"] = "Укажите владельца"
+	}
+	if strings.TrimSpace(in.Phone) == "" {
+		fields["phone"] = "Укажите телефон"
+	}
+	if len(fields) > 0 {
+		return ConnectResult{}, apierr.Validation("Проверьте данные центра", fields)
+	}
+	exists, err := s.repo.NameExists(ctx, name)
+	if err != nil {
+		return ConnectResult{}, err
+	}
+	if exists {
+		return ConnectResult{}, apierr.Conflict("Центр с таким названием уже есть")
+	}
+
+	var out ConnectResult
+	err = s.repo.DB().Transaction(func(tx *gorm.DB) error {
+		c := &Center{
+			Name: name, City: strings.TrimSpace(in.City), Owner: strings.TrimSpace(in.Owner),
+			Phone: strings.TrimSpace(in.Phone), PlanID: "start", Status: "active",
+		}
+		if err := s.repo.CreateTx(ctx, tx, c); err != nil {
+			return err
+		}
+		login, password, err := s.provisioner.ProvisionCenterAdmin(ctx, tx, c.ID, c.Owner, in.AdminLogin)
+		if err != nil {
+			return err
+		}
+		dto, err := s.DTOByIDTx(ctx, tx, c.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.audit.Log(ctx, tx, audit.Event{
+			Actor: actor, Action: "center.connected", EntityType: "center", EntityID: itoa(c.ID), EntityName: c.Name,
+			After: map[string]any{"plan": "start", "status": "active"}, Reason: "Подключение центра на «Старт»",
+		}); err != nil {
+			return err
+		}
+		out = ConnectResult{Center: dto, Login: login, Password: password}
+		return nil
+	})
+	if err != nil {
+		return ConnectResult{}, err
+	}
+	return out, nil
+}
+
+// SendOffers ставит адресное предложение смены тарифа выбранным центрам (PLT-DSH, near-limit).
+// Пропускает центр, если он не активен, по нему уже выставлен счёт на смену тарифа или нет тарифа
+// дороже текущего (или указанный planId не подходит). Возвращает число отправленных и пропущенных.
+func (s *Service) SendOffers(ctx context.Context, actor audit.Actor, ids []int64, planID string) (SendOffersResult, error) {
+	var res SendOffersResult
+	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
+		for _, id := range ids {
+			row, err := s.repo.RowByIDTx(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if !isActive(*row) {
+				res.Skipped++
+				continue
+			}
+			pc, err := s.repo.PendingPlanChangeForTx(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if pc != nil {
+				res.Skipped++
+				continue
+			}
+			above, err := s.repo.ActivePlansAbove(ctx, tx, row.PlanPriceDiram)
+			if err != nil {
+				return err
+			}
+			var pick *PlanRef
+			if planID != "" {
+				for i := range above {
+					if above[i].ID == planID {
+						pick = &above[i]
+						break
+					}
+				}
+			} else if len(above) > 0 {
+				pick = &above[0]
+			}
+			if pick == nil {
+				res.Skipped++
+				continue
+			}
+			if err := s.repo.SetOfferTx(ctx, tx, id, pick.ID); err != nil {
+				return err
+			}
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "center.offer_sent", EntityType: "center", EntityID: itoa(id), EntityName: row.Name,
+				After: map[string]any{"plan": pick.ID}, Reason: "Предложение тарифа «" + pick.Name + "»",
+			}); err != nil {
+				return err
+			}
+			res.Sent++
+		}
+		return nil
+	})
+	if err != nil {
+		return SendOffersResult{}, err
+	}
+	return res, nil
 }
 
 // SetManager назначает или снимает менеджера центра (PUT /centers/{id}/manager).

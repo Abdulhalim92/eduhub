@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -37,6 +38,23 @@ func Open(ctx context.Context, dsn string) (*gorm.DB, error) {
 	}
 	slog.Info("database connected")
 	return db, nil
+}
+
+// WithTenantTx выполняет fn в транзакции с контекстом центра для RLS (ADR 0005): задаёт
+// app.tenant_id и переключается на роль liniya_app (без BYPASSRLS), поэтому на tenant-таблицах
+// действуют политики изоляции. SET LOCAL и set_config(...,true) живут только внутри транзакции
+// и снимаются при commit/rollback, поэтому соединение возвращается в пул в исходной роли.
+func WithTenantTx(ctx context.Context, db *gorm.DB, centerID int64, fn func(tx *gorm.DB) error) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		// Значение задаём до смены роли (под привилегированной сессией), затем понижаем роль.
+		if err := tx.WithContext(ctx).Exec("SELECT set_config('app.tenant_id', ?, true)", strconv.FormatInt(centerID, 10)).Error; err != nil {
+			return fmt.Errorf("database: set tenant: %w", err)
+		}
+		if err := tx.WithContext(ctx).Exec("SET LOCAL ROLE liniya_app").Error; err != nil {
+			return fmt.Errorf("database: set role: %w", err)
+		}
+		return fn(tx)
+	})
 }
 
 // Close закрывает пул соединений.

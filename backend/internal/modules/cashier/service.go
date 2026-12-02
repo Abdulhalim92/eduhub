@@ -36,10 +36,15 @@ func actorUID(a audit.Actor) *int64 {
 	return &uid
 }
 
-// writable запрещает кассовые операции заблокированному центру (BR-012).
+// writable запрещает кассовые операции заблокированному центру (BR-012) и центру с истёкшей подпиской
+// в режиме «только чтение» или после блокировки входа (BR-034). Состояние подписки пересчитывает
+// планировщик (cmd/worker); здесь оно только читается из среза центра.
 func writable(center *CenterInfo, what string) error {
 	if center.Status != "active" {
 		return apierr.Conflict("Центр заблокирован: " + what + " нельзя")
+	}
+	if center.SubscriptionState == "read_only" || center.SubscriptionState == "suspended" {
+		return apierr.Conflict("Подписка центра истекла (режим «только чтение»): " + what + " нельзя")
 	}
 	return nil
 }

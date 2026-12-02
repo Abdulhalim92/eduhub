@@ -11,14 +11,15 @@ import (
 
 // Config — все параметры запуска сервиса.
 type Config struct {
-	Env           string // dev | staging | production — влияет на диагностические логи
-	Port          string
-	DatabaseURL   string
-	JWTSecret     string
-	JWTAccessTTL  time.Duration
-	JWTRefreshTTL time.Duration
-	BcryptCost    int
-	AcquiringKey  []byte // 32-байтный ключ для шифрования секретов эквайринга (NFR-SEC-040)
+	Env            string // dev | staging | production — влияет на диагностические логи
+	Port           string
+	DatabaseURL    string
+	JWTSecret      string
+	JWTAccessTTL   time.Duration
+	JWTRefreshTTL  time.Duration
+	BcryptCost     int
+	AcquiringKey   []byte        // 32-байтный ключ для шифрования секретов эквайринга (NFR-SEC-040)
+	WorkerInterval time.Duration // период прогона плановых задач (cmd/worker)
 }
 
 // IsProd сообщает, что сервис запущен в продакшене (строгие логи без диагностических секретов).
@@ -28,13 +29,14 @@ func (c Config) IsProd() bool { return c.Env == "production" }
 // Для JWTSecret в проде секрет обязан прийти из окружения (см. security.md).
 func Load() (Config, error) {
 	cfg := Config{
-		Env:           env("APP_ENV", "dev"),
-		Port:          env("PORT", "8080"),
-		DatabaseURL:   env("DATABASE_URL", "postgres://eduhub:eduhub@127.0.0.1:5433/eduhub?sslmode=disable"),
-		JWTSecret:     env("JWT_SECRET", "dev-insecure-secret-change-me"),
-		JWTAccessTTL:  envDuration("JWT_ACCESS_TTL", 15*time.Minute),
-		JWTRefreshTTL: envDuration("JWT_REFRESH_TTL", 720*time.Hour),
-		BcryptCost:    envInt("BCRYPT_COST", 12),
+		Env:            env("APP_ENV", "dev"),
+		Port:           env("PORT", "8080"),
+		DatabaseURL:    env("DATABASE_URL", "postgres://eduhub:eduhub@127.0.0.1:5433/eduhub?sslmode=disable"),
+		JWTSecret:      env("JWT_SECRET", "dev-insecure-secret-change-me"),
+		JWTAccessTTL:   envDuration("JWT_ACCESS_TTL", 15*time.Minute),
+		JWTRefreshTTL:  envDuration("JWT_REFRESH_TTL", 720*time.Hour),
+		BcryptCost:     envInt("BCRYPT_COST", 12),
+		WorkerInterval: envDuration("WORKER_INTERVAL", 24*time.Hour),
 	}
 	if cfg.JWTSecret == "" {
 		return Config{}, fmt.Errorf("config: JWT_SECRET обязателен")

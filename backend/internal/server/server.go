@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -31,6 +32,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
+	"github.com/line/eduhub-backend/internal/modules/settings"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -75,6 +77,21 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Защищённые маршруты: требуется валидный токен.
 	api := r.Group("/", auth.Middleware(tokens))
 
+	// Общий гейт записи центра (BR-034, BR-012): мутирующие запросы к /centers/:id/... отклоняются,
+	// если подписка истекла (read_only/suspended) или центр заблокирован. SuperAdmin не ограничен
+	// (платформа выставляет счёт и разблокирует центр). Применяется до регистрации маршрутов модулей.
+	gateRepo := centers.NewRepository(db)
+	api.Use(middleware.CenterWritable(func(ctx context.Context, id int64) (bool, error) {
+		status, sub, found, err := gateRepo.WriteState(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if !found {
+			return true, nil // несуществующий центр — пусть обработчик вернёт NOT_FOUND
+		}
+		return centers.CenterWritable(status, sub), nil
+	}))
+
 	identityH.RegisterProtected(api) // /auth/membership, /me
 	catalogH.RegisterProtected(api)  // управление заявками центра
 
@@ -83,10 +100,15 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Журнал аудита платформы (PLT-AUD-010/020): чтение неизменяемого audit_log с поиском и фильтрами.
 	auditlog.NewHandler(auditlog.NewService(auditlog.NewRepository(db))).Register(api)
 
+	// Настройки платформы (ключ-значение, allow-list): возраст самостоятельного входа ребёнка и т.п.
+	settings.NewHandler(settings.NewService(settings.NewRepository(db), rec)).Register(api)
+
 	plansSvc := plans.NewService(plans.NewRepository(db), rec)
 	plans.NewHandler(plansSvc).Register(api)
 
 	centersSvc := centers.NewService(centers.NewRepository(db), rec)
+	// Подключение центра (PLT-CTR-020) выдаёт владельцу доступ через auth (инъекция вместо цикла).
+	centersSvc.SetAdminProvisioner(authSvc)
 	centers.NewHandler(centersSvc).Register(api)
 
 	// Денежное ядро: счета/оплата/смена тарифа и баланс/овердрафт.
@@ -148,7 +170,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
-	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
+	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc, cashierSvc)
 	student.NewHandler(studentSvc).Register(api)
 
 	// Кабинет родителя (LRN-PRN-020, role=parent): дети и их финансы/расписание — данные ребёнка из student.

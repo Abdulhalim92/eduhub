@@ -100,20 +100,27 @@ type Version struct {
 	Tests   int `json:"tests"`
 }
 
+// InvoiceRef — краткая ссылка на счёт заявки: номер и сумма (целые сомони).
+type InvoiceRef struct {
+	ID     string      `json:"id"`
+	Amount money.Diram `json:"amount"`
+}
+
 // RequestDTO — заявка центра на курс.
 type RequestDTO struct {
-	ID         int64      `json:"id"`
-	CenterID   int64      `json:"centerId"`
-	CenterName string     `json:"centerName"`
-	City       string     `json:"city"`
-	CourseID   int64      `json:"courseId"`
-	Status     string     `json:"status"`
-	Note       string     `json:"note"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	InvoiceID  *string    `json:"invoiceId"`
-	Reason     string     `json:"reason"`
-	DecidedAt  *time.Time `json:"decidedAt"`
-	Course     *CourseDTO `json:"course"`
+	ID         int64       `json:"id"`
+	CenterID   int64       `json:"centerId"`
+	CenterName string      `json:"centerName"`
+	City       string      `json:"city"`
+	CourseID   int64       `json:"courseId"`
+	Status     string      `json:"status"`
+	Note       string      `json:"note"`
+	CreatedAt  time.Time   `json:"createdAt"`
+	InvoiceID  *string     `json:"invoiceId"`
+	Invoice    *InvoiceRef `json:"invoice"`
+	Reason     string      `json:"reason"`
+	DecidedAt  *time.Time  `json:"decidedAt"`
+	Course     *CourseDTO  `json:"course"`
 }
 
 // CatalogItem — курс каталога для центра со статусом владения.

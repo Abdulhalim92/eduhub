@@ -73,19 +73,11 @@ func centerAccess(c *gin.Context) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	p, authed := auth.Principal(c)
-	if !authed {
-		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация"))
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		httpx.Fail(c, err)
 		return 0, false
 	}
-	if p.Role == auth.RoleSuperAdmin {
-		return id, true
-	}
-	if p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == id {
-		return id, true
-	}
-	httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру"))
-	return 0, false
+	return id, true
 }
 
 func idParam(c *gin.Context, name string) (int64, bool) {
