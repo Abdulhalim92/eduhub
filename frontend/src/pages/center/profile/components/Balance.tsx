@@ -6,13 +6,13 @@ import { Panel } from '@/components/Panel'
 import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
 import type { CenterDto, FinanceStatus } from '@/features/centers/api/types'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
-import type { LedgerEntry } from '@/features/finance/api/types'
 import { formatDay, formatMoney, formatSignedMoney } from '@/lib/format'
+import type { ProfileLedgerItem } from '../api/types'
 import { cn } from '@/lib/utils'
 
 const TONE: Record<FinanceStatus, BadgeTone> = { ok: 'emerald', overdraft: 'amber', critical: 'rose' }
 
-export function Balance({ c, ledger }: { c: CenterDto; ledger: LedgerEntry[] | null }) {
+export function Balance({ c, ledger }: { c: CenterDto; ledger: ProfileLedgerItem[] | null }) {
   const { t } = useTranslation()
   const { search } = useCabinet()
   return (
@@ -41,12 +41,13 @@ export function Balance({ c, ledger }: { c: CenterDto; ledger: LedgerEntry[] | n
           <p className="text-xs text-slate-400">{t('profile.balance.ledgerEmpty')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {ledger.map(e => (
-              <li key={e.id} className="flex items-start justify-between gap-3 text-xs">
+            {ledger.map((e, i) => (
+              <li key={`${e.at}-${i}`} className="flex items-start justify-between gap-3 text-xs">
                 <div className="min-w-0">
                   <div className="font-medium text-heading">{t(`finance.types.${e.type}`)}</div>
                   <div className="truncate text-[11px] text-slate-500">
-                    {formatDay(e.at)} · {e.reference || e.method}
+                    {formatDay(e.at)}
+                    {e.comment && ` · ${e.comment}`}
                   </div>
                 </div>
                 <span className={cn('shrink-0 font-semibold tabular-nums', e.amount > 0 ? 'text-emerald-700' : 'text-heading')}>{formatSignedMoney(e.amount)}</span>

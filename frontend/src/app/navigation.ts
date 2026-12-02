@@ -2,7 +2,7 @@
    Активный пункт — точное совпадение адреса или handle.parent экрана (useActiveNavPath), а не префикс:
    иначе «Все центры» (/platform/centers) горели бы вместе с «Подключить центр» (/platform/centers/new). */
 import {
-  Award, Banknote, BookOpen, Building, Building2, Calendar, ChartColumn, ChartNoAxesCombined, ChartPie, Clock, CreditCard, Layers, LayoutDashboard,
+  Award, BadgePercent, Banknote, BookOpen, Building, Building2, Calendar, ChartColumn, ChartNoAxesCombined, ChartPie, Clock, CreditCard, Layers, LayoutDashboard,
   LayoutGrid, MapPin, Megaphone, MessageSquareMore, Package, Plus, Settings, ShieldCheck, ShoppingCart, SlidersVertical,
   ReceiptText, Star, TrendingUp, TriangleAlert, UserCog, Users, Wallet,
   type LucideIcon,
@@ -78,6 +78,7 @@ export const CENTER_NAV: NavItem[] = [
   { to: '/center/analytics', title: 'screens.center.analytics', icon: ChartColumn },
   { to: '/center/cash', title: 'screens.center.cash', icon: Banknote },
   { to: '/center/charges', title: 'screens.center.charges', icon: ReceiptText },
+  { to: '/center/discounts', title: 'screens.center.discounts', icon: BadgePercent },
   { to: '/center/expenses', title: 'screens.center.expenses', icon: ChartNoAxesCombined },
   { to: '/center/acquiring', title: 'screens.center.acquiring', icon: CreditCard },
   { to: '/center/nps', title: 'screens.center.nps', icon: Star },

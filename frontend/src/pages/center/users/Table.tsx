@@ -1,6 +1,6 @@
 /* Список пользователей: ФИО, телефон, роль, филиал, статус. Действия — только у учеников и только у действующего центра (BR-012):
    выдать доступ или сбросить пароль, заблокировать или вернуть доступ. Страницы — на сервере. */
-import { Ban, CircleCheck, KeyRound } from 'lucide-react'
+import { Ban, BadgePercent, CircleCheck, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
@@ -12,6 +12,7 @@ import type { Column } from '@/components/table/types'
 import type { UserAccessTarget } from '@/features/access/api/types'
 import { UserAccessDialog } from '@/features/access/UserAccessDialog'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
+import { StudentDiscountsDialog, type DiscountTarget } from '@/features/discounts/StudentDiscountsDialog'
 import type { CenterUser } from './api/types'
 import { UserStatusBadge } from '@/features/cabinet/UserStatusBadge'
 import { StatusDialog, type StatusTarget } from './components/StatusDialog'
@@ -24,6 +25,7 @@ export function Table({ filters: f }: { filters: UsersFilters }) {
   const data = query.data
   const [access, setAccess] = useState<UserAccessTarget | null>(null)
   const [status, setStatus] = useState<StatusTarget | null>(null)
+  const [discounts, setDiscounts] = useState<DiscountTarget | null>(null)
   const writable = center?.status === 'active'
 
   const columns: Column<CenterUser>[] = [
@@ -44,6 +46,7 @@ export function Table({ filters: f }: { filters: UsersFilters }) {
         icon: KeyRound,
         onSelect: () => setAccess({ ...target, kind: 'student', hasAccess: u.hasAccess }),
       },
+      { label: t('discounts.student.menu'), hint: t('discounts.student.menuHint'), icon: BadgePercent, onSelect: () => setDiscounts({ centerId: center.id, studentId: u.id, name: u.name }) },
       u.status === 'active'
         ? { label: t('users.menu.block'), hint: t('users.menu.blockHint'), icon: Ban, onSelect: () => setStatus({ ...target, status: 'blocked' }) }
         : { label: t('users.menu.unblock'), hint: t('users.menu.unblockHint'), icon: CircleCheck, onSelect: () => setStatus({ ...target, status: 'active' }) },
@@ -68,6 +71,7 @@ export function Table({ filters: f }: { filters: UsersFilters }) {
       {data && data.total > 0 && <Pager page={f.page} total={data.total} onPage={f.setPage} />}
       <UserAccessDialog target={access} onClose={() => setAccess(null)} />
       <StatusDialog target={status} onClose={() => setStatus(null)} />
+      <StudentDiscountsDialog target={discounts} onClose={() => setDiscounts(null)} />
     </>
   )
 }

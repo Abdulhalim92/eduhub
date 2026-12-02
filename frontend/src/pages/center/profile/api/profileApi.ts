@@ -2,9 +2,8 @@
 import { baseApi } from '@/api/baseApi'
 import type { Profile, ProfileResponse, ProfileUsage } from './types'
 
-/** Метки лимитов. Сервер без меток по лимитам отдаёт только флаг центра nearLimit (BR-021) — тогда «у лимита» самый загруженный лимит (worst). */
-const usageOf = ({ center: c, usage }: ProfileResponse): ProfileUsage[] =>
-  usage ?? c.usage.map(u => ({ ...u, near: c.nearLimit && u.key === c.worst.key, full: u.used >= u.limit }))
+/** Метки лимитов «у лимита» (BR-021) и «исчерпан» приходят с сервера в center.usage. */
+const usageOf = ({ center: c }: ProfileResponse): ProfileUsage[] => c.usage.map(u => ({ ...u, near: !!u.near, full: !!u.full }))
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: build => ({

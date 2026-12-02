@@ -9,7 +9,11 @@ export const auditApi = baseApi.injectEndpoints({
       transformResponse: (r: AuditResponse): AuditResponse => ({ items: r.items, total: r.total, allTotal: r.allTotal, actions: r.actions ?? [] }),
       providesTags: ['Audit'],
     }),
+    /** Проверка цепочки хэшей журнала: ok — записи не изменены; brokenId — первая запись, на которой цепочка разорвана. */
+    verifyAudit: build.mutation<{ ok: boolean; checked: number; brokenId: number | null }, void>({
+      query: () => ({ url: '/audit/verify', method: 'POST' }),
+    }),
   }),
 })
 
-export const { useGetAuditQuery } = auditApi
+export const { useGetAuditQuery, useVerifyAuditMutation } = auditApi

@@ -21,10 +21,14 @@ import { Acquiring } from '@/pages/center/acquiring/Acquiring'
 import { Analytics } from '@/pages/center/analytics/Analytics'
 import { Cash } from '@/pages/center/cash/Cash'
 import { Charges } from '@/pages/center/charges/Charges'
+import { Discounts } from '@/pages/center/discounts/Discounts'
 import { Expenses } from '@/pages/center/expenses/Expenses'
 import { Inventory } from '@/pages/center/inventory/Inventory'
 import { Nps } from '@/pages/center/nps/Nps'
 import { Audit } from '@/pages/platform/audit/Audit'
+import { CenterNew } from '@/pages/platform/centers/new/CenterNew'
+import { CenterPeople } from '@/pages/platform/centers/people/CenterPeople'
+import { Settings } from '@/pages/platform/settings/Settings'
 import { Balance } from '@/pages/center/balance/Balance'
 import { Branches } from '@/pages/center/branches/Branches'
 import { CoinRules } from '@/pages/center/coin-rules/CoinRules'
@@ -68,8 +72,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <Home />, handle: { title: 'screens.platform.home' } satisfies RouteHandle },
       { path: 'centers', element: <Centers />, handle: { title: 'screens.platform.centers' } satisfies RouteHandle },
-      { path: 'centers/new', ...screen('screens.platform.centerNew', 'platform/center-new.js') },
-      { path: 'centers/:centerId/people', ...screen('screens.platform.centerPeople', 'platform/center-people.js', centers) },
+      { path: 'centers/new', element: <CenterNew />, handle: { title: 'screens.platform.centerNew' } satisfies RouteHandle },
+      { path: 'centers/:centerId/people', element: <CenterPeople />, handle: { title: 'screens.platform.centerPeople', parent: centers } satisfies RouteHandle },
       { path: 'moderation', element: <Moderation />, handle: { title: 'screens.platform.moderation' } satisfies RouteHandle },
       { path: 'expiring', element: <Expiring />, handle: { title: 'screens.platform.expiring' } satisfies RouteHandle },
       { path: 'churn', element: <Churn />, handle: { title: 'screens.platform.churn' } satisfies RouteHandle },
@@ -81,7 +85,7 @@ export const routes: RouteObject[] = [
       { path: 'sms', element: <Sms />, handle: { title: 'screens.platform.sms' } satisfies RouteHandle },
       { path: 'broadcast', ...screen('screens.platform.broadcast', 'platform/broadcast.js') },
       { path: 'audit', element: <Audit />, handle: { title: 'screens.platform.audit' } satisfies RouteHandle },
-      { path: 'settings', ...screen('screens.platform.settings', 'platform/settings.js') },
+      { path: 'settings', element: <Settings />, handle: { title: 'screens.platform.settings' } satisfies RouteHandle },
     ],
   },
   {
@@ -109,6 +113,7 @@ export const routes: RouteObject[] = [
       { path: 'analytics', element: <Analytics />, handle: { title: 'screens.center.analytics' } satisfies RouteHandle },
       { path: 'cash', element: <Cash />, handle: { title: 'screens.center.cash' } satisfies RouteHandle },
       { path: 'charges', element: <Charges />, handle: { title: 'screens.center.charges' } satisfies RouteHandle },
+      { path: 'discounts', element: <Discounts />, handle: { title: 'screens.center.discounts' } satisfies RouteHandle },
       { path: 'expenses', element: <Expenses />, handle: { title: 'screens.center.expenses' } satisfies RouteHandle },
       { path: 'acquiring', element: <Acquiring />, handle: { title: 'screens.center.acquiring' } satisfies RouteHandle },
       { path: 'nps', element: <Nps />, handle: { title: 'screens.center.nps' } satisfies RouteHandle },

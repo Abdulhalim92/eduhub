@@ -1,9 +1,10 @@
 /* Действия с центром, общие для реестра, истекающих подписок, риска оттока (и следующих экранов платформы):
    пункты меню строки, кнопка «Войти» и все окна, которые они открывают. Экран берёт нужные пункты и ставит {ui} в разметку.
    Пункты, недоступные заблокированному центру (BR-012), возвращают null — экран их отфильтровывает. */
-import { ArrowLeftRight, Ban, CircleCheck, CirclePlus, LogIn, MessageSquarePlus, SlidersHorizontal, Wallet } from 'lucide-react'
+import { ArrowLeftRight, Ban, CircleCheck, CirclePlus, LogIn, MessageSquarePlus, SlidersHorizontal, Users, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import type { CenterDto } from '@/features/centers/api/types'
 import type { RowAction } from '@/components/RowActions'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,7 @@ import { formatMoney, formatNumber } from '@/lib/format'
 
 export function useCenterActions() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const finance = useFinanceUi()
   const support = useEnterSupportNav()
   const [smsCenter, setSmsCenter] = useState<CenterDto | null>(null)
@@ -50,6 +52,8 @@ export function useCenterActions() {
     planChange: (c: CenterDto): RowAction | null =>
       blocked(c) ? null : { label: t('planChange.menu'), hint: t('planChange.menuHint', { plan: c.plan }), icon: ArrowLeftRight, onSelect: () => setPlan({ id: c.id }) },
     modules: (c: CenterDto): RowAction => ({ label: t('modules.menu'), hint: t('modules.menuHint'), icon: SlidersHorizontal, onSelect: () => setModulesCenter(c) }),
+    /** Состав центра: группы, ученики, сотрудники (PLT-CTR-060). */
+    people: (c: CenterDto): RowAction => ({ label: t('people.menu'), hint: t('people.menuHint'), icon: Users, onSelect: () => navigate(`/platform/centers/${c.id}/people`) }),
     /** Заблокировать / разблокировать (с причиной, BR-012). */
     status: (c: CenterDto): RowAction =>
       blocked(c)

@@ -9,7 +9,7 @@ import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
 import { DataTable } from '@/components/table/DataTable'
 import type { Column } from '@/components/table/types'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
-import { formatDay } from '@/lib/format'
+import { formatDay, formatMoney } from '@/lib/format'
 import { useCancelRequestMutation, useGetCenterRequestsQuery, usePayRequestOnlineMutation } from '../api/coursesApi'
 import type { CenterRequest, CenterRequestStatus } from '../api/types'
 
@@ -46,7 +46,19 @@ export function Requests({ centerId }: { centerId: number }) {
         </>
       ),
     },
-    { key: 'invoice', header: t('centerCourses.requests.invoice'), cell: r => r.invoiceId ?? '—' },
+    {
+      key: 'invoice',
+      header: t('centerCourses.requests.invoice'),
+      cell: r =>
+        r.invoice ? (
+          <>
+            <div className="tabular-nums">{r.invoice.id}</div>
+            <div className="text-[11px] font-semibold text-heading tabular-nums">{formatMoney(r.invoice.amount)}</div>
+          </>
+        ) : (
+          (r.invoiceId ?? '—')
+        ),
+    },
   ]
 
   const actions = (r: CenterRequest): RowAction[] =>
