@@ -14,7 +14,7 @@ import (
 
 func newStudent(db *gorm.DB) *student.Service {
 	js := newJournal(db)
-	return student.NewService(student.NewRepository(db), js, js)
+	return student.NewService(student.NewRepository(db), js, js, newCashier(db))
 }
 
 func TestStudentScheduleFromJournal(t *testing.T) {

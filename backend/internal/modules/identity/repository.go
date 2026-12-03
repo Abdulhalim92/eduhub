@@ -161,20 +161,25 @@ func (r *Repository) CreateMembershipIfMissing(ctx context.Context, tx *gorm.DB,
 	return nil
 }
 
-// MembershipRow — членство с названием центра.
+// MembershipRow — членство с названием центра и состоянием центра (для login-block, BR-034).
 type MembershipRow struct {
-	TenantID   int64  `gorm:"column:tenant_id"`
-	TenantName string `gorm:"column:tenant_name"`
-	Role       string `gorm:"column:role"`
-	BranchID   *int64 `gorm:"column:branch_id"`
-	Status     string `gorm:"column:status"`
+	TenantID          int64  `gorm:"column:tenant_id"`
+	TenantName        string `gorm:"column:tenant_name"`
+	Role              string `gorm:"column:role"`
+	BranchID          *int64 `gorm:"column:branch_id"`
+	Status            string `gorm:"column:status"`
+	CenterStatus      string `gorm:"column:center_status"`
+	SubscriptionState string `gorm:"column:subscription_state"`
 }
+
+const membershipSelect = "m.tenant_id, c.name AS tenant_name, m.role, m.branch_id, m.status, " +
+	"c.status AS center_status, c.subscription_state"
 
 // Memberships возвращает активные членства аккаунта с названиями центров.
 func (r *Repository) Memberships(ctx context.Context, tx *gorm.DB, accountID int64) ([]MembershipRow, error) {
 	var out []MembershipRow
 	err := tx.WithContext(ctx).Table("memberships AS m").
-		Select("m.tenant_id, c.name AS tenant_name, m.role, m.branch_id, m.status").
+		Select(membershipSelect).
 		Joins("JOIN centers c ON c.id = m.tenant_id").
 		Where("m.account_id = ? AND m.status = ?", accountID, MembershipActive).
 		Order("m.tenant_id, m.role").Scan(&out).Error
@@ -252,7 +257,7 @@ func (r *Repository) GuardiansOfStudent(ctx context.Context, centerID, studentID
 func (r *Repository) Membership(ctx context.Context, tx *gorm.DB, accountID, tenantID int64, role string) (*MembershipRow, error) {
 	var out MembershipRow
 	res := tx.WithContext(ctx).Table("memberships AS m").
-		Select("m.tenant_id, c.name AS tenant_name, m.role, m.branch_id, m.status").
+		Select(membershipSelect).
 		Joins("JOIN centers c ON c.id = m.tenant_id").
 		Where("m.account_id = ? AND m.tenant_id = ? AND m.role = ? AND m.status = ?", accountID, tenantID, role, MembershipActive).
 		Scan(&out)

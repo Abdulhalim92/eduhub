@@ -58,29 +58,30 @@ func studentDTO(s Student, grp *Group, hasAccess bool) StudentDTO {
 
 // GroupDTO — группа для ответа (grpDto).
 type GroupDTO struct {
-	ID          int64      `json:"id"`
-	Name        string     `json:"name"`
-	Course      string     `json:"course"`
-	Branch      string     `json:"branch"`
-	TeacherID   *int64     `json:"teacherId"`
-	Teacher     string     `json:"teacher"`
-	Status      string     `json:"status"`
-	StatusLabel string     `json:"statusLabel"`
-	Days        []int      `json:"days"`
-	StartTime   string     `json:"startTime"`
-	DurationMin int        `json:"durationMin"`
-	EndTime     string     `json:"endTime"`
-	Schedule    string     `json:"schedule"`
-	HWPoints    int        `json:"hwPoints"`
-	VisitPoints int        `json:"visitPoints"`
-	ExamDay     int        `json:"examDay"`
-	ExamDayLabel string    `json:"examDayLabel"`
-	ExamPoints  int        `json:"examPoints"`
-	StartsAt    *time.Time `json:"startsAt"`
-	EndsAt      *time.Time `json:"endsAt"`
-	Capacity    int        `json:"capacity"`
-	Members     int        `json:"members"`
-	LowFill     bool       `json:"lowFill"`
+	ID           int64      `json:"id"`
+	Name         string     `json:"name"`
+	Course       string     `json:"course"`
+	Branch       string     `json:"branch"`
+	TeacherID    *int64     `json:"teacherId"`
+	Teacher      string     `json:"teacher"`
+	Status       string     `json:"status"`
+	StatusLabel  string     `json:"statusLabel"`
+	Days         []int      `json:"days"`
+	StartTime    string     `json:"startTime"`
+	DurationMin  int        `json:"durationMin"`
+	EndTime      string     `json:"endTime"`
+	Schedule     string     `json:"schedule"`
+	HWPoints     int        `json:"hwPoints"`
+	VisitPoints  int        `json:"visitPoints"`
+	ExamDay      int        `json:"examDay"`
+	ExamDayLabel string     `json:"examDayLabel"`
+	ExamPoints   int        `json:"examPoints"`
+	StartsAt     *time.Time `json:"startsAt"`
+	EndsAt       *time.Time `json:"endsAt"`
+	Capacity     int        `json:"capacity"`
+	Price        int        `json:"price"`
+	Members      int        `json:"members"`
+	LowFill      bool       `json:"lowFill"`
 }
 
 func groupDTO(g Group, members int, teacher string) GroupDTO {
@@ -98,7 +99,7 @@ func groupDTO(g Group, members int, teacher string) GroupDTO {
 		Status: g.Status, StatusLabel: status, Days: days, StartTime: g.StartTime, DurationMin: g.DurationMin,
 		EndTime: addMinutes(g.StartTime, g.DurationMin), Schedule: strings.Join(labels, ", "),
 		HWPoints: g.HWPoints, VisitPoints: g.VisitPoints, ExamDay: g.ExamDay, ExamDayLabel: dayLabel(g.ExamDay),
-		ExamPoints: g.ExamPoints, StartsAt: g.StartsAt, EndsAt: g.EndsAt, Capacity: g.Capacity, Members: members,
+		ExamPoints: g.ExamPoints, StartsAt: g.StartsAt, EndsAt: g.EndsAt, Capacity: g.Capacity, Price: int(g.PriceDiram / 100), Members: members,
 		LowFill: g.Status == GroupActive && g.Capacity > 0 && float64(members)/float64(g.Capacity) < 0.5,
 	}
 }

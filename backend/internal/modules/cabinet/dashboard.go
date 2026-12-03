@@ -3,6 +3,7 @@ package cabinet
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/modules/centers"
 )
@@ -40,6 +41,7 @@ type DashboardResponse struct {
 	KPIs     DashboardKPI      `json:"kpis"`
 	Branches []DashboardBranch `json:"branches"`
 	LowFill  []GroupDTO        `json:"lowFill"`
+	Upcoming []UpcomingLesson  `json:"upcoming"`
 	Week     []WeekPoint       `json:"week"`
 }
 
@@ -116,7 +118,8 @@ func (s *Service) Dashboard(ctx context.Context, centerID int64) (DashboardRespo
 	for i, d := range weekDays {
 		week[i] = WeekPoint{Day: d, Percent: 70 + int((centerID*53+int64(i)*17)%26)}
 	}
-	return DashboardResponse{Center: centerDTO, KPIs: kpi, Branches: branches, LowFill: lowFill, Week: week}, nil
+	upcomingLessons := upcoming(time.Now(), groups, names, 3)
+	return DashboardResponse{Center: centerDTO, KPIs: kpi, Branches: branches, LowFill: lowFill, Upcoming: upcomingLessons, Week: week}, nil
 }
 
 func fillRatio(g GroupDTO) float64 {

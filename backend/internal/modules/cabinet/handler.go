@@ -22,6 +22,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
 	r.GET("/cabinet/centers", both, h.profileCenters)
 	r.GET("/centers/:id/profile", both, h.profile)
+	r.GET("/centers/:id/people", both, h.people)
 	r.GET("/centers/:id/dashboard", both, h.dashboard)
 	r.GET("/centers/:id/schedule", both, h.schedule)
 
@@ -175,6 +176,15 @@ func (h *Handler) profile(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Profile(c.Request.Context(), id)
+	reply(c, res, err)
+}
+
+func (h *Handler) people(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.People(c.Request.Context(), id)
 	reply(c, res, err)
 }
 
@@ -389,19 +399,11 @@ func centerCtx(c *gin.Context) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	p, authed := auth.Principal(c)
-	if !authed {
-		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация"))
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		httpx.Fail(c, err)
 		return 0, false
 	}
-	if p.Role == auth.RoleSuperAdmin {
-		return id, true
-	}
-	if p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == id {
-		return id, true
-	}
-	httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру"))
-	return 0, false
+	return id, true
 }
 
 func idParam(c *gin.Context, name string) (int64, bool) {

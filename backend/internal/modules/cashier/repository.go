@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -23,17 +25,18 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // DB возвращает соединение для транзакций.
 func (r *Repository) DB() *gorm.DB { return r.db }
 
-// CenterInfo — срез центра (статус, название).
+// CenterInfo — срез центра (статус, состояние подписки, название).
 type CenterInfo struct {
-	ID     int64  `gorm:"column:id"`
-	Name   string `gorm:"column:name"`
-	Status string `gorm:"column:status"`
+	ID                int64  `gorm:"column:id"`
+	Name              string `gorm:"column:name"`
+	Status            string `gorm:"column:status"`
+	SubscriptionState string `gorm:"column:subscription_state"`
 }
 
 // Center читает срез центра или NOT_FOUND.
 func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*CenterInfo, error) {
 	var c CenterInfo
-	res := tx.WithContext(ctx).Table("centers").Select("id, name, status").Where("id = ?", id).Scan(&c)
+	res := tx.WithContext(ctx).Table("centers").Select("id, name, status, subscription_state").Where("id = ?", id).Scan(&c)
 	if res.Error != nil {
 		return nil, fmt.Errorf("cashier: center: %w", res.Error)
 	}
@@ -97,11 +100,51 @@ func (r *Repository) StudentCoinForUpdate(ctx context.Context, tx *gorm.DB, stud
 	return coin, nil
 }
 
-// SpendStudentCoin списывает баллы ученика (для скидки).
-func (r *Repository) SpendStudentCoin(ctx context.Context, tx *gorm.DB, studentID int64, amount int) error {
-	err := tx.WithContext(ctx).Exec("UPDATE students SET coin = coin - ?, updated_at = now() WHERE id = ?", amount, studentID).Error
+// AddCoinCache изменяет кэш баллов ученика (students.coin) на delta (может быть отрицательным).
+func (r *Repository) AddCoinCache(ctx context.Context, tx *gorm.DB, studentID int64, delta int) error {
+	err := tx.WithContext(ctx).Exec("UPDATE students SET coin = coin + ?, updated_at = now() WHERE id = ?", delta, studentID).Error
 	if err != nil {
-		return fmt.Errorf("cashier: spend coin: %w", err)
+		return fmt.Errorf("cashier: coin cache: %w", err)
+	}
+	return nil
+}
+
+// CreateLot вставляет лот баллов.
+func (r *Repository) CreateLot(ctx context.Context, tx *gorm.DB, l *PointLot) error {
+	if err := tx.WithContext(ctx).Create(l).Error; err != nil {
+		return fmt.Errorf("cashier: create lot: %w", err)
+	}
+	return nil
+}
+
+// ActiveLotsForUpdate блокирует лоты ученика с остатком > 0 в порядке FIFO по сроку (без срока — в конце).
+func (r *Repository) ActiveLotsForUpdate(ctx context.Context, tx *gorm.DB, centerID, studentID int64) ([]PointLot, error) {
+	var out []PointLot
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("center_id = ? AND student_id = ? AND remaining > 0", centerID, studentID).
+		Order("expires_at ASC NULLS LAST, id ASC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: active lots: %w", err)
+	}
+	return out, nil
+}
+
+// ExpiredLotsForUpdate блокирует лоты с истёкшим сроком и остатком > 0 (для сгорания).
+func (r *Repository) ExpiredLotsForUpdate(ctx context.Context, tx *gorm.DB, centerID int64, now time.Time) ([]PointLot, error) {
+	var out []PointLot
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("center_id = ? AND remaining > 0 AND expires_at IS NOT NULL AND expires_at <= ?", centerID, now).
+		Order("id").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: expired lots: %w", err)
+	}
+	return out, nil
+}
+
+// SaveLot сохраняет изменения лота.
+func (r *Repository) SaveLot(ctx context.Context, tx *gorm.DB, l *PointLot) error {
+	if err := tx.WithContext(ctx).Save(l).Error; err != nil {
+		return fmt.Errorf("cashier: save lot: %w", err)
 	}
 	return nil
 }
@@ -125,7 +168,7 @@ func (r *Repository) Settings(ctx context.Context, tx *gorm.DB, centerID int64) 
 func (r *Repository) UpsertSettings(ctx context.Context, tx *gorm.DB, s *CashSettings) error {
 	err := tx.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "center_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"coin_rate", "max_discount_pct", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"coin_rate", "max_discount_pct", "coin_ttl_days", "large_reversal_somoni", "updated_at"}),
 	}).Create(s).Error
 	if err != nil {
 		return fmt.Errorf("cashier: upsert settings: %w", err)
@@ -188,12 +231,27 @@ func (r *Repository) NextReceiptNo(ctx context.Context, tx *gorm.DB) (string, er
 	return "R-" + strconv.FormatInt(n, 10), nil
 }
 
-// CreatePayment вставляет чек.
+// CreatePayment вставляет чек. Нарушение уникального индекса номера p2p-транзакции (BR-033) переводится
+// в TX_DUPLICATE — защита от гонок, когда pre-check прошли два параллельных запроса.
 func (r *Repository) CreatePayment(ctx context.Context, tx *gorm.DB, p *Payment) error {
 	if err := tx.WithContext(ctx).Create(p).Error; err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "uq_payment_tx" {
+			return apierr.New(apierr.CodeTxDuplicate, "Этот номер транзакции уже внесён в центре")
+		}
 		return fmt.Errorf("cashier: create payment: %w", err)
 	}
 	return nil
+}
+
+// P2PTxExists сообщает, есть ли в центре платёж с таким номером p2p-транзакции (BR-033).
+func (r *Repository) P2PTxExists(ctx context.Context, tx *gorm.DB, centerID int64, txNo string) (bool, error) {
+	var n int64
+	err := tx.WithContext(ctx).Model(&Payment{}).Where("center_id = ? AND tx_no = ?", centerID, txNo).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("cashier: p2p tx exists: %w", err)
+	}
+	return n > 0, nil
 }
 
 // FindPayment возвращает чек центра или NOT_FOUND.
@@ -315,6 +373,238 @@ func (r *Repository) UpsertScheme(ctx context.Context, tx *gorm.DB, s *SalarySch
 		return fmt.Errorf("cashier: create scheme: %w", cerr)
 	}
 	return nil
+}
+
+// --- расходы (CTR-FIN-080) ---
+
+// CreateExpense вставляет расход.
+func (r *Repository) CreateExpense(ctx context.Context, tx *gorm.DB, e *Expense) error {
+	if err := tx.WithContext(ctx).Create(e).Error; err != nil {
+		return fmt.Errorf("cashier: create expense: %w", err)
+	}
+	return nil
+}
+
+// MaterializeExpense вставляет расход из шаблона идемпотентно: при конфликте по уникальному индексу
+// (center_id, recurring_id, period) ничего не делает. Возвращает true, если строка создана.
+func (r *Repository) MaterializeExpense(ctx context.Context, tx *gorm.DB, e *Expense) (bool, error) {
+	res := tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(e)
+	if res.Error != nil {
+		return false, fmt.Errorf("cashier: materialize expense: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// FindExpense возвращает расход центра или NOT_FOUND.
+func (r *Repository) FindExpense(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Expense, error) {
+	var e Expense
+	err := tx.WithContext(ctx).First(&e, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Расход не найден")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: find expense: %w", err)
+	}
+	return &e, nil
+}
+
+// SaveExpense сохраняет изменения расхода.
+func (r *Repository) SaveExpense(ctx context.Context, tx *gorm.DB, e *Expense) error {
+	if err := tx.WithContext(ctx).Save(e).Error; err != nil {
+		return fmt.Errorf("cashier: save expense: %w", err)
+	}
+	return nil
+}
+
+// Expenses возвращает расходы центра (новые сверху).
+func (r *Repository) Expenses(ctx context.Context, centerID int64) ([]Expense, error) {
+	var out []Expense
+	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: expenses: %w", err)
+	}
+	return out, nil
+}
+
+// CreateRecurring вставляет шаблон повторяющегося расхода.
+func (r *Repository) CreateRecurring(ctx context.Context, tx *gorm.DB, rec *RecurringExpense) error {
+	if err := tx.WithContext(ctx).Create(rec).Error; err != nil {
+		return fmt.Errorf("cashier: create recurring: %w", err)
+	}
+	return nil
+}
+
+// FindRecurring возвращает шаблон центра или NOT_FOUND.
+func (r *Repository) FindRecurring(ctx context.Context, tx *gorm.DB, centerID, id int64) (*RecurringExpense, error) {
+	var rec RecurringExpense
+	err := tx.WithContext(ctx).First(&rec, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Шаблон расхода не найден")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: find recurring: %w", err)
+	}
+	return &rec, nil
+}
+
+// SaveRecurring сохраняет изменения шаблона.
+func (r *Repository) SaveRecurring(ctx context.Context, tx *gorm.DB, rec *RecurringExpense) error {
+	if err := tx.WithContext(ctx).Save(rec).Error; err != nil {
+		return fmt.Errorf("cashier: save recurring: %w", err)
+	}
+	return nil
+}
+
+// ListRecurring возвращает шаблоны центра (новые сверху).
+func (r *Repository) ListRecurring(ctx context.Context, centerID int64) ([]RecurringExpense, error) {
+	var out []RecurringExpense
+	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: recurring list: %w", err)
+	}
+	return out, nil
+}
+
+// ActiveRecurring возвращает активные шаблоны центра для материализации.
+func (r *Repository) ActiveRecurring(ctx context.Context, tx *gorm.DB, centerID int64) ([]RecurringExpense, error) {
+	var out []RecurringExpense
+	err := tx.WithContext(ctx).Where("center_id = ? AND active", centerID).Order("id").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: active recurring: %w", err)
+	}
+	return out, nil
+}
+
+// --- начисления (CTR-FIN-050) ---
+
+// StudentGroupPrice — активный ученик с группой и ценой группы для месячной задачи.
+type StudentGroupPrice struct {
+	StudentID  int64       `gorm:"column:student_id"`
+	GroupID    int64       `gorm:"column:group_id"`
+	PriceDiram money.Diram `gorm:"column:price_diram"`
+}
+
+// ActiveStudentsWithGroup возвращает активных учеников центра с активной группой и заданной ценой (>0).
+func (r *Repository) ActiveStudentsWithGroup(ctx context.Context, tx *gorm.DB, centerID int64) ([]StudentGroupPrice, error) {
+	var out []StudentGroupPrice
+	err := tx.WithContext(ctx).Raw(`
+		SELECT s.id AS student_id, s.group_id AS group_id, g.price_diram AS price_diram
+		FROM students s JOIN groups g ON g.id = s.group_id
+		WHERE s.center_id = ? AND s.status = 'active' AND g.status = 'active' AND g.price_diram > 0
+		ORDER BY s.id`, centerID).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: active students with group: %w", err)
+	}
+	return out, nil
+}
+
+// MaterializeCharge вставляет начисление идемпотентно: при конфликте (центр, ученик, группа, месяц)
+// ничего не делает. Возвращает true, если строка создана.
+func (r *Repository) MaterializeCharge(ctx context.Context, tx *gorm.DB, c *Charge) (bool, error) {
+	res := tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(c)
+	if res.Error != nil {
+		return false, fmt.Errorf("cashier: materialize charge: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// CreateCharge вставляет начисление; повтор (центр, ученик, группа, месяц) → CONFLICT (BR-028).
+func (r *Repository) CreateCharge(ctx context.Context, tx *gorm.DB, c *Charge) error {
+	if err := tx.WithContext(ctx).Create(c).Error; err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "uq_charge_period" {
+			return apierr.Conflict("Начисление на этот месяц уже есть")
+		}
+		return fmt.Errorf("cashier: create charge: %w", err)
+	}
+	return nil
+}
+
+// FindCharge возвращает начисление центра или NOT_FOUND.
+func (r *Repository) FindCharge(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Charge, error) {
+	var c Charge
+	err := tx.WithContext(ctx).First(&c, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Начисление не найдено")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: find charge: %w", err)
+	}
+	return &c, nil
+}
+
+// SaveCharge сохраняет изменения начисления.
+func (r *Repository) SaveCharge(ctx context.Context, tx *gorm.DB, c *Charge) error {
+	if err := tx.WithContext(ctx).Save(c).Error; err != nil {
+		return fmt.Errorf("cashier: save charge: %w", err)
+	}
+	return nil
+}
+
+// FindChargeForUpdate блокирует (FOR UPDATE) начисление за месяц для связки «ученик + группа».
+// ok=false, если начисления нет. Используется при распределении платежа (CTR-FIN-020, конкурентность).
+func (r *Repository) FindChargeForUpdate(ctx context.Context, tx *gorm.DB, centerID, studentID, groupID int64, period time.Time) (*Charge, bool, error) {
+	var c Charge
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		First(&c, "center_id = ? AND student_id = ? AND group_id = ? AND period = ?", centerID, studentID, groupID, period).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("cashier: lock charge: %w", err)
+	}
+	return &c, true, nil
+}
+
+// LockChargeByID блокирует (FOR UPDATE) начисление центра по id (для сторно платежа).
+func (r *Repository) LockChargeByID(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Charge, error) {
+	var c Charge
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		First(&c, "id = ? AND center_id = ?", id, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Начисление не найдено")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: lock charge by id: %w", err)
+	}
+	return &c, nil
+}
+
+// AddStudentOverpay изменяет лишний остаток ученика (не ниже 0).
+func (r *Repository) AddStudentOverpay(ctx context.Context, tx *gorm.DB, studentID int64, delta money.Diram) error {
+	err := tx.WithContext(ctx).Table("students").Where("id = ?", studentID).
+		Update("overpay_diram", gorm.Expr("GREATEST(overpay_diram + ?, 0)", int64(delta))).Error
+	if err != nil {
+		return fmt.Errorf("cashier: add overpay: %w", err)
+	}
+	return nil
+}
+
+// ChargesForStudentGroup возвращает начисления связки «ученик + группа» (для переноса долга).
+func (r *Repository) ChargesForStudentGroup(ctx context.Context, tx *gorm.DB, centerID, studentID, groupID int64) ([]Charge, error) {
+	var out []Charge
+	err := tx.WithContext(ctx).Where("center_id = ? AND student_id = ? AND group_id = ?", centerID, studentID, groupID).
+		Order("period").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: charges for student group: %w", err)
+	}
+	return out, nil
+}
+
+// Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
+func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
+	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
+	if studentID != 0 {
+		q = q.Where("student_id = ?", studentID)
+	}
+	if period != nil {
+		q = q.Where("period = ?", *period)
+	}
+	var out []Charge
+	if err := q.Order("period DESC, id DESC").Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("cashier: charges: %w", err)
+	}
+	return out, nil
 }
 
 // Schemes возвращает схемы преподавателя (или все центра, если teacherID=0).

@@ -34,9 +34,17 @@ func (s *Service) requestDTO(ctx context.Context, r Request) (RequestDTO, error)
 		}
 		cdto = &d
 	}
+	var invRef *InvoiceRef
+	if r.InvoiceID != nil {
+		// Сумма счёта для карточки заявки (frontend: invoice {id, amount}). Если счёт не читается —
+		// оставляем только номер (invoiceId), не роняя список.
+		if inv, err := s.billing.Get(ctx, *r.InvoiceID); err == nil {
+			invRef = &InvoiceRef{ID: *r.InvoiceID, Amount: inv.Amount}
+		}
+	}
 	return RequestDTO{
 		ID: r.ID, CenterID: r.CenterID, CenterName: name, City: city, CourseID: r.CourseID, Status: r.Status,
-		Note: r.Note, CreatedAt: r.CreatedAt, InvoiceID: r.InvoiceID, Reason: r.Reason, DecidedAt: r.DecidedAt, Course: cdto,
+		Note: r.Note, CreatedAt: r.CreatedAt, InvoiceID: r.InvoiceID, Invoice: invRef, Reason: r.Reason, DecidedAt: r.DecidedAt, Course: cdto,
 	}, nil
 }
 
