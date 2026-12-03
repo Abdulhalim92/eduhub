@@ -1,0 +1,40 @@
+package notify
+
+import (
+	"strings"
+
+	"github.com/line/eduhub-backend/pkg/apierr"
+)
+
+// templates — реестр шаблонов уведомлений: ключ → {ru, tg} с плейсхолдерами {{name}} (SYS-I18-020).
+// Строки интерфейса не в коде вызова, а здесь (единый реестр); расширяется по шагам 4.5.
+var templates = map[string]map[string]string{
+	"payment.accepted": {
+		"ru": "Платёж принят: {{amount}} сомони.",
+		"tg": "Пардохт қабул шуд: {{amount}} сомонӣ.",
+	},
+	"charge.overdue": {
+		"ru": "Долг за {{period}} просрочен: {{amount}} сомони.",
+		"tg": "Қарз барои {{period}} гузашт: {{amount}} сомонӣ.",
+	},
+	"security.alert": {
+		"ru": "Сигнал безопасности: {{kind}}.",
+		"tg": "Огоҳии амният: {{kind}}.",
+	},
+}
+
+// render подставляет данные в шаблон на нужном языке (неизвестная локаль → ru).
+func render(templateKey, lang string, data map[string]string) (string, error) {
+	byLang, ok := templates[templateKey]
+	if !ok {
+		return "", apierr.New(apierr.CodeInternal, "Неизвестный шаблон уведомления: "+templateKey)
+	}
+	tpl, ok := byLang[lang]
+	if !ok {
+		tpl = byLang["ru"]
+	}
+	for k, v := range data {
+		tpl = strings.ReplaceAll(tpl, "{{"+k+"}}", v)
+	}
+	return tpl, nil
+}

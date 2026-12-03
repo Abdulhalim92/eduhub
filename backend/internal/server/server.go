@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -11,29 +12,46 @@ import (
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/middleware"
+	"github.com/line/eduhub-backend/internal/modules/acquiring"
+	"github.com/line/eduhub-backend/internal/modules/auditlog"
 	"github.com/line/eduhub-backend/internal/modules/billing"
 	"github.com/line/eduhub-backend/internal/modules/cabinet"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/catalog"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/internal/modules/dictionaries"
+	"github.com/line/eduhub-backend/internal/modules/files"
 	"github.com/line/eduhub-backend/internal/modules/finance"
 	"github.com/line/eduhub-backend/internal/modules/identity"
+	"github.com/line/eduhub-backend/internal/modules/inventory"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
+	"github.com/line/eduhub-backend/internal/modules/notify"
+	"github.com/line/eduhub-backend/internal/modules/nps"
+	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
+	"github.com/line/eduhub-backend/internal/modules/settings"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
+	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/filestore"
+	"github.com/line/eduhub-backend/pkg/httpx"
 	"gorm.io/gorm"
 )
+
+// notFound отдаёт неизвестный маршрут в общем JSON-формате ошибок, а не текстом gin.
+func notFound(c *gin.Context) {
+	httpx.Fail(c, apierr.New(apierr.CodeNotFound, "Маршрут не найден"))
+}
 
 // New собирает gin-движок со всеми маршрутами.
 func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(middleware.RequestID(), middleware.Logger(), middleware.Recover(), middleware.CORS())
+	r.NoRoute(notFound)
 
 	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 
@@ -59,15 +77,38 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Защищённые маршруты: требуется валидный токен.
 	api := r.Group("/", auth.Middleware(tokens))
 
+	// Общий гейт записи центра (BR-034, BR-012): мутирующие запросы к /centers/:id/... отклоняются,
+	// если подписка истекла (read_only/suspended) или центр заблокирован. SuperAdmin не ограничен
+	// (платформа выставляет счёт и разблокирует центр). Применяется до регистрации маршрутов модулей.
+	gateRepo := centers.NewRepository(db)
+	api.Use(middleware.CenterWritable(func(ctx context.Context, id int64) (bool, error) {
+		status, sub, found, err := gateRepo.WriteState(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if !found {
+			return true, nil // несуществующий центр — пусть обработчик вернёт NOT_FOUND
+		}
+		return centers.CenterWritable(status, sub), nil
+	}))
+
 	identityH.RegisterProtected(api) // /auth/membership, /me
 	catalogH.RegisterProtected(api)  // управление заявками центра
 
 	dictionaries.NewHandler(dictionaries.NewService(db)).Register(api)
 
+	// Журнал аудита платформы (PLT-AUD-010/020): чтение неизменяемого audit_log с поиском и фильтрами.
+	auditlog.NewHandler(auditlog.NewService(auditlog.NewRepository(db))).Register(api)
+
+	// Настройки платформы (ключ-значение, allow-list): возраст самостоятельного входа ребёнка и т.п.
+	settings.NewHandler(settings.NewService(settings.NewRepository(db), rec)).Register(api)
+
 	plansSvc := plans.NewService(plans.NewRepository(db), rec)
 	plans.NewHandler(plansSvc).Register(api)
 
 	centersSvc := centers.NewService(centers.NewRepository(db), rec)
+	// Подключение центра (PLT-CTR-020) выдаёт владельцу доступ через auth (инъекция вместо цикла).
+	centersSvc.SetAdminProvisioner(authSvc)
 	centers.NewHandler(centersSvc).Register(api)
 
 	// Денежное ядро: счета/оплата/смена тарифа и баланс/овердрафт.
@@ -86,11 +127,16 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	sms.NewHandler(sms.NewService(sms.NewRepository(db), rec, idem)).Register(api)
 
 	// Модерация каталога: очередь заявок филиалов и решения; подача заявок из кабинета центра.
-	moderation.NewHandler(moderation.NewService(moderation.NewRepository(db), rec)).Register(api)
+	moderationSvc := moderation.NewService(moderation.NewRepository(db), rec)
+	moderation.NewHandler(moderationSvc).Register(api)
+
+	// Дашборд платформы (PLT-DSH-010): KPI и виджет «Требует внимания» поверх агрегатов centers и moderation.
+	overview.NewHandler(overview.NewService(centersSvc, moderationSvc)).Register(api)
 
 	// Кабинет центра: профиль, сотрудники, ученики, группы, расписание, дашборд, выдача доступа.
 	creds := credentials.New(cfg.BcryptCost)
-	cabinet.NewHandler(cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)).Register(api)
+	cabinetSvc := cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)
+	cabinet.NewHandler(cabinetSvc).Register(api)
 
 	// Электронный журнал: занятия, посещаемость, смены, баллы за успехи, тесты.
 	journalSvc := journal.NewService(journal.NewRepository(db), rec)
@@ -99,15 +145,40 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Касса центра и зарплаты (изолированы от платформы, BR-022). Хук списывает оплаченные уроки
 	// и начисляет зарплату при «Проведён» занятия — внедряется в журнал.
 	cashierRepo := cashier.NewRepository(db)
-	cashier.NewHandler(cashier.NewService(cashierRepo, rec, idem)).Register(api)
+	cashierSvc := cashier.NewService(cashierRepo, rec, idem)
+	cashier.NewHandler(cashierSvc).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
+	// Баллы лотами (CTR-FIN-030): начисление из журнала и кабинета создаёт лот через cashier.
+	journalSvc.SetPointsGranter(cashierSvc)
+	cabinetSvc.SetPointsGranter(cashierSvc)
+
+	// Эквайринг центра (INT-ACQ-010): публичный вебхук + управление подключениями. Платёж из вебхука
+	// создаётся через cashier от системного актора.
+	acqH := acquiring.NewHandler(acquiring.NewService(acquiring.NewRepository(db), cashierSvc, idem, rec, cfg.AcquiringKey))
+	// Вебхук — на отдельном лимите с запасом под всплески ретраев провайдера (свой счётчик, не общий с
+	// /auth и /catalog). Многоэкземплярный лимит — через Redis (ADR 0023), пока память процесса.
+	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
+	acqH.RegisterProtected(api)
+
+	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание, стаб-бэкенд.
+	files.NewHandler(files.NewService(files.NewRepository(db), filestore.StubStorage{}, rec)).Register(api)
+
+	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Реальные каналы — 4.2/4.3.
+	notify.NewHandler(notify.NewService(notify.NewRepository(db), map[string]notify.Channel{"log": notify.LogChannel{}}, rec)).Register(api)
+
+	// Инвентарь центра (CTR-AST-010): реестр активов и выдача/возврат; включается модулем тарифа.
+	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
-	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc)
+	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc, cashierSvc)
 	student.NewHandler(studentSvc).Register(api)
 
 	// Кабинет родителя (LRN-PRN-020, role=parent): дети и их финансы/расписание — данные ребёнка из student.
 	parent.NewHandler(parent.NewService(parent.NewRepository(db), studentSvc)).Register(api)
+
+	// Оценка качества уроков (LRN-PRN-040): ученик/родитель ставят 1–5 звёзд; директор видит оценки
+	// и тревожные сигналы (≤3, CTR-ANL-010) через GET /centers/{id}/nps.
+	nps.NewHandler(nps.NewService(nps.NewRepository(db))).Register(api)
 
 	return r
 }

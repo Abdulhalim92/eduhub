@@ -1,0 +1,215 @@
+package cashier
+
+import (
+	"context"
+	"time"
+
+	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
+	"gorm.io/gorm"
+)
+
+// GrantPoints начисляет баллы ученику: создаёт лот со сроком (coin_ttl_days настроек) и синхронно
+// увеличивает кэш students.coin. Выполняется в переданной транзакции — вызывается из journal/cabinet при
+// начислении (лоты — источник истины баллов, CTR-FIN-030). Возвращает новый баланс баллов (кэш).
+func (s *Service) GrantPoints(ctx context.Context, tx *gorm.DB, centerID, studentID int64, amount int, source, note string) (int, error) {
+	set, err := s.repo.Settings(ctx, tx, centerID)
+	if err != nil {
+		return 0, err
+	}
+	if set == nil {
+		set = defaultSettings(centerID)
+	}
+	now := time.Now().UTC()
+	expires := now.AddDate(0, 0, set.CoinTTLDays)
+	lot := &PointLot{
+		CenterID: centerID, StudentID: studentID, Amount: amount, Remaining: amount,
+		GrantedAt: now, ExpiresAt: &expires, Source: source, Note: note, CreatedAt: now,
+	}
+	if err := s.repo.CreateLot(ctx, tx, lot); err != nil {
+		return 0, err
+	}
+	if err := s.repo.AddCoinCache(ctx, tx, studentID, amount); err != nil {
+		return 0, err
+	}
+	return s.repo.StudentCoin(ctx, tx, studentID)
+}
+
+// spendFIFO списывает amount баллов ученика по лотам в порядке срока (FIFO) и уменьшает кэш. Недостаточно
+// баллов → POINTS_INSUFFICIENT. Лоты блокируются FOR UPDATE (защита от гонок, лот не уходит в минус).
+func (s *Service) spendFIFO(ctx context.Context, tx *gorm.DB, centerID, studentID int64, amount int) error {
+	if amount <= 0 {
+		return nil
+	}
+	lots, err := s.repo.ActiveLotsForUpdate(ctx, tx, centerID, studentID)
+	if err != nil {
+		return err
+	}
+	left := amount
+	for i := range lots {
+		if left == 0 {
+			break
+		}
+		take := lots[i].Remaining
+		if take > left {
+			take = left
+		}
+		lots[i].Remaining -= take
+		if err := s.repo.SaveLot(ctx, tx, &lots[i]); err != nil {
+			return err
+		}
+		left -= take
+	}
+	if left > 0 {
+		return apierr.New(apierr.CodePointsInsufficient, "Недостаточно баллов у ученика")
+	}
+	return s.repo.AddCoinCache(ctx, tx, studentID, -amount)
+}
+
+// restoreLot возвращает баллы новым лотом (например, при сторно скидки). Какие именно лоты были списаны,
+// не трекается — восстановление идёт новым лотом со стандартным сроком.
+func (s *Service) restoreLot(ctx context.Context, tx *gorm.DB, centerID int64, studentID, amount int) error {
+	if amount <= 0 {
+		return nil
+	}
+	if _, err := s.GrantPoints(ctx, tx, centerID, int64(studentID), amount, "refund", "возврат баллов при сторно"); err != nil {
+		return err
+	}
+	return nil
+}
+
+// BurnExpiredPoints гасит остатки лотов с истёкшим сроком (BR-030): remaining → 0, кэш уменьшается.
+// Идемпотентно (сгоревший лот имеет remaining = 0). Временный триггер вместо планировщика. Возвращает
+// сумму сгоревших баллов.
+func (s *Service) BurnExpiredPoints(ctx context.Context, actor audit.Actor, centerID int64) (int, error) {
+	burned := 0
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		lots, err := s.repo.ExpiredLotsForUpdate(ctx, tx, centerID, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		for i := range lots {
+			amt := lots[i].Remaining
+			lots[i].Remaining = 0
+			lots[i].Burned += amt
+			if err := s.repo.SaveLot(ctx, tx, &lots[i]); err != nil {
+				return err
+			}
+			if err := s.repo.AddCoinCache(ctx, tx, lots[i].StudentID, -amt); err != nil {
+				return err
+			}
+			burned += amt
+		}
+		if burned > 0 {
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "points.burned", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+				After:  map[string]any{"burned": burned, "lots": len(lots)},
+				Reason: "Сгорание баллов по сроку",
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return burned, err
+}
+
+// PayPointsRequest — тело оплаты месяца баллами.
+type PayPointsRequest struct {
+	StudentID int64  `json:"studentId"`
+	GroupID   int64  `json:"groupId"`
+	Period    string `json:"period"`
+	Points    int    `json:"points"`
+}
+
+// PayWithPoints оплачивает начисление месяца баллами (CTR-FIN-030): курс settings.CoinRate фиксируется
+// в записи, баллы списываются FIFO (не выше остатка), сумма деньгами не выше остатка долга. Платёж
+// method='points'. Инициатор — касса/админ (самообслуживание ученика/родителя — шаг 4.4).
+func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID int64, req PayPointsRequest) (PaymentDTO, error) {
+	month, err := parsePeriod(req.Period)
+	if err != nil {
+		return PaymentDTO{}, err
+	}
+	if req.Points < 1 {
+		return PaymentDTO{}, apierr.Field("Баллов — минимум 1", "points", "Минимум 1")
+	}
+	var out PaymentDTO
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if err := writable(center, "оплачивать баллами"); err != nil {
+			return err
+		}
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, req.StudentID); err != nil {
+			return err
+		} else if !ok {
+			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
+		}
+		set, err := s.repo.Settings(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if set == nil {
+			set = defaultSettings(centerID)
+		}
+		// Курс фиксируется: целое число сомони из баллов (округления нет — требуем кратность курсу).
+		if req.Points%set.CoinRate != 0 {
+			return apierr.Field("Баллы должны быть кратны курсу обмена", "points", "Кратно курсу")
+		}
+		moneyDiram := money.FromSomoni(int64(req.Points / set.CoinRate))
+
+		charge, ok, err := s.repo.FindChargeForUpdate(ctx, tx, centerID, req.StudentID, req.GroupID, month)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return apierr.Field("Нет начисления за этот месяц", "period", "Сначала создайте начисление")
+		}
+		outstanding := charge.TotalDiram - charge.PaidDiram
+		if outstanding < 0 {
+			outstanding = 0
+		}
+		if moneyDiram > outstanding {
+			return apierr.Field("Баллов больше, чем долг за месяц", "points", "Не больше долга")
+		}
+
+		if err := s.spendFIFO(ctx, tx, centerID, req.StudentID, req.Points); err != nil {
+			return err
+		}
+		charge.PaidDiram += moneyDiram
+		if err := s.repo.SaveCharge(ctx, tx, charge); err != nil {
+			return err
+		}
+		receiptNo, err := s.repo.NextReceiptNo(ctx, tx)
+		if err != nil {
+			return err
+		}
+		chargeID := charge.ID
+		p := &Payment{
+			CenterID: centerID, StudentID: req.StudentID, GroupID: &req.GroupID, Purpose: "Оплата баллами",
+			AmountDiram: moneyDiram, FinalDiram: moneyDiram, DiscountCoin: req.Points, Method: MethodPoints,
+			Status: PayPaid, ReceiptNo: receiptNo, RecordedBy: actorUID(actor), ChargeID: &chargeID, CreatedAt: time.Now().UTC(),
+		}
+		if err := s.repo.CreatePayment(ctx, tx, p); err != nil {
+			return err
+		}
+		if err := s.audit.Log(ctx, tx, audit.Event{
+			Actor: actor, Action: "payment.points", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+			After: map[string]any{"payment": p.ID, "student": req.StudentID, "points": req.Points, "rate": set.CoinRate,
+				"amount": moneyDiram.Somoni(), "period": req.Period},
+			Reason: "Оплата начисления баллами",
+		}); err != nil {
+			return err
+		}
+		out = paymentToDTO(p)
+		return nil
+	})
+	return out, err
+}

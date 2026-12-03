@@ -27,6 +27,31 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/me/tests/:tid/submit", s, h.submitTest)
 	r.GET("/me/points", s, h.points)
 	r.GET("/me/finance", s, h.finance)
+	r.GET("/me/charges", s, h.charges)
+	r.POST("/me/charges/pay-points", s, h.payPoints)
+}
+
+func (h *Handler) charges(c *gin.Context) {
+	sid, tid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ChargesFor(c.Request.Context(), sid, tid)
+	reply(c, res, err)
+}
+
+func (h *Handler) payPoints(c *gin.Context) {
+	sid, tid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	var req PayPointsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), sid, tid, req)
+	reply(c, res, err)
 }
 
 // selfCtx извлекает ученика и центр из токена (role=student).

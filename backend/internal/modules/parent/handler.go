@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
+	"github.com/line/eduhub-backend/internal/modules/student"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
 )
@@ -23,6 +24,39 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/me/children", p, h.children)
 	r.GET("/me/children/:sid/finance", p, h.childFinance)
 	r.GET("/me/children/:sid/schedule", p, h.childSchedule)
+	r.GET("/me/children/:sid/charges", p, h.childCharges)
+	r.POST("/me/children/:sid/pay-points", p, h.payChildPoints)
+}
+
+func (h *Handler) childCharges(c *gin.Context) {
+	acc, ok := accountCtx(c)
+	if !ok {
+		return
+	}
+	sid, ok := childID(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ChildCharges(c.Request.Context(), acc, sid)
+	reply(c, res, err)
+}
+
+func (h *Handler) payChildPoints(c *gin.Context) {
+	acc, ok := accountCtx(c)
+	if !ok {
+		return
+	}
+	sid, ok := childID(c)
+	if !ok {
+		return
+	}
+	var req student.PayPointsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.PayChildWithPoints(c.Request.Context(), auth.ActorFrom(c), acc, sid, req)
+	reply(c, res, err)
 }
 
 // accountCtx извлекает аккаунт родителя из токена.

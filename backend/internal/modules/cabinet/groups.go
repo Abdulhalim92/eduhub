@@ -29,6 +29,7 @@ type GroupInput struct {
 	ExamDay     int    `json:"examDay"`
 	ExamPoints  int    `json:"examPoints"`
 	Capacity    int    `json:"capacity"`
+	Price       int    `json:"price"` // цена группы за месяц, в сомони (CTR-FIN-050)
 	StartsAt    string `json:"startsAt"`
 	EndsAt      string `json:"endsAt"`
 	Status      string `json:"status"`
@@ -184,6 +185,7 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 	checkInt(fields, "visitPoints", in.VisitPoints, 0, 100, "Баллы за посещение — от 0 до 100")
 	checkInt(fields, "examPoints", in.ExamPoints, 0, 1000, "Баллы за экзамен — от 0 до 1000")
 	checkInt(fields, "capacity", in.Capacity, 1, 50, "Мест — от 1 до 50")
+	checkInt(fields, "price", in.Price, 0, 100000, "Цена группы — от 0 до 100000 сомони")
 	checkInt(fields, "examDay", in.ExamDay, 0, 6, "Выберите день экзамена")
 	if !timeRe.MatchString(in.StartTime) {
 		fields["startTime"] = "Укажите время начала в формате ЧЧ:ММ"
@@ -235,6 +237,7 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 	target.StartTime, target.DurationMin = in.StartTime, in.DurationMin
 	target.HWPoints, target.VisitPoints, target.ExamPoints = in.HWPoints, in.VisitPoints, in.ExamPoints
 	target.ExamDay, target.Capacity = in.ExamDay, in.Capacity
+	target.PriceDiram = int64(in.Price) * 100
 	target.StartsAt, target.EndsAt = &startsAt, &endsAt
 	target.Status = status
 	return nil
