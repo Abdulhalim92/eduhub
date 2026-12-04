@@ -6,11 +6,20 @@ import 'api_error.dart';
 /// Преобразует любые исключения в дружелюбное сообщение для пользователя на выбранном языке.
 String formatUserError(Object error, AppStrings strings) {
   if (error is ApiException) {
+    if (error.isNotAvailable || error.code == 'NOT_IMPLEMENTED') {
+      return strings.featureNotAvailable;
+    }
     if (error.statusCode == 401) {
       return strings.tr(
         'Сессия истекла. Войдите в аккаунт снова.',
         'Мӯҳлати сессия ба охир расид. Аз нав ворид шавед.',
       );
+    }
+    final isServerFault =
+        (error.statusCode ?? 0) >= 500 || error.code == 'INTERNAL';
+    final rid = error.requestId;
+    if (isServerFault && rid != null && rid.isNotEmpty) {
+      return '${error.message}\n${strings.requestIdLabel}: $rid';
     }
     return error.message;
   }

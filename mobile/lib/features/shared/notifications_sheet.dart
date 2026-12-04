@@ -48,6 +48,10 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
         return Icons.star_outline_rounded;
       case 'lead':
         return Icons.event_note_outlined;
+      case 'grade':
+        return Icons.grade_outlined;
+      case 'announcement':
+        return Icons.campaign_outlined;
       default:
         return Icons.event_available_outlined;
     }

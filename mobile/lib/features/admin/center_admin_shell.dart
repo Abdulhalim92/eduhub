@@ -48,9 +48,9 @@ class _CenterAdminShellState extends State<CenterAdminShell> {
             ),
             Text(
               s.roleName(sess.role),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: LiniyaColors.slate200,
+                color: context.inkSubtle,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -70,8 +70,8 @@ class _CenterAdminShellState extends State<CenterAdminShell> {
                 AppLocale.tg => 'TJ',
                 AppLocale.en => 'EN',
               },
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -175,25 +175,24 @@ class _AdminDashboardTab extends StatelessWidget {
         primary: false,
         padding: const EdgeInsets.all(16),
         children: [
-          HeroImageBanner(
-            imageAsset: LiniyaAssets.heroCampus,
+          SummaryPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   s.tr3('Пульс учебного центра', 'Набзи маркази таълимӣ', 'Center Pulse'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: context.ink,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${dash.activeGroups} групп · ${dash.lessonsToday} уроков сегодня · риск оттока: ${dash.churnRiskCount}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: LiniyaColors.slate200,
+                    color: context.inkSubtle,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -224,9 +223,6 @@ class _AdminDashboardTab extends StatelessWidget {
                         icon: Icons.schedule_outlined,
                         value: '${dash.absentToday}/${dash.lateToday}',
                         label: s.tr3('Проп. / Опозд.', 'Ғоиб / Дер', 'Absent / Late'),
-                        accent: dash.absentToday > 0
-                            ? LiniyaColors.amber200
-                            : LiniyaColors.emerald100,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -235,9 +231,6 @@ class _AdminDashboardTab extends StatelessWidget {
                         icon: Icons.warning_amber_rounded,
                         value: '${dash.openIncidentsCount}',
                         label: s.tr3('Открытых сигналов', 'Огоҳиҳои фаъол', 'Open alerts'),
-                        accent: dash.openIncidentsCount > 0
-                            ? LiniyaColors.amber200
-                            : LiniyaColors.emerald100,
                       ),
                     ),
                   ],
@@ -265,6 +258,9 @@ class _AdminDashboardTab extends StatelessWidget {
                 style: const TextStyle(fontSize: 12),
               ),
               trailing: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
                 onPressed: () => _openQrCheckInDialog(context),
                 child: Text(s.tr3('QR чек-ин', 'QR қайд', 'QR Check-in')),
               ),
