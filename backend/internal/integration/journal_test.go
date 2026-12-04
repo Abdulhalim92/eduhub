@@ -12,7 +12,9 @@ import (
 )
 
 func newJournal(db *gorm.DB) *journal.Service {
-	return journal.NewService(journal.NewRepository(db), audit.New())
+	j := journal.NewService(journal.NewRepository(db), audit.New())
+	j.SetPointsGranter(newCashier(db))
+	return j
 }
 
 // journalGroup создаёт центр pro с преподавателем, активной группой (Пн,Ср,Пт 09:00) и 2 учениками.

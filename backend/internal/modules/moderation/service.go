@@ -25,6 +25,12 @@ func NewService(repo *Repository, rec *audit.Recorder) *Service {
 	return &Service{db: repo.DB(), repo: repo, audit: rec}
 }
 
+// PendingCount возвращает число заявок, ожидающих модерации (виджет дашборда PLT-DSH-010).
+func (s *Service) PendingCount(ctx context.Context) (int, error) {
+	pending, _, err := s.repo.Counts(ctx)
+	return pending, err
+}
+
 func digits(s string) string {
 	var b strings.Builder
 	for _, r := range s {

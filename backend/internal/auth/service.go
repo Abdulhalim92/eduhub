@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -132,6 +133,45 @@ func (s *Service) ChangePassword(ctx context.Context, req ChangePasswordRequest)
 		return Session{}, err
 	}
 	return s.session(ctx, u)
+}
+
+// ProvisionCenterAdmin создаёт владельца центра (users, role center_admin) с одноразовым паролем
+// в переданной транзакции tx — атомарно с созданием центра (PLT-CTR-020, BR-025). Возвращает пароль
+// открытым текстом единожды для показа; в журнал и ответы он не попадает.
+func (s *Service) ProvisionCenterAdmin(ctx context.Context, tx *gorm.DB, centerID int64, name, login string) (string, string, error) {
+	login = normalizeLogin(login)
+	if _, aerr := credentials.ValidateLogin(login); aerr != nil {
+		return "", "", aerr
+	}
+	var n int64
+	if err := tx.WithContext(ctx).Model(&User{}).Where("login = ?", login).Count(&n).Error; err != nil {
+		return "", "", fmt.Errorf("auth: login check: %w", err)
+	}
+	if n > 0 {
+		return "", "", apierr.Field("Логин администратора уже занят", "adminLogin", "Выберите другой логин")
+	}
+	password, err := credentials.GeneratePassword(10)
+	if err != nil {
+		return "", "", err
+	}
+	hash, err := s.HashPassword(password)
+	if err != nil {
+		return "", "", err
+	}
+	u := User{Login: login, PasswordHash: hash, Role: RoleCenterAdmin, Name: name, TenantID: &centerID, MustChangePassword: true, Active: true}
+	if err := tx.WithContext(ctx).Create(&u).Error; err != nil {
+		return "", "", fmt.Errorf("auth: create center admin: %w", err)
+	}
+	return login, password, nil
+}
+
+// Refresh обменивает refresh-токен на новую пару (POST /auth/refresh).
+func (s *Service) Refresh(refreshToken string) (RefreshResult, error) {
+	access, refresh, err := s.tokens.ReissueFromRefresh(refreshToken)
+	if err != nil {
+		return RefreshResult{}, err
+	}
+	return RefreshResult{Token: access, RefreshToken: refresh}, nil
 }
 
 func (s *Service) session(ctx context.Context, u *User) (Session, error) {

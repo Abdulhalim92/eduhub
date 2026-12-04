@@ -129,6 +129,7 @@ type Group struct {
 	ExamDay     int        `gorm:"column:exam_day"`
 	ExamPoints  int        `gorm:"column:exam_points"`
 	Capacity    int        `gorm:"column:capacity"`
+	PriceDiram  int64      `gorm:"column:price_diram"` // цена группы за месяц, база начислений (CTR-FIN-050)
 	StartsAt    *time.Time `gorm:"column:starts_at"`
 	EndsAt      *time.Time `gorm:"column:ends_at"`
 	CreatedAt   time.Time  `gorm:"column:created_at"`
