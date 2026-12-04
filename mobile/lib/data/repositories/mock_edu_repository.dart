@@ -3,6 +3,7 @@ import '../../core/geo/haversine.dart';
 import '../../core/money/dirams.dart';
 import '../models/auth_models.dart';
 import '../models/journal_models.dart';
+import '../models/role_models.dart';
 import '../models/salary_models.dart';
 import 'edu_repository.dart';
 
@@ -30,12 +31,29 @@ class MockEduRepository implements EduRepository {
   int _nextTestId = 30;
   int _nextMaterialId = 70;
   int _nextAccrualId = 500;
+  int _nextTxId = 900;
+  int _nextChildId = 120;
+  int _nextLeadId = 300;
+  int _nextReceiptId = 800;
+  int _nextStoryId = 40;
+  int _nextIncidentId = 60;
+  int _nextChatId = 100;
+  int _nextNotifId = 800;
+  int _studentBonusCoins = 0;
+  int _studentRedeemedCoins = 0;
+  String _demoPassword = 'Pass1234';
 
   final List<Membership> _memberships = const [
     Membership(
       tenantId: 1,
       tenantName: 'Сино Академия',
       role: 'teacher',
+      branchId: 11,
+    ),
+    Membership(
+      tenantId: 1,
+      tenantName: 'Сино Академия',
+      role: 'center_admin',
       branchId: 11,
     ),
     Membership(
@@ -75,11 +93,32 @@ class MockEduRepository implements EduRepository {
   final Map<String, int> _lessonKeyToId = {}; // '$groupId|$date'
   final Map<int, List<AttendanceEntry>> _attendanceByLesson = {};
   final Map<int, PointBudget> _budgetsByGroup = {};
+  final Map<int, List<PointTransaction>> _pointTxByGroup = {};
   final Map<int, int> _studentCoins = {};
   final Map<int, List<LessonMaterial>> _materialsByGroup = {};
   final Map<int, List<TeacherTest>> _testsByCenter = {};
   final Map<int, List<SalaryScheme>> _schemesByCenter = {};
   final Map<int, List<SalaryAccrual>> _accrualsByCenter = {};
+  final Map<String, List<AppNotification>> _notificationsByRole = {};
+  final List<ParentInvoice> _parentInvoices = [];
+  final List<PaymentReceipt> _parentReceipts = [];
+  final List<ParentChildSummary> _parentChildren = [];
+  final Map<int, List<AttendanceRecordItem>> _childAttendance = {};
+  final Map<int, List<ScheduleEventItem>> _childSchedules = {};
+  final List<ScheduleEventItem> _studentSchedule = [];
+  final List<PointHistoryItem> _studentPointHistory = [];
+  final List<StudentGradeItem> _studentRecentGrades = [];
+  final List<RewardItem> _rewards = [];
+  final List<AchievementBadge> _badges = [];
+  final List<CatalogBranch> _catalogBranches = [];
+  final List<TrialLead> _trialLeads = [];
+  final Map<String, List<LessonNpsPending>> _pendingNpsByRole = {};
+  final List<UserDeviceSession> _deviceSessions = [];
+  final List<ClassStoryPost> _classStories = [];
+  final List<HomeworkItem> _homeworks = [];
+  final List<CenterIncident> _centerIncidents = [];
+  final List<CenterChatMessage> _centerChats = [];
+  final Set<String> _syncedIncidentKeys = {};
 
   void _seedInitialData() {
     final now = DateTime.now();
@@ -192,18 +231,20 @@ class MockEduRepository implements EduRepository {
       status: 'conducted',
       adHoc: false,
       conductedAt: now.subtract(const Duration(days: 1)),
+      topic: 'Циклы while и for, вложенные условия',
+      homework: 'Решить задачи №12–16 в задачнике, пройти мини-тест',
     );
     _lessonsById[199] = prevLesson;
     _lessonKeyToId['10|$yesterday'] = 199;
-    _attendanceByLesson[199] = const [
-      AttendanceEntry(
+    _attendanceByLesson[199] = [
+      const AttendanceEntry(
         studentId: 101,
         name: 'Алишер Рахимов',
         status: AttendanceStatus.present,
         grade: 5,
         tags: 'Отличная работа',
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 102,
         name: 'Мадина Сафарова',
         status: AttendanceStatus.late,
@@ -211,19 +252,19 @@ class MockEduRepository implements EduRepository {
         grade: 4,
         tags: 'Сдал ДЗ',
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 103,
         name: 'Фаррух Каримов',
         status: AttendanceStatus.present,
         grade: 5,
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 104,
         name: 'Зарина Назарова',
         status: AttendanceStatus.excused,
         tags: 'Олимпиада',
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 105,
         name: 'Сиёвуш Давлатов',
         status: AttendanceStatus.absent,
@@ -240,11 +281,13 @@ class MockEduRepository implements EduRepository {
       durationMin: 90,
       status: 'planned',
       adHoc: false,
+      topic: 'Списки, кортежи и срезы в Python',
+      homework: 'Сделать 3 упражнения на списки и сдать до среды',
     );
     _lessonsById[200] = todayLesson;
     _lessonKeyToId['10|$today'] = 200;
-    _attendanceByLesson[200] = const [
-      AttendanceEntry(
+    _attendanceByLesson[200] = [
+      const AttendanceEntry(
         studentId: 101,
         name: 'Алишер Рахимов',
         status: AttendanceStatus.present,
@@ -271,29 +314,88 @@ class MockEduRepository implements EduRepository {
       ),
     ];
 
-    _materialsByGroup[10] = const [
-      LessonMaterial(
+    _materialsByGroup[10] = [
+      const LessonMaterial(
         id: 1,
         groupId: 10,
+        lessonId: 199,
         title: 'Урок 7. Циклы while и for — конспект',
         kind: 'pdf',
         urlOrSize: 'PDF · 1.4 МБ',
+        attachmentName: 'lesson_7_loops.pdf',
+        summary:
+            'Подробный разбор циклов while и for, операторов break/continue и функции range().',
+        pages: [
+          'Стр. 1: Цикл for перебирает элементы списка, строки или диапазона range(start, stop, step).',
+          'Стр. 2: Цикл while выполняется, пока условие истинно. Не забывайте обновлять счётчик, чтобы избежать бесконечного цикла.',
+          'Стр. 3: break досрочно завершает цикл; continue переходит к следующей итерации.',
+        ],
       ),
-      LessonMaterial(
+      const LessonMaterial(
         id: 2,
         groupId: 10,
+        lessonId: 200,
         title: 'Презентация: Списки и срезы в Python',
         kind: 'slides',
         urlOrSize: 'PPTX · 3.1 МБ',
+        attachmentName: 'python_lists_slices.pptx',
+        summary:
+            '12 слайдов с примерами индексации, отрицательных индексов и срезов list[a:b:step].',
+        pages: [
+          'Слайд 1: Создание списка nums = [10, 20, 30, 40] и доступ по индексу nums[0] == 10.',
+          'Слайд 2: Срез nums[1:3] возвращает [20, 30]. Отрицательный индекс nums[-1] берёт последний элемент.',
+          'Слайд 3: Методы append(), insert(), pop() и sort() для изменения списка.',
+        ],
+      ),
+      const LessonMaterial(
+        id: 4,
+        groupId: 10,
+        lessonId: 199,
+        title: 'Видеоразбор: Задачи на вложенные циклы',
+        kind: 'video',
+        urlOrSize: 'Видео · 14 мин',
+        attachmentName: 'nested_loops_video.mp4',
+        summary:
+            'Пошаговое решение 3 олимпиадных задач на построение таблиц и матриц.',
+        pages: [
+          '00:00 — Вложенный цикл for i in range(n): for j in range(m)',
+          '05:20 — Печать таблицы умножения и треугольников из звёздочек',
+          '10:40 — Подсчёт суммы элементов матрицы и разбор типичных ошибок',
+        ],
+      ),
+      const LessonMaterial(
+        id: 5,
+        groupId: 10,
+        lessonId: 200,
+        title: 'Памятка по срезам [start:stop:step]',
+        kind: 'text',
+        urlOrSize: 'Текст · Конспект',
+        summary: 'Короткая шпаргалка с примерами кода к сегодняшнему уроку.',
+        textContent:
+            '1. Базовый срез: items[1:4] — элементы с индекса 1 по 3 включительно.\n\n'
+            '2. Обратный порядок: items[::-1] — разворачивает список без изменения исходного.\n\n'
+            '3. Важно: метод sort() меняет список на месте и возвращает None, а sorted(items) создаёт новый список.',
+        pages: [
+          '1. Базовый срез: items[1:4] — элементы с индекса 1 по 3 включительно.\n'
+              '2. Обратный порядок: items[::-1] — разворачивает список без изменения исходного.',
+          '3. Важно: метод sort() меняет список на месте и возвращает None, а sorted(items) создаёт новый список.',
+        ],
       ),
     ];
-    _materialsByGroup[11] = const [
-      LessonMaterial(
+    _materialsByGroup[11] = [
+      const LessonMaterial(
         id: 3,
         groupId: 11,
         title: 'Сборник задач НЦТ — квадратные уравнения',
         kind: 'pdf',
         urlOrSize: 'PDF · 2.2 МБ',
+        attachmentName: 'nct_quadratic_pack.pdf',
+        summary:
+            '25 тренировочных задач уровня кластера A/B с разбором дискриминанта и теоремы Виета.',
+        pages: [
+          'Раздел 1: Формула корней ax² + bx + c = 0, D = b² - 4ac.',
+          'Раздел 2: При D > 0 — два корня, D = 0 — один корень, D < 0 — нет действительных корней.',
+        ],
       ),
     ];
 
@@ -303,6 +405,7 @@ class MockEduRepository implements EduRepository {
         groupId: 10,
         lessonId: 200,
         title: 'Мини-тест: Базовый синтаксис Python',
+        timeLimitMin: 10,
         questions: [
           TestQuestion(
             text: 'Какая функция выводит текст на экран в Python?',
@@ -317,11 +420,42 @@ class MockEduRepository implements EduRepository {
         ],
         submissionsCount: 4,
         avgScorePct: 88,
+        submissions: [
+          TestSubmissionSummary(
+            studentName: 'Алишер Рахимов',
+            scorePct: 100,
+            correctAnswers: 2,
+            totalQuestions: 2,
+            submittedAtLabel: 'Вчера, 19:20',
+          ),
+          TestSubmissionSummary(
+            studentName: 'Мадина Сафарова',
+            scorePct: 100,
+            correctAnswers: 2,
+            totalQuestions: 2,
+            submittedAtLabel: 'Вчера, 20:05',
+          ),
+          TestSubmissionSummary(
+            studentName: 'Фаррух Каримов',
+            scorePct: 50,
+            correctAnswers: 1,
+            totalQuestions: 2,
+            submittedAtLabel: 'Сегодня, 09:10',
+          ),
+          TestSubmissionSummary(
+            studentName: 'Зарина Назарова',
+            scorePct: 100,
+            correctAnswers: 2,
+            totalQuestions: 2,
+            submittedAtLabel: 'Сегодня, 10:42',
+          ),
+        ],
       ),
       const TeacherTest(
         id: 2,
         groupId: 11,
         title: 'Контрольная: Дискриминант и корни',
+        timeLimitMin: 20,
         questions: [
           TestQuestion(
             text: 'Сколько действительных корней при D = 0?',
@@ -331,6 +465,22 @@ class MockEduRepository implements EduRepository {
         ],
         submissionsCount: 3,
         avgScorePct: 92,
+        submissions: [
+          TestSubmissionSummary(
+            studentName: 'Нигина Исмоилова',
+            scorePct: 100,
+            correctAnswers: 1,
+            totalQuestions: 1,
+            submittedAtLabel: 'Вчера, 18:15',
+          ),
+          TestSubmissionSummary(
+            studentName: 'Бехруз Шарипов',
+            scorePct: 100,
+            correctAnswers: 1,
+            totalQuestions: 1,
+            submittedAtLabel: 'Вчера, 18:40',
+          ),
+        ],
       ),
     ];
 
@@ -387,6 +537,772 @@ class MockEduRepository implements EduRepository {
         at: now.subtract(const Duration(days: 3)),
       ),
     ];
+
+    _pointTxByGroup[10] = [
+      PointTransaction(
+        id: 899,
+        groupId: 10,
+        studentId: 101,
+        studentName: 'Алишер Рахимов',
+        amount: 50,
+        reason: 'Лучший проект по циклам while/for',
+        createdAt: now.subtract(const Duration(days: 1, hours: 2)),
+      ),
+      PointTransaction(
+        id: 898,
+        groupId: 10,
+        studentId: 104,
+        studentName: 'Зарина Назарова',
+        amount: 70,
+        reason: 'Помощь команде и решение олимпиадных задач',
+        createdAt: now.subtract(const Duration(days: 3)),
+      ),
+    ];
+    _pointTxByGroup[11] = [
+      PointTransaction(
+        id: 897,
+        groupId: 11,
+        studentId: 107,
+        studentName: 'Бехруз Шарипов',
+        amount: 100,
+        reason: 'Максимум баллов за пробный тест НЦТ',
+        createdAt: now.subtract(const Duration(days: 2)),
+      ),
+    ];
+
+    _notificationsByRole['teacher'] = [
+      AppNotification(
+        id: 1,
+        title: 'Сегодняшнее занятие в 14:00',
+        body: 'Python Junior A2 · Филиал Центр (Рудаки). Не забудьте гео-чек-ин смены.',
+        kind: 'lesson',
+        createdAt: now.subtract(const Duration(minutes: 25)),
+      ),
+      AppNotification(
+        id: 2,
+        title: 'Назначена замена группы',
+        body: 'Web Frontend Start (Замена) · Филиал Сино (82 мкр), 18:30.',
+        kind: 'shift',
+        createdAt: now.subtract(const Duration(hours: 3)),
+      ),
+      AppNotification(
+        id: 3,
+        title: 'Начисление за проведённый урок',
+        body: '+60 с. за Python Junior A2 (подушевая схема: 3 ученика).',
+        kind: 'salary',
+        createdAt: now.subtract(const Duration(days: 1)),
+        read: true,
+      ),
+    ];
+
+    _notificationsByRole['student'] = [
+      AppNotification(
+        id: 10,
+        title: 'Новый мини-тест доступен',
+        body: '«Базовый синтаксис Python» — пройдите до завтра и получите +30 баллов.',
+        kind: 'test',
+        createdAt: now.subtract(const Duration(hours: 1)),
+      ),
+      AppNotification(
+        id: 11,
+        title: 'Вы получили +50 баллов',
+        body: 'Преподаватель отметил ваш проект по циклам while/for.',
+        kind: 'points',
+        createdAt: now.subtract(const Duration(days: 1)),
+        read: true,
+      ),
+    ];
+
+    _notificationsByRole['parent'] = [
+      AppNotification(
+        id: 20,
+        title: 'Алишер посетил занятие',
+        body: 'Python Junior A2 · отметка «Был», оценка 5 (Отличная работа).',
+        kind: 'lesson',
+        createdAt: now.subtract(const Duration(hours: 4)),
+      ),
+      AppNotification(
+        id: 21,
+        title: 'Абонемент подходит к концу',
+        body: 'У Мадины осталось 2 оплаченных занятия по Алгебре 9-класс.',
+        kind: 'payment',
+        createdAt: now.subtract(const Duration(days: 1)),
+      ),
+    ];
+
+    _parentInvoices.addAll([
+      ParentInvoice(
+        id: 701,
+        childId: 101,
+        childName: 'Алишер Рахимов',
+        title: 'Абонемент · Python Junior A2 (12 занятий)',
+        amountDirams: 48000, // 480 с.
+        dueDate: fmtDate(now.add(const Duration(days: 3))),
+        paid: false,
+      ),
+      ParentInvoice(
+        id: 703,
+        childId: 106,
+        childName: 'Мадина Рахимова',
+        title: 'Абонемент · Алгебра 9-класс Профи (8 занятий)',
+        amountDirams: 36000, // 360 с.
+        dueDate: fmtDate(now.subtract(const Duration(days: 1))),
+        paid: false,
+        overdue: true,
+      ),
+      ParentInvoice(
+        id: 702,
+        childId: 106,
+        childName: 'Мадина Рахимова',
+        title: 'Абонемент · Алгебра 9-класс Профи (май)',
+        amountDirams: 36000, // 360 с.
+        dueDate: fmtDate(now.subtract(const Duration(days: 5))),
+        paid: true,
+        paidAt: now.subtract(const Duration(days: 6)),
+        paymentMethod: 'acquiring_card',
+      ),
+    ]);
+
+    _parentReceipts.add(
+      PaymentReceipt(
+        id: 800,
+        receiptNumber: 'REC-2026-00800',
+        centerName: 'Умед Плюс',
+        childName: 'Мадина Рахимова',
+        title: 'Абонемент · Алгебра 9-класс Профи (май)',
+        originalAmountDirams: 36000,
+        pointsDiscountDirams: 0,
+        paidAmountDirams: 36000,
+        methodLabel: 'Карта / Эквайринг',
+        paidAt: now.subtract(const Duration(days: 6)),
+        qrCodeToken: 'LINIYA-REC-800-VERIFIED',
+      ),
+    );
+
+    _parentChildren.addAll([
+      const ParentChildSummary(
+        id: 101,
+        name: 'Алишер Рахимов',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        coins: 180,
+        attendancePct: 95,
+        lessonsLeft: 4,
+        lastStatus: 'Был на занятии · оценка 5',
+        age: 14,
+        recentGrades: [
+          StudentGradeItem(
+            subject: 'Python Junior A2',
+            topic: 'Циклы while и for',
+            dateLabel: 'Вчера',
+            grade: 5,
+            maxGrade: 5,
+            tag: 'Отличная работа',
+          ),
+          StudentGradeItem(
+            subject: 'Python Junior A2',
+            topic: 'Переменные и типы данных',
+            dateLabel: '4 дня назад',
+            grade: 5,
+            maxGrade: 5,
+          ),
+        ],
+      ),
+      const ParentChildSummary(
+        id: 106,
+        name: 'Мадина Рахимова',
+        groupName: 'Алгебра 9-класс Профи',
+        branchName: 'Филиал Центр (Рудаки)',
+        coins: 240,
+        attendancePct: 91,
+        lessonsLeft: 2,
+        lastStatus: 'Опоздала на 10 мин · оценка 4',
+        age: 15,
+        recentGrades: [
+          StudentGradeItem(
+            subject: 'Алгебра 9-класс Профи',
+            topic: 'Дискриминант и квадратные уравнения',
+            dateLabel: 'Вчера',
+            grade: 88,
+            maxGrade: 100,
+            tag: 'Сдал ДЗ',
+          ),
+        ],
+      ),
+    ]);
+
+    _childAttendance[101] = [
+      const AttendanceRecordItem(
+        id: 1,
+        childId: 101,
+        dateLabel: 'Вчера',
+        timeLabel: '14:00–15:30',
+        subject: 'Python Junior A2',
+        status: 'present',
+        grade: 5,
+        maxGrade: 5,
+        tag: 'Отличная работа',
+        hwStatus: 'done',
+      ),
+      const AttendanceRecordItem(
+        id: 2,
+        childId: 101,
+        dateLabel: '3 дня назад',
+        timeLabel: '14:00–15:30',
+        subject: 'Python Junior A2',
+        status: 'present',
+        grade: 5,
+        maxGrade: 5,
+        tag: 'Сдал ДЗ',
+        hwStatus: 'done',
+      ),
+      const AttendanceRecordItem(
+        id: 3,
+        childId: 101,
+        dateLabel: '5 дней назад',
+        timeLabel: '16:00–17:30',
+        subject: 'English Pre-Int B1',
+        status: 'late',
+        lateMin: 8,
+        grade: 4,
+        maxGrade: 5,
+        hwStatus: 'partial',
+      ),
+    ];
+
+    _childAttendance[106] = [
+      const AttendanceRecordItem(
+        id: 4,
+        childId: 106,
+        dateLabel: 'Вчера',
+        timeLabel: '16:30–18:00',
+        subject: 'Алгебра 9-класс Профи',
+        status: 'late',
+        lateMin: 10,
+        grade: 88,
+        maxGrade: 100,
+        tag: 'Сдал ДЗ',
+        hwStatus: 'done',
+      ),
+      const AttendanceRecordItem(
+        id: 5,
+        childId: 106,
+        dateLabel: '4 дня назад',
+        timeLabel: '16:30–18:00',
+        subject: 'Алгебра 9-класс Профи',
+        status: 'present',
+        grade: 94,
+        maxGrade: 100,
+        hwStatus: 'done',
+      ),
+    ];
+
+    _childSchedules[101] = [
+      const ScheduleEventItem(
+        id: 11,
+        dateLabel: 'Сегодня',
+        weekdayShort: 'Пн',
+        timeRange: '14:00–15:30',
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        room: 'Каб. 204',
+        topic: 'Списки, кортежи и срезы в Python',
+        homework: 'Сделать 3 упражнения на списки и сдать до среды',
+        isToday: true,
+      ),
+      const ScheduleEventItem(
+        id: 12,
+        dateLabel: 'Среда',
+        weekdayShort: 'Ср',
+        timeRange: '14:00–15:30',
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        room: 'Каб. 204',
+        topic: 'Словари и множества',
+        homework: 'Мини-проект «Словарь контактов»',
+      ),
+    ];
+
+    _childSchedules[106] = [
+      const ScheduleEventItem(
+        id: 13,
+        dateLabel: 'Завтра',
+        weekdayShort: 'Вт',
+        timeRange: '16:30–18:00',
+        subject: 'Математика (НЦТ)',
+        groupName: 'Алгебра 9-класс Профи',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        room: 'Каб. 108',
+        topic: 'Теорема Виета и системы уравнений',
+        homework: 'Вариант НЦТ №4, задания 1–12',
+      ),
+    ];
+
+    _studentSchedule.addAll([
+      const ScheduleEventItem(
+        id: 1001,
+        dateLabel: 'Сегодня',
+        weekdayShort: 'Пн',
+        timeRange: '14:00–15:30',
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        room: 'Каб. 204',
+        topic: 'Списки, кортежи и срезы в Python',
+        homework: 'Сделать 3 упражнения на списки и сдать до среды',
+        isToday: true,
+      ),
+      const ScheduleEventItem(
+        id: 1002,
+        dateLabel: 'Среда',
+        weekdayShort: 'Ср',
+        timeRange: '14:00–15:30',
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        room: 'Каб. 204',
+        topic: 'Словари и множества',
+        homework: 'Пройти мини-тест «Базовый синтаксис Python»',
+      ),
+      const ScheduleEventItem(
+        id: 1003,
+        dateLabel: 'Пятница',
+        weekdayShort: 'Пт',
+        timeRange: '16:00–17:30',
+        subject: 'English Pre-Int B1',
+        groupName: 'English Teens B1',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Мадина Курбонова',
+        room: 'Каб. 302',
+        topic: 'Present Perfect vs Past Simple',
+        homework: 'Workbook p. 42 ex. 1–4 + 10 новых слов',
+      ),
+    ]);
+
+    _studentPointHistory.addAll([
+      const PointHistoryItem(
+        id: 1,
+        title: 'Проект по циклам while/for',
+        reason: 'Начислил Бахтиёр Саидов · Python Junior A2',
+        delta: 50,
+        dateLabel: 'Вчера',
+        expiresLabel: 'Срок до 31.12',
+      ),
+      const PointHistoryItem(
+        id: 2,
+        title: 'Стрик 5 дней без пропусков',
+        reason: 'Автоматический бонус платформы',
+        delta: 30,
+        dateLabel: '3 дня назад',
+      ),
+      const PointHistoryItem(
+        id: 3,
+        title: 'Домашнее задание сдано вовремя',
+        reason: 'English Pre-Int B1',
+        delta: 20,
+        dateLabel: '5 дней назад',
+      ),
+    ]);
+
+    _rewards.addAll([
+      const RewardItem(
+        id: 1,
+        title: 'Фирменный блокнот «Линия»',
+        description: 'Твёрдая обложка, 120 страниц в точку для конспектов.',
+        costCoins: 80,
+        category: 'merch',
+        stock: 9,
+      ),
+      const RewardItem(
+        id: 2,
+        title: 'Скидка 25 с. на абонемент',
+        description: 'Применяется на следующий счёт центра.',
+        costCoins: 150,
+        category: 'discount',
+        stock: 15,
+      ),
+      const RewardItem(
+        id: 3,
+        title: 'Разбор проекта 1-на-1 с ментором',
+        description: '30 минут персонального code review после урока.',
+        costCoins: 120,
+        category: 'privilege',
+        stock: 4,
+      ),
+      const RewardItem(
+        id: 4,
+        title: 'Худи «Сино Академия»',
+        description: 'Лимитированная коллекция с логотипом центра.',
+        costCoins: 450,
+        category: 'merch',
+        stock: 2,
+      ),
+    ]);
+
+    _badges.addAll([
+      const AchievementBadge(
+        id: 'streak_5',
+        title: 'Неделя в ритме',
+        subtitle: '6 дней подряд без опозданий',
+        iconName: 'fire',
+        unlocked: true,
+        progress: 1.0,
+      ),
+      const AchievementBadge(
+        id: 'python_starter',
+        title: 'Python Старт',
+        subtitle: 'Выполнено 5 домашних заданий',
+        iconName: 'code',
+        unlocked: true,
+        progress: 1.0,
+      ),
+      const AchievementBadge(
+        id: 'top_tester',
+        title: 'Отличник тестов',
+        subtitle: 'Пройдите 3 теста на 80%+',
+        iconName: 'quiz',
+        unlocked: false,
+        progress: 0.66,
+      ),
+    ]);
+
+    _catalogBranches.addAll([
+      const CatalogBranch(
+        id: 11,
+        centerName: 'Сино Академия',
+        branchName: 'Филиал Центр (пр. Рудаки)',
+        address: 'пр. Рудаки, 82, Душанбе',
+        district: 'Исмоили Сомони',
+        lat: 38.5762,
+        lng: 68.7864,
+        directions: ['IT и Python', 'Математика / НЦТ', 'Английский'],
+        ageMin: 9,
+        ageMax: 18,
+        minPriceDirams: 35000,
+        rating: 4.9,
+        reviewsCount: 124,
+        scheduleSummary: 'Пн–Сб · 08:30–20:30',
+        description:
+            'Проектное обучение программированию, олимпиадной математике и подготовка к НЦТ в малых группах до 12 человек.',
+        mapX: 0.54,
+        mapY: 0.42,
+      ),
+      const CatalogBranch(
+        id: 12,
+        centerName: 'Сино Академия',
+        branchName: 'Филиал Сино (82 мкр)',
+        address: 'ул. Б. Гафурова, 15, Душанбе',
+        district: 'Сино',
+        lat: 38.5629,
+        lng: 68.7421,
+        directions: ['IT и Python', 'Робототехника', 'Ментальная арифметика'],
+        ageMin: 7,
+        ageMax: 16,
+        minPriceDirams: 32000,
+        rating: 4.8,
+        reviewsCount: 86,
+        scheduleSummary: 'Пн–Сб · 09:00–19:30',
+        description:
+            'Современные компьютерные классы и лаборатория робототехники рядом с 82 микрорайоном.',
+        mapX: 0.24,
+        mapY: 0.52,
+      ),
+      const CatalogBranch(
+        id: 21,
+        centerName: 'Умед Плюс',
+        branchName: 'Кампус Фирдавси',
+        address: 'ул. Н. Карабаева, 48, Душанбе',
+        district: 'Фирдавси',
+        lat: 38.5451,
+        lng: 68.7654,
+        directions: ['Математика / НЦТ', 'Физика', 'Подготовка к школе'],
+        ageMin: 6,
+        ageMax: 17,
+        minPriceDirams: 28000,
+        rating: 4.7,
+        reviewsCount: 64,
+        scheduleSummary: 'Пн–Сб · 08:00–19:00',
+        description:
+            'Сильная база по точным наукам и школьным предметам. Ежемесячный срез знаний для родителей.',
+        mapX: 0.44,
+        mapY: 0.74,
+      ),
+      const CatalogBranch(
+        id: 31,
+        centerName: 'Ориён Лингва',
+        branchName: 'Главный корпус (Садбарг)',
+        address: 'пр. Айни, 34, Душанбе',
+        district: 'Шохмансур',
+        lat: 38.5675,
+        lng: 68.8032,
+        directions: ['Английский', 'IELTS / TOEFL', 'Китайский язык'],
+        ageMin: 8,
+        ageMax: 25,
+        minPriceDirams: 38000,
+        rating: 4.9,
+        reviewsCount: 152,
+        scheduleSummary: 'Пн–Вс · 09:00–21:00',
+        description:
+            'Разговорные клубы с носителями, подготовка к IELTS на 7.0+ и интенсивные курсы для школьников.',
+        mapX: 0.74,
+        mapY: 0.56,
+      ),
+    ]);
+
+    _trialLeads.addAll([
+      TrialLead(
+        id: 298,
+        branchId: 11,
+        centerName: 'Сино Академия',
+        branchName: 'Филиал Центр (пр. Рудаки)',
+        childName: 'Далер Саидов',
+        childAge: 12,
+        direction: 'IT и Python',
+        preferredTime: 'Пн/Ср · 16:00',
+        phone: '+992901122334',
+        status: 'new',
+        createdAt: now.subtract(const Duration(hours: 3)),
+      ),
+      TrialLead(
+        id: 299,
+        branchId: 12,
+        centerName: 'Сино Академия',
+        branchName: 'Филиал Сино (82 мкр)',
+        childName: 'Малика Каримова',
+        childAge: 10,
+        direction: 'Робототехника',
+        preferredTime: 'Сб · 11:00',
+        phone: '+992935566778',
+        status: 'scheduled',
+        createdAt: now.subtract(const Duration(days: 1)),
+      ),
+    ]);
+
+    _pendingNpsByRole['parent'] = [
+      const LessonNpsPending(
+        id: 199,
+        lessonTitle: 'Python Junior A2 · Циклы while и for',
+        teacherName: 'Бахтиёр Саидов',
+        centerName: 'Сино Академия',
+        dateLabel: 'Вчера, 14:00',
+      ),
+    ];
+
+    _pendingNpsByRole['student'] = [
+      const LessonNpsPending(
+        id: 199,
+        lessonTitle: 'Python Junior A2 · Циклы while и for',
+        teacherName: 'Бахтиёр Саидов',
+        centerName: 'Сино Академия',
+        dateLabel: 'Вчера, 14:00',
+      ),
+    ];
+
+    _deviceSessions.addAll([
+      const UserDeviceSession(
+        id: 'sess-current',
+        deviceName: 'Текущее устройство (Мобильное приложение)',
+        platform: 'Android / iOS',
+        locationLabel: 'Душанбе · Активен сейчас',
+        lastActiveLabel: 'Сейчас в сети',
+        isCurrent: true,
+      ),
+      const UserDeviceSession(
+        id: 'sess-web',
+        deviceName: 'Chrome 134 · macOS',
+        platform: 'Web-кабинет',
+        locationLabel: 'Душанбе · IP 185.x.x.42',
+        lastActiveLabel: '2 часа назад',
+      ),
+    ]);
+
+    _studentRecentGrades.addAll([
+      const StudentGradeItem(
+        subject: 'Python Junior A2',
+        topic: 'Циклы while и for',
+        dateLabel: 'Вчера',
+        grade: 5,
+        maxGrade: 5,
+        tag: 'Отличная работа',
+        gradeKind: 'lesson',
+      ),
+      const StudentGradeItem(
+        subject: 'Python Junior A2',
+        topic: 'Условные операторы if/elif',
+        dateLabel: '3 дня назад',
+        grade: 5,
+        maxGrade: 5,
+        tag: 'Сдал ДЗ',
+        gradeKind: 'homework',
+      ),
+      const StudentGradeItem(
+        subject: 'English Pre-Int B1',
+        topic: 'Present Perfect Practice',
+        dateLabel: '5 дней назад',
+        grade: 4,
+        maxGrade: 5,
+        gradeKind: 'lesson',
+      ),
+    ]);
+
+    _notificationsByRole['center_admin'] = [
+      AppNotification(
+        id: 30,
+        title: 'Пропуск без предупреждения',
+        body: 'Сиёвуш Давлатов пропустил вчерашнее занятие Python Junior A2.',
+        kind: 'lesson',
+        createdAt: now.subtract(const Duration(hours: 2)),
+      ),
+      AppNotification(
+        id: 31,
+        title: 'Низкий результат теста (50%)',
+        body: 'Фаррух Каримов · Python Junior A2. Рекомендуется обратить внимание.',
+        kind: 'test',
+        createdAt: now.subtract(const Duration(hours: 5)),
+      ),
+    ];
+
+    _classStories.addAll([
+      ClassStoryPost(
+        id: 1,
+        groupId: 10,
+        groupName: 'Python Junior A2',
+        lessonId: 200,
+        authorName: 'Бахтиёр Саидов',
+        title: 'Сегодня изучаем списки и срезы [start:stop:step]',
+        body:
+            'На занятии разберём индексацию, методы append/sort и решим 3 задачи из тренажёра. Прикреплена текстовая памятка для повторения дома.',
+        attachmentLabel: 'Памятка по срезам [start:stop:step]',
+        materialId: 5,
+        reactionsCount: 4,
+        likedByMe: false,
+        createdAt: now.subtract(const Duration(hours: 1)),
+      ),
+      ClassStoryPost(
+        id: 2,
+        groupId: 10,
+        groupName: 'Python Junior A2',
+        lessonId: 199,
+        authorName: 'Бахтиёр Саидов',
+        title: 'Итоги урока: Циклы while и for',
+        body:
+            'Ребята отлично справились с практикой! Алишер и Фаррух первыми решили все задачи на вложенные циклы.',
+        attachmentLabel: 'Урок 7. Циклы while и for — конспект',
+        materialId: 1,
+        reactionsCount: 7,
+        likedByMe: true,
+        createdAt: now.subtract(const Duration(days: 1)),
+      ),
+    ]);
+
+    _homeworks.addAll([
+      const HomeworkItem(
+        id: 1,
+        groupId: 10,
+        lessonId: 200,
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        topic: 'Списки, кортежи и срезы в Python',
+        description:
+            'Сделайте 3 упражнения на срезы списков и напишите программу, которая выводит чётные элементы в обратном порядке.',
+        dueLabel: 'До среды, 18:00',
+        studentId: 101,
+        studentName: 'Алишер Рахимов',
+        status: 'assigned',
+      ),
+      HomeworkItem(
+        id: 2,
+        groupId: 10,
+        lessonId: 199,
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        topic: 'Циклы while и for',
+        description: 'Решить задачи №12–16 в задачнике на вложенные циклы.',
+        dueLabel: 'Сдано вчера',
+        studentId: 102,
+        studentName: 'Мадина Сафарова',
+        status: 'submitted',
+        answerText:
+            'Решила все 5 задач через цикл for i in range(1, n+1). Прикрепляю файл loops_hw.py.',
+        attachmentLabel: 'loops_hw.py',
+        submittedAt: now.subtract(const Duration(hours: 12)),
+      ),
+      HomeworkItem(
+        id: 3,
+        groupId: 10,
+        lessonId: 199,
+        subject: 'Python для подростков',
+        groupName: 'Python Junior A2',
+        topic: 'Циклы while и for',
+        description: 'Решить задачи №12–16 в задачнике на вложенные циклы.',
+        dueLabel: 'Проверено',
+        studentId: 101,
+        studentName: 'Алишер Рахимов',
+        status: 'graded',
+        answerText: 'Выполнил задачи 12–16 и добавил проверку граничных случаев.',
+        attachmentLabel: 'alisher_loops.py',
+        grade: 5,
+        teacherFeedback: 'Чистый код и правильный выход из цикла по break!',
+        submittedAt: now.subtract(const Duration(days: 1)),
+      ),
+    ]);
+
+    _centerIncidents.addAll([
+      CenterIncident(
+        id: 1,
+        studentId: 105,
+        studentName: 'Сиёвуш Давлатов',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        kind: 'absent',
+        severity: 'high',
+        title: 'Пропуск занятия без предупреждения',
+        details: 'Отсутствовал на уроке «Циклы while и for» (вчера 14:00).',
+        createdAt: now.subtract(const Duration(hours: 18)),
+      ),
+      CenterIncident(
+        id: 2,
+        studentId: 103,
+        studentName: 'Фаррух Каримов',
+        groupName: 'Python Junior A2',
+        branchName: 'Филиал Центр (Рудаки)',
+        teacherName: 'Бахтиёр Саидов',
+        kind: 'homework',
+        severity: 'medium',
+        title: 'Не выполнено ДЗ и низкий балл теста',
+        details: 'Тест «Базовый синтаксис Python» пройден на 50%, ДЗ не сдано.',
+        createdAt: now.subtract(const Duration(hours: 4)),
+      ),
+    ]);
+
+    _centerChats.addAll([
+      CenterChatMessage(
+        id: 1,
+        centerId: 1,
+        parentName: 'Рахимов А. (родитель)',
+        childName: 'Алишер Рахимов',
+        senderRole: 'parent',
+        text: 'Здравствуйте! Подскажите, можно ли перенести отработку на субботу?',
+        createdAt: now.subtract(const Duration(hours: 3)),
+      ),
+      CenterChatMessage(
+        id: 2,
+        centerId: 1,
+        parentName: 'Администратор филиала',
+        childName: 'Алишер Рахимов',
+        senderRole: 'admin',
+        text: 'Добрый день! Да, в субботу в 11:00 есть свободное место в кабинете 204.',
+        createdAt: now.subtract(const Duration(hours: 2, minutes: 35)),
+      ),
+    ]);
   }
 
   String _normalizePhone(String raw) {
@@ -487,7 +1403,7 @@ class MockEduRepository implements EduRepository {
   Future<MobileSession> loginWithPassword(String login, String password,
       {String locale = 'ru'}) async {
     final cleanLogin = login.trim().toLowerCase();
-    if (cleanLogin == 'ustod' && password == 'Pass1234') {
+    if (cleanLogin == 'ustod' && password == _demoPassword) {
       return MobileSession(
         accountId: 1,
         phone: '+992 90 555 01 01',
@@ -499,6 +1415,7 @@ class MockEduRepository implements EduRepository {
         token: 'demo-access-token-1-teacher',
         refreshToken: 'demo-refresh-token',
         memberships: _memberships,
+        mustChangePassword: false,
       );
     }
     throw ApiException(
@@ -515,6 +1432,45 @@ class MockEduRepository implements EduRepository {
     String locale = 'ru',
   }) async {
     return _memberships;
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String token,
+    String locale = 'ru',
+  }) async {
+    if (currentPassword != _demoPassword) {
+      throw ApiException(
+        code: 'VALIDATION',
+        message: locale == 'tg'
+            ? 'Рамзи ҷорӣ нодуруст аст'
+            : 'Текущий пароль указан неверно',
+        fields: {'currentPassword': 'Неверный пароль'},
+      );
+    }
+    if (newPassword.trim().length < 6) {
+      throw ApiException(
+        code: 'VALIDATION',
+        message: locale == 'tg'
+            ? 'Рамзи нав бояд на камтар аз 6 аломат бошад'
+            : 'Новый пароль должен содержать минимум 6 символов',
+        fields: {'newPassword': 'Минимум 6 символов'},
+      );
+    }
+    _demoPassword = newPassword.trim();
+  }
+
+  @override
+  Future<List<UserDeviceSession>> listActiveSessions(
+      {required String token}) async {
+    return List<UserDeviceSession>.from(_deviceSessions);
+  }
+
+  @override
+  Future<void> revokeOtherSessions({required String token}) async {
+    _deviceSessions.removeWhere((s) => !s.isCurrent);
   }
 
   @override
@@ -747,6 +1703,253 @@ class MockEduRepository implements EduRepository {
     );
   }
 
+  static bool isNegativeBehaviorTag(String raw) {
+    final lower = raw.toLowerCase();
+    return lower.contains('мешал') ||
+        lower.contains('не делал') ||
+        lower.contains('отвлека') ||
+        lower.contains('телефон') ||
+        lower.contains('без тетрад') ||
+        lower.contains('ушёл') ||
+        lower.contains('ушел') ||
+        lower.contains('наруш') ||
+        lower.contains('disrupt') ||
+        lower.contains('distract') ||
+        lower.contains('no hw') ||
+        lower.contains('no notebook') ||
+        lower.contains('left early');
+  }
+
+  void _upsertChildGrade(
+    int studentId,
+    StudentGradeItem item,
+    String lastStatusText,
+  ) {
+    final idx = _parentChildren.indexWhere((c) => c.id == studentId);
+    if (idx < 0) return;
+    final cur = _parentChildren[idx];
+    final nextGrades = List<StudentGradeItem>.from(cur.recentGrades);
+    nextGrades.removeWhere(
+      (g) => g.topic == item.topic && g.dateLabel == item.dateLabel,
+    );
+    nextGrades.insert(0, item);
+    _parentChildren[idx] = ParentChildSummary(
+      id: cur.id,
+      name: cur.name,
+      groupName: cur.groupName,
+      branchName: cur.branchName,
+      coins: cur.coins,
+      attendancePct: cur.attendancePct,
+      lessonsLeft: cur.lessonsLeft,
+      lastStatus: lastStatusText,
+      recentGrades: nextGrades,
+      age: cur.age,
+      isShadowProfile: cur.isShadowProfile,
+    );
+  }
+
+  void _updateChildLastStatus(int studentId, String lastStatusText) {
+    final idx = _parentChildren.indexWhere((c) => c.id == studentId);
+    if (idx < 0) return;
+    final cur = _parentChildren[idx];
+    _parentChildren[idx] = ParentChildSummary(
+      id: cur.id,
+      name: cur.name,
+      groupName: cur.groupName,
+      branchName: cur.branchName,
+      coins: cur.coins,
+      attendancePct: cur.attendancePct,
+      lessonsLeft: cur.lessonsLeft,
+      lastStatus: lastStatusText,
+      recentGrades: cur.recentGrades,
+      age: cur.age,
+      isShadowProfile: cur.isShadowProfile,
+    );
+  }
+
+  void _syncAttendanceEffects(
+    int centerId,
+    LessonDto lesson,
+    List<AttendanceEntry> entries,
+  ) {
+    final groups = _groupsByCenter[centerId] ?? _groupsByCenter[1] ?? const [];
+    TeacherGroup? group;
+    for (final g in groups) {
+      if (g.id == lesson.groupId) {
+        group = g;
+        break;
+      }
+    }
+    final groupName = group?.name ?? 'Группа #${lesson.groupId}';
+    final branchName = group?.branch ?? 'Филиал Центр (Рудаки)';
+    final maxGrade = group?.gradeScale ?? 5;
+    final topicLabel =
+        lesson.topic.isNotEmpty ? lesson.topic : 'Занятие ${lesson.date}';
+    final timeRange = '${lesson.startTime} (${lesson.durationMin} мин)';
+
+    for (final e in entries) {
+      final hasNeg = isNegativeBehaviorTag(e.tags);
+      final recordId = 10000 + lesson.id;
+      final records = _childAttendance.putIfAbsent(e.studentId, () => []);
+      records.removeWhere((r) => r.id == recordId);
+      records.insert(
+        0,
+        AttendanceRecordItem(
+          id: recordId,
+          childId: e.studentId,
+          dateLabel: 'Сегодня',
+          timeLabel: timeRange,
+          subject: groupName,
+          status: e.status.apiValue,
+          lateMin: e.lateMin,
+          grade: e.grade,
+          maxGrade: maxGrade,
+          tag: e.tags,
+          hwStatus: e.hwStatus.apiValue,
+          comment: e.comment,
+          hasNegativeBehavior: hasNeg,
+        ),
+      );
+
+      final statusText = switch (e.status) {
+        AttendanceStatus.present => 'Был на занятии',
+        AttendanceStatus.late => 'Опоздал на ${e.lateMin} мин',
+        AttendanceStatus.absent => 'Отсутствовал на занятии',
+        AttendanceStatus.excused => 'Уважительный пропуск',
+      };
+      final lastStatus = e.grade != null
+          ? '$statusText · оценка ${e.grade}'
+          : (e.tags.isNotEmpty ? '$statusText · ${e.tags}' : statusText);
+
+      if (e.grade != null) {
+        final gradeItem = StudentGradeItem(
+          subject: groupName,
+          topic: topicLabel,
+          dateLabel: 'Сегодня',
+          grade: e.grade!,
+          maxGrade: maxGrade,
+          tag: e.tags,
+          gradeKind: e.gradeKind.apiValue,
+          comment: e.comment,
+        );
+        if (e.studentId == 101) {
+          _studentRecentGrades.removeWhere(
+            (g) => g.topic == gradeItem.topic && g.dateLabel == 'Сегодня',
+          );
+          _studentRecentGrades.insert(0, gradeItem);
+        }
+        _upsertChildGrade(e.studentId, gradeItem, lastStatus);
+      } else {
+        _updateChildLastStatus(e.studentId, lastStatus);
+      }
+
+      // Уведомление родителю (для учеников, привязанных к родителю, или при значимом событии)
+      final isParentTracked =
+          _parentChildren.any((c) => c.id == e.studentId) || e.studentId == 101;
+      final notable = e.status == AttendanceStatus.absent ||
+          e.status == AttendanceStatus.late ||
+          hasNeg ||
+          e.hwStatus == HomeworkStatus.notDone ||
+          e.grade != null ||
+          e.comment.isNotEmpty;
+      final parentKey =
+          'p|${lesson.id}|${e.studentId}|${e.status.apiValue}|${e.lateMin}|${e.grade}|${e.hwStatus.apiValue}|${e.tags}|${e.comment}';
+      if (isParentTracked && notable && _syncedIncidentKeys.add(parentKey)) {
+        final details = <String>[
+          groupName,
+          statusText,
+          if (e.grade != null) 'оценка ${e.grade}/$maxGrade',
+          if (e.hwStatus == HomeworkStatus.done) 'ДЗ выполнено',
+          if (e.hwStatus == HomeworkStatus.partial) 'ДЗ частично',
+          if (e.hwStatus == HomeworkStatus.notDone) 'ДЗ не выполнено',
+          if (e.tags.isNotEmpty) 'тег: ${e.tags}',
+          if (e.comment.isNotEmpty) e.comment,
+        ];
+        _nextNotifId++;
+        _notificationsByRole.putIfAbsent('parent', () => []).insert(
+              0,
+              AppNotification(
+                id: _nextNotifId,
+                title: hasNeg
+                    ? 'Внимание: ${e.name} (${e.tags})'
+                    : '${e.name}: $statusText',
+                body: details.join(' · '),
+                kind: 'lesson',
+                createdAt: DateTime.now(),
+              ),
+            );
+      }
+
+      // Автосигналы для центра (center_admin / owner)
+      String? incidentKind;
+      String severity = 'medium';
+      String incidentTitle = '';
+      if (e.status == AttendanceStatus.absent) {
+        incidentKind = 'absent';
+        severity = 'high';
+        incidentTitle = 'Пропуск занятия без предупреждения';
+      } else if (hasNeg) {
+        incidentKind = 'behavior';
+        severity = 'high';
+        incidentTitle = 'Поведение на уроке: ${e.tags}';
+      } else if (e.status == AttendanceStatus.late && e.lateMin >= 10) {
+        incidentKind = 'late';
+        severity = 'medium';
+        incidentTitle = 'Опоздание на ${e.lateMin} мин';
+      } else if (e.hwStatus == HomeworkStatus.notDone) {
+        incidentKind = 'homework';
+        severity = 'medium';
+        incidentTitle = 'Не выполнено домашнее задание';
+      } else if (e.reportToCenter) {
+        incidentKind =
+            e.status == AttendanceStatus.late ? 'late' : 'behavior';
+        severity = 'medium';
+        incidentTitle = e.tags.isNotEmpty
+            ? 'Сигнал преподавателя: ${e.tags}'
+            : 'Сигнал преподавателя ($statusText)';
+      }
+
+      if (incidentKind != null) {
+        final incKey = 'inc|${lesson.id}|${e.studentId}|$incidentKind';
+        if (_syncedIncidentKeys.add(incKey)) {
+          _nextIncidentId++;
+          final details = <String>[
+            '$groupName · $statusText',
+            if (e.tags.isNotEmpty) e.tags,
+            if (e.comment.isNotEmpty) e.comment,
+          ].join(' · ');
+          _centerIncidents.insert(
+            0,
+            CenterIncident(
+              id: _nextIncidentId,
+              studentId: e.studentId,
+              studentName: e.name,
+              groupName: groupName,
+              branchName: branchName,
+              teacherName: 'Бахтиёр Саидов',
+              kind: incidentKind,
+              severity: severity,
+              title: incidentTitle,
+              details: details,
+              createdAt: DateTime.now(),
+            ),
+          );
+          _nextNotifId++;
+          _notificationsByRole.putIfAbsent('center_admin', () => []).insert(
+                0,
+                AppNotification(
+                  id: _nextNotifId,
+                  title: '${e.name}: $incidentTitle',
+                  body: details,
+                  kind: 'lesson',
+                  createdAt: DateTime.now(),
+                ),
+              );
+        }
+      }
+    }
+  }
+
   @override
   Future<LessonDetail> setAttendance({
     required int centerId,
@@ -778,7 +1981,31 @@ class MockEduRepository implements EduRepository {
       }
     }
     _attendanceByLesson[lessonId] = List<AttendanceEntry>.from(entries);
+    _syncAttendanceEffects(centerId, lesson, entries);
     return getLesson(centerId: centerId, lessonId: lessonId, token: token);
+  }
+
+  @override
+  Future<LessonDto> updateLessonNotes({
+    required int centerId,
+    required int lessonId,
+    required String topic,
+    required String homework,
+    required String token,
+  }) async {
+    final lesson = _lessonsById[lessonId];
+    if (lesson == null) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Занятие не найдено',
+      );
+    }
+    final updated = lesson.copyWith(
+      topic: topic.trim(),
+      homework: homework.trim(),
+    );
+    _lessonsById[lessonId] = updated;
+    return updated;
   }
 
   @override
@@ -797,21 +2024,16 @@ class MockEduRepository implements EduRepository {
     if (lesson.isConducted) {
       return lesson; // Идемпотентность
     }
-    final updated = LessonDto(
-      id: lesson.id,
-      groupId: lesson.groupId,
-      teacherId: lesson.teacherId,
-      date: lesson.date,
-      startTime: lesson.startTime,
-      durationMin: lesson.durationMin,
+    final updated = lesson.copyWith(
       status: 'conducted',
-      adHoc: lesson.adHoc,
       conductedAt: DateTime.now(),
     );
     _lessonsById[lessonId] = updated;
 
     // Хук расчёта зарплаты при переводе занятия в «Проведён» (CTR-PAY-010)
     final marks = _attendanceByLesson[lessonId] ?? const [];
+    _syncAttendanceEffects(centerId, updated, marks);
+
     final presentCount = marks
         .where((m) =>
             m.status == AttendanceStatus.present ||
@@ -940,7 +2162,39 @@ class MockEduRepository implements EduRepository {
     );
     _budgetsByGroup[groupId] = newBudget;
     _studentCoins[studentId] = (_studentCoins[studentId] ?? 0) + amount;
+
+    var studentName = 'Ученик #$studentId';
+    for (final g in (_groupsByCenter[centerId] ?? const <TeacherGroup>[])) {
+      for (final st in g.students) {
+        if (st.id == studentId) {
+          studentName = st.name;
+          break;
+        }
+      }
+    }
+    _nextTxId++;
+    _pointTxByGroup.putIfAbsent(groupId, () => []).insert(
+          0,
+          PointTransaction(
+            id: _nextTxId,
+            groupId: groupId,
+            studentId: studentId,
+            studentName: studentName,
+            amount: amount,
+            reason: trimmedReason,
+            createdAt: DateTime.now(),
+          ),
+        );
     return newBudget.remaining;
+  }
+
+  @override
+  Future<List<PointTransaction>> listPointTransactions({
+    required int centerId,
+    required int groupId,
+    required String token,
+  }) async {
+    return List<PointTransaction>.from(_pointTxByGroup[groupId] ?? const []);
   }
 
   @override
@@ -949,6 +2203,9 @@ class MockEduRepository implements EduRepository {
     required int groupId,
     required String token,
   }) async {
+    if (groupId == 0) {
+      return _materialsByGroup.values.expand((e) => e).toList();
+    }
     return List<LessonMaterial>.from(_materialsByGroup[groupId] ?? const []);
   }
 
@@ -956,9 +2213,12 @@ class MockEduRepository implements EduRepository {
   Future<LessonMaterial> addMaterial({
     required int centerId,
     required int groupId,
+    int? lessonId,
     required String title,
     required String kind,
     required String urlOrSize,
+    String textContent = '',
+    String attachmentName = '',
     required String token,
   }) async {
     if (title.trim().length < 3) {
@@ -968,15 +2228,57 @@ class MockEduRepository implements EduRepository {
         fields: {'title': 'Минимум 3 символа'},
       );
     }
+    final cleanText = textContent.trim();
+    final cleanAttach = attachmentName.trim();
+    final cleanUrlOrSize = urlOrSize.trim();
+    final pages = cleanText.isNotEmpty
+        ? cleanText
+            .split(RegExp(r'\n{2,}'))
+            .map((p) => p.trim())
+            .where((p) => p.isNotEmpty)
+            .toList()
+        : <String>[
+            if (cleanUrlOrSize.isNotEmpty) 'Ресурс: $cleanUrlOrSize',
+            if (cleanAttach.isNotEmpty) 'Файл: $cleanAttach',
+          ];
+
     _nextMaterialId++;
     final mat = LessonMaterial(
       id: _nextMaterialId,
       groupId: groupId,
+      lessonId: lessonId,
       title: title.trim(),
       kind: kind,
-      urlOrSize: urlOrSize.trim().isEmpty ? 'PDF · Вложение' : urlOrSize.trim(),
+      urlOrSize: cleanUrlOrSize.isEmpty
+          ? (kind == 'text'
+              ? 'Текст · Конспект'
+              : (cleanAttach.isNotEmpty ? cleanAttach : 'PDF · Вложение'))
+          : cleanUrlOrSize,
+      summary: cleanText.isNotEmpty
+          ? (cleanText.length > 110
+              ? '${cleanText.substring(0, 110)}...'
+              : cleanText)
+          : (cleanAttach.isNotEmpty ? 'Файл: $cleanAttach' : ''),
+      textContent: cleanText,
+      attachmentName: cleanAttach,
+      pages: pages,
+      createdAt: DateTime.now(),
     );
-    _materialsByGroup.putIfAbsent(groupId, () => []).add(mat);
+    _materialsByGroup.putIfAbsent(groupId, () => []).insert(0, mat);
+
+    for (final role in ['student', 'parent']) {
+      _nextNotifId++;
+      _notificationsByRole.putIfAbsent(role, () => []).insert(
+            0,
+            AppNotification(
+              id: _nextNotifId,
+              title: 'Новый материал: ${mat.title}',
+              body: mat.urlOrSize,
+              kind: 'lesson',
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
     return mat;
   }
 
@@ -1054,5 +2356,1053 @@ class MockEduRepository implements EduRepository {
     required String token,
   }) async {
     return List<SalaryAccrual>.from(_accrualsByCenter[centerId] ?? const []);
+  }
+
+  @override
+  Future<TestAttemptResult> submitTestAttempt({
+    required int centerId,
+    required int testId,
+    required List<int> answers,
+    required String token,
+  }) async {
+    final allTests = [
+      ...(_testsByCenter[centerId] ?? const <TeacherTest>[]),
+      ...(_testsByCenter[1] ?? const <TeacherTest>[]),
+    ];
+    final matches = allTests.where((t) => t.id == testId);
+    if (matches.isEmpty) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Тест не найден',
+      );
+    }
+    final test = matches.first;
+    final total = test.questions.length;
+    var correctCount = 0;
+    for (var i = 0; i < total; i++) {
+      if (i < answers.length && answers[i] == test.questions[i].correct) {
+        correctCount++;
+      }
+    }
+    final scorePct = total == 0 ? 0 : ((correctCount * 100) / total).round();
+    final earned = scorePct >= 80
+        ? 30
+        : (scorePct >= 50 ? 15 : 5);
+    _studentBonusCoins += earned;
+    _studentPointHistory.insert(
+      0,
+      PointHistoryItem(
+        id: 100 + _studentPointHistory.length,
+        title: 'Тест: ${test.title}',
+        reason: 'Автопроверка ($correctCount из $total · $scorePct%)',
+        delta: earned,
+        dateLabel: 'Сегодня',
+      ),
+    );
+    return TestAttemptResult(
+      testId: testId,
+      totalQuestions: total,
+      correctAnswers: correctCount,
+      scorePct: scorePct,
+      earnedCoins: earned,
+      submittedAt: DateTime.now(),
+      chosenAnswers: List<int>.from(answers),
+      transferredToJournal: true,
+    );
+  }
+
+  @override
+  Future<List<AppNotification>> listNotifications({
+    required int centerId,
+    required String role,
+    required String token,
+  }) async {
+    return List<AppNotification>.from(
+      _notificationsByRole[role] ?? _notificationsByRole['teacher'] ?? const [],
+    );
+  }
+
+  @override
+  Future<void> markNotificationRead({
+    required int centerId,
+    required int notificationId,
+    required String role,
+    required String token,
+  }) async {
+    final list = _notificationsByRole[role];
+    if (list == null) return;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id == notificationId) {
+        list[i] = list[i].copyWith(read: true);
+      }
+    }
+  }
+
+  @override
+  Future<void> markAllNotificationsRead({
+    required int centerId,
+    required String role,
+    required String token,
+  }) async {
+    final list = _notificationsByRole[role];
+    if (list == null) return;
+    for (var i = 0; i < list.length; i++) {
+      list[i] = list[i].copyWith(read: true);
+    }
+  }
+
+  @override
+  Future<List<CatalogBranch>> listCatalogBranches({
+    String? direction,
+    int? childAge,
+  }) async {
+    return _catalogBranches.where((b) {
+      if (direction != null &&
+          direction.isNotEmpty &&
+          !b.directions.contains(direction)) {
+        return false;
+      }
+      if (childAge != null && (childAge < b.ageMin || childAge > b.ageMax)) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  @override
+  Future<TrialLead> submitTrialLead({
+    required int branchId,
+    required String childName,
+    required int childAge,
+    required String direction,
+    required String preferredTime,
+    required String phone,
+  }) async {
+    final cleanName = childName.trim();
+    final normPhone = _normalizePhone(phone);
+    final fields = <String, String>{};
+    if (cleanName.length < 2) {
+      fields['childName'] = 'Укажите имя ученика';
+    }
+    if (childAge < 4 || childAge > 60) {
+      fields['childAge'] = 'Возраст от 4 до 60 лет';
+    }
+    if (normPhone.length < 10) {
+      fields['phone'] = 'Укажите телефон +992...';
+    }
+    if (fields.isNotEmpty) {
+      throw ApiException(
+        code: 'VALIDATION',
+        message: 'Проверьте данные заявки',
+        fields: fields,
+      );
+    }
+    final branch = _catalogBranches.firstWhere(
+      (b) => b.id == branchId,
+      orElse: () => _catalogBranches.first,
+    );
+    _nextLeadId++;
+    final lead = TrialLead(
+      id: _nextLeadId,
+      branchId: branch.id,
+      centerName: branch.centerName,
+      branchName: branch.branchName,
+      childName: cleanName,
+      childAge: childAge,
+      direction: direction.trim().isEmpty
+          ? branch.directions.first
+          : direction.trim(),
+      preferredTime: preferredTime.trim().isEmpty
+          ? 'После 15:00'
+          : preferredTime.trim(),
+      phone: normPhone,
+      status: 'new',
+      createdAt: DateTime.now(),
+    );
+    _trialLeads.insert(0, lead);
+    return lead;
+  }
+
+  @override
+  Future<List<TrialLead>> listTrialLeads({required String token}) async {
+    return List<TrialLead>.from(_trialLeads);
+  }
+
+  @override
+  Future<TrialLead> updateTrialLeadStatus({
+    required int centerId,
+    required int leadId,
+    required String status,
+    required String token,
+  }) async {
+    final idx = _trialLeads.indexWhere((l) => l.id == leadId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'LEAD_NOT_FOUND',
+        message: 'Заявка на пробный урок не найдена',
+      );
+    }
+    final updated = _trialLeads[idx].copyWith(status: status);
+    _trialLeads[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<StudentDashboard> loadStudentDashboard({
+    required int centerId,
+    required String token,
+  }) async {
+    final coins = (180 + _studentBonusCoins - _studentRedeemedCoins).clamp(0, 999999);
+    final xp = 420 + _studentBonusCoins * 2;
+    return StudentDashboard(
+      studentName: 'Алишер Рахимов',
+      groupName: 'Python Junior A2',
+      courseName: 'Python для подростков',
+      branchName: 'Филиал Центр (Рудаки)',
+      coins: coins,
+      streakDays: 6,
+      attendancePct: 94,
+      nextLessonTime: 'Сегодня · 14:00–15:30',
+      xp: xp,
+      level: 4 + (_studentBonusCoins ~/ 100),
+      levelTitle: 'Исследователь',
+      age: 15,
+      monthlyDebtDirams: 0,
+      recentGrades: List<StudentGradeItem>.from(_studentRecentGrades),
+    );
+  }
+
+  @override
+  Future<List<ScheduleEventItem>> listStudentSchedule({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<ScheduleEventItem>.from(_studentSchedule);
+  }
+
+  @override
+  Future<List<PointHistoryItem>> listStudentPointHistory({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<PointHistoryItem>.from(_studentPointHistory);
+  }
+
+  @override
+  Future<List<RewardItem>> listRewards({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<RewardItem>.from(_rewards);
+  }
+
+  @override
+  Future<RewardItem> redeemReward({
+    required int centerId,
+    required int rewardId,
+    required String token,
+  }) async {
+    final idx = _rewards.indexWhere((r) => r.id == rewardId);
+    if (idx < 0) {
+      throw const ApiException(code: 'NOT_FOUND', message: 'Награда не найдена');
+    }
+    final reward = _rewards[idx];
+    final availableCoins = 180 + _studentBonusCoins - _studentRedeemedCoins;
+    if (reward.stock <= 0) {
+      throw const ApiException(
+        code: 'CONFLICT',
+        message: 'Эта награда временно закончилась',
+      );
+    }
+    if (availableCoins < reward.costCoins) {
+      throw ApiException(
+        code: 'VALIDATION',
+        message:
+            'Недостаточно монет: нужно ${reward.costCoins} б., доступно $availableCoins б.',
+      );
+    }
+    _studentRedeemedCoins += reward.costCoins;
+    final updated = reward.copyWith(stock: reward.stock - 1, redeemed: true);
+    _rewards[idx] = updated;
+    _studentPointHistory.insert(
+      0,
+      PointHistoryItem(
+        id: 200 + _studentPointHistory.length,
+        title: 'Обмен: ${reward.title}',
+        reason: 'Запрос передан администратору филиала',
+        delta: -reward.costCoins,
+        dateLabel: 'Сегодня',
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<List<AchievementBadge>> listStudentBadges({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<AchievementBadge>.from(_badges);
+  }
+
+  @override
+  Future<List<ParentChildSummary>> listParentChildren({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<ParentChildSummary>.from(_parentChildren);
+  }
+
+  @override
+  Future<ParentChildSummary> addShadowChild({
+    required int centerId,
+    required String name,
+    required int age,
+    required String token,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.length < 2) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Укажите имя ребёнка (минимум 2 символа)',
+        fields: {'name': 'Минимум 2 символа'},
+      );
+    }
+    if (age < 4 || age > 18) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Возраст ребёнка должен быть от 4 до 18 лет',
+        fields: {'age': 'От 4 до 18 лет'},
+      );
+    }
+    _nextChildId++;
+    final child = ParentChildSummary(
+      id: _nextChildId,
+      name: cleanName,
+      groupName: 'Пробная группа · Подбор расписания',
+      branchName: 'Филиал Центр (Рудаки)',
+      coins: 0,
+      attendancePct: 100,
+      lessonsLeft: 1,
+      lastStatus: 'Shadow-профиль создан · готов к записи в группу',
+      recentGrades: const [],
+      age: age,
+      isShadowProfile: true,
+    );
+    _parentChildren.add(child);
+    _childAttendance[child.id] = [];
+    _childSchedules[child.id] = [];
+    return child;
+  }
+
+  @override
+  Future<List<AttendanceRecordItem>> listChildAttendance({
+    required int centerId,
+    required int childId,
+    required String token,
+  }) async {
+    return List<AttendanceRecordItem>.from(
+      _childAttendance[childId] ?? const [],
+    );
+  }
+
+  @override
+  Future<List<ScheduleEventItem>> listChildSchedule({
+    required int centerId,
+    required int childId,
+    required String token,
+  }) async {
+    return List<ScheduleEventItem>.from(
+      _childSchedules[childId] ?? const [],
+    );
+  }
+
+  @override
+  Future<void> submitAbsenceNotice({
+    required int centerId,
+    required int childId,
+    required String dateLabel,
+    required String reason,
+    required String token,
+  }) async {
+    if (reason.trim().length < 3) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Укажите причину пропуска (минимум 3 символа)',
+      );
+    }
+    final sched = _childSchedules[childId];
+    if (sched != null && sched.isNotEmpty) {
+      sched[0] = sched[0].copyWith(status: 'absent_notified');
+    }
+    final childName = _parentChildren
+        .firstWhere(
+          (c) => c.id == childId,
+          orElse: () => _parentChildren.first,
+        )
+        .name;
+    _notificationsByRole.putIfAbsent('parent', () => []).insert(
+          0,
+          AppNotification(
+            id: 500 + DateTime.now().millisecond,
+            title: 'Предупреждение о пропуске отправлено',
+            body: '$childName · $dateLabel (${reason.trim()})',
+            kind: 'lesson',
+            createdAt: DateTime.now(),
+          ),
+        );
+  }
+
+  @override
+  Future<List<ParentInvoice>> listParentInvoices({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<ParentInvoice>.from(_parentInvoices);
+  }
+
+  String _methodLabel(ParentPaymentMethod method) {
+    switch (method) {
+      case ParentPaymentMethod.centerCash:
+        return 'Касса центра (наличные)';
+      case ParentPaymentMethod.bankTransfer:
+        return 'Банковский перевод';
+      case ParentPaymentMethod.acquiringCard:
+        return 'Карта / Эквайринг';
+    }
+  }
+
+  @override
+  Future<ParentInvoice> payParentInvoice({
+    required int centerId,
+    required int invoiceId,
+    required String token,
+    ParentPaymentMethod method = ParentPaymentMethod.acquiringCard,
+    int pointsToUse = 0,
+  }) async {
+    final idx = _parentInvoices.indexWhere((inv) => inv.id == invoiceId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Счёт не найден',
+      );
+    }
+    final current = _parentInvoices[idx];
+    if (current.paid) return current;
+
+    // 1 бонусный балл = 50 дирамов (0,50 с.), максимум 50% скидки по счёту (CTR-FIN-030)
+    var appliedPoints = pointsToUse < 0 ? 0 : pointsToUse;
+    final maxDiscountDirams = current.amountDirams ~/ 2;
+    final maxPointsByAmount = maxDiscountDirams ~/ 50;
+    if (appliedPoints > maxPointsByAmount) {
+      appliedPoints = maxPointsByAmount;
+    }
+
+    final cIdx = _parentChildren.indexWhere((c) => c.id == current.childId);
+    if (cIdx >= 0) {
+      final child = _parentChildren[cIdx];
+      if (appliedPoints > child.coins) {
+        appliedPoints = child.coins;
+      }
+      if (appliedPoints > 0) {
+        _parentChildren[cIdx] = ParentChildSummary(
+          id: child.id,
+          name: child.name,
+          groupName: child.groupName,
+          branchName: child.branchName,
+          coins: child.coins - appliedPoints,
+          attendancePct: child.attendancePct,
+          lessonsLeft: child.lessonsLeft,
+          lastStatus: child.lastStatus,
+          recentGrades: child.recentGrades,
+          age: child.age,
+          isShadowProfile: child.isShadowProfile,
+        );
+      }
+    } else {
+      appliedPoints = 0;
+    }
+
+    final discountDirams = appliedPoints * 50;
+    final paidDirams = current.amountDirams - discountDirams;
+    final now = DateTime.now();
+
+    final paidInv = current.copyWith(
+      paid: true,
+      paidAt: now,
+      pointsUsed: appliedPoints,
+      paymentMethod: method.apiValue,
+    );
+    _parentInvoices[idx] = paidInv;
+
+    _nextReceiptId++;
+    _parentReceipts.insert(
+      0,
+      PaymentReceipt(
+        id: _nextReceiptId,
+        receiptNumber: 'REC-2026-00$_nextReceiptId',
+        centerName: 'Умед Плюс',
+        childName: current.childName,
+        title: current.title,
+        originalAmountDirams: current.amountDirams,
+        pointsDiscountDirams: discountDirams,
+        paidAmountDirams: paidDirams,
+        methodLabel: _methodLabel(method),
+        paidAt: now,
+        qrCodeToken: 'LINIYA-REC-$_nextReceiptId-${current.id}',
+      ),
+    );
+    return paidInv;
+  }
+
+  @override
+  Future<List<PaymentReceipt>> listParentReceipts({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<PaymentReceipt>.from(_parentReceipts);
+  }
+
+  @override
+  Future<List<LessonNpsPending>> listPendingNps({
+    required int centerId,
+    required String role,
+    required String token,
+  }) async {
+    return List<LessonNpsPending>.from(
+      _pendingNpsByRole[role] ?? const <LessonNpsPending>[],
+    );
+  }
+
+  @override
+  Future<void> submitLessonNps({
+    required int centerId,
+    required int lessonId,
+    required int stars,
+    String comment = '',
+    required String role,
+    required String token,
+  }) async {
+    if (stars < 1 || stars > 5) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Оценка урока должна быть от 1 до 5 звёзд',
+      );
+    }
+    final list = _pendingNpsByRole[role];
+    LessonNpsPending? rated;
+    if (list != null) {
+      final found = list.where((n) => n.id == lessonId);
+      if (found.isNotEmpty) rated = found.first;
+      list.removeWhere((n) => n.id == lessonId);
+    }
+    // LRN-PRN-040: оценка 1-3 формирует сигнал директору/родительскому центру уведомлений
+    if (stars <= 3) {
+      _nextNotifId++;
+      final title = 'Обращение по качеству урока ($stars/5)';
+      final body =
+          'Отзыв по «${rated?.lessonTitle ?? 'Занятие #$lessonId'}» передан директору центра.'
+          '${comment.trim().isNotEmpty ? ' Комментарий: ${comment.trim()}' : ''}';
+      _notificationsByRole.putIfAbsent(role, () => []).insert(
+            0,
+            AppNotification(
+              id: _nextNotifId,
+              title: title,
+              body: body,
+              kind: 'nps',
+              createdAt: DateTime.now(),
+            ),
+          );
+      _nextNotifId++;
+      _notificationsByRole.putIfAbsent('center_admin', () => []).insert(
+            0,
+            AppNotification(
+              id: _nextNotifId,
+              title: 'Низкий NPS урока ($stars/5)',
+              body: body,
+              kind: 'nps',
+              createdAt: DateTime.now(),
+            ),
+          );
+      _nextIncidentId++;
+      _centerIncidents.insert(
+        0,
+        CenterIncident(
+          id: _nextIncidentId,
+          studentId: 101,
+          studentName: role == 'parent' ? 'Родитель (Алишер Рахимов)' : 'Алишер Рахимов',
+          groupName: rated?.lessonTitle ?? 'Занятие #$lessonId',
+          branchName: rated?.centerName ?? 'Сино Академия',
+          teacherName: rated?.teacherName ?? 'Бахтиёр Саидов',
+          kind: 'nps',
+          severity: 'high',
+          title: 'Низкая оценка качества урока: $stars/5',
+          details: comment.trim().isEmpty
+              ? 'Оценка $stars/5 без комментария'
+              : comment.trim(),
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+  }
+
+  // --- Лента урока (Class Story) ---
+
+  @override
+  Future<List<ClassStoryPost>> listClassStories({
+    required int centerId,
+    int? groupId,
+    required String token,
+  }) async {
+    final list = groupId == null
+        ? _classStories
+        : _classStories.where((s) => s.groupId == groupId);
+    final copy = List<ClassStoryPost>.from(list);
+    copy.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return copy;
+  }
+
+  @override
+  Future<ClassStoryPost> publishClassStory({
+    required int centerId,
+    required int groupId,
+    int? lessonId,
+    required String title,
+    required String body,
+    String attachmentLabel = '',
+    int? materialId,
+    required String token,
+  }) async {
+    final cleanTitle = title.trim();
+    final cleanBody = body.trim();
+    if (cleanTitle.length < 3 || cleanBody.length < 3) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Заголовок и текст публикации — минимум 3 символа',
+      );
+    }
+    final groups = _groupsByCenter[centerId] ?? _groupsByCenter[1] ?? const [];
+    final group = groups.firstWhere(
+      (g) => g.id == groupId,
+      orElse: () => const TeacherGroup(
+        id: 10,
+        name: 'Python Junior A2',
+        course: 'Python для подростков',
+        branch: 'Филиал Центр (Рудаки)',
+        days: [0, 2, 4],
+        startTime: '14:00',
+        durationMin: 90,
+        endTime: '15:30',
+        scheduleLabel: 'Пн, Ср, Пт',
+        membersCount: 5,
+        capacity: 12,
+      ),
+    );
+    _nextStoryId++;
+    final post = ClassStoryPost(
+      id: _nextStoryId,
+      groupId: groupId,
+      groupName: group.name,
+      lessonId: lessonId,
+      authorName: 'Бахтиёр Саидов',
+      title: cleanTitle,
+      body: cleanBody,
+      attachmentLabel: attachmentLabel.trim(),
+      materialId: materialId,
+      reactionsCount: 0,
+      likedByMe: false,
+      createdAt: DateTime.now(),
+    );
+    _classStories.insert(0, post);
+
+    for (final role in ['student', 'parent']) {
+      _nextNotifId++;
+      _notificationsByRole.putIfAbsent(role, () => []).insert(
+            0,
+            AppNotification(
+              id: _nextNotifId,
+              title: 'Новое в ленте: ${group.name}',
+              body: cleanTitle,
+              kind: 'lesson',
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
+    return post;
+  }
+
+  @override
+  Future<ClassStoryPost> toggleStoryReaction({
+    required int centerId,
+    required int storyId,
+    required String token,
+  }) async {
+    final idx = _classStories.indexWhere((s) => s.id == storyId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Публикация не найдена',
+      );
+    }
+    final cur = _classStories[idx];
+    final nextLiked = !cur.likedByMe;
+    final nextCount =
+        (cur.reactionsCount + (nextLiked ? 1 : -1)).clamp(0, 99999);
+    final updated = cur.copyWith(
+      likedByMe: nextLiked,
+      reactionsCount: nextCount,
+    );
+    _classStories[idx] = updated;
+    return updated;
+  }
+
+  // --- Двусторонние домашние задания ---
+
+  @override
+  Future<List<HomeworkItem>> listHomeworks({
+    required int centerId,
+    int? groupId,
+    int? studentId,
+    required String token,
+  }) async {
+    return _homeworks.where((h) {
+      if (groupId != null && h.groupId != groupId) return false;
+      if (studentId != null && h.studentId != studentId) return false;
+      return true;
+    }).toList();
+  }
+
+  @override
+  Future<HomeworkItem> submitHomework({
+    required int centerId,
+    required int homeworkId,
+    required String answerText,
+    String attachmentLabel = '',
+    required String token,
+  }) async {
+    final cleanAnswer = answerText.trim();
+    if (cleanAnswer.length < 3 && attachmentLabel.trim().isEmpty) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Напишите ответ или прикрепите файл/фото решения',
+      );
+    }
+    final idx = _homeworks.indexWhere((h) => h.id == homeworkId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Домашнее задание не найдено',
+      );
+    }
+    final updated = _homeworks[idx].copyWith(
+      status: 'submitted',
+      answerText: cleanAnswer.isEmpty ? 'Прикреплён файл решения' : cleanAnswer,
+      attachmentLabel: attachmentLabel.trim(),
+      submittedAt: DateTime.now(),
+    );
+    _homeworks[idx] = updated;
+
+    _nextNotifId++;
+    _notificationsByRole.putIfAbsent('teacher', () => []).insert(
+          0,
+          AppNotification(
+            id: _nextNotifId,
+            title: 'Сдано ДЗ: ${updated.studentName}',
+            body: '${updated.groupName} · ${updated.topic}',
+            kind: 'lesson',
+            createdAt: DateTime.now(),
+          ),
+        );
+    return updated;
+  }
+
+  @override
+  Future<HomeworkItem> reviewHomework({
+    required int centerId,
+    required int homeworkId,
+    required int grade,
+    String feedback = '',
+    bool needsRevision = false,
+    required String token,
+  }) async {
+    if (grade < 1 || grade > 100) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Укажите оценку от 1 до 100',
+      );
+    }
+    final idx = _homeworks.indexWhere((h) => h.id == homeworkId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Домашнее задание не найдено',
+      );
+    }
+    final cur = _homeworks[idx];
+    final nextStatus = needsRevision ? 'needs_revision' : 'graded';
+    final cleanFeedback = feedback.trim();
+    final updated = cur.copyWith(
+      status: nextStatus,
+      grade: grade,
+      teacherFeedback: cleanFeedback,
+    );
+    _homeworks[idx] = updated;
+
+    if (!needsRevision) {
+      final gradeItem = StudentGradeItem(
+        subject: cur.groupName,
+        topic: 'ДЗ: ${cur.topic}',
+        dateLabel: 'Сегодня',
+        grade: grade,
+        maxGrade: cur.maxGrade,
+        tag: 'ДЗ проверено',
+        gradeKind: 'homework',
+        comment: cleanFeedback,
+      );
+      if (cur.studentId == 101) {
+        _studentRecentGrades.insert(0, gradeItem);
+      }
+      _upsertChildGrade(cur.studentId, gradeItem, 'ДЗ проверено · оценка $grade');
+    }
+
+    for (final role in ['student', 'parent']) {
+      _nextNotifId++;
+      _notificationsByRole.putIfAbsent(role, () => []).insert(
+            0,
+            AppNotification(
+              id: _nextNotifId,
+              title: needsRevision
+                  ? 'ДЗ на доработку: ${cur.topic}'
+                  : 'ДЗ проверено: оценка $grade/${cur.maxGrade}',
+              body:
+                  '${cur.studentName} · ${cur.groupName}${cleanFeedback.isNotEmpty ? ' · $cleanFeedback' : ''}',
+              kind: 'lesson',
+              createdAt: DateTime.now(),
+            ),
+          );
+    }
+    return updated;
+  }
+
+  // --- Мобильный контур администратора / владельца центра (CTR-DSH-010, NFR-CLI-010) ---
+
+  @override
+  Future<CenterDashboardSummary> loadCenterDashboard({
+    required int centerId,
+    required String token,
+  }) async {
+    final groups = _groupsByCenter[centerId] ?? _groupsByCenter[1] ?? const [];
+    var totalStudents = 0;
+    final nearest = <CenterGroupHealth>[];
+    final lowOcc = <CenterGroupHealth>[];
+
+    for (final g in groups) {
+      totalStudents += g.membersCount;
+      final item = CenterGroupHealth(
+        groupId: g.id,
+        groupName: g.name,
+        courseName: g.course,
+        branchName: g.branch,
+        teacherName: 'Бахтиёр Саидов',
+        membersCount: g.membersCount,
+        capacity: g.capacity,
+        nextLessonLabel: '${g.scheduleLabel} · ${g.startTime}',
+      );
+      if (nearest.length < 3) nearest.add(item);
+      if (g.capacity > 0 && (g.membersCount / g.capacity) < 0.5) {
+        lowOcc.add(item);
+      }
+    }
+
+    var present = 0;
+    var absent = 0;
+    var late = 0;
+    for (final entries in _attendanceByLesson.values) {
+      for (final e in entries) {
+        if (e.status == AttendanceStatus.present) {
+          present++;
+        } else if (e.status == AttendanceStatus.late) {
+          late++;
+        } else if (e.status == AttendanceStatus.absent) {
+          absent++;
+        }
+      }
+    }
+    final totalMarks = present + late + absent;
+    final attPct =
+        totalMarks == 0 ? 94 : (((present + late) * 100) / totalMarks).round();
+    final openIncidents = _centerIncidents.where((i) => !i.resolved).length;
+    final churnRisk = _centerIncidents
+        .where((i) => !i.resolved && (i.severity == 'high' || i.kind == 'absent'))
+        .map((i) => i.studentId)
+        .toSet()
+        .length;
+
+    return CenterDashboardSummary(
+      totalStudents: totalStudents + 42, // включая другие группы филиала
+      activeGroups: groups.length + 3,
+      lessonsToday: _lessonsById.length,
+      attendancePct: attPct,
+      absentToday: absent,
+      lateToday: late,
+      openIncidentsCount: openIncidents,
+      churnRiskCount: churnRisk,
+      nearestLessons: nearest,
+      lowOccupancyGroups: lowOcc,
+    );
+  }
+
+  @override
+  Future<List<CenterIncident>> listCenterIncidents({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<CenterIncident>.from(_centerIncidents);
+  }
+
+  @override
+  Future<CenterIncident> resolveCenterIncident({
+    required int centerId,
+    required int incidentId,
+    String note = '',
+    required String token,
+  }) async {
+    final idx = _centerIncidents.indexWhere((i) => i.id == incidentId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Сигнал не найден',
+      );
+    }
+    final updated = _centerIncidents[idx].copyWith(
+      resolved: true,
+      resolutionNote: note.trim().isEmpty
+          ? 'Связались с родителем, вопрос урегулирован'
+          : note.trim(),
+    );
+    _centerIncidents[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<List<CenterChatMessage>> listCenterChats({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<CenterChatMessage>.from(_centerChats);
+  }
+
+  @override
+  Future<CenterChatMessage> sendCenterChatMessage({
+    required int centerId,
+    required String senderRole,
+    required String text,
+    String childName = '',
+    required String token,
+  }) async {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Введите текст сообщения',
+      );
+    }
+    _nextChatId++;
+    final msg = CenterChatMessage(
+      id: _nextChatId,
+      centerId: centerId,
+      parentName: senderRole == 'admin'
+          ? 'Администратор филиала'
+          : 'Рахимов А. (родитель)',
+      childName: childName.trim().isEmpty ? 'Алишер Рахимов' : childName.trim(),
+      senderRole: senderRole,
+      text: cleanText,
+      createdAt: DateTime.now(),
+    );
+    _centerChats.add(msg);
+
+    final targetRole = senderRole == 'admin' ? 'parent' : 'center_admin';
+    _nextNotifId++;
+    _notificationsByRole.putIfAbsent(targetRole, () => []).insert(
+          0,
+          AppNotification(
+            id: _nextNotifId,
+            title: senderRole == 'admin'
+                ? 'Ответ администратора центра'
+                : 'Сообщение от родителя (${msg.childName})',
+            body: cleanText,
+            kind: 'lesson',
+            createdAt: DateTime.now(),
+          ),
+        );
+    return msg;
+  }
+
+  @override
+  Future<String> checkInStudentByQr({
+    required int centerId,
+    required String qrToken,
+    required String token,
+  }) async {
+    final clean = qrToken.trim();
+    if (clean.isEmpty) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Введите или отсканируйте QR-токен ученика',
+      );
+    }
+    final match = RegExp(r'(\d+)').firstMatch(clean);
+    final studentId = match != null ? int.tryParse(match.group(1)!) : null;
+    String? studentName;
+    final groups = _groupsByCenter[centerId] ?? _groupsByCenter[1] ?? const [];
+    for (final g in groups) {
+      for (final s in g.students) {
+        if ((studentId != null && s.id == studentId) ||
+            s.name.toLowerCase().contains(clean.toLowerCase())) {
+          studentName = s.name;
+          // Отмечаем присутствие в сегодняшнем уроке #200, если он есть
+          final entries = _attendanceByLesson[200];
+          if (entries != null) {
+            final idx = entries.indexWhere((e) => e.studentId == s.id);
+            if (idx >= 0) {
+              entries[idx] = entries[idx].copyWith(
+                status: AttendanceStatus.present,
+                lateMin: 0,
+              );
+            }
+          }
+          break;
+        }
+      }
+      if (studentName != null) break;
+    }
+    if (studentName == null) {
+      for (final c in _parentChildren) {
+        if ((studentId != null && c.id == studentId) ||
+            c.name.toLowerCase().contains(clean.toLowerCase())) {
+          studentName = c.name;
+          break;
+        }
+      }
+    }
+    if (studentName == null) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Пропуск не найден. Пример: LINIYA-STU-101',
+      );
+    }
+
+    _nextNotifId++;
+    _notificationsByRole.putIfAbsent('parent', () => []).insert(
+          0,
+          AppNotification(
+            id: _nextNotifId,
+            title: 'QR-чек-ин в центре',
+            body: '$studentName прошёл в учебный центр по электронному пропуску.',
+            kind: 'lesson',
+            createdAt: DateTime.now(),
+          ),
+        );
+    return '$studentName отмечен(а) на входе (QR подтверждён)';
   }
 }
