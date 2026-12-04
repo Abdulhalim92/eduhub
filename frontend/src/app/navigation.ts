@@ -2,9 +2,9 @@
    Активный пункт — точное совпадение адреса или handle.parent экрана (useActiveNavPath), а не префикс:
    иначе «Все центры» (/platform/centers) горели бы вместе с «Подключить центр» (/platform/centers/new). */
 import {
-  Award, BookOpen, Building, Building2, Calendar, ChartColumn, ChartPie, Clock, CreditCard, Layers, LayoutDashboard,
-  LayoutGrid, MapPin, Megaphone, MessageSquareMore, Plus, Settings, ShieldCheck, ShoppingCart, SlidersVertical,
-  TrendingUp, TriangleAlert, UserCog, Users, Wallet,
+  Award, BadgePercent, Banknote, BookOpen, Building, Building2, Calendar, ChartColumn, ChartNoAxesCombined, ChartPie, Clock, CreditCard, Layers, LayoutDashboard,
+  LayoutGrid, MapPin, Megaphone, MessageSquareMore, Package, Plus, Settings, ShieldCheck, ShoppingCart, SlidersVertical,
+  ReceiptText, Star, TrendingUp, TriangleAlert, UserCog, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import type { Translation } from '@/i18n/locales/ru'
@@ -76,5 +76,12 @@ export const CENTER_NAV: NavItem[] = [
   { to: '/center/rewards', title: 'screens.center.rewards', icon: Award },
   { to: '/center/coin-rules', title: 'screens.center.coinRules', icon: SlidersVertical },
   { to: '/center/analytics', title: 'screens.center.analytics', icon: ChartColumn },
+  { to: '/center/cash', title: 'screens.center.cash', icon: Banknote },
+  { to: '/center/charges', title: 'screens.center.charges', icon: ReceiptText },
+  { to: '/center/discounts', title: 'screens.center.discounts', icon: BadgePercent },
+  { to: '/center/expenses', title: 'screens.center.expenses', icon: ChartNoAxesCombined },
+  { to: '/center/acquiring', title: 'screens.center.acquiring', icon: CreditCard },
+  { to: '/center/nps', title: 'screens.center.nps', icon: Star },
+  { to: '/center/inventory', title: 'screens.center.inventory', icon: Package },
   { to: '/center/balance', title: 'screens.center.balance', icon: Wallet },
 ]
