@@ -7,7 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Liniya Mobile</string>
+	<string>Линия</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Геолокация нужна для подтверждения смены преподавателя в радиусе 100 м от филиала и поиска ближайших учебных центров на карте.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
