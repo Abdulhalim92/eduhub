@@ -68,6 +68,7 @@ func ActorFrom(c *gin.Context) audit.Actor {
 	if p, ok := Principal(c); ok {
 		a.Name = p.Name
 		a.Role = RoleLabel(p.Role)
+		a.UID = p.UID
 	}
 	return a
 }

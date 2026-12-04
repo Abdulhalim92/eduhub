@@ -2,10 +2,21 @@ package cabinet
 
 import (
 	"context"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 )
+
+// LedgerItem — операция по балансу центра для карточки профиля (CTR-PRF-010, крит.4).
+type LedgerItem struct {
+	At           time.Time   `json:"at"`
+	Type         string      `json:"type"`
+	Amount       money.Diram `json:"amount"`
+	BalanceAfter money.Diram `json:"balanceAfter"`
+	Comment      string      `json:"comment"`
+}
 
 // RoleCount — число активных сотрудников по роли (для профиля).
 type RoleCount struct {
@@ -27,8 +38,9 @@ type ProfileCard struct {
 
 // ProfileResponse — ответ cabinet.profile. Показатели/лимиты/баланс — в center (centerDto).
 type ProfileResponse struct {
-	Center  centers.DTO `json:"center"`
-	Profile ProfileCard `json:"profile"`
+	Center  centers.DTO  `json:"center"`
+	Profile ProfileCard  `json:"profile"`
+	Ledger  []LedgerItem `json:"ledger"`
 }
 
 // Profile возвращает профиль центра (CTR-PRF-010).
@@ -60,12 +72,23 @@ func (s *Service) Profile(ctx context.Context, centerID int64) (ProfileResponse,
 		{Key: RoleTeacher, Label: "Преподаватели", Count: byRole[RoleTeacher]},
 		{Key: RoleAdmin, Label: "Администраторы", Count: byRole[RoleAdmin]},
 	}
+	rows, err := s.repo.LedgerTail(ctx, centerID, 5)
+	if err != nil {
+		return ProfileResponse{}, err
+	}
+	ledger := make([]LedgerItem, 0, len(rows))
+	for _, e := range rows {
+		ledger = append(ledger, LedgerItem{
+			At: e.At, Type: e.Type, Amount: e.AmountDiram, BalanceAfter: e.BalanceAfterDiram, Comment: e.Comment,
+		})
+	}
 	return ProfileResponse{
 		Center: centerDTO,
 		Profile: ProfileCard{
 			Direction: p.Direction, Description: p.Description, FoundedYear: p.FoundedYear,
 			Students: len(students), Logo: p.Logo, Banner: p.Banner, StaffRoles: roles,
 		},
+		Ledger: ledger,
 	}, nil
 }
 

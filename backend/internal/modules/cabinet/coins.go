@@ -163,11 +163,14 @@ func (s *Service) UpdateCoinRule(ctx context.Context, centerID, ruleID int64, re
 
 // --- аналитика coin (CTR-COI/ANL) ---
 
-// AnalyticsTotals — итоги по coin центра.
+// AnalyticsTotals — итоги по coin центра. Granted/Spent/Burned считаются из лотов баллов (CTR-COI-010).
 type AnalyticsTotals struct {
 	Students int `json:"students"`
-	Coin     int `json:"coin"`
-	Avg      int `json:"avg"`
+	Coin     int `json:"coin"`    // текущий суммарный баланс (= Σ остатков лотов)
+	Avg      int `json:"avg"`     // среднее на ученика по балансу
+	Granted  int `json:"granted"` // всего выдано баллов
+	Spent    int `json:"spent"`   // потрачено (оплата/скидка)
+	Burned   int `json:"burned"`  // сгорело по сроку
 }
 
 // AnalyticsResponse — ответ cabinet.analytics.list.
@@ -210,6 +213,11 @@ func (s *Service) Analytics(ctx context.Context, centerID int64, groupID *int64,
 	if len(all) > 0 {
 		totals.Avg = int(float64(totalCoin)/float64(len(all)) + 0.5)
 	}
+	granted, spent, burned, err := s.repo.PointTotals(ctx, centerID)
+	if err != nil {
+		return AnalyticsResponse{}, err
+	}
+	totals.Granted, totals.Spent, totals.Burned = granted, spent, burned
 
 	term := strings.ToLower(strings.TrimSpace(q))
 	filtered := make([]Student, 0, len(all))
@@ -287,7 +295,7 @@ func (s *Service) GrantCoin(ctx context.Context, actor audit.Actor, centerID, st
 			return apierr.Conflict("Ученик заблокирован: начислять coin нельзя")
 		}
 		before := st.Coin
-		newCoin, err := s.repo.AddStudentCoin(ctx, tx, st.ID, amount)
+		newCoin, err := s.points.GrantPoints(ctx, tx, centerID, st.ID, amount, "manual", reason)
 		if err != nil {
 			return err
 		}

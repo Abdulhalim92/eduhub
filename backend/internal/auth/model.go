@@ -53,6 +53,9 @@ var roleLabels = map[string]string{
 // cabinetRoles — роли с веб-кабинетом (eduhub.html).
 var cabinetRoles = map[string]bool{RoleCenterAdmin: true}
 
+// HasCabinet сообщает, есть ли у роли веб-кабинет (eduhub.html).
+func HasCabinet(role string) bool { return cabinetRoles[role] }
+
 // RoleLabel возвращает подпись роли.
 func RoleLabel(role string) string {
 	if l, ok := roleLabels[role]; ok {
