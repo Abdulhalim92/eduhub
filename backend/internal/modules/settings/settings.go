@@ -23,7 +23,7 @@ type definition struct {
 var registry = map[string]definition{
 	"child_self_login_age": {
 		Label:    "Возраст самостоятельного входа ребёнка",
-		Default:  "14",
+		Default:  "8",
 		validate: validateAge,
 	},
 }

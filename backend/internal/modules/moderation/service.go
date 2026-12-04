@@ -18,12 +18,16 @@ type Service struct {
 	db    *gorm.DB
 	repo  *Repository
 	audit *audit.Recorder
+	geo   Geocoder
 }
 
-// NewService создаёт сервис модерации.
+// NewService создаёт сервис модерации (по умолчанию мок-геокодер).
 func NewService(repo *Repository, rec *audit.Recorder) *Service {
-	return &Service{db: repo.DB(), repo: repo, audit: rec}
+	return &Service{db: repo.DB(), repo: repo, audit: rec, geo: mockGeocoder{}}
 }
+
+// SetGeocoder внедряет реальный геокодер (вызывается при сборке сервера, если задан GEOCODER_URL).
+func (s *Service) SetGeocoder(g Geocoder) { s.geo = g }
 
 // PendingCount возвращает число заявок, ожидающих модерации (виджет дашборда PLT-DSH-010).
 func (s *Service) PendingCount(ctx context.Context) (int, error) {
@@ -180,8 +184,8 @@ func (s *Service) Geocode(city, address string) (map[string]any, error) {
 	if lenRunes(strings.TrimSpace(address)) < 5 {
 		return nil, apierr.Field("Введите адрес", "address", "Укажите адрес (улица и дом)")
 	}
-	p := Geocode(city, address)
-	return map[string]any{"lat": p.Lat, "lng": p.Lng, "source": "mock"}, nil
+	p := s.geo.Resolve(city, address)
+	return map[string]any{"lat": p.Lat, "lng": p.Lng, "source": s.geo.Source()}, nil
 }
 
 // Submit подаёт заявку на публикацию филиала (PLT-MOD-040, BR-018).
@@ -198,7 +202,7 @@ func (s *Service) Submit(ctx context.Context, actor audit.Actor, centerID int64,
 			return apierr.Validation("Проверьте данные филиала", fields)
 		}
 		sub := &Submission{CenterID: centerID, SubmittedBy: center.Owner, SubmittedAt: time.Now().UTC(), Status: StatusPending}
-		applyInput(sub, in)
+		applyInput(s.geo, sub, in)
 		if err := s.repo.Create(ctx, tx, sub); err != nil {
 			return err
 		}
@@ -237,7 +241,7 @@ func (s *Service) Resubmit(ctx context.Context, actor audit.Actor, centerID, id 
 		} else if len(fields) > 0 {
 			return apierr.Validation("Проверьте данные филиала", fields)
 		}
-		applyInput(sub, in)
+		applyInput(s.geo, sub, in)
 		sub.Status = StatusPending
 		sub.Reason = ""
 		sub.GPSOk = false
@@ -257,19 +261,19 @@ func (s *Service) Resubmit(ctx context.Context, actor audit.Actor, centerID, id 
 	return out, err
 }
 
-func applyInput(sub *Submission, in BranchInput) {
+func applyInput(geo Geocoder, sub *Submission, in BranchInput) {
 	district := strings.TrimSpace(in.District)
 	if district == "" {
 		district = "Центр"
 	}
-	geo := Geocode(in.City, in.Address)
+	point := geo.Resolve(in.City, in.Address)
 	sub.Branch = strings.TrimSpace(in.Branch)
 	sub.City = in.City
 	sub.District = district
 	sub.Address = strings.TrimSpace(in.Address)
 	sub.Phone = strings.TrimSpace(in.Phone)
 	sub.GPSLat, sub.GPSLng = in.GPS.Lat, in.GPS.Lng
-	sub.GeoLat, sub.GeoLng = geo.Lat, geo.Lng
+	sub.GeoLat, sub.GeoLng = point.Lat, point.Lng
 	sub.DescRU = strings.TrimSpace(in.Desc.RU)
 	sub.DescTJ = strings.TrimSpace(in.Desc.TJ)
 	sub.DescEN = strings.TrimSpace(in.Desc.EN)
