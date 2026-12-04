@@ -169,7 +169,8 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                     label: Text(s.all),
                     selected: _selectedDirection == null,
                     showCheckmark: false,
-                    onSelected: (_) => setState(() => _selectedDirection = null),
+                    onSelected: (_) =>
+                        setState(() => _selectedDirection = null),
                   ),
                 ),
                 ..._directions.map(
@@ -367,24 +368,30 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.star_rounded,
-                                    size: 17,
-                                    color: Colors.amber.shade700,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '${b.rating} (${b.reviewsCount}) · от ${Dirams.format(b.minPriceDirams, currencyLabel: s.somoniShort)}',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: cs.onSurface,
+                              Flexible(
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.star_rounded,
+                                      size: 17,
+                                      color: Colors.amber.shade700,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 3),
+                                    Flexible(
+                                      child: Text(
+                                        '${b.rating} (${b.reviewsCount}) · от ${Dirams.format(b.minPriceDirams, currencyLabel: s.somoniShort)}',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
+                              const SizedBox(width: 8),
                               ElevatedButton(
                                 onPressed: () => _openLeadSheet(b),
                                 style: ElevatedButton.styleFrom(
@@ -758,8 +765,10 @@ class _ActiveBranchCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
             children: [
               Text(
                 'от ${Dirams.format(branch.minPriceDirams, currencyLabel: s.somoniShort)}/мес',
@@ -878,13 +887,15 @@ class _TrialLeadSheetState extends State<_TrialLeadSheet> {
             const SizedBox(height: 4),
             Text(
               '${widget.branch.branchName} · ${widget.branch.address}',
-              style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+              style:
+                  const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
             ),
             if (_err != null) ...[
               const SizedBox(height: 10),
               Text(
                 _err!,
-                style: const TextStyle(fontSize: 13, color: LiniyaColors.red700),
+                style:
+                    const TextStyle(fontSize: 13, color: LiniyaColors.red700),
               ),
             ],
             const SizedBox(height: 12),
