@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -23,21 +24,28 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/files"
 	"github.com/line/eduhub-backend/internal/modules/finance"
 	"github.com/line/eduhub-backend/internal/modules/identity"
+	"github.com/line/eduhub-backend/internal/modules/integrations"
 	"github.com/line/eduhub-backend/internal/modules/inventory"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
+	"github.com/line/eduhub-backend/internal/modules/modnotify"
 	"github.com/line/eduhub-backend/internal/modules/notify"
 	"github.com/line/eduhub-backend/internal/modules/nps"
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
+	"github.com/line/eduhub-backend/internal/modules/reminders"
 	"github.com/line/eduhub-backend/internal/modules/settings"
+	"github.com/line/eduhub-backend/internal/modules/signup"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
+	"github.com/line/eduhub-backend/internal/modules/telegram"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/filestore"
 	"github.com/line/eduhub-backend/pkg/httpx"
+	"github.com/line/eduhub-backend/pkg/smsgw"
+	telegramapi "github.com/line/eduhub-backend/pkg/telegram"
 	"gorm.io/gorm"
 )
 
@@ -66,13 +74,22 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	auth.NewHandler(authSvc).Register(public)
 
 	// Мобильный контур (ТЗ v2.5): аккаунт по телефону + членства + вход по OTP.
-	identitySvc := identity.NewService(identity.NewRepository(db), tokens, identity.LogSender{ShowCode: !cfg.IsProd()}, rec)
+	// SMS кода входа — платформенный расход (A3): шлюз из конфига, иначе лог-заглушка (dev/тест).
+	var smsSender identity.SmsSender = identity.LogSender{ShowCode: !cfg.IsProd()}
+	if cfg.Integrations.SMSGatewayURL != "" {
+		smsSender = identity.NewGatewaySender(smsgw.New(cfg.Integrations.SMSGatewayURL, cfg.Integrations.SMSGatewayLogin, cfg.Integrations.SMSGatewayPassword))
+	}
+	identitySvc := identity.NewService(identity.NewRepository(db), tokens, smsSender, rec)
 	identityH := identity.NewHandler(identitySvc)
 	identityH.RegisterPublic(public) // /auth/otp/*
 
 	// Публичный каталог филиалов и заявки на пробный урок (LRN-CAT-010, CTR-CRM-010).
 	catalogH := catalog.NewHandler(catalog.NewService(catalog.NewRepository(db), rec))
 	catalogH.RegisterPublic(public) // /catalog/*
+
+	// Заявка центра на подключение (PLT-CTR-070): публичная форма без аккаунта.
+	signupSvc := signup.NewService(signup.NewRepository(db), rec)
+	signup.NewHandler(signupSvc).RegisterPublic(public)
 
 	// Защищённые маршруты: требуется валидный токен.
 	api := r.Group("/", auth.Middleware(tokens))
@@ -81,7 +98,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// если подписка истекла (read_only/suspended) или центр заблокирован. SuperAdmin не ограничен
 	// (платформа выставляет счёт и разблокирует центр). Применяется до регистрации маршрутов модулей.
 	gateRepo := centers.NewRepository(db)
-	api.Use(middleware.CenterWritable(func(ctx context.Context, id int64) (bool, error) {
+	centerWritable := func(ctx context.Context, id int64) (bool, error) {
 		status, sub, found, err := gateRepo.WriteState(ctx, id)
 		if err != nil {
 			return false, err
@@ -90,7 +107,10 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 			return true, nil // несуществующий центр — пусть обработчик вернёт NOT_FOUND
 		}
 		return centers.CenterWritable(status, sub), nil
-	}))
+	}
+	api.Use(middleware.CenterWritable(centerWritable))
+	// Владелец истёкшего/заблокированного центра видит только раздел «Баланс и счета» (Q-034, BR-034).
+	api.Use(middleware.CenterOwnerSettlementOnly(centerWritable))
 
 	identityH.RegisterProtected(api) // /auth/membership, /me
 	catalogH.RegisterProtected(api)  // управление заявками центра
@@ -103,6 +123,11 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Настройки платформы (ключ-значение, allow-list): возраст самостоятельного входа ребёнка и т.п.
 	settings.NewHandler(settings.NewService(settings.NewRepository(db), rec)).Register(api)
 
+	// Пер-центровые тумблеры интеграций (PLT-CTR-040): SuperAdmin включает/выключает SMS/Telegram/
+	// Push/эквайринг для каждого центра; отправители спрашивают IsEnabled.
+	integrationsSvc := integrations.NewService(integrations.NewRepository(db), rec)
+	integrations.NewHandler(integrationsSvc).Register(api)
+
 	plansSvc := plans.NewService(plans.NewRepository(db), rec)
 	plans.NewHandler(plansSvc).Register(api)
 
@@ -110,6 +135,10 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Подключение центра (PLT-CTR-020) выдаёт владельцу доступ через auth (инъекция вместо цикла).
 	centersSvc.SetAdminProvisioner(authSvc)
 	centers.NewHandler(centersSvc).Register(api)
+
+	// Очередь заявок на подключение у SuperAdmin (PLT-CTR-070): одобрение создаёт центр (PLT-CTR-020).
+	signupSvc.SetConnector(centersSvc)
+	signup.NewHandler(signupSvc).RegisterAdmin(api)
 
 	// Денежное ядро: счета/оплата/смена тарифа и баланс/овердрафт.
 	billingSvc := billing.NewService(billing.NewRepository(db), rec, idem)
@@ -128,6 +157,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Модерация каталога: очередь заявок филиалов и решения; подача заявок из кабинета центра.
 	moderationSvc := moderation.NewService(moderation.NewRepository(db), rec)
+	if cfg.Integrations.GeocoderURL != "" {
+		moderationSvc.SetGeocoder(moderation.NewHTTPGeocoder(cfg.Integrations.GeocoderURL, cfg.Integrations.GeocoderKey))
+	}
 	moderation.NewHandler(moderationSvc).Register(api)
 
 	// Дашборд платформы (PLT-DSH-010): KPI и виджет «Требует внимания» поверх агрегатов centers и moderation.
@@ -160,11 +192,44 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
 	acqH.RegisterProtected(api)
 
-	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание, стаб-бэкенд.
-	files.NewHandler(files.NewService(files.NewRepository(db), filestore.StubStorage{}, rec)).Register(api)
+	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание. S3-совместимое при заданном
+	// S3_ENDPOINT, иначе стаб-бэкенд (dev/тест). Ошибка инициализации S3 — откат на стаб, сервер стартует.
+	var storage filestore.Storage = filestore.StubStorage{}
+	if cfg.Integrations.S3Endpoint != "" {
+		if s3, err := filestore.NewS3Storage(cfg.Integrations.S3Endpoint, cfg.Integrations.S3Bucket, cfg.Integrations.S3AccessKey, cfg.Integrations.S3SecretKey, cfg.Integrations.S3UseSSL); err != nil {
+			slog.Error("s3 storage init failed, falling back to stub", "error", err)
+		} else {
+			storage = s3
+		}
+	}
+	files.NewHandler(files.NewService(files.NewRepository(db), storage, rec)).Register(api)
 
-	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Реальные каналы — 4.2/4.3.
-	notify.NewHandler(notify.NewService(notify.NewRepository(db), map[string]notify.Channel{"log": notify.LogChannel{}}, rec)).Register(api)
+	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Каналы включаются
+	// пер-центровым тумблером (integrations). SMS-канал активен при настроенном шлюзе; Telegram/Push
+	// требуют привязки чата/устройства (не смоделирована) — пока не регистрируются как живые каналы.
+	notifyChannels := map[string]notify.Channel{"log": notify.LogChannel{}}
+	if cfg.Integrations.SMSGatewayURL != "" {
+		notifyChannels["sms"] = notify.NewSMSChannel(smsgw.New(cfg.Integrations.SMSGatewayURL, cfg.Integrations.SMSGatewayLogin, cfg.Integrations.SMSGatewayPassword))
+	}
+	// Telegram: привязка чата (вебхук бота) + живой канал доставки. Включается при заданном токене.
+	if cfg.Integrations.TelegramBotToken != "" {
+		tgRepo := telegram.NewRepository(db)
+		idRepo := identity.NewRepository(db)
+		tgSvc := telegram.NewService(tgRepo, idRepo.AccountIDByDigits)
+		telegram.NewHandler(tgSvc, cfg.Integrations.TelegramWebhookSecret).RegisterPublic(r.Group("", middleware.RateLimit(120)))
+		notifyChannels["telegram"] = notify.NewTelegramChannel(telegramapi.New(cfg.Integrations.TelegramBotToken), tgSvc.Resolve)
+	}
+	notifySvc := notify.NewService(notify.NewRepository(db), notifyChannels, rec)
+	notifySvc.SetGate(integrationsSvc.IsEnabled)
+	notify.NewHandler(notifySvc).Register(api)
+
+	// Напоминания об оплате (PLT-BIL-060, Q-012): доставка владельцу через notify по включённому каналу,
+	// аккаунт резолвится по телефону центра. Планировщик дергает billing.RemindOverdue (cmd/worker).
+	billingSvc.SetReminderSender(reminders.NewNotifySender(notifySvc, identity.NewRepository(db).AccountIDByDigits, []string{"telegram", "sms"}))
+
+	// Уведомления о решениях модерации (PLT-MOD-030): владельцу центра через notify по включённому каналу,
+	// аккаунт резолвится по телефону центра. Доставка best-effort — не влияет на само решение модерации.
+	moderationSvc.SetNotifier(modnotify.NewSender(notifySvc, identity.NewRepository(db).AccountIDByDigits, []string{"telegram", "sms"}))
 
 	// Инвентарь центра (CTR-AST-010): реестр активов и выдача/возврат; включается модулем тарифа.
 	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)

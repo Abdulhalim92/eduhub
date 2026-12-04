@@ -27,29 +27,31 @@ type FiltersDTO struct {
 
 // LeadDTO — заявка на пробный урок.
 type LeadDTO struct {
-	ID        int64     `json:"id"`
-	TenantID  int64     `json:"tenantId"`
-	GroupID   *int64    `json:"groupId,omitempty"`
-	Name      string    `json:"name"`
-	Phone     string    `json:"phone"`
-	Source    string    `json:"source"`
-	Note      string    `json:"note"`
-	Status    string    `json:"status"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID         int64     `json:"id"`
+	TenantID   int64     `json:"tenantId"`
+	GroupID    *int64    `json:"groupId,omitempty"`
+	Name       string    `json:"name"`
+	ParentName string    `json:"parentName"`
+	Phone      string    `json:"phone"`
+	Source     string    `json:"source"`
+	Note       string    `json:"note"`
+	Status     string    `json:"status"`
+	CreatedAt  time.Time `json:"createdAt"`
 }
 
 func leadToDTO(l *Lead) LeadDTO {
 	return LeadDTO{
-		ID: l.ID, TenantID: l.TenantID, GroupID: l.GroupID, Name: l.Name, Phone: l.Phone,
+		ID: l.ID, TenantID: l.TenantID, GroupID: l.GroupID, Name: l.Name, ParentName: l.ParentName, Phone: l.Phone,
 		Source: l.Source, Note: l.Note, Status: l.Status, CreatedAt: l.CreatedAt,
 	}
 }
 
 // CreateLeadInput — тело публичной заявки на пробный урок.
 type CreateLeadInput struct {
-	TenantID int64  `json:"tenantId"`
-	GroupID  *int64 `json:"groupId"`
-	Name     string `json:"name"`
-	Phone    string `json:"phone"`
-	Note     string `json:"note"`
+	TenantID   int64  `json:"tenantId"`
+	GroupID    *int64 `json:"groupId"`
+	Name       string `json:"name"`       // имя ученика (ребёнка)
+	ParentName string `json:"parentName"` // имя родителя (Q-036), опционально в публичной форме
+	Phone      string `json:"phone"`      // телефон родителя
+	Note       string `json:"note"`
 }
