@@ -203,16 +203,23 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
     final s = L10n.of(context);
     setState(() => _saving = true);
     try {
-      final updated =
+      final result =
           await widget.appState.saveAttendance(_lesson.id, _entries);
+      final updated = result.detail;
       if (mounted) {
         setState(() {
-          _lesson = updated.lesson;
-          _entries = List<AttendanceEntry>.from(updated.students);
+          if (updated != null) {
+            _lesson = updated.lesson;
+            _entries = List<AttendanceEntry>.from(updated.students);
+          }
           _dirty = false;
           _restoredDraft = false;
         });
-        if (!silentSuccess) {
+        if (result.queued) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(s.queuedOffline)),
+          );
+        } else if (!silentSuccess) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Отметки журнала сохранены')),
           );
@@ -749,7 +756,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
 
   Future<void> _openGrantPointsSheet(AttendanceEntry entry) async {
     final s = L10n.of(context);
-    final remaining = await showModalBottomSheet<int>(
+    final result = await showModalBottomSheet<GrantPointsResult>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _LessonGrantPointsSheet(
@@ -761,13 +768,15 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
         strings: s,
       ),
     );
-    if (remaining != null) {
+    if (result != null) {
       await _loadBudget();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Баллы начислены (${entry.name}). Остаток бюджета: $remaining',
+              result.queued
+                  ? '${s.queuedPointsOffline} (${entry.name})'
+                  : 'Баллы начислены (${entry.name}). Остаток бюджета: ${result.remaining}',
             ),
           ),
         );
@@ -2248,14 +2257,14 @@ class _LessonGrantPointsSheetState extends State<_LessonGrantPointsSheet> {
                       _localErr = null;
                     });
                     try {
-                      final remaining = await widget.appState.grantPoints(
+                      final result = await widget.appState.grantPoints(
                         groupId: widget.groupId,
                         studentId: widget.entry.studentId,
                         amount: amount,
                         reason: reason,
                         lessonId: widget.lessonId,
                       );
-                      if (context.mounted) Navigator.pop(context, remaining);
+                      if (context.mounted) Navigator.pop(context, result);
                     } catch (e) {
                       if (mounted) {
                         setState(() {

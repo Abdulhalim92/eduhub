@@ -14,6 +14,19 @@ class ApiException implements Exception {
   final String? requestId;
   final int? statusCode;
 
+  /// Код ошибки для функций, для которых на сервере ещё нет эндпоинта.
+  static const notAvailableCode = 'NOT_AVAILABLE';
+
+  /// Функция в разработке на сервере: UI показывает локализованное пояснение.
+  factory ApiException.notAvailable([String feature = '']) => ApiException(
+        code: notAvailableCode,
+        message: feature.isEmpty
+            ? 'Функция в разработке на сервере'
+            : 'Функция в разработке на сервере: $feature',
+      );
+
+  bool get isNotAvailable => code == notAvailableCode;
+
   factory ApiException.fromJson(Map<String, dynamic> json, {int? statusCode}) {
     final errObj = json['error'];
     final map = errObj is Map<String, dynamic> ? errObj : json;

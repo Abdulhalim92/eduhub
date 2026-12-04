@@ -203,7 +203,8 @@ void main() {
     expect(studentNotifs, isNotEmpty);
 
     final children = await repo.listParentChildren(centerId: 2, token: 't');
-    expect(children.length, 2);
+    expect(children.length, 4,
+        reason: 'двое базовых детей и двое из групп центра 2');
 
     final invoices = await repo.listParentInvoices(centerId: 2, token: 't');
     final unpaid = invoices.firstWhere((i) => !i.paid);
