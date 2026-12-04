@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../app/widgets.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../shared/notifications_sheet.dart';
 import '../shared/profile_screen.dart';
 import 'groups_screen.dart';
 import 'salary_screen.dart';
 import 'tests_screen.dart';
 import 'today_screen.dart';
 
-/// Главный контейнер контура Преподавателя (5 вкладок).
+/// Главный контейнер контура Преподавателя (5 вкладок + Центр уведомлений).
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key, required this.appState});
 
@@ -43,7 +45,7 @@ class _TeacherShellState extends State<TeacherShell> {
       ProfileScreen(appState: widget.appState),
     ];
 
-    return Scaffold(
+    return AdaptiveScaffoldShell(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,9 +65,13 @@ class _TeacherShellState extends State<TeacherShell> {
           ],
         ),
         actions: [
+          NotificationsBellButton(
+            appState: widget.appState,
+            onOpen: () => showNotificationsSheet(context, widget.appState),
+          ),
           if (widget.appState.isLoadingTeacherData)
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
+              padding: EdgeInsets.symmetric(horizontal: 10),
               child: Center(
                 child: SizedBox(
                   width: 18,
@@ -84,7 +90,7 @@ class _TeacherShellState extends State<TeacherShell> {
               tooltip: s.retry,
             ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 6),
             child: TextButton(
               onPressed: widget.appState.toggleLocale,
               style: TextButton.styleFrom(
@@ -92,7 +98,11 @@ class _TeacherShellState extends State<TeacherShell> {
                 minimumSize: const Size(40, 36),
               ),
               child: Text(
-                widget.appState.locale == AppLocale.ru ? 'RU' : 'TJ',
+                switch (widget.appState.locale) {
+                  AppLocale.ru => 'RU',
+                  AppLocale.tg => 'TJ',
+                  AppLocale.en => 'EN',
+                },
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -125,37 +135,35 @@ class _TeacherShellState extends State<TeacherShell> {
               index: _index,
               children: pages,
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.today_outlined),
-            selectedIcon: const Icon(Icons.today),
-            label: s.tabToday,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.groups_outlined),
-            selectedIcon: const Icon(Icons.groups),
-            label: s.tabGroups,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.quiz_outlined),
-            selectedIcon: const Icon(Icons.quiz),
-            label: s.tabTests,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: const Icon(Icons.account_balance_wallet),
-            label: s.tabSalary,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: s.tabProfile,
-          ),
-        ],
-      ),
+      selectedIndex: _index,
+      onDestinationSelected: (i) => setState(() => _index = i),
+      destinations: [
+        NavigationDestination(
+          icon: const Icon(Icons.today_outlined),
+          selectedIcon: const Icon(Icons.today),
+          label: s.tabToday,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.groups_outlined),
+          selectedIcon: const Icon(Icons.groups),
+          label: s.tabGroups,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.quiz_outlined),
+          selectedIcon: const Icon(Icons.quiz),
+          label: s.tabTests,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.account_balance_wallet_outlined),
+          selectedIcon: const Icon(Icons.account_balance_wallet),
+          label: s.tabSalary,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.person_outline),
+          selectedIcon: const Icon(Icons.person),
+          label: s.tabProfile,
+        ),
+      ],
     );
   }
 }

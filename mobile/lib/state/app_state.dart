@@ -1,8 +1,11 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../core/error/error_formatter.dart';
+import '../core/storage/app_preferences.dart';
 import '../data/models/auth_models.dart';
 import '../data/models/journal_models.dart';
+import '../data/models/role_models.dart';
 import '../data/models/salary_models.dart';
 import '../data/repositories/edu_repository.dart';
 import '../data/repositories/http_edu_repository.dart';
@@ -11,20 +14,25 @@ import '../l10n/app_strings.dart';
 
 enum DataMode { mock, api }
 
-/// Единое состояние приложения «Линия» (авторизация, выбор роли, смена, расписание, тесты, зарплата).
+/// Единое состояние приложения «Линия» (авторизация, тема, персистентность, выбор роли,
+/// смена, расписание, тесты, зарплата, каталог центров, контуры Ученик / Родитель).
 class AppState extends ChangeNotifier {
   AppState({
     EduRepository? initialRepository,
     DataMode initialMode = DataMode.mock,
     String initialBaseUrl = 'http://localhost:8080',
+    AppPreferences? preferences,
   })  : _mode = initialMode,
         _baseUrl = initialBaseUrl,
+        _prefs = preferences ?? AppPreferences(),
         _repo = initialRepository ??
             (initialMode == DataMode.mock
                 ? MockEduRepository()
                 : HttpEduRepository(baseUrl: initialBaseUrl));
 
+  final AppPreferences _prefs;
   AppLocale _locale = AppLocale.ru;
+  ThemeMode _themeMode = ThemeMode.system;
   DataMode _mode;
   String _baseUrl;
   EduRepository _repo;
@@ -45,8 +53,39 @@ class AppState extends ChangeNotifier {
   List<SalaryScheme> _schemes = const [];
   List<SalaryAccrual> _accruals = const [];
 
+  // Уведомления, каталог, NPS и контуры Ученик / Родитель
+  List<AppNotification> _notifications = const [];
+  bool _isLoadingRoleData = false;
+  String? _roleDataError;
+  StudentDashboard? _studentDashboard;
+  List<LessonMaterial> _studentMaterials = const [];
+  List<ScheduleEventItem> _studentSchedule = const [];
+  List<PointHistoryItem> _studentPointHistory = const [];
+  List<RewardItem> _rewards = const [];
+  List<AchievementBadge> _studentBadges = const [];
+  Set<int> _doneHomeworkIds = {};
+  Set<int> _readMaterialIds = {};
+  final Map<int, TestAttemptResult> _completedTestResults = {};
+
+  List<ParentChildSummary> _parentChildren = const [];
+  List<ParentInvoice> _parentInvoices = const [];
+  List<PaymentReceipt> _parentReceipts = const [];
+  Map<int, List<AttendanceRecordItem>> _childAttendanceByChild = {};
+  Map<int, List<ScheduleEventItem>> _childScheduleByChild = {};
+
+  List<CatalogBranch> _catalogBranches = const [];
+  List<TrialLead> _trialLeads = const [];
+  List<LessonNpsPending> _pendingNps = const [];
+
+  List<ClassStoryPost> _classStories = const [];
+  List<HomeworkItem> _homeworks = const [];
+  CenterDashboardSummary? _centerDashboard;
+  List<CenterIncident> _centerIncidents = const [];
+  List<CenterChatMessage> _centerChats = const [];
+
   AppLocale get locale => _locale;
   AppStrings get strings => AppStrings(_locale);
+  ThemeMode get themeMode => _themeMode;
   DataMode get mode => _mode;
   String get baseUrl => _baseUrl;
   EduRepository get repo => _repo;
@@ -68,14 +107,97 @@ class AppState extends ChangeNotifier {
   List<SalaryScheme> get schemes => _schemes;
   List<SalaryAccrual> get accruals => _accruals;
 
+  List<AppNotification> get notifications => _notifications;
+  int get unreadNotificationsCount =>
+      _notifications.where((n) => !n.read).length;
+  bool get isLoadingRoleData => _isLoadingRoleData;
+  String? get roleDataError => _roleDataError;
+  StudentDashboard? get studentDashboard => _studentDashboard;
+  List<LessonMaterial> get studentMaterials => _studentMaterials;
+  List<ScheduleEventItem> get studentSchedule => _studentSchedule;
+  List<PointHistoryItem> get studentPointHistory => _studentPointHistory;
+  List<RewardItem> get rewards => _rewards;
+  List<AchievementBadge> get studentBadges => _studentBadges;
+  Set<int> get doneHomeworkIds => Set<int>.unmodifiable(_doneHomeworkIds);
+  Set<int> get readMaterialIds => Set<int>.unmodifiable(_readMaterialIds);
+  TestAttemptResult? testResultFor(int testId) => _completedTestResults[testId];
+
+  List<ParentChildSummary> get parentChildren => _parentChildren;
+  List<ParentInvoice> get parentInvoices => _parentInvoices;
+  List<PaymentReceipt> get parentReceipts => _parentReceipts;
+  List<AttendanceRecordItem> attendanceForChild(int childId) =>
+      _childAttendanceByChild[childId] ?? const [];
+  List<ScheduleEventItem> scheduleForChild(int childId) =>
+      _childScheduleByChild[childId] ?? const [];
+
+  List<CatalogBranch> get catalogBranches => _catalogBranches;
+  List<TrialLead> get trialLeads => _trialLeads;
+  List<LessonNpsPending> get pendingNps => _pendingNps;
+
+  List<ClassStoryPost> get classStories => _classStories;
+  List<HomeworkItem> get homeworks => _homeworks;
+  CenterDashboardSummary? get centerDashboard => _centerDashboard;
+  List<CenterIncident> get centerIncidents => _centerIncidents;
+  List<CenterChatMessage> get centerChats => _centerChats;
+
+  /// Восстанавливает локальные настройки, отметки и сохранённую сессию при запуске.
+  Future<void> restore() async {
+    final savedLocale = await _prefs.loadLocale();
+    if (savedLocale != null) {
+      _locale = savedLocale;
+    }
+    final savedTheme = await _prefs.loadThemeMode();
+    if (savedTheme != null) {
+      _themeMode = savedTheme;
+    }
+    final cfg = await _prefs.loadDataConfig();
+    if (cfg.baseUrl != null && cfg.baseUrl!.isNotEmpty) {
+      _baseUrl = cfg.baseUrl!;
+    }
+    if (cfg.mode != null && cfg.mode != _mode) {
+      _mode = cfg.mode!;
+      if (_repo is HttpEduRepository) {
+        (_repo as HttpEduRepository).close();
+      }
+      _repo = _mode == DataMode.mock
+          ? MockEduRepository()
+          : HttpEduRepository(baseUrl: _baseUrl);
+    }
+
+    _doneHomeworkIds = await _prefs.loadDoneHomeworkIds();
+    _readMaterialIds = await _prefs.loadReadMaterialIds();
+
+    if (_session == null && _pendingSelectToken == null) {
+      final savedSession = await _prefs.loadSession();
+      if (savedSession != null) {
+        await _activateSession(savedSession);
+        return;
+      }
+    }
+    notifyListeners();
+  }
+
   void setLocale(AppLocale next) {
     if (_locale == next) return;
     _locale = next;
+    _prefs.saveLocale(next);
     notifyListeners();
   }
 
   void toggleLocale() {
-    setLocale(_locale == AppLocale.ru ? AppLocale.tg : AppLocale.ru);
+    final next = switch (_locale) {
+      AppLocale.ru => AppLocale.tg,
+      AppLocale.tg => AppLocale.en,
+      AppLocale.en => AppLocale.ru,
+    };
+    setLocale(next);
+  }
+
+  void setThemeMode(ThemeMode next) {
+    if (_themeMode == next) return;
+    _themeMode = next;
+    _prefs.saveThemeMode(next);
+    notifyListeners();
   }
 
   void configureDataSource(DataMode nextMode, {String? baseUrl}) {
@@ -84,13 +206,17 @@ class AppState extends ChangeNotifier {
     if (nextUrl.isNotEmpty) {
       _baseUrl = nextUrl;
     }
+    if (_repo is HttpEduRepository) {
+      (_repo as HttpEduRepository).close();
+    }
     _repo = _mode == DataMode.mock
         ? MockEduRepository()
         : HttpEduRepository(baseUrl: _baseUrl);
+    _prefs.saveDataConfig(_mode, _baseUrl);
     logout();
   }
 
-  // --- Авторизация ---
+  // --- Авторизация и безопасность (SYS-ACC-010, SYS-ACC-030) ---
 
   Future<void> requestOtp(String phone) async {
     await _repo.requestOtp(phone, locale: _locale.code);
@@ -131,6 +257,31 @@ class AppState extends ChangeNotifier {
     await _activateSession(sess);
   }
 
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _repo.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      token: _token,
+      locale: _locale.code,
+    );
+    if (_session != null && _session!.mustChangePassword) {
+      _session = _session!.copyWith(mustChangePassword: false);
+      await _prefs.saveSession(_session);
+      notifyListeners();
+    }
+  }
+
+  Future<List<UserDeviceSession>> listActiveSessions() {
+    return _repo.listActiveSessions(token: _token);
+  }
+
+  Future<void> revokeOtherSessions() {
+    return _repo.revokeOtherSessions(token: _token);
+  }
+
   /// Открывает экран переключения центра/роли без повторного ввода телефона (NFR-CLI-020).
   void beginMembershipSwitch() {
     final current = _session;
@@ -158,7 +309,28 @@ class AppState extends ChangeNotifier {
     _tests = const [];
     _schemes = const [];
     _accruals = const [];
+    _notifications = const [];
+    _studentDashboard = null;
+    _studentMaterials = const [];
+    _studentSchedule = const [];
+    _studentPointHistory = const [];
+    _rewards = const [];
+    _studentBadges = const [];
+    _completedTestResults.clear();
+    _parentChildren = const [];
+    _parentInvoices = const [];
+    _parentReceipts = const [];
+    _childAttendanceByChild = {};
+    _childScheduleByChild = {};
+    _pendingNps = const [];
+    _classStories = const [];
+    _homeworks = const [];
+    _centerDashboard = null;
+    _centerIncidents = const [];
+    _centerChats = const [];
     _teacherDataError = null;
+    _roleDataError = null;
+    _prefs.saveSession(null);
     notifyListeners();
   }
 
@@ -166,10 +338,17 @@ class AppState extends ChangeNotifier {
     _session = sess;
     _pendingSelectToken = null;
     _pendingMemberships = const [];
+    await _prefs.saveSession(sess);
     notifyListeners();
 
     if (sess.role == 'teacher') {
       await refreshTeacherWorkspace();
+    } else if (sess.role == 'student') {
+      await refreshStudentWorkspace();
+    } else if (sess.role == 'parent') {
+      await refreshParentWorkspace();
+    } else if (sess.role == 'center_admin' || sess.role == 'owner') {
+      await refreshAdminWorkspace();
     }
   }
 
@@ -214,6 +393,13 @@ class AppState extends ChangeNotifier {
           teacherId: _teacherId,
           token: _token,
         ),
+        _repo.listNotifications(
+          centerId: _centerId,
+          role: 'teacher',
+          token: _token,
+        ),
+        _repo.listClassStories(centerId: _centerId, token: _token),
+        _repo.listHomeworks(centerId: _centerId, token: _token),
       ]);
 
       _branches = results[0] as List<BranchPoint>;
@@ -223,19 +409,25 @@ class AppState extends ChangeNotifier {
       _tests = results[4] as List<TeacherTest>;
       _schemes = results[5] as List<SalaryScheme>;
       _accruals = results[6] as List<SalaryAccrual>;
+      _notifications = results[7] as List<AppNotification>;
+      _classStories = results[8] as List<ClassStoryPost>;
+      _homeworks = results[9] as List<HomeworkItem>;
     } catch (e) {
-      _teacherDataError = e.toString();
+      _teacherDataError = formatUserError(e, strings);
     } finally {
       _isLoadingTeacherData = false;
       notifyListeners();
     }
   }
 
-  /// Определяет текущие GPS-координаты устройства через Geolocator (или выбрасывает пояснение).
+  /// Определяет текущие GPS-координаты устройства через Geolocator.
   Future<({double lat, double lng})> resolveDeviceLocation() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      throw Exception('Служба геолокации отключена на устройстве');
+      throw Exception(strings.tr(
+        'Служба геолокации отключена на устройстве',
+        'Хизматрасонии геомакон дар дастгоҳ хомӯш аст',
+      ));
     }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
@@ -243,7 +435,10 @@ class AppState extends ChangeNotifier {
     }
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.deniedForever) {
-      throw Exception('Нет разрешения на доступ к геолокации');
+      throw Exception(strings.tr(
+        'Нет разрешения на доступ к геолокации',
+        'Иҷозати дастрасӣ ба геомакон нест',
+      ));
     }
     final pos = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
@@ -328,12 +523,45 @@ class AppState extends ChangeNotifier {
     int lessonId,
     List<AttendanceEntry> entries,
   ) async {
-    return _repo.setAttendance(
+    final updated = await _repo.setAttendance(
       centerId: _centerId,
       lessonId: lessonId,
       entries: entries,
       token: _token,
     );
+    await _prefs.clearJournalDraft(lessonId);
+    return updated;
+  }
+
+  Future<void> saveJournalDraft(
+    int lessonId,
+    List<AttendanceEntry> entries,
+  ) {
+    return _prefs.saveJournalDraft(
+      lessonId,
+      entries.map((e) => e.toJson()).toList(),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>?> loadJournalDraft(int lessonId) {
+    return _prefs.loadJournalDraft(lessonId);
+  }
+
+  Future<void> clearJournalDraft(int lessonId) {
+    return _prefs.clearJournalDraft(lessonId);
+  }
+
+  /// Оценивает сумму зарплатного начисления по схеме группы до подтверждения проведения урока.
+  int? estimateLessonSalaryDirams(int groupId, int presentCount) {
+    final matches = _schemes.where((s) => s.groupId == groupId);
+    if (matches.isEmpty) return null;
+    final scheme = matches.first;
+    if (scheme.type == 'fixed') return scheme.rateDirams;
+    if (scheme.type == 'perhead') return scheme.rateDirams * presentCount;
+    if (scheme.type == 'revshare') {
+      return (scheme.lessonPriceDirams * presentCount * scheme.percent) ~/ 100;
+    }
+    return null;
   }
 
   Future<LessonDto> conductLesson(int lessonId) async {
@@ -342,6 +570,7 @@ class AppState extends ChangeNotifier {
       lessonId: lessonId,
       token: _token,
     );
+    await _prefs.clearJournalDraft(lessonId);
     await refreshTeacherWorkspace();
     return res;
   }
@@ -385,16 +614,22 @@ class AppState extends ChangeNotifier {
 
   Future<LessonMaterial> addMaterial({
     required int groupId,
+    int? lessonId,
     required String title,
     required String kind,
     required String urlOrSize,
+    String textContent = '',
+    String attachmentName = '',
   }) {
     return _repo.addMaterial(
       centerId: _centerId,
       groupId: groupId,
+      lessonId: lessonId,
       title: title,
       kind: kind,
       urlOrSize: urlOrSize,
+      textContent: textContent,
+      attachmentName: attachmentName,
       token: _token,
     );
   }
@@ -416,6 +651,528 @@ class AppState extends ChangeNotifier {
     _tests = await _repo.listTests(_centerId, token: _token);
     notifyListeners();
     return created;
+  }
+
+  Future<LessonDto> updateLessonNotes({
+    required int lessonId,
+    required String topic,
+    required String homework,
+  }) {
+    return _repo.updateLessonNotes(
+      centerId: _centerId,
+      lessonId: lessonId,
+      topic: topic,
+      homework: homework,
+      token: _token,
+    );
+  }
+
+  Future<List<PointTransaction>> listPointTransactions(int groupId) {
+    return _repo.listPointTransactions(
+      centerId: _centerId,
+      groupId: groupId,
+      token: _token,
+    );
+  }
+
+  Future<TestAttemptResult> submitTestAttempt({
+    required int testId,
+    required List<int> answers,
+  }) async {
+    final res = await _repo.submitTestAttempt(
+      centerId: _centerId,
+      testId: testId,
+      answers: answers,
+      token: _token,
+    );
+    _completedTestResults[testId] = res;
+    if (_session?.role == 'student') {
+      await refreshStudentWorkspace();
+    } else {
+      notifyListeners();
+    }
+    return res;
+  }
+
+  // --- Уведомления (SYS-NTF-010) ---
+
+  Future<void> markNotificationRead(int notificationId) async {
+    _notifications = _notifications
+        .map((n) => n.id == notificationId ? n.copyWith(read: true) : n)
+        .toList();
+    notifyListeners();
+    final role = _session?.role ?? 'teacher';
+    await _repo.markNotificationRead(
+      centerId: _centerId,
+      notificationId: notificationId,
+      role: role,
+      token: _token,
+    );
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    _notifications =
+        _notifications.map((n) => n.copyWith(read: true)).toList();
+    notifyListeners();
+    final role = _session?.role ?? 'teacher';
+    await _repo.markAllNotificationsRead(
+      centerId: _centerId,
+      role: role,
+      token: _token,
+    );
+  }
+
+  // --- Каталог на карте и заявки (LRN-CAT-010, CTR-CRM-010) ---
+
+  Future<void> loadCatalogBranches({String? direction, int? childAge}) async {
+    _catalogBranches = await _repo.listCatalogBranches(
+      direction: direction,
+      childAge: childAge,
+    );
+    if (_token.isNotEmpty) {
+      _trialLeads = await _repo.listTrialLeads(token: _token);
+    }
+    notifyListeners();
+  }
+
+  Future<TrialLead> submitTrialLead({
+    required int branchId,
+    required String childName,
+    required int childAge,
+    required String direction,
+    required String preferredTime,
+    required String phone,
+  }) async {
+    final lead = await _repo.submitTrialLead(
+      branchId: branchId,
+      childName: childName,
+      childAge: childAge,
+      direction: direction,
+      preferredTime: preferredTime,
+      phone: phone,
+    );
+    _trialLeads = await _repo.listTrialLeads(token: _token);
+    notifyListeners();
+    return lead;
+  }
+
+  Future<TrialLead> updateTrialLeadStatus({
+    required int leadId,
+    required String status,
+  }) async {
+    final updated = await _repo.updateTrialLeadStatus(
+      centerId: _centerId,
+      leadId: leadId,
+      status: status,
+      token: _token,
+    );
+    _trialLeads = _trialLeads
+        .map((l) => l.id == leadId ? updated : l)
+        .toList();
+    notifyListeners();
+    return updated;
+  }
+
+  // --- Контур Ученика (LRN-PRN-030, BR-036) ---
+
+  Future<void> refreshStudentWorkspace() async {
+    _isLoadingRoleData = true;
+    _roleDataError = null;
+    notifyListeners();
+    try {
+      final dash =
+          await _repo.loadStudentDashboard(centerId: _centerId, token: _token);
+      var tests = await _repo.listTests(_centerId, token: _token);
+      if (tests.isEmpty && _mode == DataMode.mock) {
+        tests = await _repo.listTests(1, token: _token);
+      }
+      var mats = await _repo.listMaterials(
+        centerId: _centerId,
+        groupId: 10,
+        token: _token,
+      );
+      if (mats.isEmpty && _mode == DataMode.mock) {
+        mats = await _repo.listMaterials(
+          centerId: 1,
+          groupId: 10,
+          token: _token,
+        );
+      }
+      final results = await Future.wait([
+        _repo.listNotifications(
+          centerId: _centerId,
+          role: 'student',
+          token: _token,
+        ),
+        _repo.listStudentSchedule(centerId: _centerId, token: _token),
+        _repo.listStudentPointHistory(centerId: _centerId, token: _token),
+        _repo.listRewards(centerId: _centerId, token: _token),
+        _repo.listStudentBadges(centerId: _centerId, token: _token),
+        _repo.listPendingNps(
+          centerId: _centerId,
+          role: 'student',
+          token: _token,
+        ),
+        _repo.listClassStories(
+          centerId: _centerId,
+          groupId: 10,
+          token: _token,
+        ),
+        _repo.listHomeworks(
+          centerId: _centerId,
+          studentId: _session?.studentId ?? 101,
+          token: _token,
+        ),
+      ]);
+
+      _studentDashboard = dash;
+      _tests = tests;
+      _studentMaterials = mats;
+      _notifications = results[0] as List<AppNotification>;
+      _studentSchedule = results[1] as List<ScheduleEventItem>;
+      _studentPointHistory = results[2] as List<PointHistoryItem>;
+      _rewards = results[3] as List<RewardItem>;
+      _studentBadges = results[4] as List<AchievementBadge>;
+      _pendingNps = results[5] as List<LessonNpsPending>;
+      _classStories = results[6] as List<ClassStoryPost>;
+      _homeworks = results[7] as List<HomeworkItem>;
+    } catch (e) {
+      _roleDataError = formatUserError(e, strings);
+    } finally {
+      _isLoadingRoleData = false;
+      notifyListeners();
+    }
+  }
+
+  void toggleHomeworkDone(int scheduleId) {
+    if (_doneHomeworkIds.contains(scheduleId)) {
+      _doneHomeworkIds.remove(scheduleId);
+    } else {
+      _doneHomeworkIds.add(scheduleId);
+    }
+    _prefs.saveDoneHomeworkIds(_doneHomeworkIds);
+    notifyListeners();
+  }
+
+  void markMaterialRead(int materialId) {
+    if (_readMaterialIds.add(materialId)) {
+      _prefs.saveReadMaterialIds(_readMaterialIds);
+      notifyListeners();
+    }
+  }
+
+  Future<RewardItem> redeemReward(int rewardId) async {
+    final item = await _repo.redeemReward(
+      centerId: _centerId,
+      rewardId: rewardId,
+      token: _token,
+    );
+    await refreshStudentWorkspace();
+    return item;
+  }
+
+  // --- Контур Родителя (LRN-PRN-010, LRN-PRN-020, CTR-FIN-030, SYS-DOC-010) ---
+
+  Future<void> refreshParentWorkspace() async {
+    _isLoadingRoleData = true;
+    _roleDataError = null;
+    notifyListeners();
+    try {
+      var mats = await _repo.listMaterials(
+        centerId: _centerId,
+        groupId: 10,
+        token: _token,
+      );
+      if (mats.isEmpty && _mode == DataMode.mock) {
+        mats = await _repo.listMaterials(
+          centerId: 1,
+          groupId: 10,
+          token: _token,
+        );
+      }
+
+      final results = await Future.wait([
+        _repo.listParentChildren(centerId: _centerId, token: _token),
+        _repo.listParentInvoices(centerId: _centerId, token: _token),
+        _repo.listParentReceipts(centerId: _centerId, token: _token),
+        _repo.listNotifications(
+          centerId: _centerId,
+          role: 'parent',
+          token: _token,
+        ),
+        _repo.listPendingNps(
+          centerId: _centerId,
+          role: 'parent',
+          token: _token,
+        ),
+        _repo.listCatalogBranches(),
+        _repo.listTrialLeads(token: _token),
+        _repo.listClassStories(centerId: _centerId, token: _token),
+        _repo.listHomeworks(centerId: _centerId, token: _token),
+        _repo.listCenterChats(centerId: _centerId, token: _token),
+      ]);
+
+      final children = results[0] as List<ParentChildSummary>;
+      _parentChildren = children;
+      _parentInvoices = results[1] as List<ParentInvoice>;
+      _parentReceipts = results[2] as List<PaymentReceipt>;
+      _notifications = results[3] as List<AppNotification>;
+      _pendingNps = results[4] as List<LessonNpsPending>;
+      _catalogBranches = results[5] as List<CatalogBranch>;
+      _trialLeads = results[6] as List<TrialLead>;
+      _classStories = results[7] as List<ClassStoryPost>;
+      _homeworks = results[8] as List<HomeworkItem>;
+      _centerChats = results[9] as List<CenterChatMessage>;
+      _studentMaterials = mats;
+
+      final attMap = <int, List<AttendanceRecordItem>>{};
+      final schedMap = <int, List<ScheduleEventItem>>{};
+      for (final c in children) {
+        attMap[c.id] = await _repo.listChildAttendance(
+          centerId: _centerId,
+          childId: c.id,
+          token: _token,
+        );
+        schedMap[c.id] = await _repo.listChildSchedule(
+          centerId: _centerId,
+          childId: c.id,
+          token: _token,
+        );
+      }
+      _childAttendanceByChild = attMap;
+      _childScheduleByChild = schedMap;
+    } catch (e) {
+      _roleDataError = formatUserError(e, strings);
+    } finally {
+      _isLoadingRoleData = false;
+      notifyListeners();
+    }
+  }
+
+  Future<ParentChildSummary> addShadowChild({
+    required String name,
+    required int age,
+  }) async {
+    final child = await _repo.addShadowChild(
+      centerId: _centerId,
+      name: name,
+      age: age,
+      token: _token,
+    );
+    await refreshParentWorkspace();
+    return child;
+  }
+
+  Future<void> submitAbsenceNotice({
+    required int childId,
+    required String dateLabel,
+    required String reason,
+  }) async {
+    await _repo.submitAbsenceNotice(
+      centerId: _centerId,
+      childId: childId,
+      dateLabel: dateLabel,
+      reason: reason,
+      token: _token,
+    );
+    await refreshParentWorkspace();
+  }
+
+  Future<ParentInvoice> payParentInvoice(
+    int invoiceId, {
+    ParentPaymentMethod method = ParentPaymentMethod.acquiringCard,
+    int pointsToUse = 0,
+  }) async {
+    final paid = await _repo.payParentInvoice(
+      centerId: _centerId,
+      invoiceId: invoiceId,
+      token: _token,
+      method: method,
+      pointsToUse: pointsToUse,
+    );
+    await refreshParentWorkspace();
+    return paid;
+  }
+
+  // --- Лента урока (Class Story) и двустороннее ДЗ ---
+
+  Future<ClassStoryPost> publishClassStory({
+    required int groupId,
+    int? lessonId,
+    required String title,
+    required String body,
+    String attachmentLabel = '',
+    int? materialId,
+  }) async {
+    final post = await _repo.publishClassStory(
+      centerId: _centerId,
+      groupId: groupId,
+      lessonId: lessonId,
+      title: title,
+      body: body,
+      attachmentLabel: attachmentLabel,
+      materialId: materialId,
+      token: _token,
+    );
+    _classStories = await _repo.listClassStories(
+      centerId: _centerId,
+      token: _token,
+    );
+    notifyListeners();
+    return post;
+  }
+
+  Future<void> toggleStoryReaction(int storyId) async {
+    final updated = await _repo.toggleStoryReaction(
+      centerId: _centerId,
+      storyId: storyId,
+      token: _token,
+    );
+    _classStories = _classStories
+        .map((s) => s.id == storyId ? updated : s)
+        .toList();
+    notifyListeners();
+  }
+
+  Future<HomeworkItem> submitHomework({
+    required int homeworkId,
+    required String answerText,
+    String attachmentLabel = '',
+  }) async {
+    final updated = await _repo.submitHomework(
+      centerId: _centerId,
+      homeworkId: homeworkId,
+      answerText: answerText,
+      attachmentLabel: attachmentLabel,
+      token: _token,
+    );
+    _homeworks = _homeworks
+        .map((h) => h.id == homeworkId ? updated : h)
+        .toList();
+    notifyListeners();
+    return updated;
+  }
+
+  Future<HomeworkItem> reviewHomework({
+    required int homeworkId,
+    required int grade,
+    String feedback = '',
+    bool needsRevision = false,
+  }) async {
+    final updated = await _repo.reviewHomework(
+      centerId: _centerId,
+      homeworkId: homeworkId,
+      grade: grade,
+      feedback: feedback,
+      needsRevision: needsRevision,
+      token: _token,
+    );
+    _homeworks = _homeworks
+        .map((h) => h.id == homeworkId ? updated : h)
+        .toList();
+    notifyListeners();
+    return updated;
+  }
+
+  // --- Контур Администратора / Владельца центра (CTR-DSH-010, NFR-CLI-010) ---
+
+  Future<void> refreshAdminWorkspace() async {
+    _isLoadingRoleData = true;
+    _roleDataError = null;
+    notifyListeners();
+    try {
+      final results = await Future.wait([
+        _repo.loadCenterDashboard(centerId: _centerId, token: _token),
+        _repo.listCenterIncidents(centerId: _centerId, token: _token),
+        _repo.listCenterChats(centerId: _centerId, token: _token),
+        _repo.listNotifications(
+          centerId: _centerId,
+          role: 'center_admin',
+          token: _token,
+        ),
+        _repo.listTrialLeads(token: _token),
+      ]);
+      _centerDashboard = results[0] as CenterDashboardSummary;
+      _centerIncidents = results[1] as List<CenterIncident>;
+      _centerChats = results[2] as List<CenterChatMessage>;
+      _notifications = results[3] as List<AppNotification>;
+      _trialLeads = results[4] as List<TrialLead>;
+    } catch (e) {
+      _roleDataError = formatUserError(e, strings);
+    } finally {
+      _isLoadingRoleData = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> resolveIncident(int incidentId, {String note = ''}) async {
+    await _repo.resolveCenterIncident(
+      centerId: _centerId,
+      incidentId: incidentId,
+      note: note,
+      token: _token,
+    );
+    await refreshAdminWorkspace();
+  }
+
+  Future<void> sendCenterChatMessage({
+    required String text,
+    String childName = '',
+  }) async {
+    final role = (_session?.role == 'center_admin' || _session?.role == 'owner')
+        ? 'admin'
+        : 'parent';
+    await _repo.sendCenterChatMessage(
+      centerId: _centerId,
+      senderRole: role,
+      text: text,
+      childName: childName,
+      token: _token,
+    );
+    _centerChats = await _repo.listCenterChats(
+      centerId: _centerId,
+      token: _token,
+    );
+    notifyListeners();
+  }
+
+  Future<String> checkInStudentByQr(String qrToken) async {
+    final msg = await _repo.checkInStudentByQr(
+      centerId: _centerId,
+      qrToken: qrToken,
+      token: _token,
+    );
+    await refreshAdminWorkspace();
+    return msg;
+  }
+
+  // --- Оценка качества уроков NPS (LRN-PRN-040) ---
+
+  Future<void> submitLessonNps({
+    required int lessonId,
+    required int stars,
+    String comment = '',
+  }) async {
+    final role = _session?.role ?? 'parent';
+    await _repo.submitLessonNps(
+      centerId: _centerId,
+      lessonId: lessonId,
+      stars: stars,
+      comment: comment,
+      role: role,
+      token: _token,
+    );
+    _pendingNps = await _repo.listPendingNps(
+      centerId: _centerId,
+      role: role,
+      token: _token,
+    );
+    _notifications = await _repo.listNotifications(
+      centerId: _centerId,
+      role: role,
+      token: _token,
+    );
+    notifyListeners();
   }
 
   Future<void> _reloadScheduleOnly() async {
