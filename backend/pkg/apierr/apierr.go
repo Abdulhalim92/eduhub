@@ -13,6 +13,15 @@ const (
 	CodeForbidden    = "FORBIDDEN"
 	CodeLocked       = "LOCKED"
 	CodeInternal     = "INTERNAL"
+
+	// CodeSelfReconcile — попытка сверить собственный платёж без подтверждения (BR-040, CTR-FIN-070).
+	CodeSelfReconcile = "SELF_RECONCILE"
+
+	// CodeTxDuplicate — повтор номера p2p-транзакции в пределах центра (BR-033, CTR-FIN-060).
+	CodeTxDuplicate = "TX_DUPLICATE"
+
+	// CodePointsInsufficient — недостаточно баллов для списания (BR-030, CTR-FIN-030).
+	CodePointsInsufficient = "POINTS_INSUFFICIENT"
 )
 
 // Error — доменная ошибка с кодом, сообщением и пофайловыми пояснениями (fields).
@@ -50,7 +59,7 @@ func (e *Error) HTTPStatus() int {
 	switch e.Code {
 	case CodeValidation:
 		return http.StatusBadRequest
-	case CodeConflict:
+	case CodeConflict, CodeSelfReconcile, CodeTxDuplicate, CodePointsInsufficient:
 		return http.StatusConflict
 	case CodeNotFound:
 		return http.StatusNotFound

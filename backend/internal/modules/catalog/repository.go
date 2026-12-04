@@ -20,6 +20,83 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // DB возвращает соединение для транзакций.
 func (r *Repository) DB() *gorm.DB { return r.db }
 
+// ModuleCRMEnabled сообщает, включён ли модуль CRM тарифом центра (для зачисления заявки).
+func (r *Repository) ModuleCRMEnabled(ctx context.Context, tx *gorm.DB, centerID int64) (bool, error) {
+	var row struct {
+		On bool `gorm:"column:module_crm"`
+	}
+	res := tx.WithContext(ctx).Raw(
+		"SELECT p.module_crm FROM centers c JOIN plans p ON p.id = c.plan_id WHERE c.id = ?", centerID).Scan(&row)
+	if res.Error != nil {
+		return false, fmt.Errorf("catalog: module crm: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return false, apierr.NotFound("Центр не найден")
+	}
+	return row.On, nil
+}
+
+// CreateStudent создаёт ученика центра (зачисление заявки) и возвращает id.
+func (r *Repository) CreateStudent(ctx context.Context, tx *gorm.DB, centerID int64, name string, groupID *int64) (int64, error) {
+	var id int64
+	err := tx.WithContext(ctx).Raw(
+		`INSERT INTO students (center_id, name, phone, status, group_id, joined_at, created_at, updated_at)
+		 VALUES (?, ?, '', 'active', ?, now(), now(), now()) RETURNING id`, centerID, name, groupID).Scan(&id).Error
+	if err != nil {
+		return 0, fmt.Errorf("catalog: create student: %w", err)
+	}
+	return id, nil
+}
+
+// FindOrCreateAccount возвращает id аккаунта по телефону, создавая его при отсутствии.
+func (r *Repository) FindOrCreateAccount(ctx context.Context, tx *gorm.DB, phone, displayName string) (int64, error) {
+	var id int64
+	res := tx.WithContext(ctx).Raw("SELECT id FROM accounts WHERE phone = ?", phone).Scan(&id)
+	if res.Error != nil {
+		return 0, fmt.Errorf("catalog: find account: %w", res.Error)
+	}
+	if res.RowsAffected > 0 && id != 0 {
+		return id, nil
+	}
+	err := tx.WithContext(ctx).Raw(
+		`INSERT INTO accounts (phone, display_name, locale, status, created_at, updated_at)
+		 VALUES (?, ?, 'ru', 'active', now(), now()) RETURNING id`, phone, displayName).Scan(&id).Error
+	if err != nil {
+		return 0, fmt.Errorf("catalog: create account: %w", err)
+	}
+	return id, nil
+}
+
+// EnsureParentMembership создаёт членство роли parent для аккаунта в центре, если его ещё нет.
+func (r *Repository) EnsureParentMembership(ctx context.Context, tx *gorm.DB, accountID, centerID int64) error {
+	var n int64
+	if err := tx.WithContext(ctx).Table("memberships").
+		Where("account_id = ? AND tenant_id = ? AND role = 'parent'", accountID, centerID).Count(&n).Error; err != nil {
+		return fmt.Errorf("catalog: membership check: %w", err)
+	}
+	if n > 0 {
+		return nil
+	}
+	err := tx.WithContext(ctx).Exec(
+		`INSERT INTO memberships (account_id, tenant_id, role, status, created_by, created_at)
+		 VALUES (?, ?, 'parent', 'active', 'enrollment', now())`, accountID, centerID).Error
+	if err != nil {
+		return fmt.Errorf("catalog: create membership: %w", err)
+	}
+	return nil
+}
+
+// CreateGuardian связывает аккаунт родителя с учеником.
+func (r *Repository) CreateGuardian(ctx context.Context, tx *gorm.DB, centerID, studentID, accountID int64) error {
+	err := tx.WithContext(ctx).Exec(
+		`INSERT INTO student_guardians (tenant_id, student_id, account_id, relation, status, created_by, created_at)
+		 VALUES (?, ?, ?, 'parent', 'active', 'enrollment', now())`, centerID, studentID, accountID).Error
+	if err != nil {
+		return fmt.Errorf("catalog: create guardian: %w", err)
+	}
+	return nil
+}
+
 // BranchRow — опубликованный филиал с данными центра и направлением.
 type BranchRow struct {
 	CenterID  int64   `gorm:"column:center_id"`

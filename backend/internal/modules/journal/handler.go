@@ -25,6 +25,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers/:id/lessons/:lid", both, h.getLesson)
 	r.PATCH("/centers/:id/lessons/:lid", both, h.conduct)
 	r.PUT("/centers/:id/lessons/:lid/attendance", both, h.setAttendance)
+	r.POST("/centers/:id/lessons/:lid/substitute", both, h.substitute)
 
 	r.POST("/centers/:id/shifts/start", both, h.startShift)
 	r.POST("/centers/:id/shifts/:sid/end", both, h.endShift)
@@ -75,6 +76,21 @@ func (h *Handler) conduct(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Conduct(c.Request.Context(), auth.ActorFrom(c), id, lid)
+	reply(c, res, err)
+}
+
+func (h *Handler) substitute(c *gin.Context) {
+	id, lid, ok := centerAndParam(c, "lid")
+	if !ok {
+		return
+	}
+	var req struct {
+		TeacherID int64 `json:"teacherId"`
+	}
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.Substitute(c.Request.Context(), auth.ActorFrom(c), id, lid, req.TeacherID)
 	reply(c, res, err)
 }
 
@@ -191,19 +207,11 @@ func centerCtx(c *gin.Context) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	p, authed := auth.Principal(c)
-	if !authed {
-		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация"))
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		httpx.Fail(c, err)
 		return 0, false
 	}
-	if p.Role == auth.RoleSuperAdmin {
-		return id, true
-	}
-	if p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == id {
-		return id, true
-	}
-	httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру"))
-	return 0, false
+	return id, true
 }
 
 func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {

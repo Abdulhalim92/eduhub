@@ -101,7 +101,7 @@ function CenterHeader() {
             {t('common.retry')}
           </Button>
         ) : centers.length > 0 ? (
-          // демо без входа: в кабинете можно переключить центр (на проде центр берётся из сессии)
+          // переключатель центра: список — GET /cabinet/centers; доступ к данным центра проверяет сервер
           <label className="flex min-w-0 items-center gap-3">
             <span className="hidden text-[11px] whitespace-nowrap text-slate-400 md:inline">{t('layout.demoCenter')}</span>
             <select
@@ -120,7 +120,10 @@ function CenterHeader() {
         ) : null
       }
     >
-      <h1 className="truncate text-base font-extrabold tracking-tight text-heading sm:text-lg">{screen ? t(screen.title) : ''}</h1>
+      {/* заголовок экрана (h1) — в <Page> самого экрана; здесь только название раздела, как в кабинете платформы */}
+      <span aria-current="page" className="truncate text-base font-extrabold tracking-tight text-heading sm:text-lg">
+        {screen ? t(screen.title) : ''}
+      </span>
     </Header>
   )
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -104,6 +106,27 @@ func (r *Repository) Profile(ctx context.Context, centerID int64) (*CenterProfil
 		return nil, fmt.Errorf("cabinet: profile: %w", err)
 	}
 	return &p, nil
+}
+
+// LedgerRow — проводка по балансу центра для карточки профиля (CTR-PRF-010).
+type LedgerRow struct {
+	At                time.Time   `gorm:"column:at"`
+	Type              string      `gorm:"column:type"`
+	AmountDiram       money.Diram `gorm:"column:amount_diram"`
+	BalanceAfterDiram money.Diram `gorm:"column:balance_after_diram"`
+	Comment           string      `gorm:"column:comment"`
+}
+
+// LedgerTail возвращает последние проводки по балансу центра (новые сверху).
+func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) ([]LedgerRow, error) {
+	var out []LedgerRow
+	err := r.db.WithContext(ctx).Table("ledger").
+		Select("at, type, amount_diram, balance_after_diram, comment").
+		Where("center_id = ?", centerID).Order("at DESC, id DESC").Limit(limit).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cabinet: ledger tail: %w", err)
+	}
+	return out, nil
 }
 
 // ProfileCentersRow — строка переключателя кабинетов.
@@ -429,6 +452,24 @@ func (r *Repository) AddStudentCoin(ctx context.Context, tx *gorm.DB, studentID 
 		return 0, fmt.Errorf("cabinet: add student coin: %w", err)
 	}
 	return coin, nil
+}
+
+// PointTotals агрегирует лоты баллов центра: всего выдано, потрачено (не сгорание) и сгорело (CTR-COI-010).
+func (r *Repository) PointTotals(ctx context.Context, centerID int64) (granted, spent, burned int, err error) {
+	var row struct {
+		Granted int `gorm:"column:granted"`
+		Spent   int `gorm:"column:spent"`
+		Burned  int `gorm:"column:burned"`
+	}
+	e := r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(amount),0) AS granted,
+		       COALESCE(SUM(amount - remaining - burned),0) AS spent,
+		       COALESCE(SUM(burned),0) AS burned
+		FROM point_lots WHERE center_id = ?`, centerID).Scan(&row).Error
+	if e != nil {
+		return 0, 0, 0, fmt.Errorf("cabinet: point totals: %w", e)
+	}
+	return row.Granted, row.Spent, row.Burned, nil
 }
 
 // --- группы ---

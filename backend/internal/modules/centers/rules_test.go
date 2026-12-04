@@ -92,6 +92,26 @@ func TestRiskScoreAndLevel(t *testing.T) {
 	}
 }
 
+func TestUsageNearFull(t *testing.T) {
+	r := baseRow()
+	r.StaffUsed, r.LimitStaff = 40, 50         // 80% → у лимита
+	r.StorageUsedGB, r.LimitStorageGB = 50, 50 // 100% → исчерпан
+	r.BranchesUsed, r.LimitBranches = 2, 10    // 20% → ни то, ни другое
+	byKey := map[string]UsageItem{}
+	for _, u := range toDTO(r).Usage {
+		byKey[u.Key] = u
+	}
+	if !byKey["staff"].Near || byKey["staff"].Full {
+		t.Fatalf("80%% → near, не full: %+v", byKey["staff"])
+	}
+	if !byKey["storage"].Full || byKey["storage"].Near {
+		t.Fatalf("100%% → full, не near (метки взаимоисключающие): %+v", byKey["storage"])
+	}
+	if byKey["branches"].Near || byKey["branches"].Full {
+		t.Fatalf("20%% → ни near, ни full: %+v", byKey["branches"])
+	}
+}
+
 func TestDTOFinanceOverdraft(t *testing.T) {
 	r := baseRow()
 	r.BalanceDiram = money.FromSomoni(-150)

@@ -35,8 +35,8 @@ func publishBranch(t *testing.T, db *gorm.DB, centerID int64, branch, city, dist
 func TestCatalogBranchesFilterAndDistance(t *testing.T) {
 	db, _ := freshDB(t)
 	seedProPlan(t, db)
-	near := makeCenter(t, db, "pro", 0, 0, 0)  // Душанбе
-	far := makeCenter(t, db, "pro", 0, 0, 0)    // Худжанд
+	near := makeCenter(t, db, "pro", 0, 0, 0) // Душанбе
+	far := makeCenter(t, db, "pro", 0, 0, 0)  // Худжанд
 	publishBranch(t, db, near, "Центральный", "Душанбе", "Сино", 38.5600, 68.7900, "Математика")
 	publishBranch(t, db, far, "Главный", "Худжанд", "Центр", 40.2800, 69.6200, "Английский язык")
 	// Неопубликованный филиал в каталог не попадает.
@@ -108,6 +108,7 @@ func TestCatalogLeadCreateAndManage(t *testing.T) {
 	}
 
 	// Переходы статуса: trial → enroll (конечный) → повтор запрещён.
+	setCRMModule(t, db, center, true)
 	if _, err := svc.Transition(ctx, actor(), center, lead.ID, "trial"); err != nil {
 		t.Fatalf("переход trial: %v", err)
 	}

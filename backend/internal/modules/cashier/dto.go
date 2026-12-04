@@ -8,12 +8,14 @@ import (
 
 // SettingsDTO — настройки кассы центра.
 type SettingsDTO struct {
-	CoinRate       int `json:"coinRate"`
-	MaxDiscountPct int `json:"maxDiscountPct"`
+	CoinRate            int `json:"coinRate"`
+	MaxDiscountPct      int `json:"maxDiscountPct"`
+	CoinTTLDays         int `json:"coinTtlDays"`
+	LargeReversalSomoni int `json:"largeReversalSomoni"`
 }
 
 func settingsToDTO(s *CashSettings) SettingsDTO {
-	return SettingsDTO{CoinRate: s.CoinRate, MaxDiscountPct: s.MaxDiscountPct}
+	return SettingsDTO{CoinRate: s.CoinRate, MaxDiscountPct: s.MaxDiscountPct, CoinTTLDays: s.CoinTTLDays, LargeReversalSomoni: s.LargeReversal}
 }
 
 // PaymentDTO — чек/оплата.
@@ -35,6 +37,15 @@ type PaymentDTO struct {
 	CashierName  string      `json:"cashierName"`
 	CreatedAt    time.Time   `json:"createdAt"`
 	RefundedAt   *time.Time  `json:"refundedAt,omitempty"`
+	// Сверка платежа (CTR-FIN-070, BR-040).
+	ReconciledAt   *time.Time `json:"reconciledAt,omitempty"`
+	SelfReconciled bool       `json:"selfReconciled"`
+	// p2p-реквизиты (CTR-FIN-060): номер транзакции, маска карты (last4), дата перевода.
+	TxNo      string     `json:"txNo,omitempty"`
+	CardLast4 string     `json:"cardLast4,omitempty"`
+	PaidAt    *time.Time `json:"paidAt,omitempty"`
+	// Переплата сверх долга месяца (CTR-FIN-020), ушедшая в лишний остаток ученика.
+	Overpay money.Diram `json:"overpay,omitempty"`
 }
 
 func paymentToDTO(p *Payment) PaymentDTO {
@@ -43,7 +54,114 @@ func paymentToDTO(p *Payment) PaymentDTO {
 		Amount: p.AmountDiram, DiscountCoin: p.DiscountCoin, Discount: p.DiscountDiram, Final: p.FinalDiram,
 		Method: p.Method, Lessons: p.Lessons, ShiftID: p.ShiftID, Status: p.Status, RefundReason: p.RefundReason,
 		CashierName: p.CashierName, CreatedAt: p.CreatedAt, RefundedAt: p.RefundedAt,
+		ReconciledAt: p.ReconciledAt, SelfReconciled: p.SelfReconciled,
+		TxNo: p.TxNo, CardLast4: p.CardLast4, PaidAt: p.PaidAt, Overpay: p.OverpayDiram,
 	}
+}
+
+// ExpenseDTO — расход центра (CTR-FIN-080).
+type ExpenseDTO struct {
+	ID             int64       `json:"id"`
+	Category       string      `json:"category"`
+	Amount         money.Diram `json:"amount"`
+	Note           string      `json:"note"`
+	SpentOn        time.Time   `json:"spentOn"`
+	Period         *time.Time  `json:"period,omitempty"`
+	RecurringID    *int64      `json:"recurringId,omitempty"`
+	Status         string      `json:"status"`
+	ReversalReason string      `json:"reversalReason,omitempty"`
+	ReversedAt     *time.Time  `json:"reversedAt,omitempty"`
+	CreatedAt      time.Time   `json:"createdAt"`
+}
+
+func expenseToDTO(e *Expense) ExpenseDTO {
+	return ExpenseDTO{
+		ID: e.ID, Category: e.Category, Amount: e.AmountDiram, Note: e.Note, SpentOn: e.SpentOn,
+		Period: e.Period, RecurringID: e.RecurringID, Status: e.Status,
+		ReversalReason: e.ReversalReason, ReversedAt: e.ReversedAt, CreatedAt: e.CreatedAt,
+	}
+}
+
+// ExpenseListDTO — список расходов и доступные базовые категории.
+type ExpenseListDTO struct {
+	Items      []ExpenseDTO `json:"items"`
+	Categories []string     `json:"categories"`
+}
+
+// RecurringDTO — шаблон повторяющегося расхода.
+type RecurringDTO struct {
+	ID       int64       `json:"id"`
+	Category string      `json:"category"`
+	Amount   money.Diram `json:"amount"`
+	Note     string      `json:"note"`
+	Active   bool        `json:"active"`
+}
+
+func recurringToDTO(r *RecurringExpense) RecurringDTO {
+	return RecurringDTO{ID: r.ID, Category: r.Category, Amount: r.AmountDiram, Note: r.Note, Active: r.Active}
+}
+
+// ProfitReportDTO — отчёт о прибыли владельцу за период (CTR-FIN-080, CTR-FIN-070).
+// Деньги и баллы раздельно; расходы (прямые) и зарплата раздельно; прибыль считается по деньгам.
+type ProfitReportDTO struct {
+	Period         string                 `json:"period"`
+	MoneyReceived  money.Diram            `json:"moneyReceived"`
+	PointsUsed     money.Diram            `json:"pointsUsed"` // баллы как скидка на кассовый платёж
+	PointsPaid     money.Diram            `json:"pointsPaid"` // оплата месяца баллами (CTR-FIN-030)
+	Discounts      money.Diram            `json:"discounts"`  // ручные скидки начислений периода (CTR-FIN-100)
+	ByMethod       map[string]money.Diram `json:"byMethod"`
+	ExpensesDirect money.Diram            `json:"expensesDirect"`
+	Salary         money.Diram            `json:"salary"`
+	ExpensesTotal  money.Diram            `json:"expensesTotal"`
+	Profit         money.Diram            `json:"profit"`
+	Unreconciled   money.Diram            `json:"unreconciled"`
+	SelfReconciled money.Diram            `json:"selfReconciled"`
+	Reversals      []ReversalLineDTO      `json:"reversals"`
+}
+
+// ReversalLineDTO — строка списка сторнированных платежей.
+type ReversalLineDTO struct {
+	PaymentID  int64       `json:"paymentId"`
+	ReceiptNo  string      `json:"receiptNo"`
+	Amount     money.Diram `json:"amount"`
+	Reason     string      `json:"reason"`
+	ReversedAt *time.Time  `json:"reversedAt,omitempty"`
+}
+
+// ChargeDTO — начисление ученику (CTR-FIN-050). Суммы — целые сомони; долг и просрочка вычисляются.
+type ChargeDTO struct {
+	ID          int64       `json:"id"`
+	StudentID   int64       `json:"studentId"`
+	GroupID     int64       `json:"groupId"`
+	Period      string      `json:"period"` // YYYY-MM
+	Base        money.Diram `json:"base"`
+	Discount    money.Diram `json:"discount"` // ручные скидки отдельной строкой (CTR-FIN-100)
+	Total       money.Diram `json:"total"`
+	Paid        money.Diram `json:"paid"`
+	Outstanding money.Diram `json:"outstanding"`
+	Overdue     bool        `json:"overdue"`
+	Source      string      `json:"source"`
+	Note        string      `json:"note"`
+}
+
+func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
+	outstanding := c.TotalDiram - c.PaidDiram
+	if outstanding < 0 {
+		outstanding = 0
+	}
+	return ChargeDTO{
+		ID: c.ID, StudentID: c.StudentID, GroupID: c.GroupID, Period: c.Period.Format("2006-01"),
+		Base: c.BaseDiram, Discount: c.DiscountDiram, Total: c.TotalDiram, Paid: c.PaidDiram, Outstanding: outstanding,
+		Overdue: overdue, Source: c.Source, Note: c.Note,
+	}
+}
+
+// DebtorDTO — строка свода должников (CTR-ANL-010): суммарный остаток и просроченная часть ученика.
+type DebtorDTO struct {
+	StudentID   int64       `json:"studentId"`
+	Outstanding money.Diram `json:"outstanding"`
+	Overdue     money.Diram `json:"overdue"`
+	Charges     int         `json:"charges"`
 }
 
 // ShiftDTO — кассовая смена.

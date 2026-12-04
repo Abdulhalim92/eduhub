@@ -15,7 +15,9 @@ import (
 
 func newCabinet(db *gorm.DB) *cabinet.Service {
 	c := centers.NewService(centers.NewRepository(db), audit.New())
-	return cabinet.NewService(cabinet.NewRepository(db), c, credentials.New(4), audit.New())
+	cab := cabinet.NewService(cabinet.NewRepository(db), c, credentials.New(4), audit.New())
+	cab.SetPointsGranter(newCashier(db))
+	return cab
 }
 
 func staffReq(i int, role string) cabinet.AddStaffRequest {

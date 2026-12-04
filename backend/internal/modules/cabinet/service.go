@@ -14,6 +14,11 @@ import (
 	"gorm.io/gorm"
 )
 
+// PointsGranter начисляет баллы лотом в переданной транзакции (реализует cashier.Service, CTR-FIN-030).
+type PointsGranter interface {
+	GrantPoints(ctx context.Context, tx *gorm.DB, centerID, studentID int64, amount int, source, note string) (int, error)
+}
+
 // Service реализует операции кабинета центра.
 type Service struct {
 	db      *gorm.DB
@@ -21,12 +26,16 @@ type Service struct {
 	centers *centers.Service
 	creds   *credentials.Store
 	audit   *audit.Recorder
+	points  PointsGranter
 }
 
 // NewService создаёт сервис кабинета.
 func NewService(repo *Repository, centersSvc *centers.Service, creds *credentials.Store, rec *audit.Recorder) *Service {
 	return &Service{db: repo.DB(), repo: repo, centers: centersSvc, creds: creds, audit: rec}
 }
+
+// SetPointsGranter подключает начисление баллов лотами (CTR-FIN-030).
+func (s *Service) SetPointsGranter(g PointsGranter) { s.points = g }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 

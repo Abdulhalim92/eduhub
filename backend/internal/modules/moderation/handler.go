@@ -114,17 +114,10 @@ func centerCtx(c *gin.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	p, ok := auth.Principal(c)
-	if !ok {
-		return 0, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация")
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		return 0, err
 	}
-	if p.Role == auth.RoleSuperAdmin {
-		return id, nil
-	}
-	if p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == id {
-		return id, nil
-	}
-	return 0, apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру")
+	return id, nil
 }
 
 func int64Param(c *gin.Context, name string) (int64, error) {
