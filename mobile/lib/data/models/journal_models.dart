@@ -60,7 +60,7 @@ class GroupStudent {
   final int coin;
 }
 
-/// Материал урока/группы (план, PDF, презентация, видео — LRN-TCH-030).
+/// Материал урока/группы (план, PDF, презентация, видео, текстовый конспект — LRN-TCH-030).
 class LessonMaterial {
   const LessonMaterial({
     required this.id,
@@ -68,13 +68,25 @@ class LessonMaterial {
     required this.title,
     required this.kind,
     required this.urlOrSize,
+    this.lessonId,
+    this.summary = '',
+    this.textContent = '',
+    this.attachmentName = '',
+    this.pages = const [],
+    this.createdAt,
   });
 
   final int id;
   final int groupId;
+  final int? lessonId;
   final String title;
-  final String kind; // pdf | video | slides | plan
+  final String kind; // pdf | video | slides | plan | text
   final String urlOrSize;
+  final String summary;
+  final String textContent;
+  final String attachmentName;
+  final List<String> pages;
+  final DateTime? createdAt;
 }
 
 /// Группа преподавателя (GroupDTO в cabinet/dto.go).
@@ -201,6 +213,8 @@ class LessonDto {
     required this.status,
     required this.adHoc,
     this.conductedAt,
+    this.topic = '',
+    this.homework = '',
   });
 
   final int id;
@@ -212,8 +226,31 @@ class LessonDto {
   final String status;
   final bool adHoc;
   final DateTime? conductedAt;
+  final String topic;
+  final String homework;
 
   bool get isConducted => status == 'conducted';
+
+  LessonDto copyWith({
+    String? status,
+    DateTime? conductedAt,
+    String? topic,
+    String? homework,
+  }) {
+    return LessonDto(
+      id: id,
+      groupId: groupId,
+      teacherId: teacherId,
+      date: date,
+      startTime: startTime,
+      durationMin: durationMin,
+      status: status ?? this.status,
+      adHoc: adHoc,
+      conductedAt: conductedAt ?? this.conductedAt,
+      topic: topic ?? this.topic,
+      homework: homework ?? this.homework,
+    );
+  }
 
   factory LessonDto.fromJson(Map<String, dynamic> json) {
     return LessonDto(
@@ -228,6 +265,8 @@ class LessonDto {
       conductedAt: json['conductedAt'] != null
           ? DateTime.parse(json['conductedAt'].toString())
           : null,
+      topic: (json['topic'] ?? '').toString(),
+      homework: (json['homework'] ?? '').toString(),
     );
   }
 }
@@ -250,6 +289,41 @@ enum AttendanceStatus {
   }
 }
 
+/// Статус выполнения домашнего задания на уроке.
+enum HomeworkStatus {
+  none('none'),
+  done('done'),
+  partial('partial'),
+  notDone('not_done');
+
+  const HomeworkStatus(this.apiValue);
+  final String apiValue;
+
+  static HomeworkStatus fromApi(String raw) {
+    return HomeworkStatus.values.firstWhere(
+      (s) => s.apiValue == raw,
+      orElse: () => HomeworkStatus.none,
+    );
+  }
+}
+
+/// Тип выставленной оценки.
+enum GradeKind {
+  lesson('lesson'),
+  homework('homework'),
+  exam('exam');
+
+  const GradeKind(this.apiValue);
+  final String apiValue;
+
+  static GradeKind fromApi(String raw) {
+    return GradeKind.values.firstWhere(
+      (s) => s.apiValue == raw,
+      orElse: () => GradeKind.lesson,
+    );
+  }
+}
+
 /// Отметка ученика на занятии (AttendanceDTO в journal/dto.go).
 class AttendanceEntry {
   const AttendanceEntry({
@@ -258,7 +332,11 @@ class AttendanceEntry {
     required this.status,
     this.lateMin = 0,
     this.grade,
+    this.gradeKind = GradeKind.lesson,
+    this.hwStatus = HomeworkStatus.none,
     this.tags = '',
+    this.comment = '',
+    this.reportToCenter = false,
   });
 
   final int studentId;
@@ -266,14 +344,22 @@ class AttendanceEntry {
   final AttendanceStatus status;
   final int lateMin;
   final int? grade;
+  final GradeKind gradeKind;
+  final HomeworkStatus hwStatus;
   final String tags;
+  final String comment;
+  final bool reportToCenter;
 
   AttendanceEntry copyWith({
     AttendanceStatus? status,
     int? lateMin,
     int? grade,
     bool clearGrade = false,
+    GradeKind? gradeKind,
+    HomeworkStatus? hwStatus,
     String? tags,
+    String? comment,
+    bool? reportToCenter,
   }) {
     return AttendanceEntry(
       studentId: studentId,
@@ -281,7 +367,11 @@ class AttendanceEntry {
       status: status ?? this.status,
       lateMin: lateMin ?? this.lateMin,
       grade: clearGrade ? null : (grade ?? this.grade),
+      gradeKind: gradeKind ?? this.gradeKind,
+      hwStatus: hwStatus ?? this.hwStatus,
       tags: tags ?? this.tags,
+      comment: comment ?? this.comment,
+      reportToCenter: reportToCenter ?? this.reportToCenter,
     );
   }
 
@@ -292,7 +382,11 @@ class AttendanceEntry {
       status: AttendanceStatus.fromApi((json['status'] ?? 'absent').toString()),
       lateMin: (json['lateMin'] as num? ?? 0).toInt(),
       grade: (json['grade'] as num?)?.toInt(),
+      gradeKind: GradeKind.fromApi((json['gradeKind'] ?? 'lesson').toString()),
+      hwStatus: HomeworkStatus.fromApi((json['hwStatus'] ?? 'none').toString()),
       tags: (json['tags'] ?? '').toString(),
+      comment: (json['comment'] ?? '').toString(),
+      reportToCenter: json['reportToCenter'] == true,
     );
   }
 
@@ -301,7 +395,11 @@ class AttendanceEntry {
         'status': status.apiValue,
         'lateMin': status == AttendanceStatus.late ? lateMin : 0,
         'grade': grade,
+        'gradeKind': gradeKind.apiValue,
+        'hwStatus': hwStatus.apiValue,
         'tags': tags.trim(),
+        'comment': comment.trim(),
+        'reportToCenter': reportToCenter,
       };
 }
 
@@ -382,6 +480,23 @@ class TestQuestion {
       };
 }
 
+/// Запись о прохождении теста конкретным учеником (LRN-TCH-030).
+class TestSubmissionSummary {
+  const TestSubmissionSummary({
+    required this.studentName,
+    required this.scorePct,
+    required this.correctAnswers,
+    required this.totalQuestions,
+    required this.submittedAtLabel,
+  });
+
+  final String studentName;
+  final int scorePct;
+  final int correctAnswers;
+  final int totalQuestions;
+  final String submittedAtLabel;
+}
+
 /// Тест группы/урока (TestDTO в journal/tests.go).
 class TeacherTest {
   const TeacherTest({
@@ -392,6 +507,8 @@ class TeacherTest {
     required this.questions,
     this.submissionsCount = 0,
     this.avgScorePct,
+    this.timeLimitMin = 15,
+    this.submissions = const [],
   });
 
   final int id;
@@ -401,6 +518,8 @@ class TeacherTest {
   final List<TestQuestion> questions;
   final int submissionsCount;
   final int? avgScorePct;
+  final int timeLimitMin;
+  final List<TestSubmissionSummary> submissions;
 
   factory TeacherTest.fromJson(Map<String, dynamic> json) {
     return TeacherTest(
@@ -415,3 +534,48 @@ class TeacherTest {
     );
   }
 }
+
+/// Запись аудита начисления бонусных баллов ученику (LRN-TCH-040 / BR-011).
+class PointTransaction {
+  const PointTransaction({
+    required this.id,
+    required this.groupId,
+    required this.studentId,
+    required this.studentName,
+    required this.amount,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int groupId;
+  final int studentId;
+  final String studentName;
+  final int amount;
+  final String reason;
+  final DateTime createdAt;
+}
+
+/// Результат интерактивного прохождения теста с автопроверкой (LRN-TCH-030).
+class TestAttemptResult {
+  const TestAttemptResult({
+    required this.testId,
+    required this.totalQuestions,
+    required this.correctAnswers,
+    required this.scorePct,
+    required this.earnedCoins,
+    required this.submittedAt,
+    this.chosenAnswers = const [],
+    this.transferredToJournal = true,
+  });
+
+  final int testId;
+  final int totalQuestions;
+  final int correctAnswers;
+  final int scorePct;
+  final int earnedCoins;
+  final DateTime submittedAt;
+  final List<int> chosenAnswers;
+  final bool transferredToJournal;
+}
+
