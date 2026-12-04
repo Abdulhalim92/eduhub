@@ -8,6 +8,8 @@ import '../data/models/journal_models.dart';
 import '../data/models/role_models.dart';
 import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
+import 'design/components.dart';
+import 'design/empty_state.dart';
 import 'theme.dart';
 
 /// Реестр локальных фонов и рисунков приложения (assets/images/).
@@ -22,6 +24,11 @@ class LiniyaAssets {
   static const String courseEnglish = 'assets/images/course_english.jpg';
   static const String courseMath = 'assets/images/course_math.jpg';
   static const String roleStudent = 'assets/images/role_student.jpg';
+  static const String coverChess = 'assets/images/cover_chess_board.jpg';
+  static const String coverLibrary = 'assets/images/cover_library_shelf.jpg';
+  static const String coverClassroom = 'assets/images/cover_classroom.jpg';
+  static const String coverCode = 'assets/images/cover_code_laptop.jpg';
+  static const String coverBooks = 'assets/images/cover_books_stack.jpg';
 
   /// Подбирает обложку по названию курса или группы.
   static String coverForCourse(String courseOrGroup) {
@@ -32,6 +39,22 @@ class LiniyaAssets {
         lower.contains('js') ||
         lower.contains('code')) {
       return coursePython;
+    }
+    if (lower.contains('информат') || lower.contains('scratch')) {
+      return coverCode;
+    }
+    if (lower.contains('шахмат') ||
+        lower.contains('chess') ||
+        lower.contains('робот')) {
+      return coverChess;
+    }
+    if (lower.contains('русск') ||
+        lower.contains('литер') ||
+        lower.contains('чтени')) {
+      return coverLibrary;
+    }
+    if (lower.contains('подгот') || lower.contains('экзам')) {
+      return coverBooks;
     }
     if (lower.contains('алгебр') ||
         lower.contains('матем') ||
@@ -45,7 +68,7 @@ class LiniyaAssets {
         lower.contains('ielts')) {
       return courseEnglish;
     }
-    return heroCampus;
+    return coverClassroom;
   }
 }
 
@@ -106,6 +129,23 @@ class HeroImageBanner extends StatelessWidget {
   }
 }
 
+/// Плоская белая панель-«шапка» дашборда (вместо фотобаннера): радиус 12,
+/// тонкая граница. Цвета текста внутри брать из `context.ink` / `context.inkSubtle`.
+class SummaryPanel extends StatelessWidget {
+  const SummaryPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) =>
+      LiniyaCard(padding: padding, child: child);
+}
+
 /// Мягкий фоновый слой страницы с изображением и адаптивной полупрозрачной вуалью.
 class SoftPageBackdrop extends StatelessWidget {
   const SoftPageBackdrop({
@@ -156,75 +196,60 @@ class SoftPageBackdrop extends StatelessWidget {
   }
 }
 
-/// Компактная KPI-плитка для дашбордов преподавателя, ученика и родителя.
+/// KPI-плитка в духе omuz: по центру крупное число цветом акцента,
+/// под ним значок и подпись. Плоская, без рамки и тени.
 class StatKpiTile extends StatelessWidget {
   const StatKpiTile({
     super.key,
     required this.icon,
     required this.value,
     required this.label,
-    this.accent = Colors.white,
-    this.darkSurface = true,
   });
 
   final IconData icon;
   final String value;
   final String label;
-  final Color accent;
-  final bool darkSurface;
 
   @override
   Widget build(BuildContext context) {
-    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
-    final bg = darkSurface
-        ? Colors.white.withValues(alpha: 0.14)
-        : (isDarkTheme ? LiniyaColors.darkCanvas : LiniyaColors.slate50);
-    final border = darkSurface
-        ? Colors.white.withValues(alpha: 0.22)
-        : (isDarkTheme ? LiniyaColors.darkBorder : LiniyaColors.slate200);
-    final textColor = darkSurface
-        ? Colors.white
-        : Theme.of(context).colorScheme.onSurface;
-    final subColor = darkSurface
-        ? LiniyaColors.slate200
-        : (isDarkTheme ? LiniyaColors.darkSubtext : LiniyaColors.slate500);
-
+    final bg = context.isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      constraints: const BoxConstraints(minHeight: 96),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border),
+        borderRadius: BorderRadius.circular(LiniyaRadii.card),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 15, color: accent),
-              const SizedBox(width: 5),
-              Expanded(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: textColor,
-                  ),
-                ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 24,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                color: context.accent,
+                fontFeatures: LiniyaType.tabular,
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 4),
+          Icon(icon, size: 16, color: context.inkSubtle),
+          const SizedBox(height: 2),
           Text(
             label,
-            maxLines: 1,
+            maxLines: 2,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
-              color: subColor,
+              height: 1.2,
+              color: context.inkSubtle,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -234,7 +259,7 @@ class StatKpiTile extends StatelessWidget {
   }
 }
 
-/// Иллюстрированное пустое состояние с локальным рисунком.
+/// Пустое состояние с нарисованной сценой (тонкая обёртка над [EmptyState]).
 class EmptyStateIllustration extends StatelessWidget {
   const EmptyStateIllustration({
     super.key,
@@ -242,67 +267,24 @@ class EmptyStateIllustration extends StatelessWidget {
     required this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.scene = EmptyScene.book,
   });
 
   final String title;
   final String subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final EmptyScene scene;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.asset(
-                LiniyaAssets.illusStudy,
-                height: 130,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.auto_stories_outlined,
-                  size: 56,
-                  color: LiniyaColors.brand,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
-                height: 1.35,
-              ),
-            ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 14),
-              ElevatedButton.icon(
-                onPressed: onAction,
-                icon: const Icon(Icons.add),
-                label: Text(actionLabel!),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return EmptyState(
+      title: title,
+      hint: subtitle,
+      scene: scene,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      actionIcon: onAction != null ? Icons.add : null,
     );
   }
 }
@@ -459,7 +441,7 @@ class AdaptiveScaffoldShell extends StatelessWidget {
     this.floatingActionButton,
   });
 
-  final PreferredSizeWidget appBar;
+  final PreferredSizeWidget? appBar;
   final Widget body;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
@@ -476,10 +458,20 @@ class AdaptiveScaffoldShell extends StatelessWidget {
         appBar: appBar,
         body: body,
         floatingActionButton: floatingActionButton,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          destinations: destinations,
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(top: BorderSide(color: context.hairline)),
+          ),
+          // Подписи меню не должны ломаться по слогам при крупном шрифте.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.1,
+            child: NavigationBar(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: onDestinationSelected,
+              destinations: destinations,
+            ),
+          ),
         ),
       );
     }
@@ -600,7 +592,8 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
               children: [
                 CircleAvatar(
                   backgroundColor: LiniyaColors.brandSubtle,
-                  child: Icon(_iconForKind(m.kind), color: LiniyaColors.brandDark),
+                  child:
+                      Icon(_iconForKind(m.kind), color: LiniyaColors.brandDark),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -723,11 +716,13 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
+                  color:
+                      isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color:
-                        isDark ? LiniyaColors.darkBorder : LiniyaColors.slate200,
+                    color: isDark
+                        ? LiniyaColors.darkBorder
+                        : LiniyaColors.slate200,
                   ),
                 ),
                 child: Column(
@@ -784,11 +779,13 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
+                  color:
+                      isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color:
-                        isDark ? LiniyaColors.darkBorder : LiniyaColors.slate200,
+                    color: isDark
+                        ? LiniyaColors.darkBorder
+                        : LiniyaColors.slate200,
                   ),
                 ),
                 child: Column(
@@ -974,12 +971,14 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                 final val = idx + 1;
                 final active = val <= _stars;
                 return IconButton(
-                  onPressed: _submitting ? null : () => setState(() => _stars = val),
+                  onPressed:
+                      _submitting ? null : () => setState(() => _stars = val),
                   tooltip: '$val',
                   icon: Icon(
                     active ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: 32,
-                    color: active ? Colors.amber.shade700 : LiniyaColors.slate300,
+                    color:
+                        active ? Colors.amber.shade700 : LiniyaColors.slate300,
                   ),
                 );
               }),
@@ -1014,7 +1013,8 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                 const SizedBox(height: 6),
                 Text(
                   _err!,
-                  style: const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                  style:
+                      const TextStyle(fontSize: 12, color: LiniyaColors.red700),
                 ),
               ],
               const SizedBox(height: 10),
@@ -1213,10 +1213,8 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                 minLines: 4,
                 maxLines: 7,
                 decoration: InputDecoration(
-                  labelText: s.tr3(
-                      'Текст заметки / конспекта',
-                      'Матни конспект ё супориш',
-                      'Note / lesson text'),
+                  labelText: s.tr3('Текст заметки / конспекта',
+                      'Матни конспект ё супориш', 'Note / lesson text'),
                   hintText: s.tr3(
                     'Правила, примеры кода, формулы и шаги для учеников...',
                     'Қоидаҳо, мисолҳо ва тавсияҳо барои донишҷӯён...',
@@ -1233,8 +1231,8 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                   labelText: _kind == 'video'
                       ? s.tr3('Ссылка на видео или длительность',
                           'Пайванди видео', 'Video URL or duration')
-                      : s.tr3('Размер, описание или ссылка',
-                          'Андоза ё пайванд', 'File size or link'),
+                      : s.tr3('Размер, описание или ссылка', 'Андоза ё пайванд',
+                          'File size or link'),
                   hintText: _kind == 'video'
                       ? 'https://youtu.be/... или Видео · 12 мин'
                       : 'PDF · 1.5 МБ',
@@ -1276,10 +1274,8 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                             _urlCtrl.text = sample;
                           }
                           if (_titleCtrl.text.trim().isEmpty) {
-                            _titleCtrl.text = sample
-                                .split('.')
-                                .first
-                                .replaceAll('_', ' ');
+                            _titleCtrl.text =
+                                sample.split('.').first.replaceAll('_', ' ');
                           }
                         });
                       },
@@ -1292,7 +1288,8 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
             if (_err != null) ...[
               Text(
                 _err!,
-                style: const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                style:
+                    const TextStyle(fontSize: 12, color: LiniyaColors.red700),
               ),
               const SizedBox(height: 8),
             ],
@@ -1516,10 +1513,8 @@ Future<void> showQrPassSheet(
                     Clipboard.setData(ClipboardData(text: qrToken));
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       SnackBar(
-                        content: Text(s.tr3(
-                            'Код пропуска скопирован',
-                            'Рамзи QR нусхабардорӣ шуд',
-                            'QR code copied')),
+                        content: Text(s.tr3('Код пропуска скопирован',
+                            'Рамзи QR нусхабардорӣ шуд', 'QR code copied')),
                       ),
                     );
                   },
@@ -1552,7 +1547,8 @@ class _DeterministicQrPainter extends CustomPainter {
     const grid = 15;
     final cell = size.width / grid;
     final paint = Paint()..color = const Color(0xFF0F172A);
-    var hash = seed.codeUnits.fold<int>(17, (h, c) => (h * 31 + c) & 0x7fffffff);
+    var hash =
+        seed.codeUnits.fold<int>(17, (h, c) => (h * 31 + c) & 0x7fffffff);
 
     bool isFinder(int r, int c) {
       final topLeft = r < 4 && c < 4;
@@ -1567,7 +1563,12 @@ class _DeterministicQrPainter extends CustomPainter {
         if (isFinder(r, c)) {
           final lr = r >= grid - 4 ? r - (grid - 4) : r;
           final lc = c >= grid - 4 ? c - (grid - 4) : c;
-          fill = lr == 0 || lr == 3 || lc == 0 || lc == 3 || (lr == 1 && lc == 1) || (lr == 2 && lc == 2);
+          fill = lr == 0 ||
+              lr == 3 ||
+              lc == 0 ||
+              lc == 3 ||
+              (lr == 1 && lc == 1) ||
+              (lr == 2 && lc == 2);
         } else {
           hash = (hash * 1103515245 + 12345) & 0x7fffffff;
           fill = (hash % 3) != 0;
@@ -1754,8 +1755,8 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                 if (_err != null) ...[
                   Text(
                     _err!,
-                    style:
-                        const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                    style: const TextStyle(
+                        fontSize: 12, color: LiniyaColors.red700),
                   ),
                   const SizedBox(height: 4),
                 ],
@@ -1879,13 +1880,15 @@ class _SubmitHomeworkDialogState extends State<_SubmitHomeworkDialog> {
             const SizedBox(height: 4),
             Text(
               widget.hw.description,
-              style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+              style:
+                  const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
             ),
             if (_err != null) ...[
               const SizedBox(height: 8),
               Text(
                 _err!,
-                style: const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                style:
+                    const TextStyle(fontSize: 12, color: LiniyaColors.red700),
               ),
             ],
             const SizedBox(height: 12),
@@ -1902,7 +1905,8 @@ class _SubmitHomeworkDialogState extends State<_SubmitHomeworkDialog> {
             ),
             const SizedBox(height: 10),
             Text(
-              s.tr3('Прикрепить файл (демо)', 'Иловаи файл (демо)', 'Attach file (demo)'),
+              s.tr3('Прикрепить файл (демо)', 'Иловаи файл (демо)',
+                  'Attach file (demo)'),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
@@ -1914,7 +1918,8 @@ class _SubmitHomeworkDialogState extends State<_SubmitHomeworkDialog> {
                 return ChoiceChip(
                   label: Text(file, style: const TextStyle(fontSize: 11)),
                   selected: selected,
-                  onSelected: (v) => setState(() => _attachment = v ? file : ''),
+                  onSelected: (v) =>
+                      setState(() => _attachment = v ? file : ''),
                 );
               }).toList(),
             ),
@@ -2204,14 +2209,14 @@ class ActivityPulseStrip extends StatelessWidget {
               spacing: 10,
               runSpacing: 4,
               children: [
-                _legendDot(LiniyaColors.emerald600,
-                    s.tr3('Был', 'Ҳозир', 'Present')),
+                _legendDot(
+                    LiniyaColors.emerald600, s.tr3('Был', 'Ҳозир', 'Present')),
                 _legendDot(LiniyaColors.amber700,
                     s.tr3('Опоздал', 'Дер омад', 'Late')),
-                _legendDot(LiniyaColors.red600,
-                    s.tr3('Пропуск', 'Ғоиб', 'Absent')),
-                _legendDot(LiniyaColors.brand,
-                    s.tr3('Уважит.', 'Узрнок', 'Excused')),
+                _legendDot(
+                    LiniyaColors.red600, s.tr3('Пропуск', 'Ғоиб', 'Absent')),
+                _legendDot(
+                    LiniyaColors.brand, s.tr3('Уважит.', 'Узрнок', 'Excused')),
               ],
             ),
           ],
@@ -2512,7 +2517,8 @@ Future<void> showBadgeCertificateSheet(
                   onPressed: () {
                     final shareText =
                         'Достижение «${badge.title}» в «Линия» — $studentName (${badge.subtitle})';
-                    Clipboard.setData(ClipboardData(text: shareText)).then<void>(
+                    Clipboard.setData(ClipboardData(text: shareText))
+                        .then<void>(
                       (_) {},
                       onError: (_, __) {},
                     );
@@ -2548,5 +2554,3 @@ Future<void> showBadgeCertificateSheet(
     },
   );
 }
-
-

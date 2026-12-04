@@ -6,6 +6,7 @@ import '../../core/error/error_formatter.dart';
 import '../../data/models/journal_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'my_courses_screen.dart';
 
 /// Вкладка «Тесты»: поиск, фильтр по группам, предпросмотр/прохождение тестов с автопроверкой и конструктор (LRN-TCH-030).
 class TestsScreen extends StatefulWidget {
@@ -60,25 +61,25 @@ class _TestsScreenState extends State<TestsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
           children: [
-            HeroImageBanner(
-              imageAsset: LiniyaAssets.courseMath,
-              child: Column(
+            MyCoursesEntryCard(appState: widget.appState),
+            SummaryPanel(
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     s.testsTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: context.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Автопроверка результатов и мгновенная статистика по группам',
                     style: TextStyle(
                       fontSize: 12,
-                      color: LiniyaColors.slate200,
+                      color: context.inkSubtle,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -97,7 +98,6 @@ class _TestsScreenState extends State<TestsScreen> {
                           icon: Icons.insights_outlined,
                           value: avgOverall,
                           label: 'Ср. балл',
-                          accent: LiniyaColors.emerald100,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -457,25 +457,24 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
             const SizedBox(height: 12),
           ],
           if (_result != null) ...[
-            HeroImageBanner(
-              imageAsset: LiniyaAssets.bgAbstract,
-              child: Column(
+            SummaryPanel(
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Результат автопроверки',
                     style: TextStyle(
                       fontSize: 13,
-                      color: LiniyaColors.slate200,
+                      color: context.inkSubtle,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '${_result!.scorePct}% · ${_result!.correctAnswers} из ${_result!.totalQuestions}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: context.ink,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -489,13 +488,13 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
+                          color: context.ink.withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           '+${_result!.earnedCoins} бонусных баллов',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.ink,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

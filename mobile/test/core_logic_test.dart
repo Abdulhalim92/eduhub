@@ -9,6 +9,7 @@ import 'package:liniya_mobile/core/error/error_formatter.dart';
 import 'package:liniya_mobile/core/geo/haversine.dart';
 import 'package:liniya_mobile/core/money/dirams.dart';
 import 'package:liniya_mobile/core/storage/app_preferences.dart';
+import 'package:liniya_mobile/core/storage/session_store.dart';
 import 'package:liniya_mobile/data/models/auth_models.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
 import 'package:liniya_mobile/l10n/app_strings.dart';
@@ -18,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    AppPreferences.sessionStoreFactory = MemorySessionStore.new;
   });
 
   group('Dirams.format (BR-027)', () {
@@ -350,7 +352,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Уровень 4 · Исследователь'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('5'));
+    // Шапка стала выше (плитки KPI): карточка оценки строится лениво, сначала прокручиваем.
+    await tester.scrollUntilVisible(find.byTooltip('5'), 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('5'));
     await tester.pumpAndSettle();
@@ -713,7 +717,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Зарплата'));
     await tester.pumpAndSettle();
-    expect(find.text('Прогноз на конец периода'), findsOneWidget);
+    expect(find.text('Прогноз на конец периода', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('Student upgrades: рейтинг группы, фильтр ДЗ, сертификат бейджа и QR приза',
