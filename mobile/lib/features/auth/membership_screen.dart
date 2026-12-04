@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../app/design/design.dart';
 import '../../app/widgets.dart';
 import '../../core/error/api_error.dart';
 import '../../data/models/auth_models.dart';
@@ -156,38 +157,23 @@ class _MembershipScreenState extends State<MembershipScreen> {
                                 : LiniyaColors.brandDark,
                           ),
                         ),
-                        title: Row(
+                        title: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                m.tenantName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: LiniyaColors.heading,
-                                ),
+                            Text(
+                              m.tenantName,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: LiniyaColors.heading,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isTeacher
-                                    ? LiniyaColors.emerald50
-                                    : LiniyaColors.brandSubtle,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                s.roleName(m.role),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: isTeacher
-                                      ? LiniyaColors.emerald800
-                                      : LiniyaColors.brandDark,
-                                ),
-                              ),
+                            const SizedBox(height: 6),
+                            StatusPill(
+                              status: isTeacher
+                                  ? LiniyaStatus.success
+                                  : LiniyaStatus.info,
+                              label: s.roleName(m.role),
                             ),
                           ],
                         ),
@@ -205,7 +191,8 @@ class _MembershipScreenState extends State<MembershipScreen> {
                             ? const SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.chevron_right),
                         onTap: _busy ? null : () => _pick(m),
