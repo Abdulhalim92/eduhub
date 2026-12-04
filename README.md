@@ -2,15 +2,16 @@
 
 Multi-Tenant SaaS для учебных центров Таджикистана: панель владельца платформы (SuperAdmin), кабинет центра, учебный модуль, каналы родителя и ученика. Язык интерфейса — русский, валюта — сомони.
 
-В репозитории три слоя, и важно не путать их статус:
+В репозитории шесть слоёв, и важно не путать их статус:
 
 | Слой | Где | Статус |
 |:--|:--|:--|
 | Требования | `docs/spec/src/` | Источник правды, версия 2.5 |
 | ТЗ на бэкенд (Go) | `docs/tz/` | Черновик 1, план разработки в `95-dev-plan.md` |
 | Кликабельный прототип | `index.html`, `eduhub.html`, `src/` | Работает, бэкенда нет: данные в памяти страницы (mock-слой `api`) |
-
-Каталога `backend/` пока нет. Он появится с первым кодом по ТЗ.
+| Бэкенд | `backend/` | Go, модульный монолит, Clean Architecture, PostgreSQL; покрывает платформу, центры, тарифы, финансы, кассу, журнал, ученика, родителя, уведомления, NPS и др. Запуск — `backend/README.md` |
+| Веб-фронтенд | `frontend/` | React 19 + TypeScript + Vite + RTK Query, данные только с сервера, без моков. Запуск — `frontend/README.md` |
+| Мобильное приложение | `mobile/` | Flutter, роли преподаватель, ученик, родитель, администратор. По умолчанию работает на моках без бэкенда, режим API включается `--dart-define=API_BASE_URL`. Руководство — `docs/mobile/README.md` |
 
 ## Быстрый старт
 
@@ -40,7 +41,9 @@ python3 tools/build-spec.py --check  # проверка ID, ссылок и по
 | Проверить спецификацию | `python3 tools/build-spec.py --check` |
 | Собрать спецификацию в `.docx` | `python3 tools/build-spec.py` (нужны pandoc: `pip install pypandoc_binary`, и python-docx) |
 | Скриншот экрана | `chrome --headless=new --window-size=1440,900 --virtual-time-budget=8000 --screenshot=out.png "file://$PWD/index.html#/<экран>"` |
-| Проверки бэкенда (из `backend/`, когда появится) | `go build ./...`, `go vet ./...`, `go test ./... -race -count=1`, `golangci-lint run`, `govulncheck ./...` |
+| Проверки бэкенда (из `backend/`) | `go build ./...`, `go vet ./...`, `go test ./... -race -count=1`, `golangci-lint run`, `govulncheck ./...` |
+| Фронтенд (из `frontend/`) | `npm install`, `npm run dev` (http://localhost:5173), `npm run build`, `npm run lint` |
+| Мобильное приложение (из `mobile/`) | `flutter pub get`, `flutter run -d chrome` (вход `+992 90 555 01 01`, код `1234`), `flutter test`, `flutter analyze --no-fatal-infos`, `flutter build web` |
 | Графы знаний | `graphify update .` (AST, без LLM); `code-review-graph build` |
 
 ## Структура
@@ -61,8 +64,12 @@ docs/
   spec/src/        спецификация в Markdown (см. ниже)
   spec/            Specifikaciya_Liniya_v2_5.docx (выгрузка), reference.docx (стили), archive/ (прежние версии)
   tz/              ТЗ на бэкенд
+  mobile/          руководство по мобильному приложению
   analysis/        анализ конкурентов
   design/          ui-principles.md, mockups/, references/, figma/
+backend/           Go-бэкенд (cmd/api, cmd/seed, cmd/worker, internal/modules/*)
+frontend/          веб-фронтенд на React
+mobile/            Flutter-приложение (lib/, test/, assets/)
 tests/             suite.js (платформа), suite-center.js (кабинет), suite-login.js (вход), run.sh
 tools/             bump-version.sh, build-spec.py, style_spec.py
 .claude/           настройки агента: rules/, skills/, agents/, hooks/, settings.json
@@ -117,6 +124,8 @@ CLAUDE.md          инструкции для Claude Code; CLAUDE.local.md — 
 | `docs/spec/src/` | `python3 tools/build-spec.py` (`--check` без сборки) |
 | Решение владельца | Спецификация + `95-changelog.md`, ТЗ и `85-traceability.md`, затем сборка |
 | `backend/` | команды Go из раздела «Команды» |
+| `frontend/` | `npm run build` и `npm run lint` |
+| `mobile/` | `flutter test`, `flutter analyze --no-fatal-infos`, `flutter build web`; для экранов ещё скриншот |
 
 ## Что в прототипе сознательно не сделано
 
