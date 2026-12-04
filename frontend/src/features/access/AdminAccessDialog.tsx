@@ -4,26 +4,28 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { errorMessage, type IssuedCredentials } from '@/api'
-import { useAdminAccess } from '@/api/mutations'
+import { errorMessage } from '@/api/errors'
+import type { IssuedCredentials } from '@/features/access/api/types'
+import { useIssueAdminAccessMutation } from './api/accessApi'
 import { Field } from '@/components/Field'
 import { fieldAria, inputClass } from '@/components/form-styles'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { applyServerErrors } from '@/lib/server-errors'
+import { CredentialsView } from './CredentialsView'
 
 type Center = { id: number; name: string }
 
 export function AdminAccessDialog({ center, onClose }: { center: Center | null; onClose: () => void }) {
   const { t } = useTranslation()
-  const mutation = useAdminAccess()
+  const [issueAccess, { isLoading: issuing }] = useIssueAdminAccessMutation()
   const [issued, setIssued] = useState<IssuedCredentials | null>(null)
   const close = () => {
     setIssued(null)
     onClose()
   }
   return (
-    <Dialog open={!!center} onOpenChange={open => !open && !mutation.isPending && !issued && close()}>
+    <Dialog open={!!center} onOpenChange={open => !open && !issuing && !issued && close()}>
       <DialogContent
         className="[--dialog-p:--spacing(6)] sm:max-w-lg"
         showCloseButton={!issued}
@@ -38,9 +40,9 @@ export function AdminAccessDialog({ center, onClose }: { center: Center | null; 
               <DialogDescription>{issued ? `${issued.name} · ${center.name}` : center.name}</DialogDescription>
             </DialogHeader>
             {issued ? (
-              <Credentials creds={issued} onDone={close} />
+              <CredentialsView creds={issued} onDone={close} />
             ) : (
-              <ReasonForm centerId={center.id} mutation={mutation} onIssued={setIssued} onCancel={close} />
+              <ReasonForm centerId={center.id} issueAccess={issueAccess} issuing={issuing} onIssued={setIssued} onCancel={close} />
             )}
           </>
         )}
@@ -49,15 +51,21 @@ export function AdminAccessDialog({ center, onClose }: { center: Center | null; 
   )
 }
 
-type FormProps = { centerId: number; mutation: ReturnType<typeof useAdminAccess>; onIssued: (c: IssuedCredentials) => void; onCancel: () => void }
+type FormProps = {
+  centerId: number
+  issueAccess: ReturnType<typeof useIssueAdminAccessMutation>[0]
+  issuing: boolean
+  onIssued: (c: IssuedCredentials) => void
+  onCancel: () => void
+}
 
-function ReasonForm({ centerId, mutation, onIssued, onCancel }: FormProps) {
+function ReasonForm({ centerId, issueAccess, issuing, onIssued, onCancel }: FormProps) {
   const { t } = useTranslation()
   const { register, handleSubmit, setError, clearErrors, formState } = useForm<{ reason: string }>({ defaultValues: { reason: '' } })
   const error = formState.errors.reason?.message
   const onSubmit = handleSubmit(async v => {
     try {
-      onIssued(await mutation.mutateAsync({ centerId, reason: v.reason }))
+      onIssued(await issueAccess({ centerId, reason: v.reason }).unwrap())
     } catch (e) {
       if (!applyServerErrors(e, setError, ['reason'])) toast.error(errorMessage(e, t('common.saveError')))
     }
@@ -75,50 +83,13 @@ function ReasonForm({ centerId, mutation, onIssued, onCancel }: FormProps) {
         />
       </Field>
       <DialogFooter>
-        <Button type="button" variant="outline" size="lg" onClick={onCancel} disabled={mutation.isPending}>
+        <Button type="button" variant="outline" size="lg" onClick={onCancel} disabled={issuing}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" size="lg" variant="destructive" disabled={mutation.isPending}>
-          {mutation.isPending ? t('access.submitting') : t('access.submit')}
+        <Button type="submit" size="lg" variant="destructive" disabled={issuing}>
+          {issuing ? t('access.submitting') : t('access.submit')}
         </Button>
       </DialogFooter>
     </form>
-  )
-}
-
-function Credentials({ creds, onDone }: { creds: IssuedCredentials; onDone: () => void }) {
-  const { t } = useTranslation()
-  const copy = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value)
-      toast.success(t('access.copied'))
-    } catch {
-      toast.error(t('access.copyFailed'))
-    }
-  }
-  const row = (label: string, value: string, copyLabel: string) => (
-    <>
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="font-mono font-semibold break-all text-heading">{value}</dd>
-      <dd>
-        <button type="button" onClick={() => copy(value)} aria-label={copyLabel} className="text-[11px] font-semibold text-brand hover:underline">
-          {t('access.copy')}
-        </button>
-      </dd>
-    </>
-  )
-  return (
-    <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-[5rem_1fr_auto] items-center gap-x-3 gap-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
-        {row(t('access.login'), creds.login, t('access.copyLogin'))}
-        {row(t('access.password'), creds.password, t('access.copyPassword'))}
-      </dl>
-      <p className="text-[11px] text-amber-700">{t('access.once')}</p>
-      <DialogFooter>
-        <Button size="lg" onClick={onDone}>
-          {t('access.done')}
-        </Button>
-      </DialogFooter>
-    </div>
   )
 }
