@@ -20,6 +20,29 @@ type Config struct {
 	BcryptCost     int
 	AcquiringKey   []byte        // 32-байтный ключ для шифрования секретов эквайринга (NFR-SEC-040)
 	WorkerInterval time.Duration // период прогона плановых задач (cmd/worker)
+	Integrations   Integrations  // внешние шлюзы: креды из окружения (security.md)
+}
+
+// Integrations — параметры внешних шлюзов. Пустое значение = интеграция не настроена, используется
+// заглушка (dev/тесты). Реальные провайдеры Таджикистана не выбраны (Q-006/025/032): адаптеры
+// generic (URL + логин/пароль/токен), протокол конкретного провайдера дописывается позже.
+type Integrations struct {
+	// SMS-шлюз (код входа и уведомления): generic HTTP POST.
+	SMSGatewayURL      string
+	SMSGatewayLogin    string
+	SMSGatewayPassword string
+	// Telegram Bot API (уведомления) + секрет вебхука (заголовок X-Telegram-Bot-Api-Secret-Token).
+	TelegramBotToken      string
+	TelegramWebhookSecret string
+	// Геокодер (адрес → координаты при публикации филиала).
+	GeocoderURL string
+	GeocoderKey string
+	// S3-совместимое объектное хранилище (файлы, ADR 0019).
+	S3Endpoint  string
+	S3Bucket    string
+	S3AccessKey string
+	S3SecretKey string
+	S3UseSSL    bool
 }
 
 // IsProd сообщает, что сервис запущен в продакшене (строгие логи без диагностических секретов).
@@ -48,6 +71,21 @@ func Load() (Config, error) {
 	}
 	sum := sha256.Sum256([]byte(env("ACQUIRING_MASTER_KEY", "dev-insecure-acquiring-key-change-me")))
 	cfg.AcquiringKey = sum[:]
+
+	cfg.Integrations = Integrations{
+		SMSGatewayURL:      os.Getenv("SMS_GATEWAY_URL"),
+		SMSGatewayLogin:    os.Getenv("SMS_GATEWAY_LOGIN"),
+		SMSGatewayPassword: os.Getenv("SMS_GATEWAY_PASSWORD"),
+		TelegramBotToken:      os.Getenv("TELEGRAM_BOT_TOKEN"),
+		TelegramWebhookSecret: os.Getenv("TELEGRAM_WEBHOOK_SECRET"),
+		GeocoderURL:        os.Getenv("GEOCODER_URL"),
+		GeocoderKey:        os.Getenv("GEOCODER_KEY"),
+		S3Endpoint:         os.Getenv("S3_ENDPOINT"),
+		S3Bucket:           os.Getenv("S3_BUCKET"),
+		S3AccessKey:        os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:        os.Getenv("S3_SECRET_KEY"),
+		S3UseSSL:           os.Getenv("S3_USE_SSL") == "true",
+	}
 	return cfg, nil
 }
 

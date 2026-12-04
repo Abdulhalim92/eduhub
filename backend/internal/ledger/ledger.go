@@ -103,10 +103,44 @@ func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram
 		return 0, apierr.Field(
 			fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %d, нужно %d сомони",
 				(row.BalanceDiram+row.OverdraftLimitDiram).Somoni(), amount.Somoni()),
-			"balance", "Пополните баланс или увеличьте лимит овердрафта")
+			"balance", "Пополните баланс")
 	}
 	newBalance := row.BalanceDiram - amount
 	if err := write(ctx, tx, centerID, newBalance, "charge", -amount, m); err != nil {
+		return 0, err
+	}
+	return newBalance, nil
+}
+
+// Reverse сторнирует пополнение origID: под блокировкой строки центра проверяет, что оно ещё не
+// сторнировано, уменьшает баланс на amount (в пределах доступного — овердрафт отключён) и пишет
+// проводку storno со ссылкой на origID. Исходная проводка не меняется (append-only, BR-010).
+// amount — положительная сумма сторнируемого пополнения. Вызывается внутри транзакции.
+func Reverse(ctx context.Context, tx *gorm.DB, centerID, origID int64, amount money.Diram, m Meta) (money.Diram, error) {
+	if amount <= 0 {
+		return 0, apierr.Validation("Сумма сторно должна быть положительной", nil)
+	}
+	row, err := lockCenter(ctx, tx, centerID)
+	if err != nil {
+		return 0, err
+	}
+	var cnt int64
+	if err := tx.WithContext(ctx).Table("ledger").
+		Where("center_id = ? AND type = 'storno' AND reference = ?", centerID, fmt.Sprintf("%d", origID)).
+		Count(&cnt).Error; err != nil {
+		return 0, fmt.Errorf("ledger: check reversed: %w", err)
+	}
+	if cnt > 0 {
+		return 0, apierr.Conflict("Пополнение уже сторнировано")
+	}
+	if row.BalanceDiram < amount {
+		return 0, apierr.Field(
+			fmt.Sprintf("Недостаточно средств для сторно: доступно %d, сторно %d сомони",
+				row.BalanceDiram.Somoni(), amount.Somoni()),
+			"balance", "Сторно невозможно: средства пополнения уже израсходованы")
+	}
+	newBalance := row.BalanceDiram - amount
+	if err := write(ctx, tx, centerID, newBalance, "storno", -amount, m); err != nil {
 		return 0, err
 	}
 	return newBalance, nil
