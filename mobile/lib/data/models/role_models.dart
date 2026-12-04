@@ -1,3 +1,9 @@
+/// Значение процента, когда сервер не отдаёт показатель (UI показывает «—»).
+const int kUnknownPct = -1;
+
+/// Подпись процента с учётом неизвестного значения.
+String pctLabel(int value) => value < 0 ? '—' : '$value%';
+
 /// Модель уведомления для всех ролей (SYS-NTF-010).
 class AppNotification {
   const AppNotification({
@@ -240,9 +246,9 @@ class StudentDashboard {
   final int age;
   final int monthlyDebtDirams;
 
-  StudentDashboard copyWith({int? coins, int? xp}) {
+  StudentDashboard copyWith({int? coins, int? xp, String? studentName}) {
     return StudentDashboard(
-      studentName: studentName,
+      studentName: studentName ?? this.studentName,
       groupName: groupName,
       courseName: courseName,
       branchName: branchName,

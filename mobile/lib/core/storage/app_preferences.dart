@@ -6,15 +6,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'session_store.dart';
 
 /// Безопасное локальное хранилище настроек, сессии и локальных отметок (SharedPreferences).
 /// Устойчиво работает в unit/widget-тестах при отсутствии платформенного канала.
 class AppPreferences {
+  AppPreferences({SessionStore? sessionStore})
+      : _sessionStore = sessionStore ?? sessionStoreFactory();
+
+  /// Фабрика хранилища по умолчанию. Виджет-тесты подменяют её на MemorySessionStore:
+  /// вызов неподменённого платформенного канала в testWidgets не завершается никогда.
+  static SessionStore Function() sessionStoreFactory = SecureSessionStore.new;
+
+  /// Сессия (токены) хранится только в защищённом хранилище, не в SharedPreferences.
+  final SessionStore _sessionStore;
+
   static const _kLocale = 'liniya_locale';
   static const _kThemeMode = 'liniya_theme_mode';
   static const _kDataMode = 'liniya_data_mode';
   static const _kBaseUrl = 'liniya_base_url';
-  static const _kSession = 'liniya_session_json';
+  /// Прежний ключ открытого хранения сессии: читается только для миграции и удаляется.
+  static const _kLegacySession = 'liniya_session_json';
   static const _kDoneHwIds = 'liniya_done_hw_ids';
   static const _kReadMaterialIds = 'liniya_read_material_ids';
   static const _kLessonDraftPrefix = 'liniya_journal_draft_';
@@ -70,22 +82,55 @@ class AppPreferences {
   }
 
   Future<void> saveSession(MobileSession? session) async {
-    final p = await _prefs();
-    if (p == null) return;
-    if (session == null) {
-      await p.remove(_kSession);
-    } else {
-      await p.setString(_kSession, jsonEncode(session.toJson()));
+    try {
+      if (session == null) {
+        await _sessionStore.delete();
+      } else {
+        await _sessionStore.write(jsonEncode(session.toJson()));
+      }
+    } catch (_) {
+      // Хранилище недоступно (web, тесты): сессия живёт только в памяти.
     }
+    // Старая открытая копия не должна переживать ни вход, ни выход.
+    final p = await _prefs();
+    await p?.remove(_kLegacySession);
   }
 
+  /// Читает сессию из защищённого хранилища; при наличии открытой копии
+  /// переносит её туда и удаляет старый ключ. Любой сбой хранилища — «сессии нет».
   Future<MobileSession?> loadSession() async {
-    final p = await _prefs();
-    final raw = p?.getString(_kSession);
-    if (raw == null || raw.isEmpty) return null;
+    String? raw;
     try {
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      return MobileSession.fromJson(map);
+      raw = await _sessionStore.read();
+    } catch (_) {
+      raw = null;
+    }
+    if (raw != null && raw.isNotEmpty) {
+      return _decodeSession(raw);
+    }
+    return _migrateLegacySession();
+  }
+
+  Future<MobileSession?> _migrateLegacySession() async {
+    final p = await _prefs();
+    final legacy = p?.getString(_kLegacySession);
+    if (p == null || legacy == null) return null;
+    // Открытую копию удаляем в любом случае: хранить токены в plaintext нельзя.
+    await p.remove(_kLegacySession);
+    if (legacy.isEmpty) return null;
+    final session = _decodeSession(legacy);
+    if (session == null) return null;
+    try {
+      await _sessionStore.write(legacy);
+    } catch (_) {
+      return null;
+    }
+    return session;
+  }
+
+  MobileSession? _decodeSession(String raw) {
+    try {
+      return MobileSession.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
       return null;
     }
