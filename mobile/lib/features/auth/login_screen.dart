@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../app/widgets.dart';
 import '../../core/error/api_error.dart';
+import '../../core/error/error_formatter.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../catalog/catalog_map_screen.dart';
 
 /// Экран входа (SYS-ACC-030 — основной вход по SMS-коду; SYS-ACC-010 — запасной по логину и паролю).
 class LoginScreen extends StatefulWidget {
@@ -16,10 +21,14 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
   bool _useOtp = true;
   bool _codeSent = false;
   bool _busy = false;
   String? _error;
+  Map<String, String> _fieldErrors = const {};
+  int _resendSeconds = 0;
+  Timer? _resendTimer;
 
   final _phoneCtrl = TextEditingController();
   final _codeCtrl = TextEditingController();
@@ -29,6 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _phoneCtrl.dispose();
     _codeCtrl.dispose();
     _loginCtrl.dispose();
@@ -36,50 +46,97 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        t.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds--);
+      }
+    });
+  }
+
   Future<void> _sendOtp() async {
+    if (!(_formKey.currentState?.validate() ?? true)) return;
     setState(() {
       _busy = true;
       _error = null;
+      _fieldErrors = const {};
     });
     try {
       await widget.appState.requestOtp(_phoneCtrl.text);
-      setState(() => _codeSent = true);
+      if (mounted) {
+        setState(() => _codeSent = true);
+        _startResendCountdown();
+      }
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _error = formatUserError(e, widget.appState.strings);
+          _fieldErrors = e.fields;
+        });
+      }
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() => _error = formatUserError(e, widget.appState.strings));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _verifyOtp() async {
+    if (!(_formKey.currentState?.validate() ?? true)) return;
     setState(() {
       _busy = true;
       _error = null;
+      _fieldErrors = const {};
     });
     try {
       await widget.appState.verifyOtp(_phoneCtrl.text, _codeCtrl.text);
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _error = formatUserError(e, widget.appState.strings);
+          _fieldErrors = e.fields;
+        });
+      }
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() => _error = formatUserError(e, widget.appState.strings));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _loginPassword() async {
+    if (!(_formKey.currentState?.validate() ?? true)) return;
     setState(() {
       _busy = true;
       _error = null;
+      _fieldErrors = const {};
     });
     try {
       await widget.appState.loginWithPassword(_loginCtrl.text, _passCtrl.text);
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _error = formatUserError(e, widget.appState.strings);
+          _fieldErrors = e.fields;
+        });
+      }
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) {
+        setState(() => _error = formatUserError(e, widget.appState.strings));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -88,6 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _fillDemo() {
     setState(() {
       _error = null;
+      _fieldErrors = const {};
       if (_useOtp) {
         _phoneCtrl.text = '+992 90 555 01 01';
         _codeCtrl.text = '1234';
@@ -111,21 +169,27 @@ class _LoginScreenState extends State<LoginScreen> {
           title: Text(s.dataModeLabel),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RadioListTile<DataMode>(
-                value: DataMode.mock,
-                groupValue: mode,
-                title: const Text('Mock (автономно)'),
-                onChanged: (v) => setDialogState(() => mode = v!),
-              ),
-              RadioListTile<DataMode>(
-                value: DataMode.api,
-                groupValue: mode,
-                title: const Text('Go Backend API'),
-                onChanged: (v) => setDialogState(() => mode = v!),
+              SegmentedButton<DataMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: DataMode.mock,
+                    icon: Icon(Icons.science_outlined),
+                    label: Text('Mock'),
+                  ),
+                  ButtonSegment(
+                    value: DataMode.api,
+                    icon: Icon(Icons.cloud_outlined),
+                    label: Text('API'),
+                  ),
+                ],
+                selected: {mode},
+                onSelectionChanged: (sel) =>
+                    setDialogState(() => mode = sel.first),
               ),
               if (mode == DataMode.api) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 TextField(
                   controller: ctrl,
                   decoration: const InputDecoration(
@@ -158,303 +222,465 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: LiniyaColors.canvas,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: LiniyaColors.sidebar,
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                              alignment: Alignment.center,
-                              child: const Icon(
-                                Icons.school_rounded,
-                                color: Colors.white,
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    s.appName,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: LiniyaColors.heading,
-                                    ),
-                                  ),
-                                  Text(
-                                    s.appSubtitle,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: LiniyaColors.slate500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: _openServerSettings,
-                            tooltip: s.dataModeLabel,
-                            icon: Icon(
-                              widget.appState.mode == DataMode.mock
-                                  ? Icons.science_outlined
-                                  : Icons.cloud_outlined,
-                              color: LiniyaColors.brandDark,
-                            ),
-                          ),
-                          ActionChip(
-                            label: Text(
-                              widget.appState.locale == AppLocale.ru
-                                  ? 'RU'
-                                  : 'TJ',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: LiniyaColors.brandDark,
-                              ),
-                            ),
-                            backgroundColor: Colors.white,
-                            side: const BorderSide(color: LiniyaColors.slate200),
-                            onPressed: widget.appState.toggleLocale,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
+      body: SoftPageBackdrop(
+        imageAsset: LiniyaAssets.loginBg,
+        veilOpacity: 0.85,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HeroImageBanner(
+                      imageAsset: LiniyaAssets.heroCampus,
+                      padding: const EdgeInsets.all(18),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            s.loginTitle,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: LiniyaColors.heading,
-                            ),
+                          Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.school_rounded,
+                                  color: Colors.white,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      s.appName,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 21,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    Text(
+                                      s.appSubtitle,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: LiniyaColors.slate200,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton(
+                                onPressed: _openServerSettings,
+                                tooltip: s.dataModeLabel,
+                                icon: Icon(
+                                  widget.appState.mode == DataMode.mock
+                                      ? Icons.science_outlined
+                                      : Icons.cloud_outlined,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              ActionChip(
+                                label: Text(
+                                  switch (widget.appState.locale) {
+                                    AppLocale.ru => 'RU',
+                                    AppLocale.tg => 'TJ',
+                                    AppLocale.en => 'EN',
+                                  },
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: LiniyaColors.brandDark,
+                                  ),
+                                ),
+                                backgroundColor: Colors.white,
+                                side: BorderSide.none,
+                                onPressed: widget.appState.toggleLocale,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 14),
-                          SegmentedButton<bool>(
-                            segments: [
-                              ButtonSegment(value: true, label: Text(s.otpTab)),
-                              ButtonSegment(
-                                  value: false, label: Text(s.passwordTab)),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              _heroFeaturePill(
+                                  Icons.location_on_outlined, 'Geo-смена 100 м'),
+                              _heroFeaturePill(
+                                  Icons.fact_check_outlined, 'Журнал и баллы'),
+                              _heroFeaturePill(
+                                  Icons.payments_outlined, 'Ведомость в дирамах'),
                             ],
-                            selected: {_useOtp},
-                            onSelectionChanged: _busy
-                                ? null
-                                : (sel) => setState(() {
-                                      _useOtp = sel.first;
-                                      _error = null;
-                                    }),
                           ),
-                          const SizedBox(height: 16),
-                          if (_error != null) ...[
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: LiniyaColors.red50,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: LiniyaColors.red200),
-                              ),
-                              child: Text(
-                                _error!,
-                                style: const TextStyle(
-                                  color: LiniyaColors.red700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
-                          if (_useOtp) ...[
-                            TextField(
-                              controller: _phoneCtrl,
-                              enabled: !_codeSent && !_busy,
-                              keyboardType: TextInputType.phone,
-                              decoration: InputDecoration(
-                                labelText: s.phoneLabel,
-                                hintText: s.phoneHint,
-                                prefixIcon: const Icon(Icons.phone_outlined),
-                              ),
-                            ),
-                            if (_codeSent) ...[
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _codeCtrl,
-                                enabled: !_busy,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  labelText: s.otpCodeLabel,
-                                  hintText: '1234',
-                                  prefixIcon: const Icon(Icons.sms_outlined),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _busy
-                                  ? null
-                                  : (_codeSent ? _verifyOtp : _sendOtp),
-                              child: _busy
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(_codeSent ? s.verifyCode : s.sendCode),
-                            ),
-                            if (_codeSent) ...[
-                              const SizedBox(height: 8),
-                              TextButton(
-                                onPressed: _busy
-                                    ? null
-                                    : () => setState(() {
-                                          _codeSent = false;
-                                          _codeCtrl.clear();
-                                          _error = null;
-                                        }),
-                                child: Text(s.changePhone),
-                              ),
-                            ],
-                          ] else ...[
-                            TextField(
-                              controller: _loginCtrl,
-                              enabled: !_busy,
-                              decoration: InputDecoration(
-                                labelText: s.loginLabel,
-                                prefixIcon: const Icon(Icons.person_outline),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _passCtrl,
-                              enabled: !_busy,
-                              obscureText: _obscurePass,
-                              decoration: InputDecoration(
-                                labelText: s.passwordLabel,
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  onPressed: () => setState(
-                                      () => _obscurePass = !_obscurePass),
-                                  icon: Icon(_obscurePass
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _busy ? null : _loginPassword,
-                              child: _busy
-                                  ? const SizedBox(
-                                      height: 20,
-                                      width: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(s.signIn),
-                            ),
-                          ],
-                          if (widget.appState.mode == DataMode.mock) ...[
-                            const SizedBox(height: 18),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: LiniyaColors.slate50,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: LiniyaColors.slate300,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          s.demoBannerTitle,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 12,
-                                            color: LiniyaColors.heading,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      GestureDetector(
-                                        onTap: _fillDemo,
-                                        child: Text(
-                                          s.fillDemo,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 12,
-                                            color: LiniyaColors.brand,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _useOtp
-                                        ? s.demoTeacherHint
-                                        : 'ustod / Pass1234',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: LiniyaColors.slate500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    Card(
+                      elevation: 2,
+                      shadowColor: LiniyaColors.sidebar.withValues(alpha: 0.12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Form(
+                          key: _formKey,
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  s.loginTitle,
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                SegmentedButton<bool>(
+                                  segments: [
+                                    ButtonSegment(
+                                        value: true, label: Text(s.otpTab)),
+                                    ButtonSegment(
+                                        value: false,
+                                        label: Text(s.passwordTab)),
+                                  ],
+                                  selected: {_useOtp},
+                                  onSelectionChanged: _busy
+                                      ? null
+                                      : (sel) => setState(() {
+                                            _useOtp = sel.first;
+                                            _error = null;
+                                            _fieldErrors = const {};
+                                          }),
+                                ),
+                                const SizedBox(height: 16),
+                                if (_error != null) ...[
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: LiniyaColors.red50,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                          color: LiniyaColors.red200),
+                                    ),
+                                    child: Text(
+                                      _error!,
+                                      style: const TextStyle(
+                                        color: LiniyaColors.red700,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                ],
+                                if (_useOtp) ...[
+                                  TextFormField(
+                                    controller: _phoneCtrl,
+                                    enabled: !_codeSent && !_busy,
+                                    keyboardType: TextInputType.phone,
+                                    textInputAction: _codeSent
+                                        ? TextInputAction.next
+                                        : TextInputAction.done,
+                                    autofillHints: const [
+                                      AutofillHints.telephoneNumber
+                                    ],
+                                    validator: (v) {
+                                      final digits = (v ?? '')
+                                          .replaceAll(RegExp(r'\D'), '');
+                                      if (digits.length < 9) {
+                                        return s.tr(
+                                          'Укажите номер телефона',
+                                          'Рақами телефонро ворид кунед',
+                                        );
+                                      }
+                                      return null;
+                                    },
+                                    decoration: InputDecoration(
+                                      labelText: s.phoneLabel,
+                                      hintText: s.phoneHint,
+                                      prefixIcon:
+                                          const Icon(Icons.phone_outlined),
+                                      errorText: _fieldErrors['phone'],
+                                    ),
+                                  ),
+                                  if (_codeSent) ...[
+                                    const SizedBox(height: 12),
+                                    TextFormField(
+                                      controller: _codeCtrl,
+                                      enabled: !_busy,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.done,
+                                      autofillHints: const [
+                                        AutofillHints.oneTimeCode
+                                      ],
+                                      onFieldSubmitted: (_) => _verifyOtp(),
+                                      validator: (v) {
+                                        if ((v ?? '').trim().length < 4) {
+                                          return s.tr(
+                                            'Введите 4-значный SMS-код',
+                                            'Рамзи 4-рақамаро ворид кунед',
+                                          );
+                                        }
+                                        return null;
+                                      },
+                                      decoration: InputDecoration(
+                                        labelText: s.otpCodeLabel,
+                                        hintText: '1234',
+                                        prefixIcon:
+                                            const Icon(Icons.sms_outlined),
+                                        errorText: _fieldErrors['code'],
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 16),
+                                  ElevatedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : (_codeSent ? _verifyOtp : _sendOtp),
+                                    child: _busy
+                                        ? const SizedBox(
+                                            height: 20,
+                                            width: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : Text(_codeSent
+                                            ? s.verifyCode
+                                            : s.sendCode),
+                                  ),
+                                  if (_codeSent) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        TextButton(
+                                          onPressed: _busy
+                                              ? null
+                                              : () {
+                                                  _resendTimer?.cancel();
+                                                  setState(() {
+                                                    _codeSent = false;
+                                                    _resendSeconds = 0;
+                                                    _codeCtrl.clear();
+                                                    _error = null;
+                                                    _fieldErrors = const {};
+                                                  });
+                                                },
+                                          child: Text(s.changePhone),
+                                        ),
+                                        TextButton(
+                                          onPressed:
+                                              (_busy || _resendSeconds > 0)
+                                                  ? null
+                                                  : _sendOtp,
+                                          child: Text(
+                                            _resendSeconds > 0
+                                                ? '${s.resendCode} ($_resendSeconds с)'
+                                                : s.resendCode,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ] else ...[
+                                  TextFormField(
+                                    controller: _loginCtrl,
+                                    enabled: !_busy,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [
+                                      AutofillHints.username
+                                    ],
+                                    validator: (v) => (v ?? '').trim().isEmpty
+                                        ? s.tr(
+                                            'Введите логин',
+                                            'Логинро ворид кунед',
+                                          )
+                                        : null,
+                                    decoration: InputDecoration(
+                                      labelText: s.loginLabel,
+                                      prefixIcon:
+                                          const Icon(Icons.person_outline),
+                                      errorText: _fieldErrors['login'],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _passCtrl,
+                                    enabled: !_busy,
+                                    obscureText: _obscurePass,
+                                    textInputAction: TextInputAction.done,
+                                    autofillHints: const [
+                                      AutofillHints.password
+                                    ],
+                                    onFieldSubmitted: (_) => _loginPassword(),
+                                    validator: (v) => (v ?? '').isEmpty
+                                        ? s.tr(
+                                            'Введите пароль',
+                                            'Рамзро ворид кунед',
+                                          )
+                                        : null,
+                                    decoration: InputDecoration(
+                                      labelText: s.passwordLabel,
+                                      prefixIcon:
+                                          const Icon(Icons.lock_outline),
+                                      errorText: _fieldErrors['password'],
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(() =>
+                                            _obscurePass = !_obscurePass),
+                                        icon: Icon(_obscurePass
+                                            ? Icons.visibility_outlined
+                                            : Icons.visibility_off_outlined),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  ElevatedButton(
+                                    onPressed: _busy ? null : _loginPassword,
+                                    child: _busy
+                                        ? const SizedBox(
+                                            height: 20,
+                                            width: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : Text(s.signIn),
+                                  ),
+                                ],
+                                if (widget.appState.mode == DataMode.mock) ...[
+                                  const SizedBox(height: 18),
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? LiniyaColors.darkCanvas
+                                          : LiniyaColors.slate50,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? LiniyaColors.darkBorder
+                                            : LiniyaColors.slate300,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                s.demoBannerTitle,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 12,
+                                                  color: cs.onSurface,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            GestureDetector(
+                                              onTap: _fillDemo,
+                                              child: Text(
+                                                s.fillDemo,
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 12,
+                                                  color: cs.primary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _useOtp
+                                              ? '${s.demoTeacherHint} (доступны 4 роли)'
+                                              : 'ustod / Pass1234',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: isDark
+                                                ? LiniyaColors.darkSubtext
+                                                : LiniyaColors.slate500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CatalogMapScreen(
+                            appState: widget.appState,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.map_outlined),
+                      label: Text(s.browseCatalogGuest),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _heroFeaturePill(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ],
       ),
     );
   }

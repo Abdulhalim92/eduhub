@@ -21,6 +21,32 @@ class Membership {
       branchId: (json['branchId'] as num?)?.toInt(),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'tenantId': tenantId,
+        'tenantName': tenantName,
+        'role': role,
+        if (branchId != null) 'branchId': branchId,
+      };
+}
+
+/// Активный сеанс устройства для управления безопасностью аккаунта (SYS-ACC-030).
+class UserDeviceSession {
+  const UserDeviceSession({
+    required this.id,
+    required this.deviceName,
+    required this.platform,
+    required this.locationLabel,
+    required this.lastActiveLabel,
+    this.isCurrent = false,
+  });
+
+  final String id;
+  final String deviceName;
+  final String platform;
+  final String locationLabel;
+  final String lastActiveLabel;
+  final bool isCurrent;
 }
 
 /// Рабочая сессия мобильного контура (MobileSession в identity/dto.go).
@@ -37,6 +63,7 @@ class MobileSession {
     required this.token,
     required this.refreshToken,
     this.memberships = const [],
+    this.mustChangePassword = false,
   });
 
   final int accountId;
@@ -50,10 +77,12 @@ class MobileSession {
   final String token;
   final String refreshToken;
   final List<Membership> memberships;
+  final bool mustChangePassword;
 
   MobileSession copyWith({
     List<Membership>? memberships,
     int? teacherId,
+    bool? mustChangePassword,
   }) {
     return MobileSession(
       accountId: accountId,
@@ -67,6 +96,7 @@ class MobileSession {
       token: token,
       refreshToken: refreshToken,
       memberships: memberships ?? this.memberships,
+      mustChangePassword: mustChangePassword ?? this.mustChangePassword,
     );
   }
 
@@ -82,8 +112,28 @@ class MobileSession {
       teacherId: (json['teacherId'] as num?)?.toInt(),
       token: (json['token'] ?? '').toString(),
       refreshToken: (json['refreshToken'] ?? '').toString(),
+      memberships: (json['memberships'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(Membership.fromJson)
+          .toList(),
+      mustChangePassword: json['mustChangePassword'] == true,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'accountId': accountId,
+        'phone': phone,
+        'name': name,
+        'tenantId': tenantId,
+        'tenantName': tenantName,
+        'role': role,
+        if (studentId != null) 'studentId': studentId,
+        if (teacherId != null) 'teacherId': teacherId,
+        'token': token,
+        'refreshToken': refreshToken,
+        'memberships': memberships.map((m) => m.toJson()).toList(),
+        'mustChangePassword': mustChangePassword,
+      };
 }
 
 /// Результат проверки SMS-кода: либо сразу сессия (одно членство), либо selectToken и список членств.
