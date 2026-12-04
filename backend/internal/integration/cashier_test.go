@@ -21,6 +21,7 @@ func newCashier(db *gorm.DB) *cashier.Service {
 func journalWithCashier(db *gorm.DB) *journal.Service {
 	jsvc := journal.NewService(journal.NewRepository(db), audit.New())
 	jsvc.SetConductHook(cashier.NewHook(cashier.NewRepository(db), audit.New()))
+	jsvc.SetPointsGranter(newCashier(db))
 	return jsvc
 }
 
@@ -71,9 +72,7 @@ func TestPaymentDiscountLessonsIdempotent(t *testing.T) {
 	student := students[0]
 
 	// У ученика 1000 баллов; курс по умолчанию 10 → 100 сомони, но потолок 25% от 200 = 50 сомони.
-	if err := db.Exec("UPDATE students SET coin = 1000 WHERE id = ?", student).Error; err != nil {
-		t.Fatal(err)
-	}
+	seedCoinLot(t, db, center, student, 1000)
 
 	// Невалидный способ и сумма.
 	if _, err := svc.Charge(ctx, actor(), center, cashier.ChargeRequest{StudentID: student, Amount: money.FromSomoni(200), Method: "btc"}, ""); asAPIError(t, err).Code != apierr.CodeValidation {
@@ -127,9 +126,7 @@ func TestRefundSterno(t *testing.T) {
 	svc := newCashier(db)
 	ctx := context.Background()
 	student := students[0]
-	if err := db.Exec("UPDATE students SET coin = 1000 WHERE id = ?", student).Error; err != nil {
-		t.Fatal(err)
-	}
+	seedCoinLot(t, db, center, student, 1000)
 
 	p, err := svc.Charge(ctx, actor(), center, cashier.ChargeRequest{
 		StudentID: student, GroupID: &gid, Amount: money.FromSomoni(200), Method: cashier.MethodCash, Lessons: 4, DiscountCoin: 300,
@@ -193,7 +190,7 @@ func TestShiftZReport(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	z, err := svc.CloseShift(ctx, actor(), center, sh.ID)
+	z, err := svc.CloseShift(ctx, actor(), center, sh.ID, nil)
 	if err != nil || z.Shift.Status != cashier.ShiftClosed {
 		t.Fatalf("смена должна закрыться с Z-отчётом: %+v / %v", z, err)
 	}
@@ -204,7 +201,7 @@ func TestShiftZReport(t *testing.T) {
 		t.Fatalf("возвраты/итог Z-отчёта неверны: %+v", z)
 	}
 	// Повторное закрытие — не ошибка, тот же Z-отчёт.
-	z2, err := svc.CloseShift(ctx, actor(), center, sh.ID)
+	z2, err := svc.CloseShift(ctx, actor(), center, sh.ID, nil)
 	if err != nil || z2.Net.Somoni() != 200 {
 		t.Fatalf("повторное закрытие должно быть идемпотентным: %+v / %v", z2, err)
 	}

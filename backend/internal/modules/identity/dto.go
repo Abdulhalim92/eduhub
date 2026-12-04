@@ -33,6 +33,8 @@ type MobileSession struct {
 	TenantID     int64  `json:"tenantId"`
 	TenantName   string `json:"tenantName"`
 	Role         string `json:"role"`
+	RoleLabel    string `json:"roleLabel"`
+	Cabinet      bool   `json:"cabinet"`
 	StudentID    *int64 `json:"studentId,omitempty"`
 	Token        string `json:"token"`
 	RefreshToken string `json:"refreshToken"`

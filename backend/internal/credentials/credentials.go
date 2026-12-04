@@ -145,6 +145,9 @@ func (s *Store) HasAccessMap(ctx context.Context, db *gorm.DB, kind string, ids 
 	return out, nil
 }
 
+// GeneratePassword возвращает одноразовый пароль из n символов (для выдачи доступа вне этого пакета).
+func GeneratePassword(n int) (string, error) { return generatePassword(n) }
+
 func generatePassword(n int) (string, error) {
 	var b strings.Builder
 	max := big.NewInt(int64(len(pwAlphabet)))
