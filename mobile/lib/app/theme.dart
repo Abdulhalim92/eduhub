@@ -37,6 +37,13 @@ class LiniyaColors {
   static const Color red200 = Color(0xFFFECACA);
   static const Color red600 = Color(0xFFDC2626);
   static const Color red700 = Color(0xFFB91C1C);
+
+  // Тёмная тема
+  static const Color darkCanvas = Color(0xFF0F172A);
+  static const Color darkSurface = Color(0xFF1E293B);
+  static const Color darkBorder = Color(0xFF334155);
+  static const Color darkText = Color(0xFFF1F5F9);
+  static const Color darkSubtext = Color(0xFF94A3B8);
 }
 
 ThemeData buildLiniyaTheme() {
@@ -132,6 +139,97 @@ ThemeData buildLiniyaTheme() {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
           color: selected ? LiniyaColors.brandDark : LiniyaColors.slate500,
+        );
+      }),
+    ),
+  );
+}
+
+ThemeData buildLiniyaDarkTheme() {
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: ColorScheme.fromSeed(
+      brightness: Brightness.dark,
+      seedColor: LiniyaColors.emerald600,
+      primary: const Color(0xFF6BA4C8),
+      onPrimary: const Color(0xFF0F172A),
+      secondary: LiniyaColors.emerald600,
+      onSecondary: Colors.white,
+      surface: LiniyaColors.darkSurface,
+      onSurface: LiniyaColors.darkText,
+      error: LiniyaColors.red600,
+    ),
+  );
+
+  return base.copyWith(
+    scaffoldBackgroundColor: LiniyaColors.darkCanvas,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF162033),
+      foregroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        color: Colors.white,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: LiniyaColors.darkSurface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: LiniyaColors.darkBorder),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: LiniyaColors.darkCanvas,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: LiniyaColors.darkBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: LiniyaColors.darkBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF6BA4C8), width: 1.5),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: LiniyaColors.emerald600,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(0, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: LiniyaColors.darkText,
+        side: const BorderSide(color: LiniyaColors.darkBorder),
+        backgroundColor: LiniyaColors.darkSurface,
+        minimumSize: const Size(0, 44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: const Color(0xFF162033),
+      indicatorColor: LiniyaColors.emerald800,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? Colors.white : LiniyaColors.darkSubtext,
         );
       }),
     ),
