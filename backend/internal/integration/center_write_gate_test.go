@@ -53,13 +53,14 @@ func TestCenterWriteGateWired(t *testing.T) {
 		t.Fatalf("истёкший центр должен блокироваться гейтом (409), got %d %s", w.Code, w.Body.String())
 	}
 
-	// Чтение истёкшего центра гейт не ограничивает.
+	// B1 (Q-034): у истёкшего центра владелец ограничен разделом «Баланс и счета», поэтому чтение прочих
+	// разделов теперь закрывается гейтом CenterOwnerSettlementOnly (см. TestOwnerSettlementOnlyGateWired).
 	wr := httptest.NewRecorder()
 	rr := httptest.NewRequest(http.MethodGet, path, nil)
 	rr.Header.Set("Authorization", "Bearer "+access)
 	engine.ServeHTTP(wr, rr)
-	if wr.Code == http.StatusConflict {
-		t.Fatalf("чтение истёкшего центра не должно блокироваться: %d %s", wr.Code, wr.Body.String())
+	if wr.Code != http.StatusConflict {
+		t.Fatalf("чтение прочего раздела истёкшего центра владельцем должно блокироваться (B1, Q-034): %d %s", wr.Code, wr.Body.String())
 	}
 }
 

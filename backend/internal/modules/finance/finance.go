@@ -20,11 +20,7 @@ import (
 	"github.com/line/eduhub-backend/pkg/httpx"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
-
-// overdraftMaxSomoni — потолок лимита овердрафта.
-const overdraftMaxSomoni = 100_000
 
 // LedgerDTO — проводка для ответа. Деньги — целые сомони.
 type LedgerDTO struct {
@@ -67,36 +63,6 @@ func (r *Repository) Ledger(ctx context.Context, centerID int64, limit int) ([]l
 		return nil, fmt.Errorf("finance: ledger: %w", err)
 	}
 	return out, nil
-}
-
-type overdraftRow struct {
-	BalanceDiram        money.Diram `gorm:"column:balance_diram"`
-	OverdraftLimitDiram money.Diram `gorm:"column:overdraft_limit_diram"`
-}
-
-// LockCenterOverdraft блокирует строку центра и читает баланс и текущий лимит.
-func (r *Repository) LockCenterOverdraft(ctx context.Context, tx *gorm.DB, centerID int64) (overdraftRow, error) {
-	var row overdraftRow
-	res := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Table("centers").Select("balance_diram", "overdraft_limit_diram").
-		Where("id = ?", centerID).Scan(&row)
-	if res.Error != nil {
-		return overdraftRow{}, fmt.Errorf("finance: lock overdraft: %w", res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return overdraftRow{}, apierr.NotFound("Центр не найден")
-	}
-	return row, nil
-}
-
-// SetOverdraft обновляет лимит овердрафта (в транзакции).
-func (r *Repository) SetOverdraft(ctx context.Context, tx *gorm.DB, centerID int64, limit money.Diram) error {
-	err := tx.WithContext(ctx).Exec(
-		"UPDATE centers SET overdraft_limit_diram = ?, updated_at = now() WHERE id = ?", int64(limit), centerID).Error
-	if err != nil {
-		return fmt.Errorf("finance: set overdraft: %w", err)
-	}
-	return nil
 }
 
 // Service реализует операции баланса и овердрафта.
@@ -162,47 +128,50 @@ func (s *Service) TopUp(ctx context.Context, actor audit.Actor, centerID int64, 
 	})
 }
 
-// SetOverdraft меняет лимит овердрафта: причина обязательна, не ниже использованного (PLT-BAL-050, BR-006/011).
-func (s *Service) SetOverdraft(ctx context.Context, actor audit.Actor, centerID int64, req SetOverdraftRequest) (centers.DTO, error) {
-	var out centers.DTO
-	err := s.db.Transaction(func(tx *gorm.DB) error {
-		row, err := s.repo.LockCenterOverdraft(ctx, tx, centerID)
+// SetOverdraft отключён: в первой версии овердрафт не предоставляется (Q-002, PLT-BAL-050).
+// Лимит фиксирован 0, изменение недоступно; механизм сохранён в модели (колонка, DTO) на будущее.
+func (s *Service) SetOverdraft(_ context.Context, _ audit.Actor, _ int64, _ SetOverdraftRequest) (centers.DTO, error) {
+	return centers.DTO{}, apierr.Conflict("Овердрафт отключён: изменение лимита недоступно")
+}
+
+// ReverseRequest — тело сторнирования ошибочного пополнения баланса.
+type ReverseRequest struct {
+	EntryID int64  `json:"entryId"`
+	Reason  string `json:"reason"`
+}
+
+// ReverseTopUp сторнирует ошибочное пополнение баланса (PLT-BAL-030, BR-010, Q-033): обязательная
+// причина, сторнирующая проводка, исходная запись сохраняется. Платформенный актор — SuperAdmin
+// (отдельные роли «Финансы»/владелец платформы не моделируются, Q-031). Идемпотентно.
+func (s *Service) ReverseTopUp(ctx context.Context, actor audit.Actor, centerID int64, req ReverseRequest, idemKey string) (centers.DTO, error) {
+	reason := strings.TrimSpace(req.Reason)
+	if len([]rune(reason)) < 5 {
+		return centers.DTO{}, apierr.Validation("Укажите причину сторно", map[string]string{"reason": "Минимум 5 символов"})
+	}
+	return idempotency.Do(ctx, s.db, s.idem, "finance.reverse:"+strconv.FormatInt(centerID, 10), idemKey, func(tx *gorm.DB) (centers.DTO, error) {
+		var orig ledger.Entry
+		res := tx.WithContext(ctx).Where("id = ? AND center_id = ? AND type = ?", req.EntryID, centerID, "topup").Limit(1).Find(&orig)
+		if res.Error != nil {
+			return centers.DTO{}, fmt.Errorf("finance: find topup: %w", res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return centers.DTO{}, apierr.NotFound("Пополнение не найдено")
+		}
+		newBalance, err := ledger.Reverse(ctx, tx, centerID, orig.ID, orig.AmountDiram, ledger.Meta{
+			Method: "storno", Reference: strconv.FormatInt(orig.ID, 10), ActorName: actor.Name, Comment: reason,
+		})
 		if err != nil {
-			return err
-		}
-		fields := map[string]string{}
-		usedSomoni := int64(0)
-		if row.BalanceDiram < 0 {
-			usedSomoni = (-row.BalanceDiram).Somoni()
-		}
-		switch {
-		case req.Limit == nil || *req.Limit < 0 || *req.Limit > overdraftMaxSomoni:
-			fields["limit"] = fmt.Sprintf("Лимит — целое число сомони от 0 до %d", overdraftMaxSomoni)
-		case *req.Limit < usedSomoni:
-			fields["limit"] = fmt.Sprintf("Центр уже использовал %d сомони овердрафта: лимит не может быть ниже. Сначала пополните баланс", usedSomoni)
-		case *req.Limit == row.OverdraftLimitDiram.Somoni():
-			fields["limit"] = "Лимит не изменился"
-		}
-		if len([]rune(strings.TrimSpace(req.Reason))) < 5 {
-			fields["reason"] = "Укажите причину (минимум 5 символов)"
-		}
-		if len(fields) > 0 {
-			return apierr.Validation("Проверьте данные", fields)
-		}
-		before := row.OverdraftLimitDiram.Somoni()
-		if err := s.repo.SetOverdraft(ctx, tx, centerID, money.FromSomoni(*req.Limit)); err != nil {
-			return err
+			return centers.DTO{}, err
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
-			Actor: actor, Action: "overdraft.changed", EntityType: "center", EntityID: strconv.FormatInt(centerID, 10),
-			Before: map[string]any{"overdraftLimit": before}, After: map[string]any{"overdraftLimit": *req.Limit}, Reason: strings.TrimSpace(req.Reason),
+			Actor: actor, Action: "balance.storno", EntityType: "center", EntityID: strconv.FormatInt(centerID, 10),
+			Before: map[string]any{"entryId": orig.ID, "amount": orig.AmountDiram.Somoni()},
+			After:  map[string]any{"balance": newBalance.Somoni()}, Reason: reason,
 		}); err != nil {
-			return err
+			return centers.DTO{}, err
 		}
-		out, err = s.centers.DTOByIDTx(ctx, tx, centerID)
-		return err
+		return s.centers.DTOByIDTx(ctx, tx, centerID)
 	})
-	return out, err
 }
 
 // Handler обслуживает маршруты баланса.
@@ -216,6 +185,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	admin := auth.RequireRole(auth.RoleSuperAdmin)
 	r.GET("/centers/:id/finance", admin, h.get)
 	r.POST("/centers/:id/balance/top-up", admin, h.topUp)
+	r.POST("/centers/:id/balance/reverse", admin, h.reverse)
 	r.PUT("/centers/:id/overdraft", admin, h.setOverdraft)
 }
 
@@ -245,6 +215,25 @@ func (h *Handler) topUp(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TopUp(c.Request.Context(), auth.ActorFrom(c), id, in, c.GetHeader("Idempotency-Key"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) reverse(c *gin.Context) {
+	id, err := idParam(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var req ReverseRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.ReverseTopUp(c.Request.Context(), auth.ActorFrom(c), id, req, c.GetHeader("Idempotency-Key"))
 	if err != nil {
 		httpx.Fail(c, err)
 		return

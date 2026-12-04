@@ -11,16 +11,35 @@ import (
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
+// gatedChannels — каналы, управляемые пер-центровым тумблером интеграций (PLT-CTR-040).
+var gatedChannels = map[string]bool{"sms": true, "telegram": true, "push": true}
+
 // Service реализует отправку уведомлений.
 type Service struct {
 	repo     *Repository
 	channels map[string]Channel
 	audit    *audit.Recorder
+	gate     func(ctx context.Context, centerID int64, kind string) bool
 }
 
 // NewService создаёт сервис уведомлений с реестром каналов.
 func NewService(repo *Repository, channels map[string]Channel, rec *audit.Recorder) *Service {
 	return &Service{repo: repo, channels: channels, audit: rec}
+}
+
+// SetGate внедряет проверку пер-центрового тумблера интеграции (integrations.IsEnabled). Без гейта
+// все каналы считаются включёнными (для тестов и платформенных уведомлений).
+func (s *Service) SetGate(gate func(ctx context.Context, centerID int64, kind string) bool) {
+	s.gate = gate
+}
+
+// channelEnabled сообщает, разрешён ли канал для центра: негейтируемые (log) всегда; гейтируемые —
+// по тумблеру центра. Платформенные уведомления (без центра) не гейтируются.
+func (s *Service) channelEnabled(ctx context.Context, channel string, centerID *int64) bool {
+	if !gatedChannels[channel] || s.gate == nil || centerID == nil {
+		return true
+	}
+	return s.gate(ctx, *centerID, channel)
 }
 
 // Notify отправляет уведомление идемпотентно по EventKey. Язык берётся из профиля получателя.
@@ -29,6 +48,10 @@ func (s *Service) Notify(ctx context.Context, req Request) (NotificationDTO, err
 	ch, ok := s.channels[req.Channel]
 	if !ok {
 		return NotificationDTO{}, apierr.Field("Неизвестный канал уведомления", "channel", req.Channel)
+	}
+	// Канал выключен для центра тумблером интеграции — не отправляем и не сохраняем (PLT-CTR-040).
+	if !s.channelEnabled(ctx, req.Channel, req.CenterID) {
+		return NotificationDTO{Channel: req.Channel, EventKey: req.EventKey, Status: "skipped"}, nil
 	}
 	acc, err := s.repo.FindAccount(ctx, s.repo.DB(), req.AccountID)
 	if err != nil {

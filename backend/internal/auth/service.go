@@ -19,6 +19,9 @@ import (
 const (
 	lockAfter    = 5
 	lockDuration = 15 * time.Minute
+
+	// tempPasswordTTL — срок действия временного пароля с момента выдачи (Q-023, SYS-ACC-010, BR-025).
+	tempPasswordTTL = 24 * time.Hour
 )
 
 // Service реализует вход и смену пароля.
@@ -84,6 +87,10 @@ func (s *Service) authenticate(ctx context.Context, login, password string) (*Us
 	if !u.Active {
 		return nil, apierr.New(apierr.CodeForbidden, "Доступ закрыт. Обратитесь к администратору центра")
 	}
+	// Истёкший временный пароль недействителен — ни для входа, ни для смены (Q-023, BR-025).
+	if u.MustChangePassword && u.TempPasswordExpiresAt != nil && time.Now().UTC().After(*u.TempPasswordExpiresAt) {
+		return nil, apierr.New(apierr.CodeUnauthorized, "Временный пароль истёк. Запросите новый")
+	}
 	return u, nil
 }
 
@@ -117,6 +124,7 @@ func (s *Service) ChangePassword(ctx context.Context, req ChangePasswordRequest)
 	now := time.Now().UTC()
 	u.PasswordHash = hash
 	u.MustChangePassword = false
+	u.TempPasswordExpiresAt = nil
 	u.PasswordChangedAt = &now
 	if err := s.repo.SaveUser(ctx, u); err != nil {
 		return Session{}, err
@@ -158,7 +166,8 @@ func (s *Service) ProvisionCenterAdmin(ctx context.Context, tx *gorm.DB, centerI
 	if err != nil {
 		return "", "", err
 	}
-	u := User{Login: login, PasswordHash: hash, Role: RoleCenterAdmin, Name: name, TenantID: &centerID, MustChangePassword: true, Active: true}
+	exp := time.Now().UTC().Add(tempPasswordTTL)
+	u := User{Login: login, PasswordHash: hash, Role: RoleCenterAdmin, Name: name, TenantID: &centerID, MustChangePassword: true, TempPasswordExpiresAt: &exp, Active: true}
 	if err := tx.WithContext(ctx).Create(&u).Error; err != nil {
 		return "", "", fmt.Errorf("auth: create center admin: %w", err)
 	}
