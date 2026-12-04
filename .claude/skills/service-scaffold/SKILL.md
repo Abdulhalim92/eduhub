@@ -5,7 +5,7 @@ description: "[Go] Используй при создании каркаса Go-
 
 # Каркас Go-бэкенда (модульный монолит, Clean Architecture)
 
-Бэкенд «Линии» — один Go-сервис в `backend/` (свой `go.mod`), прототип в корне репозитория не трогаем. Микросервисов, брокера и gRPC нет; появятся — скилл расширяем, а не угадываем заранее.
+Бэкенд «Линии» — один Go-сервис в `backend/` (свой `go.mod`). Микросервисов, брокера и gRPC нет; появятся — скилл расширяем, а не угадываем заранее.
 
 ## При вызове
 
@@ -30,7 +30,7 @@ backend/
 │   │   ├── <module>/              # tenant, billing, learning, ... (границы — по спецификации)
 │   │   │   ├── model.go           # Сущности, value objects, доменные ошибки
 │   │   │   └── repository.go      # Интерфейс репозитория (определён в domain)
-│   │   └── errors.go              # Общие доменные ошибки (код + сообщение + поля, как ApiError)
+│   │   └── errors.go              # Общие доменные ошибки (код + сообщение + поля, формат `{code, message, fields}`)
 │   ├── service/<module>.go        # Бизнес-логика; правила BR-NNN живут здесь, не в handler
 │   ├── repository/postgres/       # PostgreSQL-реализации; outbox.go — только если нужен outbox
 │   ├── transport/http/
@@ -116,7 +116,7 @@ HTTP-роутер выбирается на этапе плана (stdlib `net/h
 - [ ] `main.go` тонкий (≤ 15 строк), сборка в `internal/app/`
 - [ ] `domain/` без импортов из `repository`, `transport`
 - [ ] `dto/` только в `transport`
-- [ ] Доменные ошибки в `domain/errors.go`, коды совместимы с `ApiError` прототипа
+- [ ] Доменные ошибки в `domain/errors.go`, формат ошибки `{code, message, fields}` совпадает с `docs/tz/50-api.md`
 
 ### Инициализация
 - [ ] `config.Validate()` на старте
