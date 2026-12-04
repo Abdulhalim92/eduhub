@@ -57,9 +57,9 @@ class _ParentShellState extends State<ParentShell> {
             ),
             Text(
               s.roleName('parent'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: LiniyaColors.slate200,
+                color: context.inkSubtle,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -85,8 +85,8 @@ class _ParentShellState extends State<ParentShell> {
                 AppLocale.tg => 'TJ',
                 AppLocale.en => 'EN',
               },
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.ink,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -365,8 +365,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
             ),
           ),
           const SizedBox(height: 12),
-          HeroImageBanner(
-            imageAsset: LiniyaAssets.heroCampus,
+          SummaryPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -375,10 +374,10 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                     Expanded(
                       child: Text(
                         child.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: context.ink,
                         ),
                       ),
                     ),
@@ -389,15 +388,15 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: context.ink.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Без телефона',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: context.ink,
                           ),
                         ),
                       ),
@@ -406,9 +405,9 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                 const SizedBox(height: 3),
                 Text(
                   '${child.groupName} · ${child.branchName}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: LiniyaColors.slate200,
+                    color: context.inkSubtle,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -419,16 +418,13 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                         icon: Icons.confirmation_number_outlined,
                         value: '${child.lessonsLeft} ур.',
                         label: 'Остаток',
-                        accent: child.lessonsLeft <= 2
-                            ? LiniyaColors.amber200
-                            : LiniyaColors.emerald100,
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: StatKpiTile(
                         icon: Icons.event_available_outlined,
-                        value: '${child.attendancePct}%',
+                        value: pctLabel(child.attendancePct),
                         label: 'Посещаемость',
                       ),
                     ),
@@ -595,7 +591,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                   children: [
                     AnimatedProgressRing(
                       progress: (child.attendancePct / 100).clamp(0.0, 1.0),
-                      centerText: '${child.attendancePct}%',
+                      centerText: pctLabel(child.attendancePct),
                       caption: s.tr3('Явка', 'Ҳозир.', 'Attend.'),
                       size: 60,
                       strokeWidth: 6,
@@ -1539,22 +1535,21 @@ class _ParentPaymentsTabState extends State<_ParentPaymentsTab> {
         primary: false,
         padding: const EdgeInsets.all(16),
         children: [
-          HeroImageBanner(
-            imageAsset: LiniyaAssets.bgAbstract,
+          SummaryPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'К оплате по абонементам',
-                  style: TextStyle(fontSize: 13, color: LiniyaColors.slate200),
+                  style: TextStyle(fontSize: 13, color: context.inkSubtle),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   Dirams.format(totalDue, currencyLabel: s.somoniShort),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: context.ink,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1565,7 +1560,6 @@ class _ParentPaymentsTabState extends State<_ParentPaymentsTab> {
                         icon: Icons.pending_actions_outlined,
                         value: '${dueInvoices.length}',
                         label: 'Ожидают оплаты',
-                        accent: LiniyaColors.amber200,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1574,7 +1568,6 @@ class _ParentPaymentsTabState extends State<_ParentPaymentsTab> {
                         icon: Icons.verified_outlined,
                         value: '${receipts.length}',
                         label: 'Квитанций',
-                        accent: LiniyaColors.emerald100,
                       ),
                     ),
                   ],

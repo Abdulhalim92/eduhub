@@ -7,6 +7,7 @@ import '../../core/money/dirams.dart';
 import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'salary_insights_links.dart';
 
 /// Вкладка «Зарплата»: аналитика начислений, график, фильтр периода, схемы расчёта и детальные расчётные листы (CTR-PAY-010, CTR-PAY-030).
 class SalaryScreen extends StatefulWidget {
@@ -254,25 +255,25 @@ class _SalaryScreenState extends State<SalaryScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          HeroImageBanner(
-            imageAsset: LiniyaAssets.bgAbstract,
+          SalaryInsightsLinks(appState: widget.appState),
+          SummaryPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   s.totalEarned,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: LiniyaColors.slate200,
+                    color: context.inkSubtle,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   Dirams.format(totalDirams, currencyLabel: s.somoniShort),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: context.ink,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -294,7 +295,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           currencyLabel: s.somoniShort,
                         ),
                         label: 'Среднее за урок',
-                        accent: LiniyaColors.emerald100,
                       ),
                     ),
                   ],
