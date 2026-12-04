@@ -1,0 +1,417 @@
+/// Филиал с GPS-координатами для гео-чек-ина смены (LRN-TCH-010, CTR-ORG-010).
+class BranchPoint {
+  const BranchPoint({
+    required this.name,
+    required this.address,
+    required this.lat,
+    required this.lng,
+  });
+
+  final String name;
+  final String address;
+  final double lat;
+  final double lng;
+}
+
+/// Смена преподавателя (ShiftDTO в backend/internal/modules/journal/shifts.go).
+class TeacherShift {
+  const TeacherShift({
+    required this.id,
+    required this.teacherId,
+    required this.branch,
+    required this.startedAt,
+    this.endedAt,
+    required this.geoChecked,
+  });
+
+  final int id;
+  final int teacherId;
+  final String branch;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+  final bool geoChecked;
+
+  bool get isActive => endedAt == null;
+
+  factory TeacherShift.fromJson(Map<String, dynamic> json) {
+    return TeacherShift(
+      id: (json['id'] as num).toInt(),
+      teacherId: (json['teacherId'] as num).toInt(),
+      branch: (json['branch'] ?? '').toString(),
+      startedAt: DateTime.parse(json['startedAt'].toString()),
+      endedAt: json['endedAt'] != null
+          ? DateTime.parse(json['endedAt'].toString())
+          : null,
+      geoChecked: json['geoChecked'] == true,
+    );
+  }
+}
+
+/// Краткая карточка ученика в группе (без телефона родителя и долга — LRN-TCH-040 / BR-022).
+class GroupStudent {
+  const GroupStudent({
+    required this.id,
+    required this.name,
+    required this.coin,
+  });
+
+  final int id;
+  final String name;
+  final int coin;
+}
+
+/// Материал урока/группы (план, PDF, презентация, видео — LRN-TCH-030).
+class LessonMaterial {
+  const LessonMaterial({
+    required this.id,
+    required this.groupId,
+    required this.title,
+    required this.kind,
+    required this.urlOrSize,
+  });
+
+  final int id;
+  final int groupId;
+  final String title;
+  final String kind; // pdf | video | slides | plan
+  final String urlOrSize;
+}
+
+/// Группа преподавателя (GroupDTO в cabinet/dto.go).
+class TeacherGroup {
+  const TeacherGroup({
+    required this.id,
+    required this.name,
+    required this.course,
+    required this.branch,
+    required this.days,
+    required this.startTime,
+    required this.durationMin,
+    required this.endTime,
+    required this.scheduleLabel,
+    required this.membersCount,
+    required this.capacity,
+    this.isSubstitution = false,
+    this.gradeScale = 5, // 5 или 100-балльная шкала центра (LRN-TCH-020)
+    this.students = const [],
+  });
+
+  final int id;
+  final String name;
+  final String course;
+  final String branch;
+  final List<int> days;
+  final String startTime;
+  final int durationMin;
+  final String endTime;
+  final String scheduleLabel;
+  final int membersCount;
+  final int capacity;
+  final bool isSubstitution;
+  final int gradeScale;
+  final List<GroupStudent> students;
+
+  factory TeacherGroup.fromJson(Map<String, dynamic> json) {
+    return TeacherGroup(
+      id: (json['id'] as num).toInt(),
+      name: (json['name'] ?? '').toString(),
+      course: (json['course'] ?? '').toString(),
+      branch: (json['branch'] ?? '').toString(),
+      days: (json['days'] as List? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
+      startTime: (json['startTime'] ?? '').toString(),
+      durationMin: (json['durationMin'] as num? ?? 90).toInt(),
+      endTime: (json['endTime'] ?? '').toString(),
+      scheduleLabel: (json['schedule'] ?? '').toString(),
+      membersCount: (json['members'] as num? ?? 0).toInt(),
+      capacity: (json['capacity'] as num? ?? 0).toInt(),
+    );
+  }
+}
+
+/// Слот расписания журнала (LessonSlot в journal/dto.go).
+class LessonSlot {
+  const LessonSlot({
+    required this.groupId,
+    required this.groupName,
+    required this.courseName,
+    required this.branchName,
+    required this.date,
+    required this.weekday,
+    required this.startTime,
+    required this.durationMin,
+    required this.status,
+    this.lessonId,
+    this.adHoc = false,
+    this.stored = false,
+    this.isSubstitution = false,
+  });
+
+  final int groupId;
+  final String groupName;
+  final String courseName;
+  final String branchName;
+  final String date; // YYYY-MM-DD
+  final int weekday; // 0=Пн .. 6=Вс
+  final String startTime;
+  final int durationMin;
+  final String status; // planned | conducted
+  final int? lessonId;
+  final bool adHoc;
+  final bool stored;
+  final bool isSubstitution;
+
+  bool get isConducted => status == 'conducted';
+
+  factory LessonSlot.fromJson(
+    Map<String, dynamic> json, {
+    required int groupId,
+    String groupName = '',
+    String courseName = '',
+    String branchName = '',
+    int durationMin = 90,
+  }) {
+    return LessonSlot(
+      groupId: groupId,
+      groupName: groupName,
+      courseName: courseName,
+      branchName: branchName,
+      date: (json['date'] ?? '').toString(),
+      weekday: (json['weekday'] as num? ?? 0).toInt(),
+      startTime: (json['startTime'] ?? '').toString(),
+      durationMin: durationMin,
+      status: (json['status'] ?? 'planned').toString(),
+      lessonId: (json['lessonId'] as num?)?.toInt(),
+      adHoc: json['adHoc'] == true,
+      stored: json['stored'] == true,
+    );
+  }
+}
+
+/// Занятие (LessonDTO в journal/dto.go).
+class LessonDto {
+  const LessonDto({
+    required this.id,
+    required this.groupId,
+    this.teacherId,
+    required this.date,
+    required this.startTime,
+    required this.durationMin,
+    required this.status,
+    required this.adHoc,
+    this.conductedAt,
+  });
+
+  final int id;
+  final int groupId;
+  final int? teacherId;
+  final String date;
+  final String startTime;
+  final int durationMin;
+  final String status;
+  final bool adHoc;
+  final DateTime? conductedAt;
+
+  bool get isConducted => status == 'conducted';
+
+  factory LessonDto.fromJson(Map<String, dynamic> json) {
+    return LessonDto(
+      id: (json['id'] as num).toInt(),
+      groupId: (json['groupId'] as num).toInt(),
+      teacherId: (json['teacherId'] as num?)?.toInt(),
+      date: (json['date'] ?? '').toString(),
+      startTime: (json['startTime'] ?? '').toString(),
+      durationMin: (json['durationMin'] as num? ?? 90).toInt(),
+      status: (json['status'] ?? 'planned').toString(),
+      adHoc: json['adHoc'] == true,
+      conductedAt: json['conductedAt'] != null
+          ? DateTime.parse(json['conductedAt'].toString())
+          : null,
+    );
+  }
+}
+
+/// Статусы посещаемости (LRN-TCH-020).
+enum AttendanceStatus {
+  present('present'),
+  late('late'),
+  absent('absent'),
+  excused('excused');
+
+  const AttendanceStatus(this.apiValue);
+  final String apiValue;
+
+  static AttendanceStatus fromApi(String raw) {
+    return AttendanceStatus.values.firstWhere(
+      (s) => s.apiValue == raw,
+      orElse: () => AttendanceStatus.absent,
+    );
+  }
+}
+
+/// Отметка ученика на занятии (AttendanceDTO в journal/dto.go).
+class AttendanceEntry {
+  const AttendanceEntry({
+    required this.studentId,
+    required this.name,
+    required this.status,
+    this.lateMin = 0,
+    this.grade,
+    this.tags = '',
+  });
+
+  final int studentId;
+  final String name;
+  final AttendanceStatus status;
+  final int lateMin;
+  final int? grade;
+  final String tags;
+
+  AttendanceEntry copyWith({
+    AttendanceStatus? status,
+    int? lateMin,
+    int? grade,
+    bool clearGrade = false,
+    String? tags,
+  }) {
+    return AttendanceEntry(
+      studentId: studentId,
+      name: name,
+      status: status ?? this.status,
+      lateMin: lateMin ?? this.lateMin,
+      grade: clearGrade ? null : (grade ?? this.grade),
+      tags: tags ?? this.tags,
+    );
+  }
+
+  factory AttendanceEntry.fromJson(Map<String, dynamic> json) {
+    return AttendanceEntry(
+      studentId: (json['studentId'] as num).toInt(),
+      name: (json['name'] ?? '').toString(),
+      status: AttendanceStatus.fromApi((json['status'] ?? 'absent').toString()),
+      lateMin: (json['lateMin'] as num? ?? 0).toInt(),
+      grade: (json['grade'] as num?)?.toInt(),
+      tags: (json['tags'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'studentId': studentId,
+        'status': status.apiValue,
+        'lateMin': status == AttendanceStatus.late ? lateMin : 0,
+        'grade': grade,
+        'tags': tags.trim(),
+      };
+}
+
+/// Детали занятия с ростером (LessonDetail в journal/dto.go).
+class LessonDetail {
+  const LessonDetail({
+    required this.lesson,
+    required this.students,
+  });
+
+  final LessonDto lesson;
+  final List<AttendanceEntry> students;
+
+  factory LessonDetail.fromJson(Map<String, dynamic> json) {
+    return LessonDetail(
+      lesson: LessonDto.fromJson(json['lesson'] as Map<String, dynamic>),
+      students: (json['students'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(AttendanceEntry.fromJson)
+          .toList(),
+    );
+  }
+}
+
+/// Бюджет бонусных баллов группы (BudgetDTO в journal/points.go).
+class PointBudget {
+  const PointBudget({
+    required this.groupId,
+    required this.period,
+    required this.amount,
+    required this.spent,
+    required this.remaining,
+  });
+
+  final int groupId;
+  final String period; // week | month
+  final int amount;
+  final int spent;
+  final int remaining;
+
+  factory PointBudget.fromJson(Map<String, dynamic> json) {
+    return PointBudget(
+      groupId: (json['groupId'] as num).toInt(),
+      period: (json['period'] ?? 'week').toString(),
+      amount: (json['amount'] as num? ?? 0).toInt(),
+      spent: (json['spent'] as num? ?? 0).toInt(),
+      remaining: (json['remaining'] as num? ?? 0).toInt(),
+    );
+  }
+}
+
+/// Вопрос теста с автопроверкой (Question в journal/model.go).
+class TestQuestion {
+  const TestQuestion({
+    required this.text,
+    required this.options,
+    required this.correct,
+  });
+
+  final String text;
+  final List<String> options;
+  final int correct;
+
+  factory TestQuestion.fromJson(Map<String, dynamic> json) {
+    return TestQuestion(
+      text: (json['text'] ?? '').toString(),
+      options: (json['options'] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      correct: (json['correct'] as num? ?? 0).toInt(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'text': text.trim(),
+        'options': options,
+        'correct': correct,
+      };
+}
+
+/// Тест группы/урока (TestDTO в journal/tests.go).
+class TeacherTest {
+  const TeacherTest({
+    required this.id,
+    this.groupId,
+    this.lessonId,
+    required this.title,
+    required this.questions,
+    this.submissionsCount = 0,
+    this.avgScorePct,
+  });
+
+  final int id;
+  final int? groupId;
+  final int? lessonId;
+  final String title;
+  final List<TestQuestion> questions;
+  final int submissionsCount;
+  final int? avgScorePct;
+
+  factory TeacherTest.fromJson(Map<String, dynamic> json) {
+    return TeacherTest(
+      id: (json['id'] as num).toInt(),
+      groupId: (json['groupId'] as num?)?.toInt(),
+      lessonId: (json['lessonId'] as num?)?.toInt(),
+      title: (json['title'] ?? '').toString(),
+      questions: (json['questions'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(TestQuestion.fromJson)
+          .toList(),
+    );
+  }
+}
