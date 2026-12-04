@@ -25,6 +25,18 @@ var templates = map[string]map[string]string{
 		"ru": "Сигнал безопасности: {{kind}}.",
 		"tg": "Огоҳии амният: {{kind}}.",
 	},
+	"moderation.published": {
+		"ru": "Филиал «{{branch}}» опубликован в каталоге.",
+		"tg": "Филиали «{{branch}}» дар каталог нашр шуд.",
+	},
+	"moderation.returned": {
+		"ru": "Филиал «{{branch}}» возвращён на доработку: {{reason}}.",
+		"tg": "Филиали «{{branch}}» барои ислоҳ баргардонда шуд: {{reason}}.",
+	},
+	"moderation.rejected": {
+		"ru": "Филиал «{{branch}}» отклонён: {{reason}}.",
+		"tg": "Филиали «{{branch}}» рад карда шуд: {{reason}}.",
+	},
 }
 
 // render подставляет данные в шаблон на нужном языке (неизвестная локаль → ru).

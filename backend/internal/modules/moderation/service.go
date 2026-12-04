@@ -4,6 +4,7 @@ package moderation
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -13,12 +14,19 @@ import (
 	"gorm.io/gorm"
 )
 
+// DecisionNotifier доставляет владельцу центра уведомление о решении модерации (реализует modnotify;
+// инъекция избегает связки moderation→notify и позволяет best-effort без влияния на транзакцию решения).
+type DecisionNotifier interface {
+	NotifyDecision(ctx context.Context, centerID int64, ownerPhone, branch, decision, reason string) error
+}
+
 // Service реализует операции модерации и подачи заявок.
 type Service struct {
-	db    *gorm.DB
-	repo  *Repository
-	audit *audit.Recorder
-	geo   Geocoder
+	db       *gorm.DB
+	repo     *Repository
+	audit    *audit.Recorder
+	geo      Geocoder
+	notifier DecisionNotifier
 }
 
 // NewService создаёт сервис модерации (по умолчанию мок-геокодер).
@@ -28,6 +36,9 @@ func NewService(repo *Repository, rec *audit.Recorder) *Service {
 
 // SetGeocoder внедряет реальный геокодер (вызывается при сборке сервера, если задан GEOCODER_URL).
 func (s *Service) SetGeocoder(g Geocoder) { s.geo = g }
+
+// SetNotifier внедряет отправитель уведомлений о решениях модерации (вызывается при сборке сервера).
+func (s *Service) SetNotifier(n DecisionNotifier) { s.notifier = n }
 
 // PendingCount возвращает число заявок, ожидающих модерации (виджет дашборда PLT-DSH-010).
 func (s *Service) PendingCount(ctx context.Context) (int, error) {
@@ -68,9 +79,11 @@ func (s *Service) List(ctx context.Context, status string) (ListResponse, error)
 	return ListResponse{Items: items, Meta: ListMeta{Pending: pending, Processed: processed}}, nil
 }
 
-// Decide применяет решение модерации (PLT-MOD-030, BR-017).
+// Decide применяет решение модерации (PLT-MOD-030, BR-017). После коммита владельцу центра уходит
+// best-effort уведомление о решении (сбой доставки не отменяет решение).
 func (s *Service) Decide(ctx context.Context, actor audit.Actor, id int64, in DecideInput) (SubmissionDTO, error) {
 	var out SubmissionDTO
+	var ownerPhone, branch, reason string
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		sub, err := s.repo.FindForUpdate(ctx, tx, id)
 		if err != nil {
@@ -118,9 +131,18 @@ func (s *Service) Decide(ctx context.Context, actor audit.Actor, id int64, in De
 			return err
 		}
 		out = toDTO(*sub, center.Name)
+		ownerPhone, branch, reason = center.Phone, sub.Branch, sub.Reason
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	if s.notifier != nil && ownerPhone != "" {
+		if nerr := s.notifier.NotifyDecision(ctx, out.CenterID, ownerPhone, branch, in.Decision, reason); nerr != nil {
+			slog.WarnContext(ctx, "moderation: не удалось уведомить о решении", "center", out.CenterID, "decision", in.Decision, "err", nerr)
+		}
+	}
+	return out, nil
 }
 
 // Requeue возвращает обработанную заявку в очередь (PLT-MOD-030).

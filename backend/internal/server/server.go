@@ -29,13 +29,15 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
+	"github.com/line/eduhub-backend/internal/modules/modnotify"
 	"github.com/line/eduhub-backend/internal/modules/notify"
-	"github.com/line/eduhub-backend/internal/modules/reminders"
 	"github.com/line/eduhub-backend/internal/modules/nps"
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
+	"github.com/line/eduhub-backend/internal/modules/reminders"
 	"github.com/line/eduhub-backend/internal/modules/settings"
+	"github.com/line/eduhub-backend/internal/modules/signup"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
 	"github.com/line/eduhub-backend/internal/modules/telegram"
@@ -85,6 +87,10 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	catalogH := catalog.NewHandler(catalog.NewService(catalog.NewRepository(db), rec))
 	catalogH.RegisterPublic(public) // /catalog/*
 
+	// Заявка центра на подключение (PLT-CTR-070): публичная форма без аккаунта.
+	signupSvc := signup.NewService(signup.NewRepository(db), rec)
+	signup.NewHandler(signupSvc).RegisterPublic(public)
+
 	// Защищённые маршруты: требуется валидный токен.
 	api := r.Group("/", auth.Middleware(tokens))
 
@@ -129,6 +135,10 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Подключение центра (PLT-CTR-020) выдаёт владельцу доступ через auth (инъекция вместо цикла).
 	centersSvc.SetAdminProvisioner(authSvc)
 	centers.NewHandler(centersSvc).Register(api)
+
+	// Очередь заявок на подключение у SuperAdmin (PLT-CTR-070): одобрение создаёт центр (PLT-CTR-020).
+	signupSvc.SetConnector(centersSvc)
+	signup.NewHandler(signupSvc).RegisterAdmin(api)
 
 	// Денежное ядро: счета/оплата/смена тарифа и баланс/овердрафт.
 	billingSvc := billing.NewService(billing.NewRepository(db), rec, idem)
@@ -216,6 +226,10 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Напоминания об оплате (PLT-BIL-060, Q-012): доставка владельцу через notify по включённому каналу,
 	// аккаунт резолвится по телефону центра. Планировщик дергает billing.RemindOverdue (cmd/worker).
 	billingSvc.SetReminderSender(reminders.NewNotifySender(notifySvc, identity.NewRepository(db).AccountIDByDigits, []string{"telegram", "sms"}))
+
+	// Уведомления о решениях модерации (PLT-MOD-030): владельцу центра через notify по включённому каналу,
+	// аккаунт резолвится по телефону центра. Доставка best-effort — не влияет на само решение модерации.
+	moderationSvc.SetNotifier(modnotify.NewSender(notifySvc, identity.NewRepository(db).AccountIDByDigits, []string{"telegram", "sms"}))
 
 	// Инвентарь центра (CTR-AST-010): реестр активов и выдача/возврат; включается модулем тарифа.
 	inventory.NewHandler(inventory.NewService(inventory.NewRepository(db), rec)).Register(api)
