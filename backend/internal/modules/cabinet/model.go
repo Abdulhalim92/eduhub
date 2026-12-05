@@ -148,10 +148,11 @@ type Student struct {
 	CenterID  int64     `gorm:"column:center_id"`
 	Name      string    `gorm:"column:name"`
 	Phone     string    `gorm:"column:phone"`
-	Status    string    `gorm:"column:status"`
-	GroupID   *int64    `gorm:"column:group_id"`
-	JoinedAt  time.Time `gorm:"column:joined_at"`
-	Coin      int       `gorm:"column:coin"`
+	Status    string     `gorm:"column:status"`
+	GroupID   *int64     `gorm:"column:group_id"`
+	BirthDate *time.Time `gorm:"column:birth_date"`
+	JoinedAt  time.Time  `gorm:"column:joined_at"`
+	Coin      int        `gorm:"column:coin"`
 	CreatedAt time.Time `gorm:"column:created_at"`
 	UpdatedAt time.Time `gorm:"column:updated_at"`
 }

@@ -115,6 +115,7 @@ type CenterInfo struct {
 	ID            int64  `gorm:"column:id"`
 	Name          string `gorm:"column:name"`
 	Owner         string `gorm:"column:owner"`
+	Phone         string `gorm:"column:phone"`
 	Status        string `gorm:"column:status"`
 	PlanName      string `gorm:"column:plan_name"`
 	LimitBranches int    `gorm:"column:limit_branches"`
@@ -124,7 +125,7 @@ type CenterInfo struct {
 func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*CenterInfo, error) {
 	var c CenterInfo
 	res := tx.WithContext(ctx).Raw(`
-		SELECT c.id, c.name, c.owner, c.status, p.name AS plan_name, p.limit_branches
+		SELECT c.id, c.name, c.owner, c.phone, c.status, p.name AS plan_name, p.limit_branches
 		FROM centers c JOIN plans p ON p.id = c.plan_id WHERE c.id = ?`, id).Scan(&c)
 	if res.Error != nil {
 		return nil, fmt.Errorf("moderation: center: %w", res.Error)

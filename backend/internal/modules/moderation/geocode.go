@@ -23,6 +23,19 @@ type Point struct {
 	Lng float64 `json:"lng"`
 }
 
+// Geocoder превращает адрес в координаты (INT-GEO-010). Реализации: мок (детерминированный) и
+// реальный HTTP-геокодер из конфига.
+type Geocoder interface {
+	Resolve(city, address string) Point
+	Source() string
+}
+
+// mockGeocoder — детерминированная заглушка (значение по умолчанию).
+type mockGeocoder struct{}
+
+func (mockGeocoder) Resolve(city, address string) Point { return Geocode(city, address) }
+func (mockGeocoder) Source() string                     { return "mock" }
+
 // Geocode детерминированно превращает «город + адрес» в координаты рядом с центром города (мок, INT-GEO-010).
 func Geocode(city, address string) Point {
 	base, ok := cityCoords[city]
