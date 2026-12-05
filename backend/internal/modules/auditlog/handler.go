@@ -20,6 +20,30 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/audit", auth.RequireRole(auth.RoleSuperAdmin), h.list)
 	r.POST("/audit/verify", auth.RequireRole(auth.RoleSuperAdmin), h.verify)
+	// Лента активности по центрам (GET /centers/activity) — журнал аудита, сужённый до событий центров.
+	r.GET("/centers/activity", auth.RequireRole(auth.RoleSuperAdmin), h.centersActivity)
+}
+
+func (h *Handler) centersActivity(c *gin.Context) {
+	pg := httpx.ParsePage(c)
+	days, err := strconv.Atoi(c.Query("days"))
+	if err != nil || days < 0 {
+		days = 0
+	}
+	q := ListQuery{
+		Q:          c.Query("q"),
+		Action:     c.Query("action"),
+		EntityType: "center", // лента по центрам: подключение, блокировка, смена тарифа, доступ, баланс
+		Days:       days,
+		Page:       pg.Page,
+		PageSize:   pg.PageSize,
+	}
+	res, err := h.svc.List(c.Request.Context(), q)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func (h *Handler) verify(c *gin.Context) {

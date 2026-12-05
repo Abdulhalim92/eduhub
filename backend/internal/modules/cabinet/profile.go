@@ -109,9 +109,10 @@ type ProfileCenterItem struct {
 	Logo      string `json:"logo"`
 }
 
-// ProfileCenters возвращает центры с профилем (переключатель в eduhub.html).
-func (s *Service) ProfileCenters(ctx context.Context) (ProfileCentersResponse, error) {
-	rows, err := s.repo.ProfileCenters(ctx)
+// ProfileCenters возвращает центры для переключателя (eduhub.html): SuperAdmin (all=true) — все,
+// сотрудник центра — только свой центр tenantID (BR-022).
+func (s *Service) ProfileCenters(ctx context.Context, all bool, tenantID *int64) (ProfileCentersResponse, error) {
+	rows, err := s.repo.ProfileCenters(ctx, all, tenantID)
 	if err != nil {
 		return ProfileCentersResponse{}, err
 	}

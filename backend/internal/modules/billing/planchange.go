@@ -79,7 +79,7 @@ func (s *Service) planOptions(ctx context.Context, c *CenterInfo) ([]PlanOption,
 	if err != nil {
 		return nil, err
 	}
-	available := c.BalanceDiram + c.OverdraftLimitDiram
+	available := c.BalanceDiram // овердрафт отключён (спека 2.9, BR-005)
 	out := make([]PlanOption, 0, len(plans))
 	recIdx := -1
 	for _, p := range plans {
@@ -187,14 +187,14 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 		}
 
 		// Апгрейд или равный платный тариф — через счёт.
-		available := center.BalanceDiram + center.OverdraftLimitDiram
+		available := center.BalanceDiram // овердрафт отключён (спека 2.9, BR-005)
 		switch {
 		case req.PayFromBalance && req.DeferPayment:
 			fields["payment"] = "Выберите один способ: списать с баланса или отсрочить оплату"
 		case req.DeferPayment && !req.DeferConfirmed:
 			fields["payment"] = "Подтвердите, что тариф будет изменён до поступления оплаты"
 		case req.PayFromBalance && available < plan.PriceDiram:
-			fields["payment"] = fmt.Sprintf("Недостаточно средств на балансе на платформе (с учётом овердрафта): доступно %d сомони, нужно %d", available.Somoni(), plan.PriceDiram.Somoni())
+			fields["payment"] = fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %d сомони, нужно %d", available.Somoni(), plan.PriceDiram.Somoni())
 		}
 		if len(fields) > 0 {
 			return PlanChangeResponse{}, apierr.Validation("Проверьте данные", fields)
@@ -288,13 +288,13 @@ func (s *Service) createPlanChangeInvoice(ctx context.Context, tx *gorm.DB, c *C
 	fromName := c.PlanName
 	inv := &Invoice{
 		CenterID: c.ID, Kind: KindPlanChange,
-		Purpose:      "Смена тарифа: «" + c.PlanName + "» → «" + p.Name + "» (1 мес)",
-		AmountDiram:  p.PriceDiram,
-		Reason:       reason,
-		PlanFromID:   &c.PlanID,
-		PlanFromName: &fromName,
-		PlanToID:     &p.ID,
-		PlanToName:   &p.Name,
+		Purpose:           "Смена тарифа: «" + c.PlanName + "» → «" + p.Name + "» (1 мес)",
+		AmountDiram:       p.PriceDiram,
+		Reason:            reason,
+		PlanFromID:        &c.PlanID,
+		PlanFromName:      &fromName,
+		PlanToID:          &p.ID,
+		PlanToName:        &p.Name,
 		PlanFromExpiresAt: c.ExpiresAt,
 	}
 	if err := s.newInvoice(ctx, tx, inv, actor); err != nil {

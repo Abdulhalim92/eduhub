@@ -55,6 +55,7 @@ type Row struct {
 	Owner               string      `gorm:"column:owner"`
 	Phone               string      `gorm:"column:phone"`
 	PlanID              string      `gorm:"column:plan_id"`
+	SubscriptionState   string      `gorm:"column:subscription_state"`
 	PlanName            string      `gorm:"column:plan_name"`
 	PlanPriceDiram      money.Diram `gorm:"column:plan_price_diram"`
 	LimitStaff          int         `gorm:"column:limit_staff"`

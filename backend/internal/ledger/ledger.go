@@ -43,17 +43,16 @@ type Meta struct {
 }
 
 type lockRow struct {
-	BalanceDiram        money.Diram `gorm:"column:balance_diram"`
-	OverdraftLimitDiram money.Diram `gorm:"column:overdraft_limit_diram"`
-	Status              string      `gorm:"column:status"`
+	BalanceDiram money.Diram `gorm:"column:balance_diram"`
+	Status       string      `gorm:"column:status"`
 }
 
-// lockCenter блокирует строку центра (FOR UPDATE) и читает баланс/овердрафт/статус.
+// lockCenter блокирует строку центра (FOR UPDATE) и читает баланс/статус.
 func lockCenter(ctx context.Context, tx *gorm.DB, centerID int64) (lockRow, error) {
 	var row lockRow
 	res := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
 		Table("centers").
-		Select("balance_diram", "overdraft_limit_diram", "status").
+		Select("balance_diram", "status").
 		Where("id = ?", centerID).
 		Scan(&row)
 	if res.Error != nil {
@@ -89,7 +88,8 @@ func write(ctx context.Context, tx *gorm.DB, centerID int64, newBalance money.Di
 	return nil
 }
 
-// Charge списывает сумму с баланса в пределах «баланс + овердрафт» (BR-005).
+// Charge списывает сумму с баланса в пределах доступного остатка (BR-005). Овердрафт в первой
+// версии отключён (спека 2.9, Q-002): уход баланса в минус запрещён, лимит не учитывается.
 // Вызывается внутри транзакции; возвращает остаток после списания.
 func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram, m Meta) (money.Diram, error) {
 	if amount <= 0 {
@@ -99,10 +99,10 @@ func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram
 	if err != nil {
 		return 0, err
 	}
-	if row.BalanceDiram+row.OverdraftLimitDiram < amount {
+	if row.BalanceDiram < amount {
 		return 0, apierr.Field(
 			fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %d, нужно %d сомони",
-				(row.BalanceDiram+row.OverdraftLimitDiram).Somoni(), amount.Somoni()),
+				row.BalanceDiram.Somoni(), amount.Somoni()),
 			"balance", "Пополните баланс")
 	}
 	newBalance := row.BalanceDiram - amount

@@ -99,7 +99,7 @@ type Repository struct {
 // NewRepository создаёт репозиторий центров.
 func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 
-const rowSelect = `c.id, c.name, c.city, c.owner, c.phone, c.plan_id,
+const rowSelect = `c.id, c.name, c.city, c.owner, c.phone, c.plan_id, c.subscription_state,
 	p.name AS plan_name, p.price_diram AS plan_price_diram,
 	p.limit_staff, p.limit_storage_gb, p.limit_branches,
 	c.balance_diram, c.overdraft_limit_diram,
@@ -202,6 +202,20 @@ func (r *Repository) SaveTx(ctx context.Context, tx *gorm.DB, c *Center) error {
 		return fmt.Errorf("centers: save: %w", err)
 	}
 	return nil
+}
+
+// MarkReminded ставит reminded=true выбранным центрам (идемпотентно: уже напомненные не трогает).
+// Возвращает число изменённых центров.
+func (r *Repository) MarkReminded(ctx context.Context, tx *gorm.DB, ids []int64) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	res := tx.WithContext(ctx).Exec(
+		"UPDATE centers SET reminded = true, updated_at = now() WHERE id IN ? AND reminded = false", ids)
+	if res.Error != nil {
+		return 0, fmt.Errorf("centers: mark reminded: %w", res.Error)
+	}
+	return int(res.RowsAffected), nil
 }
 
 // WriteState возвращает статус платформы и состояние подписки центра (для общего гейта записи,

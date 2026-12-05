@@ -23,11 +23,14 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers", admin, h.list)
 	r.POST("/centers", admin, h.connect)
 	r.POST("/centers/offers", admin, h.sendOffers)
+	r.POST("/centers/remind", admin, h.remind)
 	r.GET("/centers/name-available", admin, h.nameAvailable)
 	r.GET("/centers/churn", admin, h.churn)
 	r.GET("/centers/expiring", admin, h.expiring)
+	r.GET("/plans/near-limit", admin, h.nearLimit)
 	r.PUT("/centers/:id/manager", admin, h.setManager)
 	r.POST("/centers/:id/contact", admin, h.markContacted)
+	r.POST("/centers/:id/admin-access", admin, h.adminAccess)
 	r.POST("/centers/:id/status", admin, h.setStatus)
 	r.POST("/support/sessions", admin, h.enterSupport)
 }
@@ -68,6 +71,15 @@ func (h *Handler) expiring(c *gin.Context) {
 	httpx.OK(c, res)
 }
 
+func (h *Handler) nearLimit(c *gin.Context) {
+	res, err := h.svc.NearLimit(c.Request.Context())
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
 func (h *Handler) connect(c *gin.Context) {
 	var req ConnectInput
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -89,6 +101,20 @@ func (h *Handler) sendOffers(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.SendOffers(c.Request.Context(), auth.ActorFrom(c), req.IDs, req.PlanID)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) remind(c *gin.Context) {
+	var req RemindRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.RemindCenters(c.Request.Context(), auth.ActorFrom(c), req.IDs)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -136,6 +162,25 @@ func (h *Handler) markContacted(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, dto)
+}
+
+func (h *Handler) adminAccess(c *gin.Context) {
+	id, err := idParam(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var req AdminAccessRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.ResetAdminAccess(c.Request.Context(), auth.ActorFrom(c), id, req.Reason)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func (h *Handler) setStatus(c *gin.Context) {

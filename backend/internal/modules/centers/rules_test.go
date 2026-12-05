@@ -120,8 +120,8 @@ func TestDTOFinanceOverdraft(t *testing.T) {
 	if dto.OverdraftUsed.Somoni() != 150 {
 		t.Fatalf("overdraftUsed = %d, ожидалось 150", dto.OverdraftUsed.Somoni())
 	}
-	if dto.Available.Somoni() != 150 {
-		t.Fatalf("available = %d, ожидалось 150 (-150 + 300)", dto.Available.Somoni())
+	if dto.Available.Somoni() != -150 {
+		t.Fatalf("available = %d, ожидалось -150 (баланс; овердрафт отключён, BR-005)", dto.Available.Somoni())
 	}
 	if dto.OverdraftPct == nil || *dto.OverdraftPct != 50 {
 		t.Fatalf("overdraftPct ожидался 50")

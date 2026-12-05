@@ -94,6 +94,22 @@ func (s *Service) CloseShift(ctx context.Context, actor audit.Actor, centerID, s
 	return out, err
 }
 
+// CurrentShift возвращает открытую смену центра или nil, если открытой смены нет.
+func (s *Service) CurrentShift(ctx context.Context, centerID int64) (*ShiftDTO, error) {
+	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
+		return nil, err
+	}
+	open, err := s.repo.OpenShift(ctx, s.db, centerID)
+	if err != nil {
+		return nil, err
+	}
+	if open == nil {
+		return nil, nil
+	}
+	dto := shiftToDTO(open)
+	return &dto, nil
+}
+
 // GetShift возвращает Z-отчёт смены на текущий момент.
 func (s *Service) GetShift(ctx context.Context, centerID, shiftID int64) (ZReport, error) {
 	sh, err := s.repo.FindShift(ctx, s.db, centerID, shiftID)
