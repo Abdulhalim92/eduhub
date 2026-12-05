@@ -120,6 +120,15 @@ class _TransferStepScreenState extends State<TransferStepScreen> {
         charge.childName.isEmpty ? '—' : charge.childName, s.month(charge.period));
     return Scaffold(
       appBar: AppBar(title: Text(s.transferTitle)),
+      bottomNavigationBar: LiniyaActionBar(children: [
+        LiniyaButton(
+          key: const Key('transferSubmit'),
+          label: s.sendTransferInfo,
+          expanded: true,
+          loading: _busy,
+          onPressed: _submit,
+        ),
+      ]),
       body: Form(
         key: _form,
         child: ListView(
@@ -206,14 +215,6 @@ class _TransferStepScreenState extends State<TransferStepScreen> {
                     key: const Key('transferError'),
                     style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
-            const SizedBox(height: 16),
-            LiniyaButton(
-              key: const Key('transferSubmit'),
-              label: s.sendTransferInfo,
-              expanded: true,
-              loading: _busy,
-              onPressed: _submit,
-            ),
           ],
         ),
       ),

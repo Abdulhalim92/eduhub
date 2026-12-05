@@ -43,7 +43,7 @@ class CheckPop extends StatelessWidget {
   const CheckPop({
     super.key,
     this.size = 20,
-    this.color = LiniyaColors.emerald600,
+    this.color = LiniyaColors.success600,
     this.icon = Icons.check_circle_rounded,
   });
 

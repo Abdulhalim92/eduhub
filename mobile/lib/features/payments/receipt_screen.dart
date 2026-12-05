@@ -87,27 +87,27 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final doc = ReceiptDoc.fromReceipt(widget.receipt, s);
     return Scaffold(
       appBar: AppBar(title: Text(s.receiptTitle)),
+      bottomNavigationBar: LiniyaActionBar(children: [
+        LiniyaButton(
+          key: const Key('receiptDownload'),
+          label: s.downloadPdf,
+          icon: Icons.download_outlined,
+          expanded: true,
+          loading: _busy,
+          onPressed: () => _download(doc),
+        ),
+        LiniyaButton.secondary(
+          key: const Key('receiptShare'),
+          label: s.share,
+          icon: Icons.ios_share_outlined,
+          expanded: true,
+          onPressed: _busy ? null : () => _share(doc),
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           ReceiptPaper(doc: doc),
-          const SizedBox(height: 16),
-          LiniyaButton(
-            key: const Key('receiptDownload'),
-            label: s.downloadPdf,
-            icon: Icons.download_outlined,
-            expanded: true,
-            loading: _busy,
-            onPressed: () => _download(doc),
-          ),
-          const SizedBox(height: 8),
-          LiniyaButton.secondary(
-            key: const Key('receiptShare'),
-            label: s.share,
-            icon: Icons.ios_share_outlined,
-            expanded: true,
-            onPressed: _busy ? null : () => _share(doc),
-          ),
           const SizedBox(height: 8),
           LiniyaButton.text(
             key: const Key('receiptCopy'),

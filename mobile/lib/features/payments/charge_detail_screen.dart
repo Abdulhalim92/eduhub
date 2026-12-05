@@ -31,6 +31,27 @@ class ChargeDetailScreen extends StatelessWidget {
     final s = L10n.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.chargeDetails)),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: appState.payments,
+        builder: (context, _) {
+          final charge = appState.payments.chargeById(chargeId);
+          if (charge == null || !canPay || !charge.isOpen) {
+            return const SizedBox.shrink();
+          }
+          return LiniyaActionBar(children: [
+            LiniyaButton(
+              key: Key('payCharge_${charge.id}'),
+              label: pointsOnly ? s.payWithPointsAction : s.payAction,
+              icon: pointsOnly ? Icons.stars_outlined : Icons.payments_outlined,
+              expanded: true,
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => AmountStepScreen(
+                    appState: appState, charge: charge, pointsOnly: pointsOnly),
+              )),
+            ),
+          ]);
+        },
+      ),
       body: ListenableBuilder(
         listenable: appState.payments,
         builder: (context, _) {
@@ -45,18 +66,7 @@ class ChargeDetailScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ChargeCard(
-                charge: charge,
-                onPay: canPay
-                    ? () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => AmountStepScreen(
-                              appState: appState,
-                              charge: charge,
-                              pointsOnly: pointsOnly),
-                        ))
-                    : null,
-                payLabel: pointsOnly ? s.payWithPointsAction : null,
-              ),
+              ChargeCard(charge: charge),
               const SizedBox(height: 16),
               Text(s.paymentHistory,
                   style: TextStyle(

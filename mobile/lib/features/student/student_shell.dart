@@ -56,7 +56,7 @@ class _StudentShellState extends State<StudentShell> {
               s.roleName('student'),
               style: TextStyle(
                 fontSize: 12,
-                color: context.inkSubtle,
+                color: context.onHeaderMuted,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -231,16 +231,18 @@ class _StudentHomeTab extends StatelessWidget {
                         label: 'Мои монеты',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.local_fire_department_outlined,
                         value: '${dash.streakDays} дн.',
                         label: 'Стрик',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.check_circle_outline,
                         value: pctLabel(dash.attendancePct),
@@ -263,7 +265,7 @@ class _StudentHomeTab extends StatelessWidget {
                     centerText: 'Ур.${dash.level}',
                     size: 62,
                     strokeWidth: 6,
-                    color: LiniyaColors.emerald600,
+                    color: LiniyaColors.success600,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -373,7 +375,7 @@ class _StudentHomeTab extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -409,14 +411,14 @@ class _StudentHomeTab extends StatelessWidget {
                 leading: CircleAvatar(
                   backgroundColor: dash.monthlyDebtDirams > 0
                       ? LiniyaColors.amber50
-                      : LiniyaColors.emerald50,
+                      : LiniyaColors.success50,
                   child: Icon(
                     dash.monthlyDebtDirams > 0
                         ? Icons.account_balance_wallet_outlined
                         : Icons.verified_outlined,
                     color: dash.monthlyDebtDirams > 0
                         ? LiniyaColors.amber700
-                        : LiniyaColors.emerald700,
+                        : LiniyaColors.success700,
                   ),
                 ),
                 title: Text(
@@ -517,12 +519,12 @@ class _StudentHomeTab extends StatelessWidget {
         child: ListTile(
           leading: CircleAvatar(
             backgroundColor:
-                good ? LiniyaColors.emerald50 : LiniyaColors.amber50,
+                good ? LiniyaColors.success50 : LiniyaColors.amber50,
             child: Text(
               '${g.grade}',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                color: good ? LiniyaColors.emerald800 : LiniyaColors.amber700,
+                color: good ? LiniyaColors.success800 : LiniyaColors.amber700,
               ),
             ),
           ),
@@ -607,8 +609,8 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
       case 'graded':
         return (
           s.tr3('Проверено', 'Санҷида шуд', 'Graded'),
-          LiniyaColors.emerald50,
-          LiniyaColors.emerald800,
+          LiniyaColors.success50,
+          LiniyaColors.success800,
         );
       case 'needs_revision':
         return (
@@ -711,7 +713,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: ev.isToday
-                                      ? LiniyaColors.emerald600
+                                      ? LiniyaColors.success600
                                       : LiniyaColors.brandSubtle,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -781,14 +783,14 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                               ),
                               decoration: BoxDecoration(
                                 color: isDone
-                                    ? LiniyaColors.emerald50
+                                    ? LiniyaColors.success50
                                     : (isDark
                                         ? LiniyaColors.darkCanvas
                                         : LiniyaColors.slate50),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: isDone
-                                      ? LiniyaColors.emerald600
+                                      ? LiniyaColors.success600
                                       : (isDark
                                           ? LiniyaColors.darkBorder
                                           : LiniyaColors.slate200),
@@ -798,7 +800,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                 children: [
                                   Checkbox(
                                     value: isDone,
-                                    activeColor: LiniyaColors.emerald600,
+                                    activeColor: LiniyaColors.success600,
                                     visualDensity: VisualDensity.compact,
                                     onChanged: (_) => widget.appState
                                         .toggleHomeworkDone(ev.id),
@@ -812,7 +814,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                             ? TextDecoration.lineThrough
                                             : null,
                                         color: isDone
-                                            ? LiniyaColors.emerald800
+                                            ? LiniyaColors.success800
                                             : cs.onSurface,
                                       ),
                                     ),
@@ -862,7 +864,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                           ),
                         ),
                       ],
@@ -873,7 +875,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                       child: LinearProgressIndicator(
                         value: (doneCnt / homeworks.length).clamp(0.0, 1.0),
                         minHeight: 5,
-                        color: LiniyaColors.emerald600,
+                        color: LiniyaColors.success600,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1033,7 +1035,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                       ),
                                     ),
                                   ],
@@ -1134,12 +1136,12 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                       ),
                       leading: CircleAvatar(
                         backgroundColor: isRead
-                            ? LiniyaColors.emerald50
+                            ? LiniyaColors.success50
                             : LiniyaColors.brandSubtle,
                         child: Icon(
                           _iconForKind(m.kind),
                           color: isRead
-                              ? LiniyaColors.emerald700
+                              ? LiniyaColors.success700
                               : LiniyaColors.brandDark,
                         ),
                       ),
@@ -1159,7 +1161,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: LiniyaColors.emerald700,
+                                  color: LiniyaColors.success700,
                                 ),
                               ),
                             ),
@@ -1229,14 +1231,14 @@ class _StudentTestsTab extends StatelessWidget {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: res != null
-                          ? LiniyaColors.emerald50
+                          ? LiniyaColors.success50
                           : LiniyaColors.brandSubtle,
                       child: Icon(
                         res != null
                             ? Icons.verified_outlined
                             : Icons.quiz_outlined,
                         color: res != null
-                            ? LiniyaColors.emerald700
+                            ? LiniyaColors.success700
                             : LiniyaColors.brandDark,
                       ),
                     ),
@@ -1252,7 +1254,7 @@ class _StudentTestsTab extends StatelessWidget {
                           ? 'Пройден: ${res.scorePct}% (+${res.earnedCoins} б.)'
                           : '${t.questions.length} вопросов · ${t.timeLimitMin} мин',
                       style: TextStyle(
-                        color: res != null ? LiniyaColors.emerald700 : null,
+                        color: res != null ? LiniyaColors.success700 : null,
                         fontWeight:
                             res != null ? FontWeight.w600 : FontWeight.w400,
                       ),
@@ -1465,7 +1467,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                   Icon(
                                     _badgeIcon(b.iconName),
                                     color: b.unlocked
-                                        ? LiniyaColors.emerald600
+                                        ? LiniyaColors.success600
                                         : LiniyaColors.slate500,
                                     size: 20,
                                   ),
@@ -1473,7 +1475,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                   if (b.unlocked)
                                     const Icon(
                                       Icons.verified,
-                                      color: LiniyaColors.emerald600,
+                                      color: LiniyaColors.success600,
                                       size: 16,
                                     ),
                                 ],
@@ -1509,7 +1511,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                   backgroundColor: isDark
                                       ? LiniyaColors.darkCanvas
                                       : LiniyaColors.slate100,
-                                  color: LiniyaColors.emerald600,
+                                  color: LiniyaColors.success600,
                                 ),
                               ),
                             ],
@@ -1550,7 +1552,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                       children: [
                         CircleAvatar(
                           backgroundColor: r.redeemed
-                              ? LiniyaColors.emerald50
+                              ? LiniyaColors.success50
                               : LiniyaColors.accent100,
                           child: r.redeemed
                               ? const CheckPop(size: 24)
@@ -1588,7 +1590,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: LiniyaColors.emerald700,
+                                  color: LiniyaColors.success700,
                                 ),
                               ),
                             ],
@@ -1634,7 +1636,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                     ),
-                                    backgroundColor: LiniyaColors.emerald600,
+                                    backgroundColor: LiniyaColors.success600,
                                     textStyle: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
@@ -1687,12 +1689,12 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                       ListTile(
                         leading: CircleAvatar(
                           backgroundColor: positive
-                              ? LiniyaColors.emerald50
+                              ? LiniyaColors.success50
                               : LiniyaColors.amber50,
                           child: Icon(
                             positive ? Icons.add : Icons.remove,
                             color: positive
-                                ? LiniyaColors.emerald700
+                                ? LiniyaColors.success700
                                 : LiniyaColors.amber700,
                             size: 18,
                           ),
@@ -1713,7 +1715,7 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: positive
-                                ? LiniyaColors.emerald700
+                                ? LiniyaColors.success700
                                 : LiniyaColors.amber700,
                           ),
                         ),

@@ -152,11 +152,11 @@ class _MaterialVersionsScreenState extends State<MaterialVersionsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                        color: LiniyaColors.emerald50,
+                        color: LiniyaColors.success50,
                         borderRadius: BorderRadius.circular(10)),
                     child: Text(s.currentVersionBadge,
                         style: const TextStyle(
-                            fontSize: 11, color: LiniyaColors.emerald700)),
+                            fontSize: 11, color: LiniyaColors.success700)),
                   ),
                 ],
               ],

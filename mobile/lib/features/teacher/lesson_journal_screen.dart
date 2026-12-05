@@ -260,16 +260,16 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.emerald50,
+                  color: LiniyaColors.success50,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.emerald100),
+                  border: Border.all(color: LiniyaColors.success100),
                 ),
                 child: Row(
                   children: [
                     const Icon(
                       Icons.payments_outlined,
                       size: 18,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -278,7 +278,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: LiniyaColors.emerald800,
+                          color: LiniyaColors.success800,
                         ),
                       ),
                     ),
@@ -296,7 +296,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: LiniyaColors.emerald600,
+              backgroundColor: LiniyaColors.success600,
             ),
             child: Text(s.conductLesson),
           ),
@@ -793,7 +793,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   Color _avatarBgForStatus(AttendanceStatus status) {
     switch (status) {
       case AttendanceStatus.present:
-        return LiniyaColors.emerald100;
+        return LiniyaColors.success100;
       case AttendanceStatus.late:
         return LiniyaColors.amber50;
       case AttendanceStatus.absent:
@@ -806,7 +806,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   Color _avatarFgForStatus(AttendanceStatus status) {
     switch (status) {
       case AttendanceStatus.present:
-        return LiniyaColors.emerald800;
+        return LiniyaColors.success800;
       case AttendanceStatus.late:
         return LiniyaColors.amber700;
       case AttendanceStatus.absent:
@@ -906,7 +906,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: conducted
-                                    ? LiniyaColors.emerald50
+                                    ? LiniyaColors.success50
                                     : LiniyaColors.amber50,
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -916,7 +916,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: conducted
-                                      ? LiniyaColors.emerald700
+                                      ? LiniyaColors.success700
                                       : LiniyaColors.amber700,
                                 ),
                               ),
@@ -955,8 +955,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _miniStat('Был: $presentCount', LiniyaColors.emerald50,
-                          LiniyaColors.emerald800),
+                      _miniStat('Был: $presentCount', LiniyaColors.success50,
+                          LiniyaColors.success800),
                       _miniStat('Опоздал: $lateCount', LiniyaColors.amber50,
                           LiniyaColors.amber700),
                       _miniStat('Не был: $absentCount', LiniyaColors.red50,
@@ -1207,7 +1207,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                           onPressed:
                               (_saving || _conducting) ? null : _conductLesson,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: LiniyaColors.emerald600,
+                            backgroundColor: LiniyaColors.success600,
                           ),
                           child: _conducting
                               ? const SizedBox(
@@ -1429,7 +1429,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                   onPressed: () => _openGrantPointsSheet(entry),
                   icon: const Icon(
                     Icons.stars_rounded,
-                    color: LiniyaColors.emerald600,
+                    color: LiniyaColors.success600,
                   ),
                   tooltip: s.grantPoints,
                   visualDensity: VisualDensity.compact,
@@ -1452,12 +1452,12 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                           HomeworkStatus.none => '',
                         },
                         entry.hwStatus == HomeworkStatus.done
-                            ? LiniyaColors.emerald50
+                            ? LiniyaColors.success50
                             : entry.hwStatus == HomeworkStatus.partial
                                 ? LiniyaColors.amber50
                                 : LiniyaColors.red50,
                         entry.hwStatus == HomeworkStatus.done
-                            ? LiniyaColors.emerald800
+                            ? LiniyaColors.success800
                             : entry.hwStatus == HomeworkStatus.partial
                                 ? LiniyaColors.amber700
                                 : LiniyaColors.red700,
@@ -1466,10 +1466,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                       final isNeg = MockEduRepository.isNegativeBehaviorTag(t);
                       return _miniStat(
                         t,
-                        isNeg ? LiniyaColors.red50 : LiniyaColors.emerald50,
+                        isNeg ? LiniyaColors.red50 : LiniyaColors.success50,
                         isNeg
                             ? LiniyaColors.red700
-                            : LiniyaColors.emerald800,
+                            : LiniyaColors.success800,
                       );
                     }),
                   ],
@@ -1497,8 +1497,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                 _statusChip(
                   label: s.attPresent,
                   selected: entry.status == AttendanceStatus.present,
-                  selectedColor: LiniyaColors.emerald100,
-                  selectedTextColor: LiniyaColors.emerald800,
+                  selectedColor: LiniyaColors.success100,
+                  selectedTextColor: LiniyaColors.success800,
                   onTap: () => _updateEntry(
                     index,
                     entry.copyWith(
@@ -2004,7 +2004,7 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
                     label: Text(item.$2, style: const TextStyle(fontSize: 12)),
                     selected: _hwStatus == item.$1,
                     selectedColor: item.$1 == HomeworkStatus.done
-                        ? LiniyaColors.emerald100
+                        ? LiniyaColors.success100
                         : item.$1 == HomeworkStatus.partial
                             ? LiniyaColors.amber50
                             : item.$1 == HomeworkStatus.notDone
@@ -2025,7 +2025,7 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: LiniyaColors.emerald700,
+                color: LiniyaColors.success700,
               ),
             ),
             const SizedBox(height: 6),
@@ -2037,7 +2037,7 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
                     (tag) => FilterChip(
                       label: Text(tag, style: const TextStyle(fontSize: 12)),
                       selected: selectedTags.contains(tag),
-                      selectedColor: LiniyaColors.emerald100,
+                      selectedColor: LiniyaColors.success100,
                       onSelected: (_) => _toggleTag(tag),
                     ),
                   )
@@ -2206,7 +2206,7 @@ class _LessonGrantPointsSheetState extends State<_LessonGrantPointsSheet> {
               'Остаток бюджета группы: ${widget.budget!.remaining} из ${widget.budget!.amount}',
               style: const TextStyle(
                 fontSize: 12,
-                color: LiniyaColors.emerald700,
+                color: LiniyaColors.success700,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -2395,7 +2395,7 @@ class _LessonTimerSheetState extends State<_LessonTimerSheet> {
                 minHeight: 8,
                 color: _remainingSeconds <= 30
                     ? LiniyaColors.red600
-                    : LiniyaColors.emerald600,
+                    : LiniyaColors.success600,
               ),
             ),
             const SizedBox(height: 14),
@@ -2467,7 +2467,7 @@ class _TeamMakerSheetState extends State<_TeamMakerSheet> {
       teams[i % effectiveTeams].add(_shuffled[i]);
     }
     const palette = [
-      (LiniyaColors.emerald50, LiniyaColors.emerald800),
+      (LiniyaColors.success50, LiniyaColors.success800),
       (LiniyaColors.brandSubtle, LiniyaColors.brandDark),
       (LiniyaColors.amber50, LiniyaColors.amber700),
       (LiniyaColors.red50, LiniyaColors.red700),

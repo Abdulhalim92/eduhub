@@ -61,7 +61,7 @@ class _ParentShellState extends State<ParentShell> {
               s.roleName('parent'),
               style: TextStyle(
                 fontSize: 12,
-                color: context.inkSubtle,
+                color: context.onHeaderMuted,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -88,7 +88,7 @@ class _ParentShellState extends State<ParentShell> {
                 AppLocale.en => 'EN',
               },
               style: TextStyle(
-                color: context.ink,
+                color: context.onHeader,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -231,7 +231,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
   Color _attBg(String status) {
     switch (status) {
       case 'present':
-        return LiniyaColors.emerald50;
+        return LiniyaColors.success50;
       case 'late':
         return LiniyaColors.amber50;
       case 'excused':
@@ -244,7 +244,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
   Color _attFg(String status) {
     switch (status) {
       case 'present':
-        return LiniyaColors.emerald800;
+        return LiniyaColors.success800;
       case 'late':
         return LiniyaColors.amber700;
       case 'excused':
@@ -443,16 +443,18 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                         label: s.toPay,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.event_available_outlined,
                         value: pctLabel(child.attendancePct),
                         label: 'Посещаемость',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.stars_outlined,
                         value: '${child.coins} б.',
@@ -509,10 +511,10 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
           Card(
             child: ListTile(
               leading: const CircleAvatar(
-                backgroundColor: LiniyaColors.emerald50,
+                backgroundColor: LiniyaColors.success50,
                 child: Icon(
                   Icons.fact_check_outlined,
-                  color: LiniyaColors.emerald700,
+                  color: LiniyaColors.success700,
                 ),
               ),
               title: Text(
@@ -667,7 +669,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
-                                  color: LiniyaColors.emerald700,
+                                  color: LiniyaColors.success700,
                                 ),
                               ),
                             ],
@@ -839,7 +841,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                 '${a.grade}/${a.maxGrade}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  color: LiniyaColors.emerald700,
+                                  color: LiniyaColors.success700,
                                 ),
                               ),
                           ],
@@ -886,7 +888,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                         ? LiniyaColors.red50
                                         : (a.hwStatus == 'partial'
                                             ? LiniyaColors.amber50
-                                            : LiniyaColors.emerald50),
+                                            : LiniyaColors.success50),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -898,7 +900,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                           ? LiniyaColors.red700
                                           : (a.hwStatus == 'partial'
                                               ? LiniyaColors.amber700
-                                              : LiniyaColors.emerald800),
+                                              : LiniyaColors.success800),
                                     ),
                                   ),
                                 ),
@@ -1036,7 +1038,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                 const Icon(
                   Icons.emoji_events_outlined,
                   size: 18,
-                  color: LiniyaColors.emerald700,
+                  color: LiniyaColors.success700,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1054,7 +1056,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                   '$pct%',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: LiniyaColors.emerald700,
+                    color: LiniyaColors.success700,
                   ),
                 ),
               ],
@@ -1067,7 +1069,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                 minHeight: 8,
                 backgroundColor: LiniyaColors.red200,
                 valueColor:
-                    const AlwaysStoppedAnimation<Color>(LiniyaColors.emerald600),
+                    const AlwaysStoppedAnimation<Color>(LiniyaColors.success600),
               ),
             ),
             const SizedBox(height: 8),
@@ -1083,7 +1085,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                   ),
                   Text(
@@ -1549,8 +1551,8 @@ class _ParentNotificationsTab extends StatelessWidget {
           else
             ...items.map((n) {
               final unreadCardColor = isDark
-                  ? LiniyaColors.emerald800.withValues(alpha: 0.35)
-                  : LiniyaColors.emerald50;
+                  ? LiniyaColors.success800.withValues(alpha: 0.35)
+                  : LiniyaColors.success50;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
@@ -1564,7 +1566,7 @@ class _ParentNotificationsTab extends StatelessWidget {
                           ? (isDark
                               ? LiniyaColors.darkCanvas
                               : LiniyaColors.slate100)
-                          : LiniyaColors.emerald600,
+                          : LiniyaColors.success600,
                       child: Icon(
                         _iconForKind(n.kind),
                         color: n.read
