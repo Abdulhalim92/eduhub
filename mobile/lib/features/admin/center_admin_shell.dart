@@ -5,9 +5,11 @@ import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/payment_strings.dart';
 import '../../state/app_state.dart';
 import '../shared/notifications_sheet.dart';
 import '../shared/profile_screen.dart';
+import 'payments_reconcile_screen.dart';
 
 /// Лёгкий мобильный контур Администратора и Владельца центра (CTR-DSH-010, NFR-CLI-010):
 /// оперативный пульс посещаемости, тревожные сигналы, QR чек-ин, чат с родителями и заявки.
@@ -50,13 +52,21 @@ class _CenterAdminShellState extends State<CenterAdminShell> {
               s.roleName(sess.role),
               style: TextStyle(
                 fontSize: 12,
-                color: context.inkSubtle,
+                color: context.onHeaderMuted,
                 fontWeight: FontWeight.w400,
               ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            key: const Key('adminPaymentsEntry'),
+            tooltip: s.adminEntryTitle,
+            icon: const Icon(Icons.fact_check_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) =>
+                    PaymentsReconcileScreen(appState: widget.appState))),
+          ),
           IconButton(
             tooltip: s.retry,
             icon: const Icon(Icons.refresh),
@@ -71,7 +81,7 @@ class _CenterAdminShellState extends State<CenterAdminShell> {
                 AppLocale.en => 'EN',
               },
               style: TextStyle(
-                color: context.ink,
+                color: context.onHeader,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -205,8 +215,9 @@ class _AdminDashboardTab extends StatelessWidget {
                         label: s.tr3('Учеников', 'Донишҷӯён', 'Students'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.event_available_outlined,
                         value: '${dash.attendancePct}%',
@@ -225,8 +236,9 @@ class _AdminDashboardTab extends StatelessWidget {
                         label: s.tr3('Проп. / Опозд.', 'Ғоиб / Дер', 'Absent / Late'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.warning_amber_rounded,
                         value: '${dash.openIncidentsCount}',
@@ -242,8 +254,8 @@ class _AdminDashboardTab extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const CircleAvatar(
-                backgroundColor: LiniyaColors.emerald50,
-                child: Icon(Icons.qr_code_scanner, color: LiniyaColors.emerald700),
+                backgroundColor: LiniyaColors.success50,
+                child: Icon(Icons.qr_code_scanner, color: LiniyaColors.success700),
               ),
               title: Text(
                 s.tr3('Быстрый QR чек-ин на входе', 'QR-қайди зуд дар даромадгоҳ', 'Quick QR check-in'),
@@ -603,7 +615,7 @@ class _AdminAlertsTabState extends State<_AdminAlertsTab> {
                               ),
                               decoration: BoxDecoration(
                                 color: inc.resolved
-                                    ? LiniyaColors.emerald50
+                                    ? LiniyaColors.success50
                                     : (high ? LiniyaColors.red50 : LiniyaColors.amber50),
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -617,7 +629,7 @@ class _AdminAlertsTabState extends State<_AdminAlertsTab> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: inc.resolved
-                                      ? LiniyaColors.emerald800
+                                      ? LiniyaColors.success800
                                       : (high
                                           ? LiniyaColors.red700
                                           : LiniyaColors.amber700),
@@ -645,7 +657,7 @@ class _AdminAlertsTabState extends State<_AdminAlertsTab> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: LiniyaColors.emerald700,
+                              color: LiniyaColors.success700,
                             ),
                           ),
                         ],
@@ -874,9 +886,9 @@ class _AdminChatsTabState extends State<_AdminChatsTab> {
                 child: Card(
                   child: ListTile(
                     leading: const CircleAvatar(
-                      backgroundColor: LiniyaColors.emerald50,
+                      backgroundColor: LiniyaColors.success50,
                       child: Icon(Icons.person_search_outlined,
-                          color: LiniyaColors.emerald700),
+                          color: LiniyaColors.success700),
                     ),
                     title: Text(
                       '${l.childName} (${l.childAge} лет) · ${l.direction}',
@@ -944,7 +956,7 @@ class _AdminChatsTabState extends State<_AdminChatsTab> {
                         ),
                         decoration: BoxDecoration(
                           color: l.status == 'enrolled'
-                              ? LiniyaColors.emerald50
+                              ? LiniyaColors.success50
                               : (l.status == 'scheduled' || l.status == 'visited'
                                   ? LiniyaColors.brandSubtle
                                   : LiniyaColors.amber50),
@@ -964,7 +976,7 @@ class _AdminChatsTabState extends State<_AdminChatsTab> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: l.status == 'enrolled'
-                                    ? LiniyaColors.emerald800
+                                    ? LiniyaColors.success800
                                     : (l.status == 'scheduled' || l.status == 'visited'
                                         ? LiniyaColors.brandDark
                                         : LiniyaColors.amber700),

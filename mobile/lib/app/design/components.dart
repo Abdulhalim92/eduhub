@@ -82,13 +82,15 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Карточка: белая, радиус 12, тонкая светлая граница без тени.
+/// Строка-карточка раскладки «плотный рабочий»: без тени и рамки вокруг,
+/// отделена от следующей тонкой линией снизу. Если задан [color] (плашка-
+/// подсказка), рисуется плоской плашкой с радиусом 6 и тонкой рамкой.
 class LiniyaCard extends StatelessWidget {
   const LiniyaCard({
     super.key,
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.symmetric(vertical: 12),
     this.color,
   });
 
@@ -100,33 +102,132 @@ class LiniyaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(LiniyaRadii.card);
+    final line = dark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
+    final tinted = color != null;
+    final radius = tinted
+        ? BorderRadius.circular(LiniyaRadii.card)
+        : BorderRadius.zero;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color:
-            color ?? (dark ? LiniyaColors.darkSurface : LiniyaColors.surface),
+        color: color,
         borderRadius: radius,
-        border: Border.all(
-            color: dark ? LiniyaColors.darkBorder : LiniyaColors.slate100),
+        border: tinted
+            ? Border.all(color: line)
+            : Border(bottom: BorderSide(color: line)),
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
-          child: Padding(padding: padding, child: child),
+          child: Padding(
+              padding: tinted ? const EdgeInsets.all(12) : padding,
+              child: child),
         ),
       ),
     );
   }
 }
 
-/// Толстая скруглённая полоса прогресса; заполняется один раз при появлении.
+/// Полоса из равных ячеек с вертикальными разделителями на светлом фоне
+/// (сводка в начале экрана, 2-3 показателя).
+class LiniyaKpiStrip extends StatelessWidget {
+  const LiniyaKpiStrip({super.key, required this.cells});
+
+  /// Ячейки: обычно [LiniyaKpiCell].
+  final List<Widget> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = context.hairline;
+    final children = <Widget>[];
+    for (var i = 0; i < cells.length; i++) {
+      if (i > 0) children.add(VerticalDivider(width: 1, color: line));
+      children.add(Expanded(child: cells[i]));
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.altSurface,
+        border: Border(
+            top: BorderSide(color: line), bottom: BorderSide(color: line)),
+      ),
+      child: IntrinsicHeight(child: Row(children: children)),
+    );
+  }
+}
+
+/// Ячейка [LiniyaKpiStrip]: число и подпись по центру.
+class LiniyaKpiCell extends StatelessWidget {
+  const LiniyaKpiCell({super.key, required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: context.accent,
+                    fontFeatures: LiniyaType.tabular)),
+          ),
+          Text(label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: context.inkSubtle)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Нижняя панель главного действия: белая, тонкая линия сверху, кнопки на
+/// всю ширину. Ставится в `bottomNavigationBar` экрана потока или деталей.
+class LiniyaActionBar extends StatelessWidget {
+  const LiniyaActionBar({super.key, required this.children});
+
+  /// Одна кнопка на всю ширину или две рядом (равные доли).
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
+    final row = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) row.add(const SizedBox(width: 8));
+      row.add(Expanded(child: children[i]));
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border(top: BorderSide(color: context.hairline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          child: Row(children: row),
+        ),
+      ),
+    );
+  }
+}
+
+/// Тонкая полоса прогресса (5 px, радиус 2); заполняется один раз при появлении.
 class LiniyaProgressBar extends StatelessWidget {
   const LiniyaProgressBar({
     super.key,
     required this.value,
-    this.height = 10,
+    this.height = 5,
     this.color,
     this.semanticLabel,
   });
@@ -144,7 +245,7 @@ class LiniyaProgressBar extends StatelessWidget {
     final fill = color ?? (dark ? LiniyaColors.darkBrand : LiniyaColors.brand);
     final track = dark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
     Widget bar(double t) => ClipRRect(
-          borderRadius: BorderRadius.circular(height),
+          borderRadius: BorderRadius.circular(2),
           child: SizedBox(
             height: height,
             child: ColoredBox(
@@ -157,7 +258,7 @@ class LiniyaProgressBar extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: fill,
-                      borderRadius: BorderRadius.circular(height),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
@@ -275,7 +376,7 @@ class StreakChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: dark ? LiniyaColors.darkAccentBg : LiniyaColors.accent100,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(LiniyaRadii.chip),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -330,8 +431,8 @@ class StatusPill extends StatelessWidget {
       case LiniyaStatus.published:
       case LiniyaStatus.success:
         return dark
-            ? (LiniyaColors.emerald800, LiniyaColors.darkEmeraldFg)
-            : (LiniyaColors.emerald100, LiniyaColors.emerald800);
+            ? (LiniyaColors.success800, LiniyaColors.darkSuccessFg)
+            : (LiniyaColors.success100, LiniyaColors.success700);
       case LiniyaStatus.archived:
         return dark
             ? (LiniyaColors.darkBorder, LiniyaColors.darkSubtext)
@@ -361,15 +462,20 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final (bg, fg) = _colors(dark);
+    // Успех не должен держаться на цвете (бренд тоже зелёный): без значка
+    // от вызывающего подставляется галочка.
+    final isSuccess =
+        status == LiniyaStatus.success || status == LiniyaStatus.published;
+    final shownIcon = icon ?? (isSuccess ? Icons.check_rounded : null);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+          color: bg, borderRadius: BorderRadius.circular(LiniyaRadii.chip)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 14, color: fg),
+          if (shownIcon != null) ...[
+            Icon(shownIcon, size: 14, color: fg),
             const SizedBox(width: 4),
           ],
           Flexible(
