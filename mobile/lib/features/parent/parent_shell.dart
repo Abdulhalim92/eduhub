@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,9 +8,12 @@ import '../../core/error/error_formatter.dart';
 import '../../core/money/dirams.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/payment_strings.dart';
 import '../../state/app_state.dart';
 import '../catalog/catalog_map_screen.dart';
+
 import '../shared/notifications_sheet.dart';
+import 'parent_payments_tab.dart';
 import '../shared/profile_screen.dart';
 
 /// Контур Родителя (LRN-PRN-010, LRN-PRN-020, LRN-PRN-040, CTR-FIN-030, SYS-DOC-010):
@@ -40,7 +42,7 @@ class _ParentShellState extends State<ParentShell> {
         appState: widget.appState,
         onGoToPayments: () => setState(() => _index = 1),
       ),
-      _ParentPaymentsTab(appState: widget.appState),
+      ParentPaymentsTab(appState: widget.appState),
       CatalogMapScreen(appState: widget.appState, embedded: true),
       _ParentNotificationsTab(appState: widget.appState),
       ProfileScreen(appState: widget.appState),
@@ -59,7 +61,7 @@ class _ParentShellState extends State<ParentShell> {
               s.roleName('parent'),
               style: TextStyle(
                 fontSize: 12,
-                color: context.inkSubtle,
+                color: context.onHeaderMuted,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -86,7 +88,7 @@ class _ParentShellState extends State<ParentShell> {
                 AppLocale.en => 'EN',
               },
               style: TextStyle(
-                color: context.ink,
+                color: context.onHeader,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -155,6 +157,23 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
   int _selectedIdx = 0;
   String _attFilter = 'all'; // all | issues | graded
 
+  @override
+  void initState() {
+    super.initState();
+    widget.appState.payments.addListener(_onPaymentsChanged);
+    if (!widget.appState.payments.loaded) widget.appState.payments.refresh();
+  }
+
+  @override
+  void dispose() {
+    widget.appState.payments.removeListener(_onPaymentsChanged);
+    super.dispose();
+  }
+
+  void _onPaymentsChanged() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _openAddShadowChildDialog() async {
     final s = L10n.of(context);
     final created = await showDialog<ParentChildSummary>(
@@ -212,7 +231,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
   Color _attBg(String status) {
     switch (status) {
       case 'present':
-        return LiniyaColors.emerald50;
+        return LiniyaColors.success50;
       case 'late':
         return LiniyaColors.amber50;
       case 'excused':
@@ -225,7 +244,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
   Color _attFg(String status) {
     switch (status) {
       case 'present':
-        return LiniyaColors.emerald800;
+        return LiniyaColors.success800;
       case 'late':
         return LiniyaColors.amber700;
       case 'excused':
@@ -265,6 +284,9 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
 
     final safeIdx = _selectedIdx.clamp(0, children.length - 1);
     final child = children[safeIdx];
+    final childDue = widget.appState.payments.charges
+        .where((c) => c.childId == child.id)
+        .fold<int>(0, (sum, c) => sum + c.remainingDirams);
     final childSchedule = widget.appState.scheduleForChild(child.id);
     final allAttendance = widget.appState.attendanceForChild(child.id);
     final filteredAttendance = allAttendance.where((a) {
@@ -415,21 +437,24 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                   children: [
                     Expanded(
                       child: StatKpiTile(
-                        icon: Icons.confirmation_number_outlined,
-                        value: '${child.lessonsLeft} ур.',
-                        label: 'Остаток',
+                        icon: Icons.account_balance_wallet_outlined,
+                        value: Dirams.format(childDue,
+                            currencyLabel: s.somoniShort),
+                        label: s.toPay,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.event_available_outlined,
                         value: pctLabel(child.attendancePct),
                         label: 'Посещаемость',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.stars_outlined,
                         value: '${child.coins} б.',
@@ -447,7 +472,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
               child: NpsRatingCard(appState: widget.appState, pending: p),
             ),
           ),
-          if (child.lessonsLeft <= 2) ...[
+          if (childDue > 0) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -465,7 +490,8 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Осталось ${child.lessonsLeft} оплаченных занятия. Пополните абонемент заранее.',
+                      s.monthlyDebt(Dirams.format(childDue,
+                          currencyLabel: s.somoniShort)),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -485,10 +511,10 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
           Card(
             child: ListTile(
               leading: const CircleAvatar(
-                backgroundColor: LiniyaColors.emerald50,
+                backgroundColor: LiniyaColors.success50,
                 child: Icon(
                   Icons.fact_check_outlined,
-                  color: LiniyaColors.emerald700,
+                  color: LiniyaColors.success700,
                 ),
               ),
               title: Text(
@@ -643,7 +669,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
-                                  color: LiniyaColors.emerald700,
+                                  color: LiniyaColors.success700,
                                 ),
                               ),
                             ],
@@ -815,7 +841,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                 '${a.grade}/${a.maxGrade}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  color: LiniyaColors.emerald700,
+                                  color: LiniyaColors.success700,
                                 ),
                               ),
                           ],
@@ -862,7 +888,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                         ? LiniyaColors.red50
                                         : (a.hwStatus == 'partial'
                                             ? LiniyaColors.amber50
-                                            : LiniyaColors.emerald50),
+                                            : LiniyaColors.success50),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -874,7 +900,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                                           ? LiniyaColors.red700
                                           : (a.hwStatus == 'partial'
                                               ? LiniyaColors.amber700
-                                              : LiniyaColors.emerald800),
+                                              : LiniyaColors.success800),
                                     ),
                                   ),
                                 ),
@@ -1012,7 +1038,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                 const Icon(
                   Icons.emoji_events_outlined,
                   size: 18,
-                  color: LiniyaColors.emerald700,
+                  color: LiniyaColors.success700,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1030,7 +1056,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                   '$pct%',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: LiniyaColors.emerald700,
+                    color: LiniyaColors.success700,
                   ),
                 ),
               ],
@@ -1043,7 +1069,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                 minHeight: 8,
                 backgroundColor: LiniyaColors.red200,
                 valueColor:
-                    const AlwaysStoppedAnimation<Color>(LiniyaColors.emerald600),
+                    const AlwaysStoppedAnimation<Color>(LiniyaColors.success600),
               ),
             ),
             const SizedBox(height: 8),
@@ -1059,7 +1085,7 @@ class _ParentChildrenTabState extends State<_ParentChildrenTab> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                   ),
                   Text(
@@ -1466,761 +1492,6 @@ class _AbsenceNoticeDialogState extends State<_AbsenceNoticeDialog> {
   }
 }
 
-class _ParentPaymentsTab extends StatefulWidget {
-  const _ParentPaymentsTab({required this.appState});
-
-  final AppState appState;
-
-  @override
-  State<_ParentPaymentsTab> createState() => _ParentPaymentsTabState();
-}
-
-class _ParentPaymentsTabState extends State<_ParentPaymentsTab> {
-  int _segment = 0; // 0 = invoices, 1 = receipts
-
-  Future<void> _openPaymentConfirmSheet(ParentInvoice inv) async {
-    final s = L10n.of(context);
-    final matched = widget.appState.parentChildren
-        .where((c) => c.id == inv.childId || c.name == inv.childName)
-        .toList();
-    final childCoins = matched.isNotEmpty ? matched.first.coins : 0;
-
-    final paid = await showModalBottomSheet<ParentInvoice>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _PaymentConfirmSheet(
-        appState: widget.appState,
-        invoice: inv,
-        availableCoins: childCoins,
-      ),
-    );
-    if (paid != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Оплачено ${Dirams.format(paid.amountDirams, currencyLabel: s.somoniShort)} (${paid.childName}). Квитанция сформирована.',
-          ),
-        ),
-      );
-    }
-  }
-
-  void _openReceiptDetail(PaymentReceipt r) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _ReceiptDetailSheet(receipt: r),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = L10n.of(context);
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final invoices = widget.appState.parentInvoices;
-    final receipts = widget.appState.parentReceipts;
-    final dueInvoices = invoices.where((i) => !i.paid).toList();
-    final totalDue = dueInvoices.fold<int>(0, (sum, i) => sum + i.amountDirams);
-
-    return RefreshIndicator(
-      onRefresh: widget.appState.refreshParentWorkspace,
-      child: ListView(
-        primary: false,
-        padding: const EdgeInsets.all(16),
-        children: [
-          SummaryPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'К оплате по абонементам',
-                  style: TextStyle(fontSize: 13, color: context.inkSubtle),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  Dirams.format(totalDue, currencyLabel: s.somoniShort),
-                  style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    color: context.ink,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatKpiTile(
-                        icon: Icons.pending_actions_outlined,
-                        value: '${dueInvoices.length}',
-                        label: 'Ожидают оплаты',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: StatKpiTile(
-                        icon: Icons.verified_outlined,
-                        value: '${receipts.length}',
-                        label: 'Квитанций',
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SegmentedButton<int>(
-            segments: [
-              ButtonSegment(
-                value: 0,
-                icon: const Icon(Icons.receipt_outlined, size: 17),
-                label: Text('${s.invoicesTab} (${invoices.length})'),
-              ),
-              ButtonSegment(
-                value: 1,
-                icon: const Icon(Icons.qr_code_2_outlined, size: 17),
-                label: Text('${s.receiptsTab} (${receipts.length})'),
-              ),
-            ],
-            selected: {_segment},
-            onSelectionChanged: (sel) => setState(() => _segment = sel.first),
-          ),
-          const SizedBox(height: 14),
-          if (_segment == 0) ...[
-            if (invoices.isEmpty)
-              const EmptyStateIllustration(
-                title: 'Счетов нет',
-                subtitle: 'Все абонементы оплачены, новых счетов пока нет.',
-              )
-            else
-              ...invoices.map((inv) {
-                final overdue = !inv.paid && inv.overdue;
-                final badgeBg = inv.paid
-                    ? LiniyaColors.emerald50
-                    : (overdue ? LiniyaColors.red50 : LiniyaColors.amber50);
-                final badgeFg = inv.paid
-                    ? LiniyaColors.emerald800
-                    : (overdue ? LiniyaColors.red700 : LiniyaColors.amber700);
-                final badgeLabel = inv.paid
-                    ? 'Оплачен'
-                    : (overdue ? 'Просрочен' : 'Ожидает');
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Card(
-                    shape: overdue
-                        ? RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(color: LiniyaColors.red600),
-                          )
-                        : null,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  inv.title,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: cs.onSurface,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: badgeBg,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  badgeLabel,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: badgeFg,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${inv.childName} · Срок: ${inv.dueDate}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
-                                  ? LiniyaColors.darkSubtext
-                                  : LiniyaColors.slate500,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                Dirams.format(
-                                  inv.amountDirams,
-                                  currencyLabel: s.somoniShort,
-                                ),
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: cs.onSurface,
-                                ),
-                              ),
-                              if (!inv.paid)
-                                ElevatedButton(
-                                  onPressed: () =>
-                                      _openPaymentConfirmSheet(inv),
-                                  style: ElevatedButton.styleFrom(
-                                    minimumSize: const Size(0, 40),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                    ),
-                                    backgroundColor: LiniyaColors.emerald600,
-                                  ),
-                                  child: Text(s.payNow),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-          ] else ...[
-            if (receipts.isEmpty)
-              const EmptyStateIllustration(
-                title: 'Квитанций пока нет',
-                subtitle:
-                    'После оплаты абонемента здесь появится электронная квитанция.',
-              )
-            else
-              ...receipts.map(
-                (r) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Card(
-                    child: ListTile(
-                      onTap: () => _openReceiptDetail(r),
-                      leading: const CircleAvatar(
-                        backgroundColor: LiniyaColors.emerald50,
-                        child: Icon(
-                          Icons.qr_code_2_outlined,
-                          color: LiniyaColors.emerald700,
-                        ),
-                      ),
-                      title: Text(
-                        '${r.receiptNumber} · ${r.childName}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${r.title}\n${r.methodLabel} · ${s.formatDateTime(r.paidAt)}',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      isThreeLine: true,
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            Dirams.format(
-                              r.paidAmountDirams,
-                              currencyLabel: s.somoniShort,
-                            ),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: LiniyaColors.emerald700,
-                            ),
-                          ),
-                          Text(
-                            'Открыть ›',
-                            style: TextStyle(fontSize: 11, color: cs.primary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _PaymentConfirmSheet extends StatefulWidget {
-  const _PaymentConfirmSheet({
-    required this.appState,
-    required this.invoice,
-    required this.availableCoins,
-  });
-
-  final AppState appState;
-  final ParentInvoice invoice;
-  final int availableCoins;
-
-  @override
-  State<_PaymentConfirmSheet> createState() => _PaymentConfirmSheetState();
-}
-
-class _PaymentConfirmSheetState extends State<_PaymentConfirmSheet> {
-  ParentPaymentMethod _method = ParentPaymentMethod.acquiringCard;
-  bool _usePoints = false;
-  int _pointsToUse = 0;
-  bool _submitting = false;
-  String? _err;
-
-  int get _maxPoints {
-    // 1 балл = 50 дирам; максимум 50% счёта -> amountDirams ~/ 100
-    final halfCap = widget.invoice.amountDirams ~/ 100;
-    return math.min(widget.availableCoins, halfCap);
-  }
-
-  String _methodLabel(ParentPaymentMethod m) {
-    switch (m) {
-      case ParentPaymentMethod.acquiringCard:
-        return 'Карта / Эквайринг';
-      case ParentPaymentMethod.bankTransfer:
-        return 'Банковский перевод';
-      case ParentPaymentMethod.centerCash:
-        return 'Наличные в кассе центра';
-    }
-  }
-
-  Future<void> _confirmPay() async {
-    final s = L10n.of(context);
-    setState(() {
-      _submitting = true;
-      _err = null;
-    });
-    try {
-      final paid = await widget.appState.payParentInvoice(
-        widget.invoice.id,
-        method: _method,
-        pointsToUse: _usePoints ? _pointsToUse : 0,
-      );
-      if (mounted) Navigator.pop(context, paid);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _submitting = false;
-          _err = formatUserError(e, s);
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = L10n.of(context);
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final maxPts = _maxPoints;
-    final activePts = _usePoints ? _pointsToUse : 0;
-    final discountDirams = activePts * 50;
-    final payableDirams = widget.invoice.amountDirams - discountDirams;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        18,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Подтверждение оплаты',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${widget.invoice.title} · ${widget.invoice.childName}',
-              style: TextStyle(
-                fontSize: 13,
-                color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
-              ),
-            ),
-            if (_err != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _err!,
-                style: const TextStyle(color: LiniyaColors.red700, fontSize: 13),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Text(
-              'Способ оплаты',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ParentPaymentMethod.values.map((m) {
-                final sel = _method == m;
-                return ChoiceChip(
-                  label: Text(_methodLabel(m)),
-                  selected: sel,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _method = m),
-                );
-              }).toList(),
-            ),
-            if (maxPts > 0) ...[
-              const SizedBox(height: 12),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'Списать бонусные баллы (доступно ${widget.availableCoins} б.)',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: const Text(
-                  '1 балл = 0,50 с. · до 50% от суммы счёта',
-                  style: TextStyle(fontSize: 11),
-                ),
-                value: _usePoints,
-                onChanged: (v) => setState(() {
-                  _usePoints = v;
-                  if (v && _pointsToUse == 0) {
-                    _pointsToUse = maxPts;
-                  }
-                }),
-              ),
-              if (_usePoints && maxPts > 1)
-                Slider(
-                  min: 1,
-                  max: maxPts.toDouble(),
-                  divisions: maxPts - 1,
-                  label: '$_pointsToUse б.',
-                  value: _pointsToUse.clamp(1, maxPts).toDouble(),
-                  onChanged: (v) => setState(() => _pointsToUse = v.round()),
-                ),
-            ],
-            const Divider(height: 20),
-            Row(
-              children: [
-                const Expanded(child: Text('Сумма счёта:')),
-                const SizedBox(width: 8),
-                Text(
-                  Dirams.format(
-                    widget.invoice.amountDirams,
-                    currencyLabel: s.somoniShort,
-                  ),
-                ),
-              ],
-            ),
-            if (discountDirams > 0) ...[
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(child: Text('Скидка баллами ($activePts б.):')),
-                  const SizedBox(width: 8),
-                  Text(
-                    '-${Dirams.format(discountDirams, currencyLabel: s.somoniShort)}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: LiniyaColors.emerald700,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Итого к оплате:',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  Dirams.format(payableDirams, currencyLabel: s.somoniShort),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: LiniyaColors.emerald700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-            onPressed: _submitting ? null : _confirmPay,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: LiniyaColors.emerald600,
-            ),
-            child: _submitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                    : const Text('Подтвердить оплату'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReceiptDetailSheet extends StatelessWidget {
-  const _ReceiptDetailSheet({required this.receipt});
-
-  final PaymentReceipt receipt;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = L10n.of(context);
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        18,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      receipt.receiptNumber,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    Text(
-                      receipt.centerName,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: isDark
-                            ? LiniyaColors.darkSubtext
-                            : LiniyaColors.slate500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.slate200),
-                ),
-                child: SizedBox(
-                  width: 64,
-                  height: 64,
-                  child: CustomPaint(
-                    painter: _QrMatrixPainter(seed: receipt.id + receipt.paidAmountDirams),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: LiniyaColors.amber50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: LiniyaColors.amber200),
-            ),
-            child: const Text(
-              'Внутренняя электронная квитанция (не является фискальным чеком)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: LiniyaColors.amber700,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _row(context, 'Ученик', receipt.childName),
-          const Divider(height: 14),
-          _row(context, 'Назначение', receipt.title),
-          const Divider(height: 14),
-          _row(context, 'Способ оплаты', receipt.methodLabel),
-          const Divider(height: 14),
-          _row(context, 'Дата', s.formatDateTime(receipt.paidAt)),
-          const Divider(height: 14),
-          if (receipt.pointsDiscountDirams > 0) ...[
-            _row(
-              context,
-              'Скидка баллами',
-              '-${Dirams.format(receipt.pointsDiscountDirams, currencyLabel: s.somoniShort)}',
-            ),
-            const Divider(height: 14),
-          ],
-          _row(
-            context,
-            'Итого оплачено',
-            Dirams.format(receipt.paidAmountDirams, currencyLabel: s.somoniShort),
-            bold: true,
-          ),
-          const SizedBox(height: 18),
-          OutlinedButton.icon(
-            onPressed: () {
-              final messenger = ScaffoldMessenger.of(context);
-              final text = 'Квитанция ${receipt.receiptNumber}\n'
-                  'Центр: ${receipt.centerName}\n'
-                  'Ученик: ${receipt.childName}\n'
-                  'Назначение: ${receipt.title}\n'
-                  'Способ оплаты: ${receipt.methodLabel}\n'
-                  'Дата: ${s.formatDateTime(receipt.paidAt)}\n'
-                  'Оплачено: ${Dirams.format(receipt.paidAmountDirams, currencyLabel: s.somoniShort)}';
-              Clipboard.setData(ClipboardData(text: text)).then<void>(
-                (_) {},
-                onError: (_, __) {},
-              );
-              Navigator.pop(context);
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    s.tr3(
-                      'Квитанция скопирована в буфер обмена',
-                      'Расид нусхабардорӣ шуд',
-                      'Receipt copied to clipboard',
-                    ),
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.copy_outlined, size: 18),
-            label: Text(
-              s.tr3('Скопировать квитанцию', 'Нусхабардории расид', 'Copy receipt'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(s.close),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _row(BuildContext context, String label, String value,
-      {bool bold = false}) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 120,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: bold ? 16 : 13,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-              color: bold ? LiniyaColors.emerald700 : cs.onSurface,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _QrMatrixPainter extends CustomPainter {
-  const _QrMatrixPainter({required this.seed});
-
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF0F1B2D);
-    const grid = 9;
-    final cell = size.width / grid;
-    for (var r = 0; r < grid; r++) {
-      for (var c = 0; c < grid; c++) {
-        final corner = (r < 3 && c < 3) ||
-            (r < 3 && c >= grid - 3) ||
-            (r >= grid - 3 && c < 3);
-        final filled =
-            corner || (((r * 31 + c * 17 + seed) % 3) == 0);
-        if (filled) {
-          canvas.drawRect(
-            Rect.fromLTWH(c * cell, r * cell, cell - 0.6, cell - 0.6),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _QrMatrixPainter oldDelegate) =>
-      oldDelegate.seed != seed;
-}
-
 class _ParentNotificationsTab extends StatelessWidget {
   const _ParentNotificationsTab({required this.appState});
 
@@ -2280,8 +1551,8 @@ class _ParentNotificationsTab extends StatelessWidget {
           else
             ...items.map((n) {
               final unreadCardColor = isDark
-                  ? LiniyaColors.emerald800.withValues(alpha: 0.35)
-                  : LiniyaColors.emerald50;
+                  ? LiniyaColors.success800.withValues(alpha: 0.35)
+                  : LiniyaColors.success50;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
@@ -2295,7 +1566,7 @@ class _ParentNotificationsTab extends StatelessWidget {
                           ? (isDark
                               ? LiniyaColors.darkCanvas
                               : LiniyaColors.slate100)
-                          : LiniyaColors.emerald600,
+                          : LiniyaColors.success600,
                       child: Icon(
                         _iconForKind(n.kind),
                         color: n.read

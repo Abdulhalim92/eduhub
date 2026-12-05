@@ -2,6 +2,7 @@ import '../../core/grading/quiz_models.dart';
 import '../../core/salary/accrual_query.dart';
 import '../../core/salary/salary_calc.dart';
 import '../models/auth_models.dart';
+import '../models/billing_models.dart';
 import '../models/course_models.dart';
 import '../models/journal_models.dart';
 import '../models/material_content_models.dart';
@@ -499,6 +500,140 @@ abstract class EduRepository {
   });
   Future<List<PaymentReceipt>> listParentReceipts({
     required int centerId,
+    required String token,
+  });
+
+  // --- Помесячные начисления и приём оплаты (CTR-FIN-020…070, BR-026…BR-033) ---
+  // Платформа деньги не принимает: приложение фиксирует факт оплаты и показывает статус.
+  // Методы без эндпоинта на сервере в режиме API бросают ApiException.notAvailable.
+
+  /// Начисления «ученик + группа + месяц». role: parent | student.
+  /// REST: родитель GET /me/children/:sid/charges, ученик GET /me/charges.
+  Future<List<MonthlyCharge>> listMonthlyCharges({
+    required int centerId,
+    required String role,
+    required String token,
+  });
+
+  /// Способы приёма, включённые центром, реквизиты и курс баллов (CTR-FIN-060, CTR-FIN-030).
+  /// Предлагаемый REST: GET /me/centers/:id/payment-settings (чтение родителем/учеником).
+  Future<CenterPaymentSettings> loadPaymentSettings({
+    required int centerId,
+    required String token,
+  });
+
+  /// Оплата картой через эквайринг центра (имитация вебхука): успех создаёт платёж «Принят».
+  /// Предлагаемый REST: POST /me/children/:sid/payments {method:'acquiring', chargeId, amount,
+  /// points} с Idempotency-Key; карточные данные в наш бэкенд не попадают (они уходят
+  /// эквайреру), здесь передаются только для имитации.
+  Future<CardPayResult> payByCard({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required CardCheckout card,
+    String? threeDsCode,
+    required String token,
+  });
+
+  /// Сообщение о переводе p2p: платёж «Ожидает подтверждения центром».
+  /// Предлагаемый REST: POST /me/children/:sid/payments {method:'p2p', txNo, cardLast4,
+  /// transferDate, amount} с Idempotency-Key; дубль txNo в центре → 409 DUPLICATE_TX.
+  Future<ChargePayment> submitTransferPayment({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required String txNo,
+    required String cardLast4,
+    required DateTime transferDate,
+    bool hasScreenshot = false,
+    required String token,
+  });
+
+  /// Заявка на оплату наличными: «Ожидает внесения в кассу».
+  /// Предлагаемый REST: POST /me/children/:sid/payments {method:'cash', chargeId, amount}.
+  Future<ChargePayment> requestCashPayment({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required String token,
+  });
+
+  /// Оплата месяца только баллами (CTR-FIN-030).
+  /// REST: POST /me/children/:sid/pay-points (родитель), POST /me/charges/pay-points (ученик).
+  Future<ChargePayment> payChargeWithPoints({
+    required int centerId,
+    required int chargeId,
+    required int pointsToUse,
+    required String idempotencyKey,
+    required String role,
+    required String token,
+  });
+
+  /// История платежей родителя или ученика, при [chargeId] только по начислению.
+  /// Предлагаемый REST: GET /me/payments?chargeId=.
+  Future<List<ChargePayment>> listMyPayments({
+    required int centerId,
+    required String role,
+    int? chargeId,
+    required String token,
+  });
+
+  /// Только для демонстрации в mock: имитирует подтверждение платежа центром
+  /// (наличные вносятся в кассу, затем сверка). В режиме API недоступно.
+  Future<ChargePayment> emulateCenterConfirmation({
+    required int centerId,
+    required int paymentId,
+    required String token,
+  });
+
+  // --- Сверка платежей центра (CTR-FIN-070, CTR-FIN-090) ---
+
+  /// REST: GET /centers/:id/payments?status=.
+  Future<List<ChargePayment>> listCenterPayments({
+    required int centerId,
+    PaymentStatus? status,
+    required String token,
+  });
+
+  /// Кассир вносит заявку на наличные в кассу. Предлагаемый REST:
+  /// POST /centers/:id/payments/:pid/record-cash {cashierName, shift}.
+  Future<ChargePayment> recordCashPayment({
+    required int centerId,
+    required int paymentId,
+    required String cashierName,
+    required String shiftLabel,
+    required String token,
+  });
+
+  /// «Принят/Ожидает» → «Сверен». REST: POST /centers/:id/payments/:pid/reconcile
+  /// {selfConfirm}; собственный платёж требует selfConfirm (самосверка).
+  Future<ChargePayment> reconcileCenterPayment({
+    required int centerId,
+    required int paymentId,
+    bool selfConfirm = false,
+    required String token,
+  });
+
+  /// Отказ по ожидающему платежу с причиной. Предлагаемый REST:
+  /// POST /centers/:id/payments/:pid/reject {reason}.
+  Future<ChargePayment> rejectCenterPayment({
+    required int centerId,
+    required int paymentId,
+    required String reason,
+    required String token,
+  });
+
+  /// Сторно с причиной. REST: POST /centers/:id/payments/:pid/refund {reason}.
+  Future<ChargePayment> reverseCenterPayment({
+    required int centerId,
+    required int paymentId,
+    required String reason,
     required String token,
   });
 
