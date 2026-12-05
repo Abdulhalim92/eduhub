@@ -301,7 +301,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: LiniyaColors.emerald600,
+                          color: LiniyaColors.success600,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -336,16 +336,18 @@ class _TodayScreenState extends State<TodayScreen> {
                         label: 'Сегодня уроков',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.check_circle_outline,
                         value: '$conductedCount',
                         label: 'Проведено',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.payments_outlined,
                         value: Dirams.format(
@@ -558,7 +560,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   height: 40,
                   decoration: BoxDecoration(
                     color: shift != null
-                        ? LiniyaColors.emerald100
+                        ? LiniyaColors.success100
                         : LiniyaColors.brandSubtle,
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -567,7 +569,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         ? Icons.where_to_vote_rounded
                         : Icons.location_on_outlined,
                     color: shift != null
-                        ? LiniyaColors.emerald700
+                        ? LiniyaColors.success700
                         : LiniyaColors.brandDark,
                   ),
                 ),
@@ -593,7 +595,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: shift != null
-                              ? LiniyaColors.emerald600
+                              ? LiniyaColors.success600
                               : (isDark
                                   ? LiniyaColors.darkSubtext
                                   : LiniyaColors.slate500),
@@ -607,7 +609,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.emerald50,
+                      color: LiniyaColors.success50,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
@@ -615,7 +617,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: LiniyaColors.emerald700,
+                        color: LiniyaColors.success700,
                       ),
                     ),
                   ),
@@ -721,9 +723,9 @@ class _TodayScreenState extends State<TodayScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.emerald50,
+                  color: LiniyaColors.success50,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.emerald100),
+                  border: Border.all(color: LiniyaColors.success100),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -735,7 +737,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           'Начало: ${shift.startedAt.hour.toString().padLeft(2, '0')}:${shift.startedAt.minute.toString().padLeft(2, '0')}',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: LiniyaColors.emerald800,
+                            color: LiniyaColors.success800,
                           ),
                         ),
                         _ShiftDurationText(
@@ -744,7 +746,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald800,
+                            color: LiniyaColors.success800,
                           ),
                         ),
                       ],
@@ -819,7 +821,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: conducted
-                                  ? LiniyaColors.emerald50
+                                  ? LiniyaColors.success50
                                   : LiniyaColors.amber50,
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -829,7 +831,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: conducted
-                                    ? LiniyaColors.emerald700
+                                    ? LiniyaColors.success700
                                     : LiniyaColors.amber700,
                               ),
                             ),
