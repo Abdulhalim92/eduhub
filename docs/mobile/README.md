@@ -179,6 +179,8 @@ flutter build apk --release                 # нужен Android SDK
 flutter build ios --release --no-codesign   # macOS с полным Xcode
 ```
 
+Публикация веб-версии по ссылке (Netlify, резервно GitHub Pages) и порядок обновления после правок — `deploy-web.md`.
+
 ---
 
 ## 9. Типичные проблемы
