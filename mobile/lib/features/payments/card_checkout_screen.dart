@@ -100,6 +100,16 @@ class _CardCheckoutScreenState extends State<CardCheckoutScreen> {
     final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(title: Text(s.cardTitle)),
+      bottomNavigationBar: LiniyaActionBar(children: [
+        LiniyaButton(
+          key: const Key('cardPay'),
+          label: s.payAmount(money(s, widget.draft.moneyDirams)),
+          icon: Icons.lock_outline,
+          expanded: true,
+          loading: _busy,
+          onPressed: _submit,
+        ),
+      ]),
       body: Form(
         key: _form,
         child: ListView(
@@ -177,15 +187,6 @@ class _CardCheckoutScreenState extends State<CardCheckoutScreen> {
                     key: const Key('cardError'),
                     style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
-            const SizedBox(height: 16),
-            LiniyaButton(
-              key: const Key('cardPay'),
-              label: s.payAmount(money(s, widget.draft.moneyDirams)),
-              icon: Icons.lock_outline,
-              expanded: true,
-              loading: _busy,
-              onPressed: _submit,
-            ),
           ],
         ),
       ),
@@ -215,6 +216,16 @@ class _ThreeDsScreenState extends State<ThreeDsScreen> {
     final s = L10n.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.threeDsTitle)),
+      bottomNavigationBar: LiniyaActionBar(children: [
+        LiniyaButton(
+          key: const Key('threeDsConfirm'),
+          label: s.confirm,
+          expanded: true,
+          onPressed: _code.text.length == 6
+              ? () => Navigator.of(context).pop(_code.text)
+              : null,
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -232,15 +243,6 @@ class _ThreeDsScreenState extends State<ThreeDsScreen> {
             ],
             decoration: InputDecoration(labelText: s.threeDsCodeField),
             onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 16),
-          LiniyaButton(
-            key: const Key('threeDsConfirm'),
-            label: s.confirm,
-            expanded: true,
-            onPressed: _code.text.length == 6
-                ? () => Navigator.of(context).pop(_code.text)
-                : null,
           ),
         ],
       ),

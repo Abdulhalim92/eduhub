@@ -56,6 +56,15 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     final s = L10n.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.statusScreenTitle)),
+      bottomNavigationBar: LiniyaActionBar(children: [
+        LiniyaButton(
+          key: const Key('statusDone'),
+          label: s.done,
+          expanded: true,
+          onPressed: () =>
+              Navigator.of(context).popUntil((route) => route.isFirst),
+        ),
+      ]),
       body: ListenableBuilder(
         listenable: widget.appState.payments,
         builder: (context, _) => _content(context, s),
@@ -242,14 +251,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
               onPressed: _emulate,
             ),
           ],
-          const SizedBox(height: 16),
-          LiniyaButton(
-            key: const Key('statusDone'),
-            label: s.done,
-            expanded: true,
-            onPressed: () =>
-                Navigator.of(context).popUntil((route) => route.isFirst),
-          ),
         ],
       ),
     );

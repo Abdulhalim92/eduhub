@@ -163,8 +163,8 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                         itemBuilder: (_, i) {
                           final AppNotification n = items[i];
                           final unreadBg = isDark
-                              ? LiniyaColors.emerald800.withValues(alpha: 0.35)
-                              : LiniyaColors.emerald50;
+                              ? LiniyaColors.success800.withValues(alpha: 0.35)
+                              : LiniyaColors.success50;
                           final readBg = isDark
                               ? LiniyaColors.darkCanvas
                               : LiniyaColors.slate50;
@@ -185,7 +185,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                       ? (isDark
                                           ? LiniyaColors.darkBorder
                                           : LiniyaColors.slate200)
-                                      : LiniyaColors.emerald600
+                                      : LiniyaColors.success600
                                           .withValues(alpha: 0.45),
                                 ),
                               ),
@@ -198,7 +198,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                         ? (isDark
                                             ? LiniyaColors.darkBorder
                                             : LiniyaColors.slate200)
-                                        : LiniyaColors.emerald600,
+                                        : LiniyaColors.success600,
                                     child: Icon(
                                       _iconForKind(n.kind),
                                       size: 18,
@@ -231,7 +231,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                                 height: 8,
                                                 decoration: const BoxDecoration(
                                                   color:
-                                                      LiniyaColors.emerald600,
+                                                      LiniyaColors.success600,
                                                   shape: BoxShape.circle,
                                                 ),
                                               ),

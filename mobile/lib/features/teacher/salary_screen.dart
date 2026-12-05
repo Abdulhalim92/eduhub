@@ -78,12 +78,12 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.emerald50,
+                      color: LiniyaColors.success50,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.receipt_long_outlined,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -103,7 +103,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           'Подтверждённое начисление',
                           style: TextStyle(
                             fontSize: 12,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -143,7 +143,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                   ),
                 ],
@@ -295,8 +295,9 @@ class _SalaryScreenState extends State<SalaryScreen> {
                         label: 'Проведено уроков',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.trending_up,
                         value: Dirams.format(
@@ -387,7 +388,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: LiniyaColors.emerald700,
+                                color: LiniyaColors.success700,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -510,10 +511,10 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   child: ListTile(
                     onTap: () => _openPayslipSheet(context, a, s),
                     leading: const CircleAvatar(
-                      backgroundColor: LiniyaColors.emerald50,
+                      backgroundColor: LiniyaColors.success50,
                       child: Icon(
                         Icons.receipt_long_outlined,
-                        color: LiniyaColors.emerald700,
+                        color: LiniyaColors.success700,
                       ),
                     ),
                     title: Text(
@@ -541,7 +542,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                           ),
                         ),
                         Text(

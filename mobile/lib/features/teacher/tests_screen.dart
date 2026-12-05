@@ -92,16 +92,18 @@ class _TestsScreenState extends State<TestsScreen> {
                           label: 'Тестов',
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox.shrink(),
                       Expanded(
+
                         child: StatKpiTile(
                           icon: Icons.insights_outlined,
                           value: avgOverall,
                           label: 'Ср. балл',
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox.shrink(),
                       Expanded(
+
                         child: StatKpiTile(
                           icon: Icons.task_alt_outlined,
                           value: '$totalSubmissions',
@@ -229,8 +231,8 @@ class _TestsScreenState extends State<TestsScreen> {
                                 if (t.avgScorePct != null)
                                   _tag(
                                     'Ср. балл: ${t.avgScorePct}% (${t.submissionsCount} сдач)',
-                                    LiniyaColors.emerald50,
-                                    LiniyaColors.emerald800,
+                                    LiniyaColors.success50,
+                                    LiniyaColors.success800,
                                   ),
                               ],
                             ),
@@ -434,7 +436,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: sub.scorePct >= 80
-                                ? LiniyaColors.emerald50
+                                ? LiniyaColors.success50
                                 : LiniyaColors.amber50,
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -444,7 +446,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
                               color: sub.scorePct >= 80
-                                  ? LiniyaColors.emerald800
+                                  ? LiniyaColors.success800
                                   : LiniyaColors.amber700,
                             ),
                           ),
@@ -506,7 +508,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: LiniyaColors.emerald600
+                            color: LiniyaColors.success600
                                 .withValues(alpha: 0.85),
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -575,7 +577,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: LiniyaColors.emerald700,
+                                color: LiniyaColors.success700,
                               ),
                             ),
                           ],
@@ -591,7 +593,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                         backgroundColor: isDark
                             ? LiniyaColors.darkCanvas
                             : LiniyaColors.slate100,
-                        color: LiniyaColors.emerald600,
+                        color: LiniyaColors.success600,
                       ),
                     ),
                   ],
@@ -634,7 +636,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: isDark
-                              ? const Color(0xFF99F6E4)
+                              ? LiniyaColors.darkInfoFg
                               : LiniyaColors.brandDark,
                         ),
                       ),
@@ -662,9 +664,9 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                             : LiniyaColors.slate200;
                         var optTextColor = cs.onSurface;
                         if (reveal && isKey) {
-                          bg = LiniyaColors.emerald50;
-                          border = LiniyaColors.emerald600;
-                          optTextColor = LiniyaColors.emerald800;
+                          bg = LiniyaColors.success50;
+                          border = LiniyaColors.success600;
+                          optTextColor = LiniyaColors.success800;
                         } else if (reveal && isChosen && !isKey) {
                           bg = LiniyaColors.red50;
                           border = LiniyaColors.red600;
@@ -721,7 +723,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                                     const Icon(
                                       Icons.verified_outlined,
                                       size: 18,
-                                      color: LiniyaColors.emerald700,
+                                      color: LiniyaColors.success700,
                                     ),
                                 ],
                               ),
@@ -740,7 +742,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
             ElevatedButton(
               onPressed: _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: LiniyaColors.emerald600,
+                backgroundColor: LiniyaColors.success600,
               ),
               child: _submitting
                   ? const SizedBox(
@@ -1045,13 +1047,13 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: isCorrect
-                                          ? LiniyaColors.emerald600
+                                          ? LiniyaColors.success600
                                           : (isDark
                                               ? LiniyaColors.darkCanvas
                                               : LiniyaColors.slate100),
                                       border: Border.all(
                                         color: isCorrect
-                                            ? LiniyaColors.emerald600
+                                            ? LiniyaColors.success600
                                             : (isDark
                                                 ? LiniyaColors.darkBorder
                                                 : LiniyaColors.slate300),

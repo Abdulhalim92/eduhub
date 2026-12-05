@@ -336,8 +336,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     Card(
-                      elevation: 2,
-                      shadowColor: LiniyaColors.sidebar.withValues(alpha: 0.12),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
                         child: Form(
@@ -664,7 +662,7 @@ class _LoginScreenState extends State<LoginScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(LiniyaRadii.chip),
         border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
       child: Row(

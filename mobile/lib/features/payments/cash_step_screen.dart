@@ -61,6 +61,15 @@ class _CashStepScreenState extends State<CashStepScreen> {
     final code = demoCashCode(widget.draft.charge.id);
     return Scaffold(
       appBar: AppBar(title: Text(s.cashTitle)),
+      bottomNavigationBar: LiniyaActionBar(children: [
+        LiniyaButton(
+          key: const Key('cashCreate'),
+          label: s.cashCreateRequest,
+          expanded: true,
+          loading: _busy,
+          onPressed: _create,
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -116,14 +125,6 @@ class _CashStepScreenState extends State<CashStepScreen> {
               child: Text(_error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
-          const SizedBox(height: 16),
-          LiniyaButton(
-            key: const Key('cashCreate'),
-            label: s.cashCreateRequest,
-            expanded: true,
-            loading: _busy,
-            onPressed: _create,
-          ),
         ],
       ),
     );

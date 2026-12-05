@@ -163,7 +163,38 @@ class _AmountStepScreenState extends State<AmountStepScreen> {
     final moneyOk = amount > 0 && validateMoneyAmount(amount) == null;
     final canContinue = !pointsOnly && moneyOk && !_busy;
 
-    return ListView(
+    final Widget? action = canPointsOnly
+        ? LiniyaButton(
+            key: const Key('payPointsOnly'),
+            label: s.payWithPointsAction,
+            icon: Icons.stars_outlined,
+            expanded: true,
+            loading: _busy,
+            onPressed: () => _payPointsOnly(points),
+          )
+        : (!pointsOnly
+            ? LiniyaButton(
+                key: const Key('amountContinue'),
+                label: s.continueAction,
+                expanded: true,
+                onPressed: canContinue
+                    ? () {
+                        final draft = PaymentDraft(
+                          charge: charge,
+                          settings: settings,
+                          moneyDirams: amount,
+                          points: points,
+                        );
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => MethodStepScreen(
+                              appState: widget.appState, draft: draft),
+                        ));
+                      }
+                    : null,
+              )
+            : null);
+
+    final list = ListView(
       padding: const EdgeInsets.all(16),
       children: [
         ChargeHeader(charge),
@@ -289,36 +320,12 @@ class _AmountStepScreenState extends State<AmountStepScreen> {
                 key: const Key('amountError'),
                 style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
-        const SizedBox(height: 16),
-        if (canPointsOnly)
-          LiniyaButton(
-            key: const Key('payPointsOnly'),
-            label: s.payWithPointsAction,
-            icon: Icons.stars_outlined,
-            expanded: true,
-            loading: _busy,
-            onPressed: () => _payPointsOnly(points),
-          )
-        else if (!pointsOnly)
-          LiniyaButton(
-            key: const Key('amountContinue'),
-            label: s.continueAction,
-            expanded: true,
-            onPressed: canContinue
-                ? () {
-                    final draft = PaymentDraft(
-                      charge: charge,
-                      settings: settings,
-                      moneyDirams: amount,
-                      points: points,
-                    );
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => MethodStepScreen(
-                          appState: widget.appState, draft: draft),
-                    ));
-                  }
-                : null,
-          ),
+      ],
+    );
+    return Column(
+      children: [
+        Expanded(child: list),
+        if (action != null) LiniyaActionBar(children: [action]),
       ],
     );
   }

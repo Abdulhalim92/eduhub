@@ -52,7 +52,7 @@ class _TeacherShellState extends State<TeacherShell> {
             '${sess.tenantName} · ${s.roleName(sess.role)}',
             style: TextStyle(
               fontSize: 12,
-              color: context.inkSubtle,
+              color: context.onHeaderMuted,
               fontWeight: FontWeight.w400,
             ),
           ),
@@ -65,7 +65,7 @@ class _TeacherShellState extends State<TeacherShell> {
             child: TextButton.icon(
               onPressed: _app.flushOutbox,
               style: TextButton.styleFrom(
-                foregroundColor: context.ink,
+                foregroundColor: context.onHeader,
                 minimumSize: const Size(40, 36),
               ),
               icon: const Icon(Icons.cloud_upload_outlined, size: 18),
@@ -88,7 +88,7 @@ class _TeacherShellState extends State<TeacherShell> {
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: context.ink,
+                  color: context.onHeader,
                 ),
               ),
             ),
@@ -104,7 +104,7 @@ class _TeacherShellState extends State<TeacherShell> {
           child: TextButton(
             onPressed: _app.toggleLocale,
             style: TextButton.styleFrom(
-              foregroundColor: context.ink,
+              foregroundColor: context.onHeader,
               minimumSize: const Size(40, 36),
             ),
             child: Text(
