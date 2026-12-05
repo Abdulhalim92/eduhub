@@ -20,6 +20,7 @@
 - Бэкенд (из `backend/`): `go build ./...`, `go vet ./...`, `go test ./... -race -count=1`, `golangci-lint run`, `govulncheck ./...`.
 - Фронтенд (из `frontend/`): `npm run build`, `npm run lint`.
 - Мобильное приложение (из `mobile/`): `flutter test`, `flutter analyze --no-fatal-infos` (новых warning/error быть не должно), `flutter build web`; запуск `flutter run -d chrome` (вход `+992 90 555 01 01`, код `1234`). В тестовой среде текст рисуется квадратами: для скриншотов нужны реальные шрифты.
+- Публикация веб-версии мобильного приложения (Netlify, адрес и команды): `docs/mobile/deploy-web.md`. После правок `mobile/`, которые нужно показать по ссылке, выложить заново по этой инструкции (только по просьбе владельца).
 - Спецификация: автоматической проверки и сборки `.docx` сейчас нет (скрипты удалены вместе с прототипом). Правка Markdown в `docs/spec/src/` не пересобирает `docs/spec/Specifikaciya_Liniya_v2_5.docx`; ID, ссылки и поля сверять вручную.
 
 ## Процесс работы
