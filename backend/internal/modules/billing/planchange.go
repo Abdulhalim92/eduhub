@@ -25,7 +25,7 @@ type PlanChangeRequest struct {
 	DeferConfirmed bool   `json:"deferConfirmed"`
 }
 
-// PlanChangeResponse — результат смены тарифа. mode: applied | invoice | paid | deferred.
+// PlanChangeResponse — результат смены тарифа. mode: applied | invoice | paid | deferred | scheduled.
 type PlanChangeResponse struct {
 	Mode    string      `json:"mode"`
 	Invoice *InvoiceDTO `json:"invoice"`
@@ -154,15 +154,6 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 		if len([]rune(reason)) < 5 {
 			fields["reason"] = "Укажите причину (минимум 5 символов)"
 		}
-		available := center.BalanceDiram + center.OverdraftLimitDiram
-		switch {
-		case req.PayFromBalance && req.DeferPayment:
-			fields["payment"] = "Выберите один способ: списать с баланса или отсрочить оплату"
-		case req.DeferPayment && plan.PriceDiram > 0 && !req.DeferConfirmed:
-			fields["payment"] = "Подтвердите, что тариф будет изменён до поступления оплаты"
-		case req.PayFromBalance && plan.PriceDiram > 0 && available < plan.PriceDiram:
-			fields["payment"] = fmt.Sprintf("Недостаточно средств на балансе на платформе (с учётом овердрафта): доступно %d сомони, нужно %d", available.Somoni(), plan.PriceDiram.Somoni())
-		}
 		if len(fields) > 0 {
 			return PlanChangeResponse{}, apierr.Validation("Проверьте данные", fields)
 		}
@@ -173,6 +164,40 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 				return PlanChangeResponse{}, err
 			}
 			return PlanChangeResponse{Mode: "applied"}, nil
+		}
+
+		// Понижение на более дешёвый платный тариф — запланировать на конец оплаченного периода
+		// (Q-003, PLT-TRF-020): текущий период дорабатывается по старой цене, счёт сейчас не выставляется,
+		// пересчёта и возврата нет. Планировщик переключит тариф по истечении периода.
+		if center.PlanPriceDiram > 0 && plan.PriceDiram < center.PlanPriceDiram {
+			if req.PayFromBalance || req.DeferPayment {
+				return PlanChangeResponse{}, apierr.Validation("Проверьте данные",
+					map[string]string{"payment": "Понижение вступает в силу в конце периода и не требует оплаты сейчас"})
+			}
+			if err := s.repo.SetScheduledPlan(ctx, tx, centerID, &plan.ID); err != nil {
+				return PlanChangeResponse{}, err
+			}
+			if err := s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "plan.downgrade_scheduled", EntityType: "center", EntityID: itoa(centerID),
+				Before: map[string]any{"plan": center.PlanName}, After: map[string]any{"scheduledPlan": plan.Name}, Reason: reason,
+			}); err != nil {
+				return PlanChangeResponse{}, err
+			}
+			return PlanChangeResponse{Mode: "scheduled"}, nil
+		}
+
+		// Апгрейд или равный платный тариф — через счёт.
+		available := center.BalanceDiram + center.OverdraftLimitDiram
+		switch {
+		case req.PayFromBalance && req.DeferPayment:
+			fields["payment"] = "Выберите один способ: списать с баланса или отсрочить оплату"
+		case req.DeferPayment && !req.DeferConfirmed:
+			fields["payment"] = "Подтвердите, что тариф будет изменён до поступления оплаты"
+		case req.PayFromBalance && available < plan.PriceDiram:
+			fields["payment"] = fmt.Sprintf("Недостаточно средств на балансе на платформе (с учётом овердрафта): доступно %d сомони, нужно %d", available.Somoni(), plan.PriceDiram.Somoni())
+		}
+		if len(fields) > 0 {
+			return PlanChangeResponse{}, apierr.Validation("Проверьте данные", fields)
 		}
 
 		inv, err := s.createPlanChangeInvoice(ctx, tx, center, plan, reason, actor)
@@ -207,7 +232,10 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 			if err := s.repo.AddEvent(ctx, tx, Event{InvoiceID: inv.ID, Type: "deferred", ActorName: actor.Name, ActorRole: actor.Role, Text: "Тариф изменён до оплаты по решению SuperAdmin; оплата ожидается до " + due}); err != nil {
 				return PlanChangeResponse{}, err
 			}
-			expires := time.Now().UTC().AddDate(0, 0, subscriptionDays)
+			// Отсрочка даёт 7-дневный льготный срок на оплату (Q-004, PLT-TRF-030, BR-034): expires_at = now,
+			// поэтому подписка сразу в grace (доступ сохранён, срок = 7 дней). Если счёт не оплачен в срок,
+			// планировщик (SubscriptionJob) переведёт центр в «только чтение» и далее в блокировку.
+			expires := time.Now().UTC()
 			if err := s.setPlan(ctx, tx, center, plan, &expires, reason+" · с отсрочкой оплаты ("+inv.ID+")", actor); err != nil {
 				return PlanChangeResponse{}, err
 			}
@@ -311,6 +339,34 @@ func (s *Service) setPlan(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *Pl
 		Actor: actor, Action: "plan.changed", EntityType: "center", EntityID: itoa(c.ID),
 		Before: map[string]any{"plan": c.PlanName}, After: map[string]any{"plan": p.Name}, Reason: reason,
 	})
+}
+
+// ApplyScheduledDowngrade применяет запланированное понижение тарифа, когда оплаченный период истёк
+// (Q-003, PLT-TRF-020): переключает центр на дешёвый тариф, снимает расписание и отменяет открытые
+// счета на продление старого тарифа. Срок подписки не продлевается — дальше продление по новой цене.
+// Идемпотентно: нет расписания или период ещё не истёк — ничего не делает. Вызывает планировщик.
+func (s *Service) ApplyScheduledDowngrade(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (bool, error) {
+	applied := false
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if center.ScheduledPlanID == nil || center.ExpiresAt == nil || now.Before(*center.ExpiresAt) {
+			return nil
+		}
+		plan, err := s.repo.Plan(ctx, tx, *center.ScheduledPlanID)
+		if err != nil {
+			return err
+		}
+		if err := s.setPlan(ctx, tx, center, plan, center.ExpiresAt,
+			"Запланированное понижение тарифа применено по истечении периода", actor); err != nil {
+			return err
+		}
+		applied = true
+		return nil
+	})
+	return applied, err
 }
 
 func centerIDParam(c *gin.Context) (int64, error) {

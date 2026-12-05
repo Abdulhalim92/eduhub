@@ -1,6 +1,8 @@
 package billing
 
 import (
+	"strconv"
+
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -30,6 +32,112 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers/:id/plan-change", admin, h.planChangeInfo)
 	r.POST("/centers/:id/plan-change", admin, h.requestPlanChange)
 	r.POST("/centers/:id/invoice", admin, h.renewalInvoice)
+
+	// Кабинет центра: «Баланс и счета» (CTR-STL-010). Владелец своего центра или SuperAdmin в режиме
+	// поддержки; принадлежность счёта центру проверяется в сервисе.
+	owner := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
+	r.GET("/centers/:id/settlement", owner, h.settlement)
+	r.POST("/centers/:id/invoices/:invId/pay-online", owner, h.ownerPayOnline)
+	r.POST("/centers/:id/invoices/:invId/pay-from-balance", owner, h.ownerPayFromBalance)
+	r.POST("/centers/:id/topup-request", owner, h.topUpRequest)
+
+	// Запросы пополнения баланса — обработка платформой (SuperAdmin).
+	r.GET("/billing/topup-requests", admin, h.topUpRequestsList)
+	r.POST("/billing/topup-requests/:id/resolve", admin, h.topUpRequestResolve)
+}
+
+// ownerCenter читает id центра и проверяет доступ (свой центр или SuperAdmin). При ошибке пишет ответ.
+func (h *Handler) ownerCenter(c *gin.Context) (int64, bool) {
+	id, err := centerIDParam(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return 0, false
+	}
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		httpx.Fail(c, err)
+		return 0, false
+	}
+	return id, true
+}
+
+func (h *Handler) settlement(c *gin.Context) {
+	id, ok := h.ownerCenter(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.Settlement(c.Request.Context(), id)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) ownerPayOnline(c *gin.Context) {
+	id, ok := h.ownerCenter(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.OwnerPayOnline(c.Request.Context(), id, c.Param("invId"), idemKey(c))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) ownerPayFromBalance(c *gin.Context) {
+	id, ok := h.ownerCenter(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.OwnerPayFromBalance(c.Request.Context(), auth.ActorFrom(c), id, c.Param("invId"), idemKey(c))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) topUpRequest(c *gin.Context) {
+	id, ok := h.ownerCenter(c)
+	if !ok {
+		return
+	}
+	var in TopUpRequestInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+		return
+	}
+	res, err := h.svc.RequestTopUp(c.Request.Context(), auth.ActorFrom(c), id, in)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) topUpRequestsList(c *gin.Context) {
+	res, err := h.svc.ListTopUpRequests(c.Request.Context(), c.Query("status"))
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) topUpRequestResolve(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
+		return
+	}
+	res, err := h.svc.ResolveTopUpRequest(c.Request.Context(), auth.ActorFrom(c), id)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }

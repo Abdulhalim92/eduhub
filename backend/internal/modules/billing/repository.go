@@ -198,6 +198,7 @@ type CenterInfo struct {
 	OverdraftLimitDiram money.Diram `gorm:"column:overdraft_limit_diram"`
 	Status              string      `gorm:"column:status"`
 	ExpiresAt           *time.Time  `gorm:"column:expires_at"`
+	ScheduledPlanID     *string     `gorm:"column:scheduled_plan_id"`
 	StaffUsed           int         `gorm:"column:staff_used"`
 	StorageUsedGB       int         `gorm:"column:storage_used_gb"`
 	BranchesUsed        int         `gorm:"column:branches_used"`
@@ -209,7 +210,7 @@ func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*Center
 	res := tx.WithContext(ctx).Raw(`
 		SELECT c.id, c.name, c.city, c.owner, c.phone, c.plan_id,
 		       p.name AS plan_name, p.price_diram AS plan_price_diram,
-		       c.balance_diram, c.overdraft_limit_diram, c.status, c.expires_at,
+		       c.balance_diram, c.overdraft_limit_diram, c.status, c.expires_at, c.scheduled_plan_id,
 		       c.staff_used, c.storage_used_gb, c.branches_used
 		FROM centers c JOIN plans p ON p.id = c.plan_id WHERE c.id = ?`, id).Scan(&c)
 	if res.Error != nil {
@@ -259,13 +260,24 @@ func (r *Repository) ActivePlans(ctx context.Context) ([]PlanInfo, error) {
 	return out, nil
 }
 
-// SetCenterPlan меняет тариф центра и срок подписки (в транзакции).
+// SetCenterPlan меняет тариф центра и срок подписки (в транзакции). Любая применённая смена тарифа
+// снимает запланированное понижение (scheduled_plan_id = NULL): оно становится неактуальным.
 func (r *Repository) SetCenterPlan(ctx context.Context, tx *gorm.DB, centerID int64, planID string, expiresAt *time.Time) error {
 	err := tx.WithContext(ctx).Exec(
-		"UPDATE centers SET plan_id = ?, expires_at = ?, reminded = FALSE, updated_at = now() WHERE id = ?",
+		"UPDATE centers SET plan_id = ?, expires_at = ?, scheduled_plan_id = NULL, reminded = FALSE, updated_at = now() WHERE id = ?",
 		planID, expiresAt, centerID).Error
 	if err != nil {
 		return fmt.Errorf("billing: set center plan: %w", err)
+	}
+	return nil
+}
+
+// SetScheduledPlan задаёт (planID != nil) или снимает (nil) запланированное понижение тарифа центра.
+func (r *Repository) SetScheduledPlan(ctx context.Context, tx *gorm.DB, centerID int64, planID *string) error {
+	err := tx.WithContext(ctx).Exec(
+		"UPDATE centers SET scheduled_plan_id = ?, updated_at = now() WHERE id = ?", planID, centerID).Error
+	if err != nil {
+		return fmt.Errorf("billing: set scheduled plan: %w", err)
 	}
 	return nil
 }

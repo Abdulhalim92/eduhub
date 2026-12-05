@@ -22,9 +22,29 @@ type PointsBurner interface {
 	BurnExpiredPoints(ctx context.Context, actor audit.Actor, centerID int64) (int, error)
 }
 
+// PointHistoryPurger удаляет потреблённые лоты баллов старше срока хранения (cashier, BR-030, Q-029).
+type PointHistoryPurger interface {
+	PurgePointHistory(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error)
+}
+
+// AutoCoinRuleRunner исполняет автоправила начисления баллов (cashier, CTR-CIN-010, Q-019).
+type AutoCoinRuleRunner interface {
+	RunAutoCoinRules(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error)
+}
+
 // SubscriptionRecomputer пересчитывает состояние подписки центра (centers, BR-034).
 type SubscriptionRecomputer interface {
 	RecomputeSubscriptionState(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (string, bool, error)
+}
+
+// ScheduledDowngradeApplier применяет запланированное понижение тарифа по истечении периода (billing, Q-003).
+type ScheduledDowngradeApplier interface {
+	ApplyScheduledDowngrade(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (bool, error)
+}
+
+// OverdueReminder шлёт напоминания по просроченным счетам центра (billing, PLT-BIL-060, Q-012).
+type OverdueReminder interface {
+	RemindOverdue(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error)
 }
 
 // systemActor — автор плановых действий: система без учётной записи (UID 0).
@@ -71,11 +91,47 @@ func BurnPointsJob(limit int, enumerate EnumerateFunc, burner PointsBurner) Job 
 	})
 }
 
+// PointsHistoryCleanupJob — задача очистки истории баллов (BR-030, Q-029): удаляет потреблённые лоты
+// старше 24 месяцев. Идемпотентна (нечего удалять — ничего не делает).
+func PointsHistoryCleanupJob(limit int, enumerate EnumerateFunc, purger PointHistoryPurger, now func() time.Time) Job {
+	return PerCenterJob("points.history_cleanup", limit, enumerate, func(ctx context.Context, id int64) error {
+		_, err := purger.PurgePointHistory(ctx, systemActor(), id, now())
+		return err
+	})
+}
+
+// AutoCoinRulesJob — задача ночного исполнения автоправил баллов (CTR-CIN-010, Q-019). Идемпотентна
+// (награда за период выдаётся один раз).
+func AutoCoinRulesJob(limit int, enumerate EnumerateFunc, runner AutoCoinRuleRunner, now func() time.Time) Job {
+	return PerCenterJob("points.auto_rules", limit, enumerate, func(ctx context.Context, id int64) error {
+		_, err := runner.RunAutoCoinRules(ctx, systemActor(), id, now())
+		return err
+	})
+}
+
 // SubscriptionJob — задача пересчёта состояния подписки (BR-034). now — текущий момент в UTC.
 // Идемпотентна (без изменения состояния ничего не пишет).
 func SubscriptionJob(limit int, enumerate EnumerateFunc, rec SubscriptionRecomputer, now func() time.Time) Job {
 	return PerCenterJob("subscription.recompute", limit, enumerate, func(ctx context.Context, id int64) error {
 		_, _, err := rec.RecomputeSubscriptionState(ctx, systemActor(), id, now())
+		return err
+	})
+}
+
+// InvoiceReminderJob — задача напоминаний по просроченным счетам (PLT-BIL-060, Q-012). Идемпотентна
+// (не чаще раза в сутки на счёт).
+func InvoiceReminderJob(limit int, enumerate EnumerateFunc, r OverdueReminder, now func() time.Time) Job {
+	return PerCenterJob("billing.reminders", limit, enumerate, func(ctx context.Context, id int64) error {
+		_, err := r.RemindOverdue(ctx, systemActor(), id, now())
+		return err
+	})
+}
+
+// PlanDowngradeJob — задача применения запланированных понижений тарифа (Q-003, PLT-TRF-020).
+// Идемпотентна: без расписания или до истечения оплаченного периода ничего не делает.
+func PlanDowngradeJob(limit int, enumerate EnumerateFunc, applier ScheduledDowngradeApplier, now func() time.Time) Job {
+	return PerCenterJob("plan.downgrade", limit, enumerate, func(ctx context.Context, id int64) error {
+		_, err := applier.ApplyScheduledDowngrade(ctx, systemActor(), id, now())
 		return err
 	})
 }

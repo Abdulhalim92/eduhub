@@ -277,6 +277,64 @@ func TestRequestPlanChangeInvoiceThenPayChangesPlan(t *testing.T) {
 	}
 }
 
+// TestScheduledDowngrade — понижение тарифа вступает в силу в конце оплаченного периода (Q-003,
+// PLT-TRF-020): запрос помечает запланированный тариф без счёта; планировщик применяет его по истечении.
+func TestScheduledDowngrade(t *testing.T) {
+	db, _ := freshDB(t)
+	seedStartPlan(t, db)
+	seedProPlan(t, db)
+	seedBasicPlan(t, db)
+	bill := newBilling(db)
+	ctx := context.Background()
+	id := makeCenter(t, db, "pro", 1000, 0, 1)
+	future := time.Now().UTC().AddDate(0, 0, 10)
+	if err := db.Exec("UPDATE centers SET expires_at = ? WHERE id = ?", future, id).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := bill.RequestPlanChange(ctx, actor(), id, billing.PlanChangeRequest{PlanID: "basic", Reason: "сокращение расходов"}, "d1")
+	if err != nil {
+		t.Fatalf("понижение: %v", err)
+	}
+	if res.Mode != "scheduled" {
+		t.Fatalf("ожидался режим scheduled: %+v", res)
+	}
+	if planOf(t, db, id) != "pro" {
+		t.Fatal("тариф пока не меняется — понижение в конце периода")
+	}
+	var sched string
+	db.Raw("SELECT coalesce(scheduled_plan_id,'') FROM centers WHERE id = ?", id).Scan(&sched)
+	if sched != "basic" {
+		t.Fatalf("scheduled_plan_id = %q, ожидалось basic", sched)
+	}
+	var invCnt int64
+	db.Raw("SELECT count(*) FROM invoices WHERE center_id = ? AND kind = ?", id, billing.KindPlanChange).Scan(&invCnt)
+	if invCnt != 0 {
+		t.Fatal("при понижении счёт на смену тарифа не выставляется")
+	}
+
+	// До истечения периода — не применяется.
+	if applied, err := bill.ApplyScheduledDowngrade(ctx, actor(), id, time.Now().UTC()); err != nil || applied {
+		t.Fatalf("до истечения понижение не применяется (applied=%v, err=%v)", applied, err)
+	}
+	if planOf(t, db, id) != "pro" {
+		t.Fatal("тариф всё ещё pro до истечения периода")
+	}
+
+	// После истечения — тариф становится basic, расписание очищено.
+	applied, err := bill.ApplyScheduledDowngrade(ctx, actor(), id, future.AddDate(0, 0, 1))
+	if err != nil || !applied {
+		t.Fatalf("после истечения понижение должно примениться (applied=%v, err=%v)", applied, err)
+	}
+	if planOf(t, db, id) != "basic" {
+		t.Fatal("тариф должен стать basic после истечения периода")
+	}
+	db.Raw("SELECT coalesce(scheduled_plan_id,'') FROM centers WHERE id = ?", id).Scan(&sched)
+	if sched != "" {
+		t.Fatal("scheduled_plan_id должен очиститься после применения")
+	}
+}
+
 func TestRequestPlanChangeFreeImmediate(t *testing.T) {
 	db, _ := freshDB(t)
 	seedStartPlan(t, db)
@@ -349,6 +407,167 @@ func TestRequestPlanChangeDeferNeedsConfirm(t *testing.T) {
 	}
 }
 
+// TestDeferredPlanChangeAutoBlock — по истечении 7-дневной отсрочки неоплаченный счёт ведёт к
+// авто-блокировке по BR-034 (Q-004, PLT-TRF-030): отсрочка = grace, затем read_only -> suspended;
+// оплата отсрочённого счёта продлевает подписку и возвращает доступ.
+func TestDeferredPlanChangeAutoBlock(t *testing.T) {
+	db, _ := freshDB(t)
+	seedStartPlan(t, db)
+	seedProPlan(t, db)
+	bill := newBilling(db)
+	csvc := centers.NewService(centers.NewRepository(db), audit.New())
+	ctx := context.Background()
+	id := makeCenter(t, db, "start", 0, 0, 1)
+
+	res, err := bill.RequestPlanChange(ctx, actor(), id, billing.PlanChangeRequest{PlanID: "pro", Reason: "срочно нужен тариф", DeferPayment: true, DeferConfirmed: true}, "f1")
+	if err != nil {
+		t.Fatalf("отсрочка: %v", err)
+	}
+	if res.Mode != "deferred" || planOf(t, db, id) != "pro" {
+		t.Fatalf("ожидался deferred + pro: %+v", res)
+	}
+
+	// expires_at ~ сейчас (grace-окно = отсрочка), а не now+30.
+	var exp time.Time
+	if err := db.Raw("SELECT expires_at FROM centers WHERE id = ?", id).Scan(&exp).Error; err != nil {
+		t.Fatal(err)
+	}
+	if time.Until(exp) > 24*time.Hour {
+		t.Fatalf("expires_at должен быть ~сейчас (grace = отсрочка), got %v", exp)
+	}
+
+	// Через 8 дней без оплаты — read_only; через 40 — suspended (BR-034).
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, exp.AddDate(0, 0, 8)); err != nil || state != centers.SubReadOnly {
+		t.Fatalf("через 8 дней без оплаты ожидался read_only (state=%s, err=%v)", state, err)
+	}
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, exp.AddDate(0, 0, 40)); err != nil || state != centers.SubSuspend {
+		t.Fatalf("через 40 дней ожидался suspended (state=%s, err=%v)", state, err)
+	}
+
+	// Оплата отсрочённого счёта — подписка продлена на 30 дней, доступ возвращён.
+	if _, err := bill.ConfirmPayment(ctx, actor(), res.Invoice.ID, evidence(900), "p1"); err != nil {
+		t.Fatalf("оплата отсрочённого: %v", err)
+	}
+	var exp2 time.Time
+	db.Raw("SELECT expires_at FROM centers WHERE id = ?", id).Scan(&exp2)
+	if time.Until(exp2) < 20*24*time.Hour {
+		t.Fatalf("после оплаты подписка должна продлиться ~на 30 дней, got %v", exp2)
+	}
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, time.Now().UTC()); err != nil || state != centers.SubActive {
+		t.Fatalf("после оплаты ожидался active (state=%s, err=%v)", state, err)
+	}
+}
+
+// TestBR003_OverdueRenewalStopsSubscriptionNoPenalty — неоплата продления ведёт к остановке подписки
+// по BR-003/BR-034 без начисления пеней (Q-005): истёкший период -> read_only -> suspended; никаких
+// проводок/штрафов не создаётся; оплата продления возвращает полный доступ.
+func TestBR003_OverdueRenewalStopsSubscriptionNoPenalty(t *testing.T) {
+	db, _ := freshDB(t)
+	seedProPlan(t, db)
+	bill := newBilling(db)
+	csvc := centers.NewService(centers.NewRepository(db), audit.New())
+	ctx := context.Background()
+	id := makeCenter(t, db, "pro", 0, 0, 1)
+
+	// Период закончился 8 дней назад: после 7-дневного льготного срока — «только чтение» (BR-034).
+	db.Exec("UPDATE centers SET expires_at = ? WHERE id = ?", time.Now().UTC().AddDate(0, 0, -8), id)
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, time.Now().UTC()); err != nil || state != centers.SubReadOnly {
+		t.Fatalf("ожидался read_only (state=%s, err=%v)", state, err)
+	}
+
+	// Без пени: остановка подписки не создаёт проводок и не меняет баланс.
+	var ledgerCnt int64
+	db.Raw("SELECT count(*) FROM ledger WHERE center_id = ?", id).Scan(&ledgerCnt)
+	if ledgerCnt != 0 || centerBalance(t, db, id) != 0 {
+		t.Fatalf("при просрочке не должно быть проводок/изменения баланса (без пени): ledger=%d, balance=%d", ledgerCnt, centerBalance(t, db, id))
+	}
+
+	// Ещё позже — блокировка входа (suspended) по срокам BR-034.
+	db.Exec("UPDATE centers SET expires_at = ? WHERE id = ?", time.Now().UTC().AddDate(0, 0, -38), id)
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, time.Now().UTC()); err != nil || state != centers.SubSuspend {
+		t.Fatalf("ожидался suspended (state=%s, err=%v)", state, err)
+	}
+
+	// Оплата счёта на продление возвращает доступ: подписка active (BR-034).
+	inv, err := bill.RenewalInvoice(ctx, actor(), id)
+	if err != nil {
+		t.Fatalf("счёт на продление: %v", err)
+	}
+	if _, err := bill.ConfirmPayment(ctx, actor(), inv.ID, evidence(900), "r1"); err != nil {
+		t.Fatalf("оплата продления: %v", err)
+	}
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, time.Now().UTC()); err != nil || state != centers.SubActive {
+		t.Fatalf("после оплаты продления ожидался active (state=%s, err=%v)", state, err)
+	}
+}
+
+// TestOwnerSettlementPayFromBalanceAndTopUp — кабинет центра (CTR-STL-010, Q-018): центр оплачивает
+// свой счёт с баланса, не может трогать чужой; создаёт запрос пополнения; платформа видит и закрывает.
+func TestOwnerSettlementPayFromBalanceAndTopUp(t *testing.T) {
+	db, _ := freshDB(t)
+	seedProPlan(t, db)
+	bill := newBilling(db)
+	ctx := context.Background()
+	id := makeCenter(t, db, "pro", 1000, 0, 1)
+	other := makeCenter(t, db, "pro", 0, 0, 1)
+
+	inv, err := bill.RenewalInvoice(ctx, actor(), id)
+	if err != nil {
+		t.Fatalf("счёт на продление: %v", err)
+	}
+
+	// Чужой центр не может оплатить этот счёт с баланса (NOT_FOUND).
+	if _, err := bill.OwnerPayFromBalance(ctx, actor(), other, inv.ID, "x1"); asAPIError(t, err).Code != apierr.CodeNotFound {
+		t.Fatal("счёт другого центра должен быть недоступен для оплаты")
+	}
+
+	// Свой центр оплачивает счёт списанием с баланса (Q-018).
+	dto, err := bill.OwnerPayFromBalance(ctx, actor(), id, inv.ID, "x2")
+	if err != nil {
+		t.Fatalf("оплата с баланса: %v", err)
+	}
+	if dto.Status != billing.StatusPaid {
+		t.Fatalf("счёт должен быть оплачен, got %s", dto.Status)
+	}
+	if centerBalance(t, db, id) != 10000 {
+		t.Fatalf("баланс после оплаты 900 из 1000 = %d дирам, ожидалось 10000", centerBalance(t, db, id))
+	}
+
+	// Settlement отражает остаток 100 сомони и отсутствие открытых счетов.
+	set, err := bill.Settlement(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.Balance.Somoni() != 100 || len(set.Invoices) != 0 {
+		t.Fatalf("settlement: ожидался баланс 100 и 0 открытых счетов, got balance=%d invoices=%d", set.Balance.Somoni(), len(set.Invoices))
+	}
+
+	// Запрос пополнения: невалидная сумма отклоняется, валидная создаёт pending.
+	if _, err := bill.RequestTopUp(ctx, actor(), id, billing.TopUpRequestInput{Amount: 0}); asAPIError(t, err).Code != apierr.CodeValidation {
+		t.Fatal("нулевая сумма пополнения должна отклоняться")
+	}
+	req, err := bill.RequestTopUp(ctx, actor(), id, billing.TopUpRequestInput{Amount: 500, Note: "пополните, пожалуйста"})
+	if err != nil || req.Status != billing.TopUpPending || req.Amount.Somoni() != 500 {
+		t.Fatalf("запрос пополнения: %+v / %v", req, err)
+	}
+
+	// Платформа видит pending-запрос и закрывает его.
+	list, err := bill.ListTopUpRequests(ctx, billing.TopUpPending)
+	if err != nil || len(list) != 1 || list[0].CenterID != id {
+		t.Fatalf("ожидался 1 pending-запрос центра %d, got %+v / %v", id, list, err)
+	}
+	if res, err := bill.ResolveTopUpRequest(ctx, actor(), req.ID); err != nil || res.Status != billing.TopUpResolved {
+		t.Fatalf("резолв запроса: %+v / %v", res, err)
+	}
+	if list2, _ := bill.ListTopUpRequests(ctx, billing.TopUpPending); len(list2) != 0 {
+		t.Fatal("после резолва pending-запросов быть не должно")
+	}
+	// Повторный резолв — конфликт.
+	if _, err := bill.ResolveTopUpRequest(ctx, actor(), req.ID); asAPIError(t, err).Code != apierr.CodeConflict {
+		t.Fatal("повторный резолв должен отклоняться (CONFLICT)")
+	}
+}
+
 func TestRequestPlanChangeDoesNotFit(t *testing.T) {
 	db, _ := freshDB(t)
 	seedStartPlan(t, db)
@@ -366,31 +585,71 @@ func TestRequestPlanChangeDoesNotFit(t *testing.T) {
 
 // --- овердрафт ---
 
-func TestSetOverdraftRules(t *testing.T) {
+// TestSetOverdraftDisabled — в первой версии овердрафт отключён (Q-002, PLT-BAL-050):
+// изменение лимита недоступно, лимит остаётся 0.
+func TestSetOverdraftDisabled(t *testing.T) {
 	db, _ := freshDB(t)
 	seedProPlan(t, db)
 	fin := newFinance(db)
 	ctx := context.Background()
-	id := makeCenter(t, db, "pro", -150, 300, 1) // использовано 150 овердрафта
+	id := makeCenter(t, db, "pro", 1000, 0, 1)
 
-	below := int64(100)
-	if _, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &below, Reason: "снизить лимит"}); asAPIError(t, err).Code != apierr.CodeValidation {
-		t.Fatal("лимит ниже использованного должен отклоняться (BR-006)")
-	}
-	same := int64(300)
-	if _, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &same, Reason: "без изменений"}); asAPIError(t, err).Code != apierr.CodeValidation {
-		t.Fatal("неизменный лимит должен отклоняться")
-	}
 	up := int64(500)
-	if _, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &up, Reason: "нет"}); asAPIError(t, err).Code != apierr.CodeValidation {
-		t.Fatal("причина короче 5 символов должна отклоняться (BR-011)")
+	if _, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &up, Reason: "повышение по договорённости"}); asAPIError(t, err).Code != apierr.CodeConflict {
+		t.Fatalf("изменение лимита овердрафта должно отклоняться (Q-002)")
 	}
-	dto, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &up, Reason: "повышение по договорённости"})
+	var lim int64
+	if err := db.Raw("SELECT overdraft_limit_diram FROM centers WHERE id = ?", id).Scan(&lim).Error; err != nil {
+		t.Fatal(err)
+	}
+	if lim != 0 {
+		t.Fatalf("лимит овердрафта должен остаться 0, got %d", lim)
+	}
+}
+
+// TestReverseTopUp — сторно ошибочного пополнения (Q-033, PLT-BAL-030, BR-010):
+// причина обязательна, исходная проводка сохраняется, повтор запрещён.
+func TestReverseTopUp(t *testing.T) {
+	db, _ := freshDB(t)
+	seedProPlan(t, db)
+	fin := newFinance(db)
+	ctx := context.Background()
+	id := makeCenter(t, db, "pro", 0, 0, 1)
+
+	if _, err := fin.TopUp(ctx, actor(), id, evidence(500), "k1"); err != nil {
+		t.Fatalf("пополнение: %v", err)
+	}
+	var topupID int64
+	if err := db.Raw("SELECT id FROM ledger WHERE center_id = ? AND type = 'topup' ORDER BY id DESC LIMIT 1", id).Scan(&topupID).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := fin.ReverseTopUp(ctx, actor(), id, finance.ReverseRequest{EntryID: topupID, Reason: " нет"}, "r0"); asAPIError(t, err).Code != apierr.CodeValidation {
+		t.Fatal("короткая причина должна отклоняться")
+	}
+	if _, err := fin.ReverseTopUp(ctx, actor(), id, finance.ReverseRequest{EntryID: 999999, Reason: "ошибочное пополнение"}, "r1"); asAPIError(t, err).Code != apierr.CodeNotFound {
+		t.Fatal("несуществующее пополнение — NOT_FOUND")
+	}
+
+	dto, err := fin.ReverseTopUp(ctx, actor(), id, finance.ReverseRequest{EntryID: topupID, Reason: "ошибочное пополнение"}, "r2")
 	if err != nil {
-		t.Fatalf("корректное изменение: %v", err)
+		t.Fatalf("сторно: %v", err)
 	}
-	if dto.OverdraftLimit.Somoni() != 500 {
-		t.Fatalf("лимит овердрафта = %d, ожидалось 500", dto.OverdraftLimit.Somoni())
+	if dto.Balance.Somoni() != 0 {
+		t.Fatalf("баланс после сторно = %d, ожидалось 0", dto.Balance.Somoni())
+	}
+	var origCnt, stornoCnt int64
+	db.Raw("SELECT count(*) FROM ledger WHERE id = ?", topupID).Scan(&origCnt)
+	if origCnt != 1 {
+		t.Fatal("исходная проводка пополнения должна сохраниться")
+	}
+	db.Raw("SELECT count(*) FROM ledger WHERE center_id = ? AND type = 'storno' AND reference = ?", id, fmt.Sprintf("%d", topupID)).Scan(&stornoCnt)
+	if stornoCnt != 1 {
+		t.Fatal("должна быть одна сторнирующая проводка")
+	}
+
+	if _, err := fin.ReverseTopUp(ctx, actor(), id, finance.ReverseRequest{EntryID: topupID, Reason: "повторное сторно"}, "r3"); asAPIError(t, err).Code != apierr.CodeConflict {
+		t.Fatal("повторное сторно должно отклоняться (CONFLICT)")
 	}
 }
 

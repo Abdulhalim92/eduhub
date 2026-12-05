@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -80,6 +81,17 @@ func (r *Repository) AccountByPhone(ctx context.Context, tx *gorm.DB, phone stri
 	return &a, nil
 }
 
+// AccountIDByDigits находит аккаунт по цифрам телефона (без форматирования) — для привязки Telegram.
+func (r *Repository) AccountIDByDigits(ctx context.Context, digits string) (int64, bool, error) {
+	var id int64
+	res := r.db.WithContext(ctx).Table("accounts").Select("id").
+		Where("regexp_replace(phone, '\\D', '', 'g') = ?", digits).Limit(1).Scan(&id)
+	if res.Error != nil {
+		return 0, false, fmt.Errorf("identity: account by digits: %w", res.Error)
+	}
+	return id, res.RowsAffected > 0, nil
+}
+
 // AccountByID возвращает аккаунт по id (nil — нет).
 func (r *Repository) AccountByID(ctx context.Context, id int64) (*Account, error) {
 	var a Account
@@ -105,23 +117,43 @@ func (r *Repository) CreateAccount(ctx context.Context, tx *gorm.DB, a *Account)
 
 // UnlinkedStudent — ученик с совпавшим телефоном, ещё не привязанный к аккаунту.
 type UnlinkedStudent struct {
-	ID       int64  `gorm:"column:id"`
-	CenterID int64  `gorm:"column:center_id"`
-	Name     string `gorm:"column:name"`
-	Status   string `gorm:"column:status"`
+	ID        int64      `gorm:"column:id"`
+	CenterID  int64      `gorm:"column:center_id"`
+	Name      string     `gorm:"column:name"`
+	Status    string     `gorm:"column:status"`
+	BirthDate *time.Time `gorm:"column:birth_date"`
 }
 
 // UnlinkedStudentsByDigits ищет непривязанных учеников по цифрам телефона (без форматирования).
 func (r *Repository) UnlinkedStudentsByDigits(ctx context.Context, tx *gorm.DB, digits string) ([]UnlinkedStudent, error) {
 	var out []UnlinkedStudent
 	err := tx.WithContext(ctx).Table("students").
-		Select("id, center_id, name, status").
+		Select("id, center_id, name, status, birth_date").
 		Where("account_id IS NULL AND regexp_replace(phone, '\\D', '', 'g') = ?", digits).
 		Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("identity: unlinked students: %w", err)
 	}
 	return out, nil
+}
+
+// ChildSelfLoginAge возвращает порог возраста самостоятельного входа ребёнка из настроек платформы
+// (BR-036, Q-037). При отсутствии/некорректности настройки — значение по умолчанию 8 (как в settings).
+func (r *Repository) ChildSelfLoginAge(ctx context.Context, tx *gorm.DB) int {
+	const def = 8
+	var row struct {
+		Value string `gorm:"column:value"`
+	}
+	res := tx.WithContext(ctx).Table("platform_settings").Select("value").
+		Where("key = ?", "child_self_login_age").Limit(1).Scan(&row)
+	if res.Error != nil || res.RowsAffected == 0 {
+		return def
+	}
+	n, err := strconv.Atoi(row.Value)
+	if err != nil || n < 5 || n > 18 {
+		return def
+	}
+	return n
 }
 
 // LinkStudentAccount привязывает ученика к аккаунту.

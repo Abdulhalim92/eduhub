@@ -17,9 +17,17 @@ import (
 	"github.com/line/eduhub-backend/internal/database"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/migrate"
+	"github.com/line/eduhub-backend/internal/modules/billing"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/centers"
+	"github.com/line/eduhub-backend/internal/modules/identity"
+	"github.com/line/eduhub-backend/internal/modules/integrations"
+	"github.com/line/eduhub-backend/internal/modules/notify"
+	"github.com/line/eduhub-backend/internal/modules/reminders"
+	"github.com/line/eduhub-backend/internal/modules/telegram"
 	"github.com/line/eduhub-backend/internal/scheduler"
+	"github.com/line/eduhub-backend/pkg/smsgw"
+	telegramapi "github.com/line/eduhub-backend/pkg/telegram"
 )
 
 // schedulerLockKey — ключ advisory-lock лидера планировщика (общий для всех экземпляров воркера).
@@ -58,6 +66,24 @@ func run() error {
 	centersRepo := centers.NewRepository(db)
 	centersSvc := centers.NewService(centersRepo, rec)
 	cashierSvc := cashier.NewService(cashier.NewRepository(db), rec, idempotency.New(db))
+	billingSvc := billing.NewService(billing.NewRepository(db), rec, idempotency.New(db))
+
+	// Доставка напоминаний об оплате (PLT-BIL-060, Q-012): notify с каналами по конфигу и тумблером
+	// интеграций; аккаунт владельца резолвится по телефону центра. Без настроенных провайдеров работает
+	// только лог-канал — напоминание остаётся в истории счёта.
+	idRepo := identity.NewRepository(db)
+	integrationsSvc := integrations.NewService(integrations.NewRepository(db), rec)
+	notifyChannels := map[string]notify.Channel{"log": notify.LogChannel{}}
+	if cfg.Integrations.SMSGatewayURL != "" {
+		notifyChannels["sms"] = notify.NewSMSChannel(smsgw.New(cfg.Integrations.SMSGatewayURL, cfg.Integrations.SMSGatewayLogin, cfg.Integrations.SMSGatewayPassword))
+	}
+	if cfg.Integrations.TelegramBotToken != "" {
+		tgSvc := telegram.NewService(telegram.NewRepository(db), idRepo.AccountIDByDigits)
+		notifyChannels["telegram"] = notify.NewTelegramChannel(telegramapi.New(cfg.Integrations.TelegramBotToken), tgSvc.Resolve)
+	}
+	notifySvc := notify.NewService(notify.NewRepository(db), notifyChannels, rec)
+	notifySvc.SetGate(integrationsSvc.IsEnabled)
+	billingSvc.SetReminderSender(reminders.NewNotifySender(notifySvc, idRepo.AccountIDByDigits, []string{"telegram", "sms"}))
 
 	// Период начислений — текущий месяц в бизнес-календаре центра (A4, BR-029).
 	curPeriod := func() string { return clock.MonthPeriod(time.Now()) }
@@ -66,7 +92,11 @@ func run() error {
 	jobs := []scheduler.Job{
 		scheduler.MonthlyChargesJob(perCenterLimit, centersRepo.AllCenterIDs, cashierSvc, curPeriod),
 		scheduler.BurnPointsJob(perCenterLimit, centersRepo.AllCenterIDs, cashierSvc),
+		scheduler.PointsHistoryCleanupJob(perCenterLimit, centersRepo.AllCenterIDs, cashierSvc, nowUTC),
+		scheduler.AutoCoinRulesJob(perCenterLimit, centersRepo.AllCenterIDs, cashierSvc, nowUTC),
 		scheduler.SubscriptionJob(perCenterLimit, centersRepo.AllCenterIDs, centersSvc, nowUTC),
+		scheduler.PlanDowngradeJob(perCenterLimit, centersRepo.AllCenterIDs, billingSvc, nowUTC),
+		scheduler.InvoiceReminderJob(perCenterLimit, centersRepo.AllCenterIDs, billingSvc, nowUTC),
 	}
 
 	s := scheduler.New(db, cfg.WorkerInterval, schedulerLockKey, jobs)

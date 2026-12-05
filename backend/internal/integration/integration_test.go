@@ -58,6 +58,10 @@ func seedProPlan(t *testing.T, db *gorm.DB) {
 	mustExec(t, db, &plans.Plan{ID: "pro", Name: "Про", PriceDiram: money.FromSomoni(900), LimitStaff: 50, LimitStorageGB: 50, LimitBranches: 10, ModulePayroll: true, ModuleInventory: true, ModuleGeo: true, Active: true})
 }
 
+func seedBasicPlan(t *testing.T, db *gorm.DB) {
+	mustExec(t, db, &plans.Plan{ID: "basic", Name: "Базовый", PriceDiram: money.FromSomoni(400), LimitStaff: 20, LimitStorageGB: 10, LimitBranches: 3, Active: true})
+}
+
 func asAPIError(t *testing.T, err error) *apierr.Error {
 	t.Helper()
 	ae, ok := err.(*apierr.Error)
