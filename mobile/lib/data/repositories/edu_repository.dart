@@ -1,5 +1,12 @@
+import '../../core/grading/quiz_models.dart';
+import '../../core/salary/accrual_query.dart';
+import '../../core/salary/salary_calc.dart';
 import '../models/auth_models.dart';
+import '../models/billing_models.dart';
+import '../models/course_models.dart';
 import '../models/journal_models.dart';
+import '../models/material_content_models.dart';
+import '../models/material_models.dart';
 import '../models/role_models.dart';
 import '../models/salary_models.dart';
 
@@ -78,6 +85,7 @@ abstract class EduRepository {
     required int lessonId,
     required List<AttendanceEntry> entries,
     required String token,
+    String? idempotencyKey,
   });
   Future<LessonDto> updateLessonNotes({
     required int centerId,
@@ -106,6 +114,7 @@ abstract class EduRepository {
     required String reason,
     int? lessonId,
     required String token,
+    String? idempotencyKey,
   });
   Future<List<PointTransaction>> listPointTransactions({
     required int centerId,
@@ -117,6 +126,11 @@ abstract class EduRepository {
   Future<List<LessonMaterial>> listMaterials({
     required int centerId,
     required int groupId,
+    required String token,
+  });
+  /// Программа курса своей группы (кабинет ученика, GET /me/materials).
+  Future<List<LessonMaterial>> listMyMaterials({
+    required int centerId,
     required String token,
   });
   Future<LessonMaterial> addMaterial({
@@ -131,6 +145,11 @@ abstract class EduRepository {
     required String token,
   });
   Future<List<TeacherTest>> listTests(int centerId, {required String token});
+  /// Тесты ученика с вопросами для прохождения (GET /me/tests и /me/tests/:tid).
+  Future<List<TeacherTest>> listMyTests({
+    required int centerId,
+    required String token,
+  });
   Future<TeacherTest> createTest({
     required int centerId,
     int? groupId,
@@ -157,6 +176,226 @@ abstract class EduRepository {
     required int teacherId,
     String? fromDate,
     String? toDate,
+    required String token,
+  });
+
+  /// Страница начислений с фильтрами (период, центр, курс, филиал, статус, схема).
+  /// [centerId] == null — все центры, известные репозиторию. Итоги в [AccrualPage]
+  /// считаются по всему отфильтрованному набору.
+  /// REST: GET /centers/:id/salary/accruals?teacherId&from&to[&page&pageSize&course&branch&status&scheme].
+  Future<AccrualPage> listSalaryAccrualsPage({
+    int? centerId,
+    required int teacherId,
+    required AccrualFilters filters,
+    int page = 1,
+    int pageSize = 15,
+    required String token,
+  });
+
+  /// Договорённости об оплате по (центр, курс) с переопределениями по филиалу и группе.
+  Future<List<RateCard>> listRateCards({
+    required int centerId,
+    required int teacherId,
+    required String token,
+  });
+
+  // --- Курсы преподавателя, тесты с автопроверкой и ручная проверка ---
+  /// Личные курсы преподавателя (не принадлежащие центру).
+  Future<List<Course>> listMyCourses({
+    required int teacherId,
+    required String token,
+  });
+  /// Каталог курсов центра, включая переданные преподавателями копии.
+  Future<List<Course>> listCenterCourses({
+    required int centerId,
+    required String token,
+  });
+  Future<Course> createCourse({
+    required int teacherId,
+    required String authorName,
+    required String title,
+    required String description,
+    required String subject,
+    required String level,
+    required String token,
+  });
+  Future<LessonMaterial> addCourseMaterial({
+    required int courseId,
+    required String title,
+    required String kind,
+    required String urlOrSize,
+    required String token,
+  });
+  Future<CourseTest> createCourseTest({
+    required int courseId,
+    required String title,
+    required GradingMode mode,
+    required List<QuizQuestion> questions,
+    required String token,
+  });
+  /// Передача курса в центр: в каталоге центра появляется копия с автором,
+  /// у преподавателя остаётся оригинал с отметкой о передаче.
+  Future<Course> transferCourseToCenter({
+    required int courseId,
+    required int centerId,
+    required String token,
+  });
+  /// Очередь ответов, ожидающих ручной проверки преподавателем.
+  Future<List<ReviewItem>> listPendingReviews({
+    required int teacherId,
+    required String token,
+  });
+  /// Оценка ручного вопроса целым числом баллов (0..points вопроса).
+  Future<ReviewItem> gradeManualAnswer({
+    required int submissionId,
+    required int questionIndex,
+    required int points,
+    required String token,
+  });
+  /// Сдача теста курса (для проверки автооценки; кабинет ученика пока использует старый тест).
+  Future<QuizScore> submitQuizAttempt({
+    required int testId,
+    required String studentName,
+    required List<QuizAnswer> answers,
+    required String token,
+  });
+
+  // --- Материалы: курс/группа → тема/занятие → материалы, задания, тесты ---
+  // Эндпоинтов на сервере пока нет: Http-реализация бросает ApiException.notAvailable.
+  // Предлагаемые REST-вызовы указаны у каждого метода.
+
+  /// Страница содержимого (режим, поиск, фильтры); прогресс приходит со страницей.
+  /// REST: GET /centers/:id/content?view&q&kind&status&groupId&page&pageSize
+  Future<ContentPage> listContentPage({
+    required int centerId,
+    required ContentQuery query,
+    int page = 1,
+    int pageSize = 10,
+    required String token,
+  });
+
+  /// Темы группы (для выбора темы и копирования). REST: GET /centers/:id/topics?groupId=
+  Future<List<Topic>> listTopics({
+    required int centerId,
+    int? groupId,
+    required String token,
+  });
+
+  /// REST: POST /centers/:id/topics
+  Future<Topic> createTopic({
+    required int centerId,
+    required int groupId,
+    required String title,
+    String? lessonDate,
+    int? lessonId,
+    bool sequentialUnlock = false,
+    required String token,
+  });
+
+  /// REST: PATCH /centers/:id/topics/:topicId
+  Future<Topic> updateTopic({
+    required int centerId,
+    required int topicId,
+    String? title,
+    String? lessonDate,
+    int? lessonId,
+    bool clearLesson = false,
+    bool? sequentialUnlock,
+    required String token,
+  });
+
+  /// Копия темы (с элементами-черновиками) в другую группу.
+  /// REST: POST /centers/:id/topics/:topicId/copy {targetGroupId}
+  Future<Topic> copyTopicToGroup({
+    required int centerId,
+    required int topicId,
+    required int targetGroupId,
+    required String token,
+  });
+
+  /// Создание (item.id == 0) или изменение элемента.
+  /// REST: POST /centers/:id/topics/:topicId/items | PATCH /centers/:id/items/:itemId
+  Future<ContentItem> saveContentItem({
+    required int centerId,
+    required ContentItem item,
+    required String token,
+  });
+
+  /// Публикация, архив, дата открытия. REST: PATCH /centers/:id/items/:itemId/status
+  Future<ContentItem> setContentStatus({
+    required int centerId,
+    required int itemId,
+    required PublishStatus status,
+    DateTime? openAt,
+    required String token,
+  });
+
+  /// Копия элемента в ту же тему (черновик). REST: POST /centers/:id/items/:itemId/duplicate
+  Future<ContentItem> duplicateContentItem({
+    required int centerId,
+    required int itemId,
+    required String copySuffix,
+    required String token,
+  });
+
+  /// Сдачи задания. REST: GET /centers/:id/items/:itemId/submissions
+  Future<List<AssignmentSubmission>> listAssignmentSubmissions({
+    required int centerId,
+    required int itemId,
+    required String token,
+  });
+
+  /// Непроверенные сдачи заданий центра. REST: GET /centers/:id/submissions?status=pending
+  Future<List<AssignmentReviewItem>> listPendingAssignmentReviews({
+    required int centerId,
+    required String token,
+  });
+
+  /// Оценка задания целыми баллами 0..maxPoints и комментарий.
+  /// REST: POST /centers/:id/submissions/:submissionId/grade {points, comment}
+  Future<AssignmentSubmission> gradeAssignmentSubmission({
+    required int centerId,
+    required int submissionId,
+    required int points,
+    String comment = '',
+    required String token,
+  });
+
+  // --- Содержимое материалов и версии ---
+
+  /// Материал с содержимым и сведениями о текущей версии.
+  /// REST: GET /centers/:id/items/:itemId/content
+  Future<MaterialDetail> getMaterialContent({
+    required int centerId,
+    required int itemId,
+    required String token,
+  });
+
+  /// Сохранение правок материала; каждое сохранение с изменениями создаёт версию, без изменений
+  /// возвращается текущая. Валидация: `VALIDATION` с `fields`.
+  /// REST: PUT /centers/:id/items/:itemId/content {title, format, url, description, body,
+  /// attachments, status, openAt, topicId, note}
+  Future<MaterialVersion> saveMaterialContent({
+    required int centerId,
+    required int itemId,
+    required MaterialEdit edit,
+    required String token,
+  });
+
+  /// История версий (не более 10 последних, новые первыми).
+  /// REST: GET /centers/:id/items/:itemId/versions
+  Future<List<MaterialVersion>> listMaterialVersions({
+    required int centerId,
+    required int itemId,
+    required String token,
+  });
+
+  /// Восстановление версии: создаёт новую версию со снимком выбранной.
+  /// REST: POST /centers/:id/items/:itemId/versions/:number/restore
+  Future<MaterialVersion> restoreMaterialVersion({
+    required int centerId,
+    required int itemId,
+    required int versionNumber,
     required String token,
   });
 
@@ -264,6 +503,140 @@ abstract class EduRepository {
     required String token,
   });
 
+  // --- Помесячные начисления и приём оплаты (CTR-FIN-020…070, BR-026…BR-033) ---
+  // Платформа деньги не принимает: приложение фиксирует факт оплаты и показывает статус.
+  // Методы без эндпоинта на сервере в режиме API бросают ApiException.notAvailable.
+
+  /// Начисления «ученик + группа + месяц». role: parent | student.
+  /// REST: родитель GET /me/children/:sid/charges, ученик GET /me/charges.
+  Future<List<MonthlyCharge>> listMonthlyCharges({
+    required int centerId,
+    required String role,
+    required String token,
+  });
+
+  /// Способы приёма, включённые центром, реквизиты и курс баллов (CTR-FIN-060, CTR-FIN-030).
+  /// Предлагаемый REST: GET /me/centers/:id/payment-settings (чтение родителем/учеником).
+  Future<CenterPaymentSettings> loadPaymentSettings({
+    required int centerId,
+    required String token,
+  });
+
+  /// Оплата картой через эквайринг центра (имитация вебхука): успех создаёт платёж «Принят».
+  /// Предлагаемый REST: POST /me/children/:sid/payments {method:'acquiring', chargeId, amount,
+  /// points} с Idempotency-Key; карточные данные в наш бэкенд не попадают (они уходят
+  /// эквайреру), здесь передаются только для имитации.
+  Future<CardPayResult> payByCard({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required CardCheckout card,
+    String? threeDsCode,
+    required String token,
+  });
+
+  /// Сообщение о переводе p2p: платёж «Ожидает подтверждения центром».
+  /// Предлагаемый REST: POST /me/children/:sid/payments {method:'p2p', txNo, cardLast4,
+  /// transferDate, amount} с Idempotency-Key; дубль txNo в центре → 409 DUPLICATE_TX.
+  Future<ChargePayment> submitTransferPayment({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required String txNo,
+    required String cardLast4,
+    required DateTime transferDate,
+    bool hasScreenshot = false,
+    required String token,
+  });
+
+  /// Заявка на оплату наличными: «Ожидает внесения в кассу».
+  /// Предлагаемый REST: POST /me/children/:sid/payments {method:'cash', chargeId, amount}.
+  Future<ChargePayment> requestCashPayment({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required String token,
+  });
+
+  /// Оплата месяца только баллами (CTR-FIN-030).
+  /// REST: POST /me/children/:sid/pay-points (родитель), POST /me/charges/pay-points (ученик).
+  Future<ChargePayment> payChargeWithPoints({
+    required int centerId,
+    required int chargeId,
+    required int pointsToUse,
+    required String idempotencyKey,
+    required String role,
+    required String token,
+  });
+
+  /// История платежей родителя или ученика, при [chargeId] только по начислению.
+  /// Предлагаемый REST: GET /me/payments?chargeId=.
+  Future<List<ChargePayment>> listMyPayments({
+    required int centerId,
+    required String role,
+    int? chargeId,
+    required String token,
+  });
+
+  /// Только для демонстрации в mock: имитирует подтверждение платежа центром
+  /// (наличные вносятся в кассу, затем сверка). В режиме API недоступно.
+  Future<ChargePayment> emulateCenterConfirmation({
+    required int centerId,
+    required int paymentId,
+    required String token,
+  });
+
+  // --- Сверка платежей центра (CTR-FIN-070, CTR-FIN-090) ---
+
+  /// REST: GET /centers/:id/payments?status=.
+  Future<List<ChargePayment>> listCenterPayments({
+    required int centerId,
+    PaymentStatus? status,
+    required String token,
+  });
+
+  /// Кассир вносит заявку на наличные в кассу. Предлагаемый REST:
+  /// POST /centers/:id/payments/:pid/record-cash {cashierName, shift}.
+  Future<ChargePayment> recordCashPayment({
+    required int centerId,
+    required int paymentId,
+    required String cashierName,
+    required String shiftLabel,
+    required String token,
+  });
+
+  /// «Принят/Ожидает» → «Сверен». REST: POST /centers/:id/payments/:pid/reconcile
+  /// {selfConfirm}; собственный платёж требует selfConfirm (самосверка).
+  Future<ChargePayment> reconcileCenterPayment({
+    required int centerId,
+    required int paymentId,
+    bool selfConfirm = false,
+    required String token,
+  });
+
+  /// Отказ по ожидающему платежу с причиной. Предлагаемый REST:
+  /// POST /centers/:id/payments/:pid/reject {reason}.
+  Future<ChargePayment> rejectCenterPayment({
+    required int centerId,
+    required int paymentId,
+    required String reason,
+    required String token,
+  });
+
+  /// Сторно с причиной. REST: POST /centers/:id/payments/:pid/refund {reason}.
+  Future<ChargePayment> reverseCenterPayment({
+    required int centerId,
+    required int paymentId,
+    required String reason,
+    required String token,
+  });
+
   // --- Оценка качества уроков NPS (LRN-PRN-040) ---
   Future<List<LessonNpsPending>> listPendingNps({
     required int centerId,
@@ -275,6 +648,18 @@ abstract class EduRepository {
     required int lessonId,
     required int stars,
     String comment = '',
+    required String role,
+    required String token,
+  });
+
+  /// Оценка качества за период: [kind] — monthly | trial (POST /me/nps,
+  /// POST /me/children/:sid/nps). Для роли parent обязателен [childId].
+  Future<void> submitNps({
+    required int centerId,
+    required String kind,
+    required int stars,
+    String comment = '',
+    int? childId,
     required String role,
     required String token,
   });

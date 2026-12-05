@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/design/paginator.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/money/dirams.dart';
 import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'salary_insights_links.dart';
 
 /// Вкладка «Зарплата»: аналитика начислений, график, фильтр периода, схемы расчёта и детальные расчётные листы (CTR-PAY-010, CTR-PAY-030).
 class SalaryScreen extends StatefulWidget {
@@ -20,6 +22,7 @@ class SalaryScreen extends StatefulWidget {
 
 class _SalaryScreenState extends State<SalaryScreen> {
   String _periodFilter = 'all'; // all | 7d | 30d | this_month | prev_month
+  int _page = 1;
 
   String _schemeTitle(SalaryScheme sc, String somoni) {
     switch (sc.type) {
@@ -75,12 +78,12 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.emerald50,
+                      color: LiniyaColors.success50,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.receipt_long_outlined,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -100,7 +103,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           'Подтверждённое начисление',
                           style: TextStyle(
                             fontSize: 12,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -140,7 +143,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                     ),
                   ),
                 ],
@@ -238,6 +241,13 @@ class _SalaryScreenState extends State<SalaryScreen> {
       return true;
     }).toList();
 
+    // Страница списка начислений; итоги и график считаются по всему отфильтрованному набору.
+    final page = clampPage(_page, pageCount(filtered.length, kPageSize));
+    final span = pageSpan(page, filtered.length, kPageSize);
+    final pageRows = filtered.isEmpty
+        ? const <SalaryAccrual>[]
+        : filtered.sublist(span.from - 1, span.to);
+
     final totalDirams = filtered.fold<int>(0, (sum, a) => sum + a.amountDirams);
     final avgPerLesson =
         filtered.isEmpty ? 0 : (totalDirams ~/ filtered.length);
@@ -254,25 +264,25 @@ class _SalaryScreenState extends State<SalaryScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          HeroImageBanner(
-            imageAsset: LiniyaAssets.bgAbstract,
+          SalaryInsightsLinks(appState: widget.appState),
+          SummaryPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   s.totalEarned,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: LiniyaColors.slate200,
+                    color: context.inkSubtle,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   Dirams.format(totalDirams, currencyLabel: s.somoniShort),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: context.ink,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -285,8 +295,9 @@ class _SalaryScreenState extends State<SalaryScreen> {
                         label: 'Проведено уроков',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.trending_up,
                         value: Dirams.format(
@@ -294,7 +305,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           currencyLabel: s.somoniShort,
                         ),
                         label: 'Среднее за урок',
-                        accent: LiniyaColors.emerald100,
                       ),
                     ),
                   ],
@@ -378,7 +388,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: LiniyaColors.emerald700,
+                                color: LiniyaColors.success700,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -494,17 +504,17 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   'Проведите занятие в журнале или расширьте выбранный период.',
             )
           else
-            ...filtered.map(
+            ...pageRows.map(
               (a) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
                   child: ListTile(
                     onTap: () => _openPayslipSheet(context, a, s),
                     leading: const CircleAvatar(
-                      backgroundColor: LiniyaColors.emerald50,
+                      backgroundColor: LiniyaColors.success50,
                       child: Icon(
                         Icons.receipt_long_outlined,
-                        color: LiniyaColors.emerald700,
+                        color: LiniyaColors.success700,
                       ),
                     ),
                     title: Text(
@@ -532,7 +542,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                           ),
                         ),
                         Text(
@@ -548,6 +558,12 @@ class _SalaryScreenState extends State<SalaryScreen> {
                 ),
               ),
             ),
+          Paginator(
+            page: page,
+            total: filtered.length,
+            pageSize: kPageSize,
+            onPageChanged: (p) => setState(() => _page = p),
+          ),
         ],
       ),
     );
@@ -571,7 +587,10 @@ class _SalaryScreenState extends State<SalaryScreen> {
       selectedColor: LiniyaColors.brand,
       backgroundColor: isDark ? LiniyaColors.darkSurface : Colors.white,
       showCheckmark: false,
-      onSelected: (_) => setState(() => _periodFilter = value),
+      onSelected: (_) => setState(() {
+        _periodFilter = value;
+        _page = 1;
+      }),
     );
   }
 }

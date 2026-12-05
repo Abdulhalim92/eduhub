@@ -509,6 +509,8 @@ class TeacherTest {
     this.avgScorePct,
     this.timeLimitMin = 15,
     this.submissions = const [],
+    this.myScorePct,
+    this.mySubmittedAt,
   });
 
   final int id;
@@ -520,6 +522,10 @@ class TeacherTest {
   final int? avgScorePct;
   final int timeLimitMin;
   final List<TestSubmissionSummary> submissions;
+
+  /// Результат самого ученика (GET /me/tests): процент и время сдачи; null — не проходил.
+  final int? myScorePct;
+  final DateTime? mySubmittedAt;
 
   factory TeacherTest.fromJson(Map<String, dynamic> json) {
     return TeacherTest(

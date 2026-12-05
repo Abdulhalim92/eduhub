@@ -65,4 +65,3 @@ class LiniyaApp extends StatelessWidget {
     }
   }
 }
-
