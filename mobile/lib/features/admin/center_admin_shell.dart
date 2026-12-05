@@ -5,9 +5,11 @@ import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/payment_strings.dart';
 import '../../state/app_state.dart';
 import '../shared/notifications_sheet.dart';
 import '../shared/profile_screen.dart';
+import 'payments_reconcile_screen.dart';
 
 /// Лёгкий мобильный контур Администратора и Владельца центра (CTR-DSH-010, NFR-CLI-010):
 /// оперативный пульс посещаемости, тревожные сигналы, QR чек-ин, чат с родителями и заявки.
@@ -57,6 +59,14 @@ class _CenterAdminShellState extends State<CenterAdminShell> {
           ],
         ),
         actions: [
+          IconButton(
+            key: const Key('adminPaymentsEntry'),
+            tooltip: s.adminEntryTitle,
+            icon: const Icon(Icons.fact_check_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) =>
+                    PaymentsReconcileScreen(appState: widget.appState))),
+          ),
           IconButton(
             tooltip: s.retry,
             icon: const Icon(Icons.refresh),
