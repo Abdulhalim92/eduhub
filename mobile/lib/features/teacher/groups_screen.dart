@@ -234,7 +234,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
           Icon(
             icon,
             size: 14,
-            color: isDark ? const Color(0xFF99F6E4) : LiniyaColors.brandDark,
+            color: isDark ? LiniyaColors.darkInfoFg : LiniyaColors.brandDark,
           ),
           const SizedBox(width: 4),
           Text(
@@ -671,8 +671,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                 label: 'Учеников в группе',
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox.shrink(),
                             Expanded(
+
                               child: StatKpiTile(
                                 icon: Icons.stars_outlined,
                                 value: _budget != null
@@ -743,7 +744,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: LiniyaColors.emerald700,
+                                    color: LiniyaColors.success700,
                                   ),
                                 ),
                               ],
@@ -757,7 +758,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                 backgroundColor: isDark
                                     ? LiniyaColors.darkCanvas
                                     : LiniyaColors.slate100,
-                                color: LiniyaColors.emerald600,
+                                color: LiniyaColors.success600,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -920,7 +921,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       'Баланс: ${entry.value.coin} б.',
                                       style: const TextStyle(
                                         fontSize: 12,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -930,7 +931,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       tooltip: s.grantPoints,
                                       icon: const Icon(
                                         Icons.stars_rounded,
-                                        color: LiniyaColors.emerald600,
+                                        color: LiniyaColors.success600,
                                       ),
                                     ),
                                   ),
@@ -970,10 +971,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                   if (e.key > 0) const Divider(height: 1),
                                   ListTile(
                                     leading: const CircleAvatar(
-                                      backgroundColor: LiniyaColors.emerald50,
+                                      backgroundColor: LiniyaColors.success50,
                                       child: Icon(
                                         Icons.add_task,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                         size: 18,
                                       ),
                                     ),
@@ -992,7 +993,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       '+${tx.amount} б.',
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                       ),
                                     ),
                                   ),
@@ -1087,13 +1088,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           };
                           final badgeBg = switch (hw.status) {
                             'submitted' => LiniyaColors.amber50,
-                            'graded' => LiniyaColors.emerald50,
+                            'graded' => LiniyaColors.success50,
                             'needs_revision' => LiniyaColors.red50,
                             _ => LiniyaColors.slate100,
                           };
                           final badgeFg = switch (hw.status) {
                             'submitted' => LiniyaColors.amber700,
-                            'graded' => LiniyaColors.emerald800,
+                            'graded' => LiniyaColors.success800,
                             'needs_revision' => LiniyaColors.red700,
                             _ => LiniyaColors.slate700,
                           };
@@ -1239,7 +1240,7 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: LiniyaColors.emerald700,
+                color: LiniyaColors.success700,
               ),
             ),
           ],

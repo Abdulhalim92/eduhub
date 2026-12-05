@@ -66,7 +66,7 @@ class _StudentPreviewScreenState extends State<StudentPreviewScreen> {
                         ].join(' · ')),
                   trailing: _submitted.contains(v.item.id)
                       ? const Icon(Icons.check_circle,
-                          color: LiniyaColors.emerald700)
+                          color: LiniyaColors.success700)
                       : null,
                   onTap: v.locked
                       ? null

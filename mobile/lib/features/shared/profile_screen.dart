@@ -572,12 +572,12 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: sess.isCurrent
-                      ? LiniyaColors.emerald100
+                      ? LiniyaColors.success100
                       : LiniyaColors.brandSubtle,
                   child: Icon(
                     sess.isCurrent ? Icons.smartphone : Icons.laptop_mac,
                     color: sess.isCurrent
-                        ? LiniyaColors.emerald800
+                        ? LiniyaColors.success800
                         : LiniyaColors.brandDark,
                   ),
                 ),
@@ -592,7 +592,7 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: sess.isCurrent
-                        ? LiniyaColors.emerald700
+                        ? LiniyaColors.success700
                         : LiniyaColors.slate500,
                   ),
                 ),
