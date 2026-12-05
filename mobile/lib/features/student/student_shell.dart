@@ -8,10 +8,12 @@ import '../../core/error/error_formatter.dart';
 import '../../core/money/dirams.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/payment_strings.dart';
 import '../../state/app_state.dart';
 import '../catalog/catalog_map_screen.dart';
 import '../shared/notifications_sheet.dart';
 import '../shared/profile_screen.dart';
+import 'student_charges_screen.dart';
 import '../teacher/tests_screen.dart';
 
 /// Контур Ученика (LRN-PRN-030, BR-036): прогресс и XP/уровни, расписание и ДЗ,
@@ -419,16 +421,20 @@ class _StudentHomeTab extends StatelessWidget {
                 ),
                 title: Text(
                   dash.monthlyDebtDirams > 0
-                      ? 'Задолженность по абонементу: ${Dirams.format(dash.monthlyDebtDirams, currencyLabel: s.somoniShort)}'
-                      : 'Абонемент активен · Задолженности нет',
+                      ? s.monthlyDebt(Dirams.format(dash.monthlyDebtDirams,
+                          currencyLabel: s.somoniShort))
+                      : s.noDebt,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: cs.onSurface,
                   ),
                 ),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => StudentChargesScreen(appState: appState))),
+                trailing: const Icon(Icons.chevron_right),
                 subtitle: Text(
-                  'Финансовый статус (BR-036, доступ 14+ · оплату проводит родитель)',
+                  s.studentIsPaidByParent,
                   style: TextStyle(
                     fontSize: 12,
                     color: isDark

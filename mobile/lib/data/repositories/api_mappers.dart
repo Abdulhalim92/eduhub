@@ -1,3 +1,4 @@
+import '../models/billing_models.dart';
 import '../models/journal_models.dart';
 import '../models/role_models.dart';
 
@@ -253,6 +254,70 @@ ParentInvoice mapCharge(
   );
 }
 
+/// Начисление → помесячная модель: GET /me/children/:sid/charges, GET /me/charges.
+/// Только поля сервера: оплата баллами отдельной строкой и лишний остаток не приходят,
+/// поэтому остаются нулевыми, а базовая сумма берётся из `base` (или `total`, если её нет).
+MonthlyCharge mapMonthlyCharge(
+  Map<String, dynamic> c, {
+  required int childId,
+  required String childName,
+  String groupName = '',
+  int centerId = 0,
+}) {
+  final total = somoniToDirams(c['total']);
+  var base = somoniToDirams(c['base']);
+  final discount = somoniToDirams(c['discount']);
+  if (base == 0) base = total + discount;
+  return MonthlyCharge(
+    id: (c['id'] as num? ?? 0).toInt(),
+    centerId: centerId,
+    childId: childId,
+    childName: childName,
+    groupId: (c['groupId'] as num? ?? 0).toInt(),
+    groupName: groupName,
+    period: (c['period'] ?? '').toString(),
+    baseDirams: base,
+    discountDirams: discount,
+    paidMoneyDirams: somoniToDirams(c['paid']),
+    overdue: c['overdue'] == true,
+  );
+}
+
+/// Платёж центра: GET /centers/:id/payments (PaymentDTO). Статус сервера `paid` / `refunded`;
+/// «Сверен» определяется по `reconciledAt`.
+ChargePayment mapCenterPayment(Map<String, dynamic> p, {int centerId = 0}) {
+  DateTime? dt(Object? v) =>
+      v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
+  final refunded = p['status'] == 'refunded';
+  final reconciled = p['reconciledAt'] != null;
+  return ChargePayment(
+    id: (p['id'] as num? ?? 0).toInt(),
+    centerId: centerId,
+    chargeId: 0,
+    childId: (p['studentId'] as num? ?? 0).toInt(),
+    childName: '',
+    groupName: '',
+    period: '',
+    method: PayMethod.fromApi((p['method'] ?? '').toString()) ?? PayMethod.cash,
+    status: refunded
+        ? PaymentStatus.reversed
+        : (reconciled ? PaymentStatus.reconciled : PaymentStatus.accepted),
+    moneyDirams: somoniToDirams(p['final']),
+    pointsUsed: (p['discountCoin'] as num? ?? 0).toInt(),
+    pointsDirams: somoniToDirams(p['discount']),
+    createdAt: dt(p['createdAt']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+    txNo: (p['txNo'] ?? '').toString(),
+    cardLast4: (p['cardLast4'] ?? '').toString(),
+    transferDate: dt(p['paidAt']),
+    cashierName: (p['cashierName'] ?? '').toString(),
+    receiptNumber: (p['receiptNo'] ?? '').toString(),
+    reconciledAt: dt(p['reconciledAt']),
+    selfReconciled: p['selfReconciled'] == true,
+    reverseReason: (p['refundReason'] ?? '').toString(),
+    overpaymentDirams: somoniToDirams(p['overpay']),
+  );
+}
+
 /// Чек: GET /me/children/:sid/finance → receipts[].
 PaymentReceipt mapReceipt(
   Map<String, dynamic> r, {
@@ -271,6 +336,14 @@ PaymentReceipt mapReceipt(
     methodLabel: (r['method'] ?? '').toString(),
     paidAt: DateTime.tryParse((r['createdAt'] ?? '').toString())?.toLocal() ??
         DateTime.fromMillisecondsSinceEpoch(0),
+    status: r['status'] == 'refunded'
+        ? PaymentStatus.reversed
+        : (r['reconciledAt'] != null
+            ? PaymentStatus.reconciled
+            : PaymentStatus.accepted),
+    method: PayMethod.fromApi((r['method'] ?? '').toString()),
+    cashierName: (r['cashierName'] ?? '').toString(),
+    paymentId: (r['id'] as num?)?.toInt(),
   );
 }
 

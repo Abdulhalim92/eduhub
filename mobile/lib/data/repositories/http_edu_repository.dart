@@ -8,6 +8,7 @@ import '../../core/net/network_error.dart';
 import '../../core/salary/accrual_query.dart';
 import '../../core/salary/salary_calc.dart';
 import '../models/auth_models.dart';
+import '../models/billing_models.dart';
 import '../models/course_models.dart';
 import '../models/journal_models.dart';
 import '../models/material_content_models.dart';
@@ -1336,6 +1337,271 @@ class HttpEduRepository implements EduRepository {
           .toList();
     }));
     return [for (final l in lists) ...l];
+  }
+
+  // --- Помесячные начисления и приём оплаты ---
+  // На сервере есть чтение начислений, оплата баллами и сверка/сторно центра. Приём карты,
+  // p2p и наличных от родителя, настройки способов и отказ по платежу пока без эндпоинтов.
+
+  @override
+  Future<List<MonthlyCharge>> listMonthlyCharges({
+    required int centerId,
+    required String role,
+    required String token,
+  }) async {
+    if (role == 'student') {
+      final results = await Future.wait([
+        _request('GET', '/me/charges', token: token),
+        _request('GET', '/me/schedule', token: token, query: _scheduleQuery()),
+      ]);
+      final schedule = results[1];
+      final group = schedule is Map<String, dynamic> &&
+              schedule['group'] is Map<String, dynamic>
+          ? schedule['group'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final groupId = (group['id'] as num?)?.toInt();
+      return [
+        for (final c in asMapList(results[0]))
+          mapMonthlyCharge(
+            c,
+            childId: (c['studentId'] as num? ?? 0).toInt(),
+            childName: '',
+            groupName: groupId != null && groupId == (c['groupId'] as num?)?.toInt()
+                ? (group['name'] ?? '').toString()
+                : '',
+            centerId: centerId,
+          ),
+      ];
+    }
+    final children = await _children(token);
+    final lists = await Future.wait(children.map((c) async {
+      final childId = (c['studentId'] as num).toInt();
+      final data =
+          await _request('GET', '/me/children/$childId/charges', token: token);
+      final group = c['group'] is Map<String, dynamic>
+          ? c['group'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final out = <MonthlyCharge>[];
+      for (final charge in asMapList(data)) {
+        final sameGroup = (group['id'] as num?)?.toInt() ==
+            (charge['groupId'] as num?)?.toInt();
+        final mapped = mapMonthlyCharge(
+          charge,
+          childId: childId,
+          childName: (c['name'] ?? '').toString(),
+          groupName: sameGroup ? (group['name'] ?? '').toString() : '',
+          centerId: (c['centerId'] as num?)?.toInt() ?? centerId,
+        );
+        _chargeIndex[mapped.id] = _ChargeRef(
+          childId: childId,
+          groupId: mapped.groupId,
+          period: mapped.period,
+        );
+        out.add(mapped);
+      }
+      return out;
+    }));
+    return [for (final l in lists) ...l];
+  }
+
+  @override
+  Future<CenterPaymentSettings> loadPaymentSettings({
+    required int centerId,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('способы приёма оплаты центра');
+  }
+
+  @override
+  Future<CardPayResult> payByCard({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required CardCheckout card,
+    String? threeDsCode,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('оплата картой (эквайринг центра)');
+  }
+
+  @override
+  Future<ChargePayment> submitTransferPayment({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required String txNo,
+    required String cardLast4,
+    required DateTime transferDate,
+    bool hasScreenshot = false,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('сообщение о переводе');
+  }
+
+  @override
+  Future<ChargePayment> requestCashPayment({
+    required int centerId,
+    required int chargeId,
+    required int amountDirams,
+    int pointsToUse = 0,
+    required String idempotencyKey,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('заявка на оплату наличными');
+  }
+
+  @override
+  Future<ChargePayment> payChargeWithPoints({
+    required int centerId,
+    required int chargeId,
+    required int pointsToUse,
+    required String idempotencyKey,
+    required String role,
+    required String token,
+  }) async {
+    if (pointsToUse <= 0) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Укажите число баллов',
+        fields: {'points': 'required'},
+      );
+    }
+    var ref = _chargeIndex[chargeId];
+    if (ref == null) {
+      await listMonthlyCharges(centerId: centerId, role: role, token: token);
+      ref = _chargeIndex[chargeId];
+    }
+    if (ref == null) {
+      throw const ApiException(
+          code: 'NOT_FOUND', message: 'Счёт не найден', statusCode: 404);
+    }
+    final body = {
+      'groupId': ref.groupId,
+      'period': ref.period,
+      'points': pointsToUse,
+    };
+    final data = await _request(
+      'POST',
+      role == 'student'
+          ? '/me/charges/pay-points'
+          : '/me/children/${ref.childId}/pay-points',
+      token: token,
+      idempotencyKey: idempotencyKey,
+      body: body,
+    );
+    final receipt = data is Map<String, dynamic>
+        ? mapReceipt(data, centerName: '', childName: '')
+        : null;
+    return ChargePayment(
+      id: receipt?.paymentId ?? 0,
+      centerId: centerId,
+      chargeId: chargeId,
+      childId: ref.childId,
+      childName: '',
+      groupName: '',
+      period: ref.period,
+      method: PayMethod.points,
+      status: PaymentStatus.accepted,
+      moneyDirams: 0,
+      pointsUsed: pointsToUse,
+      pointsDirams: receipt?.originalAmountDirams ?? 0,
+      createdAt: DateTime.now(),
+      idempotencyKey: idempotencyKey,
+      receiptNumber: receipt?.receiptNumber ?? '',
+    );
+  }
+
+  @override
+  Future<List<ChargePayment>> listMyPayments({
+    required int centerId,
+    required String role,
+    int? chargeId,
+    required String token,
+  }) async {
+    // Списка платежей родителя на сервере нет: история видна через чеки (listParentReceipts).
+    return const [];
+  }
+
+  @override
+  Future<ChargePayment> emulateCenterConfirmation({
+    required int centerId,
+    required int paymentId,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('демо-подтверждение (только mock)');
+  }
+
+  @override
+  Future<List<ChargePayment>> listCenterPayments({
+    required int centerId,
+    PaymentStatus? status,
+    required String token,
+  }) async {
+    final data =
+        await _request('GET', '/centers/$centerId/payments', token: token);
+    final all = [
+      for (final p in asMapList(data)) mapCenterPayment(p, centerId: centerId),
+    ];
+    return status == null ? all : all.where((p) => p.status == status).toList();
+  }
+
+  @override
+  Future<ChargePayment> recordCashPayment({
+    required int centerId,
+    required int paymentId,
+    required String cashierName,
+    required String shiftLabel,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('внесение заявки в кассу');
+  }
+
+  @override
+  Future<ChargePayment> reconcileCenterPayment({
+    required int centerId,
+    required int paymentId,
+    bool selfConfirm = false,
+    required String token,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/centers/$centerId/payments/$paymentId/reconcile',
+      token: token,
+      idempotent: true,
+      body: {'selfConfirm': selfConfirm},
+    );
+    return mapCenterPayment(data as Map<String, dynamic>, centerId: centerId);
+  }
+
+  @override
+  Future<ChargePayment> rejectCenterPayment({
+    required int centerId,
+    required int paymentId,
+    required String reason,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('отказ по платежу');
+  }
+
+  @override
+  Future<ChargePayment> reverseCenterPayment({
+    required int centerId,
+    required int paymentId,
+    required String reason,
+    required String token,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/centers/$centerId/payments/$paymentId/refund',
+      token: token,
+      idempotent: true,
+      body: {'reason': reason},
+    );
+    return mapCenterPayment(data as Map<String, dynamic>, centerId: centerId);
   }
 
   // --- Оценка качества (NPS): POST /me/nps, POST /me/children/:sid/nps ---

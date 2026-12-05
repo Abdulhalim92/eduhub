@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/design/paginator.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/money/dirams.dart';
@@ -21,6 +22,7 @@ class SalaryScreen extends StatefulWidget {
 
 class _SalaryScreenState extends State<SalaryScreen> {
   String _periodFilter = 'all'; // all | 7d | 30d | this_month | prev_month
+  int _page = 1;
 
   String _schemeTitle(SalaryScheme sc, String somoni) {
     switch (sc.type) {
@@ -238,6 +240,13 @@ class _SalaryScreenState extends State<SalaryScreen> {
       }
       return true;
     }).toList();
+
+    // Страница списка начислений; итоги и график считаются по всему отфильтрованному набору.
+    final page = clampPage(_page, pageCount(filtered.length, kPageSize));
+    final span = pageSpan(page, filtered.length, kPageSize);
+    final pageRows = filtered.isEmpty
+        ? const <SalaryAccrual>[]
+        : filtered.sublist(span.from - 1, span.to);
 
     final totalDirams = filtered.fold<int>(0, (sum, a) => sum + a.amountDirams);
     final avgPerLesson =
@@ -494,7 +503,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   'Проведите занятие в журнале или расширьте выбранный период.',
             )
           else
-            ...filtered.map(
+            ...pageRows.map(
               (a) => Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
@@ -548,6 +557,12 @@ class _SalaryScreenState extends State<SalaryScreen> {
                 ),
               ),
             ),
+          Paginator(
+            page: page,
+            total: filtered.length,
+            pageSize: kPageSize,
+            onPageChanged: (p) => setState(() => _page = p),
+          ),
         ],
       ),
     );
@@ -571,7 +586,10 @@ class _SalaryScreenState extends State<SalaryScreen> {
       selectedColor: LiniyaColors.brand,
       backgroundColor: isDark ? LiniyaColors.darkSurface : Colors.white,
       showCheckmark: false,
-      onSelected: (_) => setState(() => _periodFilter = value),
+      onSelected: (_) => setState(() {
+        _periodFilter = value;
+        _page = 1;
+      }),
     );
   }
 }
