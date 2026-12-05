@@ -120,7 +120,7 @@ class SeedFamily {
         id: ++invoiceId,
         childId: st.id,
         childName: st.name,
-        title: 'Абонемент · ${g.name} (прошлый месяц)',
+        title: 'Начисление · ${g.name} · прошлый месяц',
         amountDirams: price,
         dueDate: due(-25),
         paid: true,
@@ -131,7 +131,7 @@ class SeedFamily {
         id: ++invoiceId,
         childId: st.id,
         childName: st.name,
-        title: 'Абонемент · ${g.name} (12 занятий)',
+        title: 'Начисление · ${g.name} · текущий месяц',
         amountDirams: price,
         dueDate: due(4 + idx * 3),
         paid: false,
@@ -184,7 +184,7 @@ class SeedFamily {
     n('teacher', 'grade', 'Сданы новые работы', 'Python Junior A2: 6 заданий ждут проверки.', const Duration(hours: 12), read: false);
     n('teacher', 'grade', 'Работа сдана после срока', 'Математика 8 класс (Куляб): 3 работы сданы с опозданием.', const Duration(days: 1));
     n('teacher', 'salary', 'Выплата за прошлый месяц', 'Проведено 38 занятий в 3 центрах: выплата сформирована.', const Duration(days: 3));
-    n('teacher', 'payment', 'Оплата абонементов', 'В группе English Kids A1 оплатили 14 из 18 учеников.', const Duration(days: 2));
+    n('teacher', 'payment', 'Оплата за месяц', 'В группе English Kids A1 оплатили месяц 14 из 18 учеников.', const Duration(days: 2));
     n('teacher', 'announcement', 'Собрание преподавателей', 'Пятница, 18:00, Сино Академия: итоги месяца и план на декабрь.', const Duration(days: 4));
     n('teacher', 'announcement', 'Новые методические материалы', 'В каталоге центра появились конспекты по подготовке к НЦТ.', const Duration(days: 6));
     n('teacher', 'lesson', 'Замена преподавателя', 'Русский язык: подготовка к тесту (Худжанд) — замена в четверг, 16:00.', const Duration(days: 5));
@@ -205,7 +205,7 @@ class SeedFamily {
     // Родитель: занятия, оценки, оплата, объявления.
     n('parent', 'lesson', 'Занятие завтра', 'English Kids A1 · Умед Плюс · Бохтар, 16:00.', const Duration(hours: 8), read: false);
     n('parent', 'grade', 'Новая оценка', 'Шахматы юниоры: оценка 5 за занятие.', const Duration(days: 1), read: false);
-    n('parent', 'payment', 'Счёт на оплату', 'Абонемент English Kids A1 (12 занятий) — срок оплаты через 4 дня.', const Duration(days: 2), read: false);
+    n('parent', 'payment', 'Счёт на оплату', 'Начисление за месяц по группе English Kids A1: срок оплаты через 4 дня.', const Duration(days: 2), read: false);
     n('parent', 'payment', 'Просрочен счёт', 'Турнирный взнос — срок оплаты истёк 3 дня назад.', const Duration(days: 3));
     n('parent', 'lesson', 'Пропуск занятия', 'Ребёнок не пришёл на занятие по шахматам: сообщите причину.', const Duration(days: 4));
     n('parent', 'announcement', 'Родительское собрание', 'Суббота, 12:00, филиал Бохтар: итоги четверти.', const Duration(days: 6));
@@ -231,7 +231,7 @@ class SeedFamily {
       ('Проект', 'Защита мини-проекта', 60),
       ('Посещаемость', 'Месяц без пропусков', 50),
       ('Олимпиада', 'Участие в олимпиаде центра', 80),
-      ('Обмен на награду', 'Скидка 10% на абонемент', -200),
+      ('Обмен на награду', 'Скидка 10% на оплату месяца', -200),
       ('Работа на уроке', 'Лучший ответ дня', 25),
     ];
     for (var i = 0; i < 20; i++) {

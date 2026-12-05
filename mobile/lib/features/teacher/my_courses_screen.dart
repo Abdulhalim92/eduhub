@@ -29,14 +29,14 @@ class TransferBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: LiniyaColors.emerald50,
+        color: LiniyaColors.success50,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(text,
           style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: LiniyaColors.emerald700)),
+              color: LiniyaColors.success700)),
     );
   }
 }

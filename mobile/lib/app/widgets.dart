@@ -78,12 +78,12 @@ class HeroImageBanner extends StatelessWidget {
     super.key,
     required this.imageAsset,
     required this.child,
-    this.borderRadius = 18,
+    this.borderRadius = 6,
     this.padding = const EdgeInsets.all(18),
     this.overlayColors = const [
-      Color(0xE8162333),
-      Color(0xCC244659),
-      Color(0xB82E7B81),
+      LiniyaColors.scrimDeep,
+      LiniyaColors.scrimMid,
+      LiniyaColors.scrimSoft,
     ],
   });
 
@@ -197,7 +197,8 @@ class SoftPageBackdrop extends StatelessWidget {
 }
 
 /// KPI-плитка в духе omuz: по центру крупное число цветом акцента,
-/// под ним значок и подпись. Плоская, без рамки и тени.
+/// под ним значок и подпись. Плоская ячейка на светлой полосе с тонкими
+/// линиями; ряд плиток без зазоров образует полосу KPI раскладки «плотный рабочий».
 class StatKpiTile extends StatelessWidget {
   const StatKpiTile({
     super.key,
@@ -212,14 +213,14 @@ class StatKpiTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = context.isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50;
+    final line = BorderSide(color: context.hairline);
     return Container(
       constraints: const BoxConstraints(minHeight: 96),
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(LiniyaRadii.card),
+        color: context.altSurface,
+        border: Border(top: line, bottom: line, right: line),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -327,7 +328,7 @@ class SalaryBarChart extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: isDark
-                          ? const Color(0xFF99F6E4)
+                          ? LiniyaColors.onScrimMint
                           : LiniyaColors.brandDark,
                     ),
                   ),
@@ -349,7 +350,7 @@ class SalaryBarChart extends StatelessWidget {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                LiniyaColors.emerald600,
+                                LiniyaColors.success600,
                                 LiniyaColors.brand,
                               ],
                             ),
@@ -410,13 +411,13 @@ class NotificationsBellButton extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.red600,
+                  color: Colors.white,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   '$unread',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.headerBg,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
@@ -652,7 +653,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
+                  color: LiniyaColors.ink900,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
@@ -662,7 +663,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                         IconButton.filled(
                           onPressed: () => setState(() => _playing = !_playing),
                           style: IconButton.styleFrom(
-                            backgroundColor: LiniyaColors.emerald600,
+                            backgroundColor: LiniyaColors.success600,
                           ),
                           icon: Icon(
                             _playing ? Icons.pause : Icons.play_arrow_rounded,
@@ -737,7 +738,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                           ),
                         ),
                         TextButton.icon(
@@ -799,7 +800,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald700,
+                            color: LiniyaColors.success700,
                           ),
                         ),
                         if (pages.length > 1)
@@ -1263,7 +1264,7 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                         selected ? Icons.check_circle : Icons.attach_file,
                         size: 16,
                         color: selected
-                            ? LiniyaColors.emerald700
+                            ? LiniyaColors.success700
                             : LiniyaColors.brand,
                       ),
                       label: Text(sample, style: const TextStyle(fontSize: 12)),
@@ -1546,7 +1547,7 @@ class _DeterministicQrPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const grid = 15;
     final cell = size.width / grid;
-    final paint = Paint()..color = const Color(0xFF0F172A);
+    final paint = Paint()..color = LiniyaColors.ink900;
     var hash =
         seed.codeUnits.fold<int>(17, (h, c) => (h * 31 + c) & 0x7fffffff);
 
@@ -1953,7 +1954,7 @@ class AnimatedProgressRing extends StatelessWidget {
     this.caption = '',
     this.size = 64,
     this.strokeWidth = 6.5,
-    this.color = LiniyaColors.emerald600,
+    this.color = LiniyaColors.success600,
     this.trackColor,
   });
 
@@ -2099,7 +2100,7 @@ class ActivityPulseStrip extends StatelessWidget {
   Color _bgFor(String status) {
     switch (status) {
       case 'present':
-        return LiniyaColors.emerald600;
+        return LiniyaColors.success600;
       case 'late':
         return LiniyaColors.amber700;
       case 'absent':
@@ -2210,7 +2211,7 @@ class ActivityPulseStrip extends StatelessWidget {
               runSpacing: 4,
               children: [
                 _legendDot(
-                    LiniyaColors.emerald600, s.tr3('Был', 'Ҳозир', 'Present')),
+                    LiniyaColors.success600, s.tr3('Был', 'Ҳозир', 'Present')),
                 _legendDot(LiniyaColors.amber700,
                     s.tr3('Опоздал', 'Дер омад', 'Late')),
                 _legendDot(
@@ -2311,7 +2312,7 @@ class LeaderboardCard extends StatelessWidget {
               final medalColor = switch (rank) {
                 1 => LiniyaColors.amber700,
                 2 => LiniyaColors.slate500,
-                3 => const Color(0xFFB45309),
+                3 => LiniyaColors.bronze,
                 _ => LiniyaColors.brandDark,
               };
               return Container(
@@ -2321,15 +2322,15 @@ class LeaderboardCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: e.isSelf
                       ? (isDark
-                          ? LiniyaColors.emerald800.withValues(alpha: 0.4)
-                          : LiniyaColors.emerald50)
+                          ? LiniyaColors.success800.withValues(alpha: 0.4)
+                          : LiniyaColors.success50)
                       : (isDark
                           ? LiniyaColors.darkCanvas
                           : LiniyaColors.slate50),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: e.isSelf
-                        ? LiniyaColors.emerald600
+                        ? LiniyaColors.success600
                         : (isDark
                             ? LiniyaColors.darkBorder
                             : LiniyaColors.slate200),
@@ -2383,7 +2384,7 @@ class LeaderboardCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: LiniyaColors.emerald700,
+                        color: LiniyaColors.success700,
                       ),
                     ),
                   ],
@@ -2428,11 +2429,11 @@ Future<void> showBadgeCertificateSheet(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: badge.unlocked
-                        ? LiniyaColors.emerald50
+                        ? LiniyaColors.success50
                         : LiniyaColors.slate100,
                     border: Border.all(
                       color: badge.unlocked
-                          ? LiniyaColors.emerald600
+                          ? LiniyaColors.success600
                           : LiniyaColors.slate300,
                       width: 2,
                     ),
@@ -2441,7 +2442,7 @@ Future<void> showBadgeCertificateSheet(
                     icon,
                     size: 36,
                     color: badge.unlocked
-                        ? LiniyaColors.emerald700
+                        ? LiniyaColors.success700
                         : LiniyaColors.slate500,
                   ),
                 ),
@@ -2470,7 +2471,7 @@ Future<void> showBadgeCertificateSheet(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: badge.unlocked
-                      ? LiniyaColors.emerald50
+                      ? LiniyaColors.success50
                       : LiniyaColors.amber50,
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -2493,7 +2494,7 @@ Future<void> showBadgeCertificateSheet(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: badge.unlocked
-                            ? LiniyaColors.emerald800
+                            ? LiniyaColors.success800
                             : LiniyaColors.amber700,
                       ),
                     ),
@@ -2504,7 +2505,7 @@ Future<void> showBadgeCertificateSheet(
                         value: badge.progress.clamp(0.0, 1.0),
                         minHeight: 6,
                         color: badge.unlocked
-                            ? LiniyaColors.emerald600
+                            ? LiniyaColors.success600
                             : LiniyaColors.amber700,
                       ),
                     ),

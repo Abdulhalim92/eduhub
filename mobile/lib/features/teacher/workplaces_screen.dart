@@ -117,7 +117,7 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
               Text(
                 '· ${s.workplaceCurrent}',
                 style: const TextStyle(
-                  color: LiniyaColors.emerald700,
+                  color: LiniyaColors.success700,
                   fontWeight: FontWeight.w600,
                 ),
               ),

@@ -264,7 +264,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                     borderRadius: BorderRadius.circular(14),
                     side: BorderSide(
                       color: b.id == activeBranch?.id
-                          ? LiniyaColors.emerald600
+                          ? LiniyaColors.success600
                           : (isDark
                               ? LiniyaColors.darkBorder
                               : LiniyaColors.slate200),
@@ -298,7 +298,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: LiniyaColors.emerald50,
+                                    color: LiniyaColors.success50,
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: const Row(
@@ -307,7 +307,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                                       Icon(
                                         Icons.verified,
                                         size: 13,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                       ),
                                       SizedBox(width: 3),
                                       Text(
@@ -315,7 +315,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: LiniyaColors.emerald800,
+                                          color: LiniyaColors.success800,
                                         ),
                                       ),
                                     ],
@@ -399,7 +399,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                   ),
-                                  backgroundColor: LiniyaColors.emerald600,
+                                  backgroundColor: LiniyaColors.success600,
                                 ),
                                 child: Text(s.tr('Пробный урок', 'Санҷишӣ')),
                               ),
@@ -429,10 +429,10 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                   child: Card(
                     child: ListTile(
                       leading: const CircleAvatar(
-                        backgroundColor: LiniyaColors.emerald50,
+                        backgroundColor: LiniyaColors.success50,
                         child: Icon(
                           Icons.event_note_outlined,
-                          color: LiniyaColors.emerald700,
+                          color: LiniyaColors.success700,
                         ),
                       ),
                       title: Text(
@@ -452,7 +452,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: LiniyaColors.emerald50,
+                          color: LiniyaColors.success50,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -460,7 +460,7 @@ class _CatalogMapScreenState extends State<CatalogMapScreen> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald800,
+                            color: LiniyaColors.success800,
                           ),
                         ),
                       ),
@@ -567,7 +567,7 @@ class _DushanbeMapCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? LiniyaColors.emerald600
+                                    ? LiniyaColors.success600
                                     : LiniyaColors.sidebar,
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
@@ -644,12 +644,12 @@ class _CityMapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bgPaint = Paint()
-      ..color = isDark ? const Color(0xFF1A2536) : const Color(0xFFE7EFF4);
+      ..color = isDark ? LiniyaColors.mapDarkLand : LiniyaColors.mapLand;
     canvas.drawRect(Offset.zero & size, bgPaint);
 
     // Парки и кварталы
     final parkPaint = Paint()
-      ..color = isDark ? const Color(0xFF1F352E) : const Color(0xFFD6EADF);
+      ..color = isDark ? LiniyaColors.mapDarkPark : LiniyaColors.mapPark;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(size.width * 0.42, size.height * 0.14, 70, 44),
@@ -660,7 +660,7 @@ class _CityMapPainter extends CustomPainter {
 
     // Река Душанбинка
     final riverPaint = Paint()
-      ..color = isDark ? const Color(0xFF234B6E) : const Color(0xFFBAD7EC)
+      ..color = isDark ? LiniyaColors.mapDarkWater : LiniyaColors.mapWater
       ..strokeWidth = 14
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -676,7 +676,7 @@ class _CityMapPainter extends CustomPainter {
 
     // Основные магистрали (пр. Рудаки, Айни, Карабаева)
     final roadPaint = Paint()
-      ..color = isDark ? const Color(0xFF2D3E52) : Colors.white
+      ..color = isDark ? LiniyaColors.mapDarkRoad : LiniyaColors.surface
       ..strokeWidth = 5
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
@@ -736,7 +736,7 @@ class _ActiveBranchCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.emerald600,
+                  color: LiniyaColors.success600,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -781,7 +781,7 @@ class _ActiveBranchCard extends StatelessWidget {
               ElevatedButton.icon(
                 onPressed: onBookTrial,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: LiniyaColors.emerald600,
+                  backgroundColor: LiniyaColors.success600,
                   minimumSize: const Size(0, 40),
                 ),
                 icon: const Icon(Icons.event_available, size: 18),
@@ -969,7 +969,7 @@ class _TrialLeadSheetState extends State<_TrialLeadSheet> {
             ElevatedButton(
               onPressed: _saving ? null : _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: LiniyaColors.emerald600,
+                backgroundColor: LiniyaColors.success600,
               ),
               child: _saving
                   ? const SizedBox(

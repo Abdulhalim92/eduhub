@@ -18,6 +18,7 @@ import '../data/repositories/http_edu_repository.dart';
 import '../data/repositories/mock_edu_repository.dart';
 import '../l10n/app_strings.dart';
 import 'materials_service.dart';
+import 'payments_service.dart';
 import 'teaching_overview.dart';
 
 enum DataMode { mock, api }
@@ -67,10 +68,22 @@ class AppState extends ChangeNotifier {
       token: () => _token,
       centerId: () => _centerId,
     );
+    payments = PaymentsService(
+      repo: () => _repo,
+      token: () => _token,
+      centerId: () => _centerId,
+      role: () => _session?.role ?? 'parent',
+      isMock: () => _mode == DataMode.mock,
+    )..afterPayment = () => _session?.role == 'student'
+        ? refreshStudentWorkspace()
+        : refreshParentWorkspace();
   }
 
   /// «Материалы» текущего центра: темы, материалы, задания, тесты.
   late final MaterialsService materials;
+
+  /// Начисления по месяцам, платежи, квитанции и сверка платежей центра.
+  late final PaymentsService payments;
 
   /// Кросс-центровые данные преподавателя с кешем (центры, группы, история зарплаты, прогноз).
   late final TeachingOverviewService teaching;

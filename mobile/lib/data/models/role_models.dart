@@ -1,3 +1,5 @@
+import 'billing_models.dart';
+
 /// Значение процента, когда сервер не отдаёт показатель (UI показывает «—»).
 const int kUnknownPct = -1;
 
@@ -305,7 +307,8 @@ enum ParentPaymentMethod {
   final String apiValue;
 }
 
-/// Счёт/абонемент к оплате в кабинете родителя (деньги хранятся в целых дирамах — BR-027).
+/// Счёт за месяц в прежнем виде (деньги в целых дирамах, BR-027). Экраны используют
+/// [MonthlyCharge]; этот тип остаётся для `payParentInvoice` и совместимости.
 class ParentInvoice {
   const ParentInvoice({
     required this.id,
@@ -355,7 +358,11 @@ class ParentInvoice {
   }
 }
 
-/// Электронная квитанция об оплате (SYS-DOC-010, BR-026).
+/// Электронная квитанция об оплате (SYS-DOC-010, BR-026, Q-026): не фискальный документ.
+///
+/// [originalAmountDirams] — сумма платежа (деньги и баллы), [pointsDiscountDirams] — часть
+/// баллами (отдельной строкой), [paidAmountDirams] — деньги. Поля ниже `qrCodeToken`
+/// заполняются только для квитанций, созданных приёмом оплаты; у старых они пустые.
 class PaymentReceipt {
   const PaymentReceipt({
     required this.id,
@@ -369,6 +376,13 @@ class PaymentReceipt {
     required this.methodLabel,
     required this.paidAt,
     this.qrCodeToken = '',
+    this.status = PaymentStatus.reconciled,
+    this.method,
+    this.groupName = '',
+    this.period = '',
+    this.cashierName = '',
+    this.shiftLabel = '',
+    this.paymentId,
   });
 
   final int id;
@@ -382,6 +396,42 @@ class PaymentReceipt {
   final String methodLabel;
   final DateTime paidAt;
   final String qrCodeToken;
+
+  /// «Принят» / «Сверен» / «Сторнирован» (CTR-FIN-020, BR-031).
+  final PaymentStatus status;
+  final PayMethod? method;
+  final String groupName;
+  final String period;
+
+  /// Для наличных: кассир и смена, принявшие деньги.
+  final String cashierName;
+  final String shiftLabel;
+  final int? paymentId;
+
+  /// Код проверки на квитанции: стабильный и без персональных данных.
+  String get referenceCode =>
+      qrCodeToken.isNotEmpty ? qrCodeToken : 'LINIYA-$receiptNumber';
+
+  PaymentReceipt copyWith({PaymentStatus? status}) => PaymentReceipt(
+        id: id,
+        receiptNumber: receiptNumber,
+        centerName: centerName,
+        childName: childName,
+        title: title,
+        originalAmountDirams: originalAmountDirams,
+        pointsDiscountDirams: pointsDiscountDirams,
+        paidAmountDirams: paidAmountDirams,
+        methodLabel: methodLabel,
+        paidAt: paidAt,
+        qrCodeToken: qrCodeToken,
+        status: status ?? this.status,
+        method: method,
+        groupName: groupName,
+        period: period,
+        cashierName: cashierName,
+        shiftLabel: shiftLabel,
+        paymentId: paymentId,
+      );
 }
 
 /// Ожидающий оценки качества урок (NPS, LRN-PRN-040).
