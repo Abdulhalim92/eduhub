@@ -51,6 +51,7 @@ func (s *Service) Dashboard(ctx context.Context) (DashboardDTO, error) {
 			Expiring:          q.Expiring,
 			Churn:             q.Churn,
 			NearLimit:         q.NearLimit,
+			Blocked:           q.Blocked,
 			Total:             pending + q.Expiring + q.Churn + q.NearLimit,
 		},
 	}, nil

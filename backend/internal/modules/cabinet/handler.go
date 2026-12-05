@@ -166,7 +166,14 @@ func (h *Handler) grantCoin(c *gin.Context) {
 }
 
 func (h *Handler) profileCenters(c *gin.Context) {
-	res, err := h.svc.ProfileCenters(c.Request.Context())
+	p, ok := auth.Principal(c)
+	if !ok {
+		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация"))
+		return
+	}
+	// SuperAdmin видит все центры (режим поддержки), сотрудник центра — только свой (BR-022).
+	all := p.Role == auth.RoleSuperAdmin
+	res, err := h.svc.ProfileCenters(c.Request.Context(), all, p.TenantID)
 	reply(c, res, err)
 }
 

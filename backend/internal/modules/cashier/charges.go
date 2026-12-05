@@ -286,9 +286,20 @@ func (s *Service) ListCharges(ctx context.Context, centerID, studentID int64, pe
 	if err != nil {
 		return nil, err
 	}
+	sNames, err := s.repo.StudentNames(ctx, centerID)
+	if err != nil {
+		return nil, err
+	}
+	gNames, err := s.repo.GroupNames(ctx, centerID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ChargeDTO, 0, len(charges))
 	for i := range charges {
-		out = append(out, chargeDTO(&charges[i]))
+		d := chargeDTO(&charges[i])
+		d.StudentName = sNames[d.StudentID]
+		d.GroupName = gNames[d.GroupID]
+		out = append(out, d)
 	}
 	return out, nil
 }

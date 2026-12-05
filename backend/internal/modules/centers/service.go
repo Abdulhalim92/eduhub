@@ -28,6 +28,42 @@ type ListQuery struct {
 // (реализует auth; инъекция избегает цикла centers↔auth, PLT-CTR-020).
 type AdminProvisioner interface {
 	ProvisionCenterAdmin(ctx context.Context, tx *gorm.DB, centerID int64, name, login string) (normLogin, password string, err error)
+	// ResetCenterAdmin перевыдаёт владельцу одноразовый пароль (POST /centers/{id}/admin-access).
+	ResetCenterAdmin(ctx context.Context, actor audit.Actor, centerID int64, reason string) (login, password string, err error)
+}
+
+// AdminAccessRequest — тело POST /centers/{id}/admin-access (сброс доступа владельца).
+type AdminAccessRequest struct {
+	Reason string `json:"reason"`
+}
+
+// AdminAccessResult — выданные владельцу данные для входа (пароль показывается один раз).
+type AdminAccessResult struct {
+	Login      string `json:"login"`
+	Password   string `json:"password"`
+	MustChange bool   `json:"mustChange"`
+}
+
+// ResetAdminAccess перевыдаёт владельцу центра одноразовый пароль через провижинер (auth).
+func (s *Service) ResetAdminAccess(ctx context.Context, actor audit.Actor, centerID int64, reason string) (AdminAccessResult, error) {
+	if s.provisioner == nil {
+		return AdminAccessResult{}, apierr.New(apierr.CodeInternal, "Выдача доступа администратору не настроена")
+	}
+	if _, err := s.repo.RowByID(ctx, centerID); err != nil {
+		return AdminAccessResult{}, err
+	}
+	login, password, err := s.provisioner.ResetCenterAdmin(ctx, actor, centerID, reason)
+	if err != nil {
+		return AdminAccessResult{}, err
+	}
+	return AdminAccessResult{Login: login, Password: password, MustChange: true}, nil
+}
+
+// ProfileInitializer создаёт пустой профиль центра в транзакции подключения
+// (реализует cabinet; инъекция избегает цикла centers↔cabinet). Без него профиль
+// нового центра пришлось бы заполнять вручную, и cabinet.Profile отдавал бы 404.
+type ProfileInitializer interface {
+	InitCenterProfile(ctx context.Context, tx *gorm.DB, centerID int64) error
 }
 
 // Service — чтение и правка центров (нефинансовая часть этого инкремента).
@@ -35,6 +71,7 @@ type Service struct {
 	repo        *Repository
 	audit       *audit.Recorder
 	provisioner AdminProvisioner
+	profiles    ProfileInitializer
 }
 
 // NewService создаёт сервис центров.
@@ -44,6 +81,9 @@ func NewService(repo *Repository, rec *audit.Recorder) *Service {
 
 // SetAdminProvisioner внедряет выдачу доступа администратору (вызывается при сборке сервера).
 func (s *Service) SetAdminProvisioner(p AdminProvisioner) { s.provisioner = p }
+
+// SetProfileInitializer внедряет создание пустого профиля центра при подключении (сборка сервера).
+func (s *Service) SetProfileInitializer(p ProfileInitializer) { s.profiles = p }
 
 // List фильтрует, сортирует и пагинирует центры. Правила (отток, истечение,
 // у лимита) считаются в Go — единый источник истины с DTO (rules.go).
@@ -124,6 +164,7 @@ type Queues struct {
 	Expiring     int
 	Churn        int
 	NearLimit    int
+	Blocked      int
 }
 
 // Queues считает сводные показатели по всем центрам одним проходом.
@@ -148,6 +189,9 @@ func (s *Service) Queues(ctx context.Context) (Queues, error) {
 		}
 		if nearLimit(r, nearLimitPct) {
 			q.NearLimit++
+		}
+		if r.Status == "blocked" {
+			q.Blocked++
 		}
 	}
 	sms, err := s.repo.SMSBalances(ctx)
@@ -252,6 +296,33 @@ func (s *Service) Expiring(ctx context.Context, withinDays int) (ExpiringRespons
 	return ExpiringResponse{Items: items, Meta: meta}, nil
 }
 
+// NearLimit возвращает центры «у лимита» (BR-021): использование сотрудников, хранилища или филиалов
+// достигло порога. Сортировка — по убыванию худшего процента использования. Экран PLT-DSH.
+func (s *Service) NearLimit(ctx context.Context) (NearLimitResponse, error) {
+	rows, err := s.repo.AllRows(ctx)
+	if err != nil {
+		return NearLimitResponse{}, err
+	}
+	var selected []Row
+	for _, r := range rows {
+		if nearLimit(r, nearLimitPct) {
+			selected = append(selected, r)
+		}
+	}
+	items := make([]DTO, 0, len(selected))
+	var meta NearLimitMeta
+	for _, r := range selected {
+		dto := toDTO(r)
+		if dto.Offer != nil {
+			meta.WithOffer++
+		}
+		items = append(items, dto)
+	}
+	meta.Count = len(items)
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Worst.Pct > items[j].Worst.Pct })
+	return NearLimitResponse{Items: items, Meta: meta}, nil
+}
+
 func hasManager(r Row) bool {
 	return r.ManagerName != nil && strings.TrimSpace(*r.ManagerName) != ""
 }
@@ -344,6 +415,12 @@ func (s *Service) Connect(ctx context.Context, actor audit.Actor, in ConnectInpu
 		login, password, err := s.provisioner.ProvisionCenterAdmin(ctx, tx, c.ID, c.Owner, in.AdminLogin)
 		if err != nil {
 			return err
+		}
+		// Пустой профиль сразу при подключении: иначе cabinet.Profile даёт 404, а центр не виден в переключателе.
+		if s.profiles != nil {
+			if err := s.profiles.InitCenterProfile(ctx, tx, c.ID); err != nil {
+				return err
+			}
 		}
 		dto, err := s.DTOByIDTx(ctx, tx, c.ID)
 		if err != nil {
@@ -456,6 +533,27 @@ func (s *Service) SetManager(ctx context.Context, actor audit.Actor, id int64, m
 		return DTO{}, err
 	}
 	return s.byID(ctx, id)
+}
+
+// RemindCenters отмечает напоминанием выбранные центры (POST /centers/remind): о продлении/истечении
+// подписки. Фактическая доставка — по расписанию (Q-012); здесь ставится флаг reminded и пишется аудит.
+func (s *Service) RemindCenters(ctx context.Context, actor audit.Actor, ids []int64) (RemindResult, error) {
+	var res RemindResult
+	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
+		n, err := s.repo.MarkReminded(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		res.Reminded = n
+		if n == 0 {
+			return nil
+		}
+		return s.audit.Log(ctx, tx, audit.Event{
+			Actor: actor, Action: "center.reminded", EntityType: "center",
+			After: map[string]any{"count": n}, Reason: "Напоминание о продлении подписки",
+		})
+	})
+	return res, err
 }
 
 // MarkContacted отмечает, что с центром связались (POST /centers/{id}/contact).

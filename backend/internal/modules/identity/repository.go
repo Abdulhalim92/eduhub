@@ -137,6 +137,28 @@ func (r *Repository) UnlinkedStudentsByDigits(ctx context.Context, tx *gorm.DB, 
 	return out, nil
 }
 
+// StaffMember — активный сотрудник центра с совпавшим телефоном для авто-привязки членства.
+type StaffMember struct {
+	ID       int64  `gorm:"column:id"`
+	CenterID int64  `gorm:"column:center_id"`
+	Name     string `gorm:"column:name"`
+	Role     string `gorm:"column:role"`
+}
+
+// StaffByDigits ищет активных сотрудников по цифрам телефона (без форматирования). Роли teacher/admin
+// совпадают с ролями членства; manager в членствах кабинета не представлен и пропускается.
+func (r *Repository) StaffByDigits(ctx context.Context, tx *gorm.DB, digits string) ([]StaffMember, error) {
+	var out []StaffMember
+	err := tx.WithContext(ctx).Table("staff").
+		Select("id, center_id, name, role").
+		Where("status = 'active' AND role IN ('teacher', 'admin') AND regexp_replace(phone, '\\D', '', 'g') = ?", digits).
+		Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("identity: staff by digits: %w", err)
+	}
+	return out, nil
+}
+
 // ChildSelfLoginAge возвращает порог возраста самостоятельного входа ребёнка из настроек платформы
 // (BR-036, Q-037). При отсутствии/некорректности настройки — значение по умолчанию 8 (как в settings).
 func (r *Repository) ChildSelfLoginAge(ctx context.Context, tx *gorm.DB) int {
