@@ -17,7 +17,7 @@ const (
 	otpLockMinutes = 15
 )
 
-// SmsSender отправляет код входа. Реальный провайдер подключается позже (Q-NNN); в dev/тестах — заглушка.
+// SmsSender отправляет код входа. Реальный провайдер подключается позже (Q-032); в dev/тестах — заглушка.
 type SmsSender interface {
 	Send(ctx context.Context, phone, code string) error
 }
@@ -31,6 +31,27 @@ func (s LogSender) Send(_ context.Context, phone, code string) error {
 	if s.ShowCode {
 		slog.Info("otp (dev stub)", "phone", maskPhone(phone), "code", code)
 		return nil
+	}
+	slog.Info("otp sent", "phone", maskPhone(phone))
+	return nil
+}
+
+// gateway — минимальный контракт SMS-шлюза (реализует pkg/smsgw.Client).
+type gateway interface {
+	Send(ctx context.Context, phone, text string) error
+}
+
+// GatewaySender отправляет код входа через реальный SMS-шлюз (Q-032). Текст кода в лог не пишется.
+type GatewaySender struct{ gw gateway }
+
+// NewGatewaySender создаёт отправителя поверх клиента шлюза.
+func NewGatewaySender(gw gateway) GatewaySender { return GatewaySender{gw: gw} }
+
+// Send шлёт код входа SMS-шлюзом.
+func (s GatewaySender) Send(ctx context.Context, phone, code string) error {
+	if err := s.gw.Send(ctx, phone, "Код входа в «Линию»: "+code); err != nil {
+		slog.Error("otp sms failed", "phone", maskPhone(phone))
+		return err
 	}
 	slog.Info("otp sent", "phone", maskPhone(phone))
 	return nil
@@ -244,13 +265,29 @@ func (s *Service) getOrCreateAccount(ctx context.Context, tx *gorm.DB, phone str
 	return account, nil
 }
 
+// ageYears возвращает полное число лет на момент at по дате рождения birth.
+func ageYears(birth, at time.Time) int {
+	y := at.Year() - birth.Year()
+	if at.Month() < birth.Month() || (at.Month() == birth.Month() && at.Day() < birth.Day()) {
+		y--
+	}
+	return y
+}
+
 // autoLinkStudents привязывает учеников с таким же телефоном к аккаунту и заводит членство student.
 func (s *Service) autoLinkStudents(ctx context.Context, tx *gorm.DB, accountID int64, phone string) error {
 	students, err := s.repo.UnlinkedStudentsByDigits(ctx, tx, digitsOnly(phone))
 	if err != nil {
 		return err
 	}
+	minAge := s.repo.ChildSelfLoginAge(ctx, tx)
+	now := time.Now().UTC()
 	for _, st := range students {
+		// Возрастной гейт самостоятельного входа ребёнка (Q-037, BR-036): младше порога — без
+		// самостоятельного членства student; доступ к ребёнку обеспечивает родитель по связи опеки.
+		if st.BirthDate != nil && ageYears(*st.BirthDate, now) < minAge {
+			continue
+		}
 		if err := s.repo.LinkStudentAccount(ctx, tx, st.ID, accountID); err != nil {
 			return err
 		}

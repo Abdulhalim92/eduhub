@@ -53,7 +53,7 @@ func TestCTR_CTR_020_ConnectCenter(t *testing.T) {
 	}
 }
 
-// PLT-CTR-060: состав центра (группы/ученики/сотрудники) для SuperAdmin — без телефонов.
+// PLT-CTR-060 (Q-022): состав центра (группы/ученики/сотрудники) для SuperAdmin — с телефонами.
 func TestCTR_CTR_060_People(t *testing.T) {
 	db, _ := freshDB(t)
 	cab, center, _, _, students := journalGroup(t, db) // 1 группа, 1 преподаватель, 2 ученика
@@ -71,6 +71,13 @@ func TestCTR_CTR_060_People(t *testing.T) {
 	}
 	if len(res.Staff) != 1 || res.Staff[0].Role == "" {
 		t.Fatalf("сотрудники: %+v", res.Staff)
+	}
+	// Q-022: SuperAdmin видит телефоны учеников и сотрудников.
+	if res.Students[0].Phone == "" {
+		t.Fatalf("ожидался телефон ученика (Q-022): %+v", res.Students[0])
+	}
+	if res.Staff[0].Phone == "" {
+		t.Fatalf("ожидался телефон сотрудника (Q-022): %+v", res.Staff[0])
 	}
 }
 
@@ -124,8 +131,8 @@ func TestPlatformSettings(t *testing.T) {
 			age = &list.Items[i]
 		}
 	}
-	if age == nil || age.Value != "14" || age.Default != "14" {
-		t.Fatalf("возраст по умолчанию должен быть 14: %+v", age)
+	if age == nil || age.Value != "8" || age.Default != "8" {
+		t.Fatalf("возраст по умолчанию должен быть 8 (Q-037): %+v", age)
 	}
 
 	if _, err := svc.Set(ctx, actor(), "child_self_login_age", "16"); err != nil {

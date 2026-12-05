@@ -144,10 +144,11 @@ func (s *Service) UsersList(ctx context.Context, centerID int64, role, branch, q
 
 // AddStudentRequest — тело POST /centers/{id}/students.
 type AddStudentRequest struct {
-	Name    string `json:"name"`
-	Phone   string `json:"phone"`
-	Login   string `json:"login"`
-	GroupID *int64 `json:"groupId"`
+	Name      string  `json:"name"`
+	Phone     string  `json:"phone"`
+	Login     string  `json:"login"`
+	GroupID   *int64  `json:"groupId"`
+	BirthDate *string `json:"birthDate"` // ГГГГ-ММ-ДД, опционально (для возрастного гейта входа, BR-036)
 }
 
 // StudentResult — ученик + выданные данные для входа.
@@ -176,6 +177,15 @@ func (s *Service) AddStudent(ctx context.Context, actor audit.Actor, centerID in
 		login, lerr := credentials.ValidateLogin(req.Login)
 		if lerr != nil {
 			fields["login"] = lerr.Fields["login"]
+		}
+		var birth *time.Time
+		if req.BirthDate != nil && strings.TrimSpace(*req.BirthDate) != "" {
+			bd, perr := time.Parse("2006-01-02", strings.TrimSpace(*req.BirthDate))
+			if perr != nil || bd.After(time.Now().UTC()) {
+				fields["birthDate"] = "Дата рождения — ГГГГ-ММ-ДД, не в будущем"
+			} else {
+				birth = &bd
+			}
 		}
 		var group *Group
 		if req.GroupID != nil {
@@ -214,7 +224,7 @@ func (s *Service) AddStudent(ctx context.Context, actor audit.Actor, centerID in
 			}
 		}
 
-		st := &Student{CenterID: centerID, Name: name, Phone: "+" + phone, Status: StudentActive, GroupID: req.GroupID, JoinedAt: time.Now().UTC()}
+		st := &Student{CenterID: centerID, Name: name, Phone: "+" + phone, Status: StudentActive, GroupID: req.GroupID, BirthDate: birth, JoinedAt: time.Now().UTC()}
 		if err := s.repo.CreateStudent(ctx, tx, st); err != nil {
 			return err
 		}

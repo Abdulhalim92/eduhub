@@ -5,17 +5,18 @@ import "time"
 // User — принципал платформы: логин, хеш пароля (bcrypt), роль и tenant.
 // Пароль в открытом виде не хранится (BR-025).
 type User struct {
-	ID                 int64      `gorm:"column:id;primaryKey"`
-	Login              string     `gorm:"column:login"`
-	PasswordHash       string     `gorm:"column:password_hash"`
-	Role               string     `gorm:"column:role"`
-	Name               string     `gorm:"column:name"`
-	TenantID           *int64     `gorm:"column:tenant_id"`
-	MustChangePassword bool       `gorm:"column:must_change_password"`
-	Active             bool       `gorm:"column:active"`
-	PasswordChangedAt  *time.Time `gorm:"column:password_changed_at"`
-	CreatedAt          time.Time  `gorm:"column:created_at"`
-	UpdatedAt          time.Time  `gorm:"column:updated_at"`
+	ID                    int64      `gorm:"column:id;primaryKey"`
+	Login                 string     `gorm:"column:login"`
+	PasswordHash          string     `gorm:"column:password_hash"`
+	Role                  string     `gorm:"column:role"`
+	Name                  string     `gorm:"column:name"`
+	TenantID              *int64     `gorm:"column:tenant_id"`
+	MustChangePassword    bool       `gorm:"column:must_change_password"`
+	Active                bool       `gorm:"column:active"`
+	PasswordChangedAt     *time.Time `gorm:"column:password_changed_at"`
+	TempPasswordExpiresAt *time.Time `gorm:"column:temp_password_expires_at"` // срок временного пароля (Q-023)
+	CreatedAt             time.Time  `gorm:"column:created_at"`
+	UpdatedAt             time.Time  `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
