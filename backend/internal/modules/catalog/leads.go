@@ -49,8 +49,8 @@ func (s *Service) CreateLead(ctx context.Context, in CreateLeadInput) (LeadDTO, 
 		}
 		now := time.Now().UTC()
 		l := &Lead{
-			TenantID: in.TenantID, GroupID: in.GroupID, Name: name, Phone: phone, Source: "catalog",
-			Note: strings.TrimSpace(in.Note), Status: LeadNew, CreatedAt: now, UpdatedAt: now,
+			TenantID: in.TenantID, GroupID: in.GroupID, Name: name, ParentName: strings.TrimSpace(in.ParentName),
+			Phone: phone, Source: "catalog", Note: strings.TrimSpace(in.Note), Status: LeadNew, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := s.repo.CreateLead(ctx, tx, l); err != nil {
 			return err
@@ -105,8 +105,9 @@ func (s *Service) Transition(ctx context.Context, actor audit.Actor, tenantID, l
 		if l.Status == LeadEnrolled || l.Status == LeadLost {
 			return apierr.Conflict("Заявка уже в конечном статусе")
 		}
-		// Зачисление создаёт ученика и родителя (CTR-CRM-010); гейтится модулем CRM тарифа.
-		// Допущение: lead.name — ученик, lead.phone — контакт родителя.
+		// Зачисление создаёт ученика и аккаунт родителя (CTR-CRM-010, Q-036): lead.name — ученик,
+		// lead.parent_name — родитель, lead.phone — телефон родителя. Аккаунт родителя дедуплицируется
+		// по телефону (FindOrCreateAccount). Гейтится модулем CRM тарифа.
 		if action == "enroll" {
 			if on, err := s.repo.ModuleCRMEnabled(ctx, tx, tenantID); err != nil {
 				return err
@@ -120,7 +121,7 @@ func (s *Service) Transition(ctx context.Context, actor audit.Actor, tenantID, l
 			if err != nil {
 				return err
 			}
-			accountID, err := s.repo.FindOrCreateAccount(ctx, tx, l.Phone, "")
+			accountID, err := s.repo.FindOrCreateAccount(ctx, tx, l.Phone, l.ParentName)
 			if err != nil {
 				return err
 			}

@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -191,6 +192,92 @@ func TestRequeueProcessed(t *testing.T) {
 	}
 	if res.Status != moderation.StatusPending {
 		t.Fatalf("после requeue заявка должна быть pending: %+v", res)
+	}
+}
+
+// fakeDecisionNotifier — тестовый отправитель уведомлений о решениях (реализует moderation.DecisionNotifier
+// структурно); fail=true имитирует сбой доставки.
+type fakeDecisionNotifier struct {
+	calls []string // "decision|branch|reason"
+	fail  bool
+}
+
+func (f *fakeDecisionNotifier) NotifyDecision(_ context.Context, _ int64, _, branch, decision, reason string) error {
+	f.calls = append(f.calls, decision+"|"+branch+"|"+reason)
+	if f.fail {
+		return errors.New("канал недоступен")
+	}
+	return nil
+}
+
+// TestModerationDecisionNotifies — решения модерации (PLT-MOD-030) шлют владельцу центра уведомление:
+// на каждое из published/returned/rejected; отклонённое решение (валидация) не уведомляет; сбой доставки
+// не отменяет решение (best-effort).
+func TestModerationDecisionNotifies(t *testing.T) {
+	db, _ := freshDB(t)
+	seedProPlan(t, db)
+	svc := newModeration(db)
+	fake := &fakeDecisionNotifier{}
+	svc.SetNotifier(fake)
+	ctx := context.Background()
+	center := makeCenter(t, db, "pro", 0, 0, 1)
+
+	submit := func(addr string) int64 {
+		sub, err := svc.Submit(ctx, actor(), center, branchInput(addr))
+		if err != nil {
+			t.Fatalf("подача заявки %s: %v", addr, err)
+		}
+		return sub.ID
+	}
+
+	// Публикация уведомляет (причина пустая — при публикации сбрасывается).
+	pub := submit("ул. Публикация, 1")
+	if _, err := svc.Decide(ctx, actor(), pub, moderation.DecideInput{
+		Decision: moderation.StatusPublished,
+		Desc:     &moderation.Desc{RU: "Описание филиала на русском языке, достаточно длинное.", TJ: "Тавсифи филиал ба забони тоҷикӣ, ба қадри кофӣ дароз."},
+		GPS:      &moderation.Point{Lat: 38.56, Lng: 68.78}, GPSConfirmed: true,
+	}); err != nil {
+		t.Fatalf("публикация: %v", err)
+	}
+	if len(fake.calls) != 1 || fake.calls[0] != "published|Филиал Тест|" {
+		t.Fatalf("публикация должна уведомить: %+v", fake.calls)
+	}
+
+	// Возврат на доработку уведомляет с причиной.
+	ret := submit("ул. Возврат, 2")
+	if _, err := svc.Decide(ctx, actor(), ret, moderation.DecideInput{Decision: moderation.StatusReturned, Reason: "добавьте фото"}); err != nil {
+		t.Fatalf("возврат: %v", err)
+	}
+	if len(fake.calls) != 2 || fake.calls[1] != "returned|Филиал Тест|добавьте фото" {
+		t.Fatalf("возврат должен уведомить с причиной: %+v", fake.calls)
+	}
+
+	// Отклонение уведомляет с причиной.
+	rej := submit("ул. Отказ, 3")
+	if _, err := svc.Decide(ctx, actor(), rej, moderation.DecideInput{Decision: moderation.StatusRejected, Reason: "фиктивный адрес"}); err != nil {
+		t.Fatalf("отклонение: %v", err)
+	}
+	if len(fake.calls) != 3 || fake.calls[2] != "rejected|Филиал Тест|фиктивный адрес" {
+		t.Fatalf("отклонение должно уведомить с причиной: %+v", fake.calls)
+	}
+
+	// Неуспешное решение (публикация без TJ/координат) не уведомляет.
+	bad := submit("ул. Ошибка, 4")
+	if _, err := svc.Decide(ctx, actor(), bad, moderation.DecideInput{Decision: moderation.StatusPublished}); asAPIError(t, err).Code != apierr.CodeValidation {
+		t.Fatal("публикация без TJ/координат должна отклоняться")
+	}
+	if len(fake.calls) != 3 {
+		t.Fatalf("отклонённое решение не должно уведомлять: %+v", fake.calls)
+	}
+
+	// Сбой доставки не отменяет решение (best-effort).
+	fake.fail = true
+	beff := submit("ул. Бестэффорт, 5")
+	if _, err := svc.Decide(ctx, actor(), beff, moderation.DecideInput{Decision: moderation.StatusRejected, Reason: "дубль"}); err != nil {
+		t.Fatalf("сбой уведомления не должен отменять решение: %v", err)
+	}
+	if len(fake.calls) != 4 {
+		t.Fatalf("отправитель должен быть вызван и при сбое: %+v", fake.calls)
 	}
 }
 

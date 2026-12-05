@@ -16,16 +16,17 @@ const (
 
 // Lead — заявка на пробный урок из каталога.
 type Lead struct {
-	ID        int64     `gorm:"column:id;primaryKey"`
-	TenantID  int64     `gorm:"column:tenant_id"`
-	GroupID   *int64    `gorm:"column:group_id"`
-	Name      string    `gorm:"column:name"`
-	Phone     string    `gorm:"column:phone"`
-	Source    string    `gorm:"column:source"`
-	Note      string    `gorm:"column:note"`
-	Status    string    `gorm:"column:status"`
-	CreatedAt time.Time `gorm:"column:created_at"`
-	UpdatedAt time.Time `gorm:"column:updated_at"`
+	ID         int64     `gorm:"column:id;primaryKey"`
+	TenantID   int64     `gorm:"column:tenant_id"`
+	GroupID    *int64    `gorm:"column:group_id"`
+	Name       string    `gorm:"column:name"`        // имя ученика (ребёнка)
+	ParentName string    `gorm:"column:parent_name"` // имя родителя (Q-036)
+	Phone      string    `gorm:"column:phone"`       // телефон родителя
+	Source     string    `gorm:"column:source"`
+	Note       string    `gorm:"column:note"`
+	Status     string    `gorm:"column:status"`
+	CreatedAt  time.Time `gorm:"column:created_at"`
+	UpdatedAt  time.Time `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
