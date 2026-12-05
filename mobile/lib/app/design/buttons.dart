@@ -167,7 +167,7 @@ class _LiniyaButtonState extends State<LiniyaButton> {
                       ? BorderSide(
                           color: dark
                               ? LiniyaColors.darkBorder
-                              : LiniyaColors.slate200)
+                              : LiniyaColors.slate300)
                       : BorderSide.none),
             ),
             clipBehavior: Clip.antiAlias,

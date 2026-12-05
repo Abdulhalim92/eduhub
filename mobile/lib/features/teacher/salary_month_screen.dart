@@ -74,7 +74,7 @@ class _SalaryMonthScreenState extends State<SalaryMonthScreen> {
                 title: s.monthAccrued,
                 subtitle: s.monthConductedLessons(data.conductedLessons),
                 value: money(data.accruedDirams),
-                color: LiniyaColors.emerald700,
+                color: LiniyaColors.success700,
                 icon: Icons.check_circle_outline,
               ),
               _block(

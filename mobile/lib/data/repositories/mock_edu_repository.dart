@@ -12,6 +12,8 @@ import '../models/material_models.dart';
 import '../models/role_models.dart';
 import '../models/salary_models.dart';
 import 'edu_repository.dart';
+import 'mock_payment_api.dart';
+import 'mock_payment_store.dart';
 import 'mock_material_content_store.dart';
 import 'mock_seed_content.dart';
 import 'mock_seed_courses.dart';
@@ -31,10 +33,65 @@ import 'mock_teaching_data.dart';
 /// - LRN-TCH-020 (отметка посещаемости, оценки 5/100, перевод в «Проведён»);
 /// - LRN-TCH-040 / BR-011 / BR-030 (бюджет баллов, причина >= 5 символов, без телефонов/долгов);
 /// - CTR-PAY-010 (автоначисление зарплаты fixed/perhead/revshare в целых дирамах).
-class MockEduRepository implements EduRepository {
+class MockEduRepository with MockPaymentApi implements EduRepository {
   MockEduRepository() {
     _seedInitialData();
     _seedTeaching();
+  }
+
+  // Приём оплаты и сверка: см. mock_payment_store.dart и mock_payment_api.dart.
+  @override
+  late final MockPaymentStore paymentStore = MockPaymentStore(
+    host: CallbackPaymentHost(
+      coins: (childId) {
+        for (final c in _parentChildren) {
+          if (c.id == childId) return c.coins;
+        }
+        return 0;
+      },
+      spend: _spendChildCoins,
+      notify: (role, title, body) {
+        _nextNotifId++;
+        _notificationsByRole[role] = [
+          AppNotification(
+            id: _nextNotifId,
+            title: title,
+            body: body,
+            kind: 'payment',
+            createdAt: DateTime.now(),
+          ),
+          ...?_notificationsByRole[role],
+        ];
+      },
+    ),
+  );
+
+  @override
+  List<ParentChildSummary> get paymentChildren => _parentChildren;
+
+  @override
+  int centerOfChild(ParentChildSummary child) {
+    final name = _centerNameOfChild(child.id);
+    return name == 'Умед Плюс' ? 2 : (name == 'Ориён Лингва' ? 3 : 1);
+  }
+
+  void _spendChildCoins(int childId, int points) {
+    final i = _parentChildren.indexWhere((c) => c.id == childId);
+    if (i < 0) return;
+    final c = _parentChildren[i];
+    _parentChildren[i] = ParentChildSummary(
+      id: c.id,
+      name: c.name,
+      groupName: c.groupName,
+      branchName: c.branchName,
+      coins: (c.coins - points).clamp(0, 1 << 30),
+      attendancePct: c.attendancePct,
+      lessonsLeft: c.lessonsLeft,
+      lastStatus: c.lastStatus,
+      recentGrades: c.recentGrades,
+      age: c.age,
+      isShadowProfile: c.isShadowProfile,
+    );
   }
 
   // Демо нескольких центров преподавателя и курсы: см. mock_teaching_data.dart.
@@ -762,8 +819,8 @@ class MockEduRepository implements EduRepository {
       ),
       AppNotification(
         id: 21,
-        title: 'Абонемент подходит к концу',
-        body: 'У Мадины осталось 2 оплаченных занятия по Алгебре 9-класс.',
+        title: 'Скоро срок оплаты за месяц',
+        body: 'Мадина, Алгебра 9-класс Профи: остаток за текущий месяц ещё не оплачен.',
         kind: 'payment',
         createdAt: now.subtract(const Duration(days: 1)),
       ),
@@ -774,7 +831,7 @@ class MockEduRepository implements EduRepository {
         id: 701,
         childId: 101,
         childName: 'Алишер Рахимов',
-        title: 'Абонемент · Python Junior A2 (12 занятий)',
+        title: 'Начисление · Python Junior A2 · текущий месяц',
         amountDirams: 48000, // 480 с.
         dueDate: fmtDate(now.add(const Duration(days: 3))),
         paid: false,
@@ -783,7 +840,7 @@ class MockEduRepository implements EduRepository {
         id: 703,
         childId: 106,
         childName: 'Мадина Рахимова',
-        title: 'Абонемент · Алгебра 9-класс Профи (8 занятий)',
+        title: 'Начисление · Алгебра 9-класс Профи · просрочено',
         amountDirams: 36000, // 360 с.
         dueDate: fmtDate(now.subtract(const Duration(days: 1))),
         paid: false,
@@ -793,7 +850,7 @@ class MockEduRepository implements EduRepository {
         id: 702,
         childId: 106,
         childName: 'Мадина Рахимова',
-        title: 'Абонемент · Алгебра 9-класс Профи (май)',
+        title: 'Начисление · Алгебра 9-класс Профи · май',
         amountDirams: 36000, // 360 с.
         dueDate: fmtDate(now.subtract(const Duration(days: 5))),
         paid: true,
@@ -808,7 +865,7 @@ class MockEduRepository implements EduRepository {
         receiptNumber: 'REC-2026-00800',
         centerName: 'Сино Академия',
         childName: 'Мадина Рахимова',
-        title: 'Абонемент · Алгебра 9-класс Профи (май)',
+        title: 'Начисление · Алгебра 9-класс Профи · май',
         originalAmountDirams: 36000,
         pointsDiscountDirams: 0,
         paidAmountDirams: 36000,
@@ -1061,7 +1118,7 @@ class MockEduRepository implements EduRepository {
       ),
       const RewardItem(
         id: 2,
-        title: 'Скидка 25 с. на абонемент',
+        title: 'Скидка 25 с. на оплату месяца',
         description: 'Применяется на следующий счёт центра.',
         costCoins: 150,
         category: 'discount',
@@ -3040,7 +3097,7 @@ class MockEduRepository implements EduRepository {
       level: 4 + (_studentBonusCoins ~/ 100),
       levelTitle: 'Исследователь',
       age: 15,
-      monthlyDebtDirams: 0,
+      monthlyDebtDirams: paymentDebtOfChild(101),
       recentGrades: List<StudentGradeItem>.from(_studentRecentGrades),
     );
   }
@@ -3333,7 +3390,7 @@ class MockEduRepository implements EduRepository {
     required int centerId,
     required String token,
   }) async {
-    return List<PaymentReceipt>.from(_parentReceipts);
+    return [..._parentReceipts, ...paymentReceipts()];
   }
 
   @override

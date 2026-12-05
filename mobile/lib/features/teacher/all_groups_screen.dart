@@ -225,7 +225,7 @@ class _AllCentersGroupsScreenState extends State<AllCentersGroupsScreen> {
             if (isCurrent)
               Text(s.workplaceCurrent,
                   style: const TextStyle(
-                      color: LiniyaColors.emerald700,
+                      color: LiniyaColors.success700,
                       fontWeight: FontWeight.w600,
                       fontSize: 12)),
           ],

@@ -148,12 +148,12 @@ class _MembershipScreenState extends State<MembershipScreen> {
                         leading: CircleAvatar(
                           radius: 24,
                           backgroundColor: isTeacher
-                              ? LiniyaColors.emerald100
+                              ? LiniyaColors.success100
                               : LiniyaColors.brandSubtle,
                           child: Icon(
                             _iconForRole(m.role),
                             color: isTeacher
-                                ? LiniyaColors.emerald700
+                                ? LiniyaColors.success700
                                 : LiniyaColors.brandDark,
                           ),
                         ),

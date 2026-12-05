@@ -159,7 +159,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                         ? Text(s.pointsOf(sub.points!, i.maxPoints),
                             style: const TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: LiniyaColors.emerald700))
+                                color: LiniyaColors.success700))
                         : FilledButton.tonal(
                             onPressed: () => _grade(sub),
                             child: Text(s.waitingReview)),
