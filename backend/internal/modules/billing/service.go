@@ -38,11 +38,12 @@ type CourseGranter interface {
 
 // Service реализует жизненный цикл счёта и оплату (PLT-BIL, money.md).
 type Service struct {
-	db      *gorm.DB
-	repo    *Repository
-	audit   *audit.Recorder
-	idem    *idempotency.Store
-	granter CourseGranter
+	db             *gorm.DB
+	repo           *Repository
+	audit          *audit.Recorder
+	idem           *idempotency.Store
+	granter        CourseGranter
+	reminderSender ReminderSender
 }
 
 // NewService создаёт сервис billing.
@@ -408,7 +409,7 @@ func (s *Service) applyEffect(ctx context.Context, tx *gorm.DB, inv *Invoice, ac
 	case inv.Kind == KindRenewal:
 		return s.applyRenewal(ctx, tx, inv, actor)
 	case inv.Kind == KindPlanChange && inv.Deferred:
-		return s.repo.AddEvent(ctx, tx, Event{InvoiceID: inv.ID, Type: "applied", ActorName: actor.Name, ActorRole: actor.Role, Text: "Оплата отсроченного счёта получена: тариф «" + deref(inv.PlanToName) + "» уже действует"})
+		return s.applyDeferredPaid(ctx, tx, inv, actor)
 	case inv.Kind == KindPlanChange:
 		return s.applyPlanChangePaid(ctx, tx, inv, actor)
 	case inv.Kind == KindCourse:
@@ -444,6 +445,23 @@ func (s *Service) applyRenewal(ctx context.Context, tx *gorm.DB, inv *Invoice, a
 		return err
 	}
 	return s.repo.AddEvent(ctx, tx, Event{InvoiceID: inv.ID, Type: "applied", ActorName: actor.Name, ActorRole: actor.Role, Text: "Подписка продлена на 30 дней"})
+}
+
+// applyDeferredPaid закрывает отсрочённую смену тарифа оплатой: тариф уже действует, а оплата
+// открывает полный оплаченный период на 30 дней (Q-004). Если центр уже ушёл в «только чтение» или
+// блокировку из-за просрочки отсрочки, оплата возвращает полный доступ (BR-034).
+func (s *Service) applyDeferredPaid(ctx context.Context, tx *gorm.DB, inv *Invoice, actor audit.Actor) error {
+	newExpires := time.Now().UTC().AddDate(0, 0, subscriptionDays)
+	if err := s.repo.SetCenterExpires(ctx, tx, inv.CenterID, &newExpires); err != nil {
+		return err
+	}
+	if err := s.audit.Log(ctx, tx, audit.Event{
+		Actor: actor, Action: "subscription.extended", EntityType: "center", EntityID: itoa(inv.CenterID),
+		After: map[string]any{"expiresAt": newExpires}, Reason: inv.ID,
+	}); err != nil {
+		return err
+	}
+	return s.repo.AddEvent(ctx, tx, Event{InvoiceID: inv.ID, Type: "applied", ActorName: actor.Name, ActorRole: actor.Role, Text: "Оплата отсроченного счёта получена: тариф «" + deref(inv.PlanToName) + "» действует, подписка продлена на 30 дней"})
 }
 
 func (s *Service) applyPlanChangePaid(ctx context.Context, tx *gorm.DB, inv *Invoice, actor audit.Actor) error {
