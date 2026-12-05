@@ -149,6 +149,32 @@ func (r *Repository) SaveLot(ctx context.Context, tx *gorm.DB, l *PointLot) erro
 	return nil
 }
 
+// PointsPaidForCharge возвращает сумму (деньгами) уже оплаченную баллами по начислению — для контроля
+// доли оплаты баллами (CTR-FIN-030, Q-029: не более 50% стоимости месяца).
+func (r *Repository) PointsPaidForCharge(ctx context.Context, tx *gorm.DB, chargeID int64) (money.Diram, error) {
+	var sum int64
+	err := tx.WithContext(ctx).Model(&Payment{}).
+		Where("charge_id = ? AND method = ? AND status = ?", chargeID, MethodPoints, PayPaid).
+		Select("COALESCE(SUM(final_diram), 0)").Scan(&sum).Error
+	if err != nil {
+		return 0, fmt.Errorf("cashier: points paid for charge: %w", err)
+	}
+	return money.Diram(sum), nil
+}
+
+// DeleteConsumedLotsBefore удаляет полностью потреблённые лоты (remaining = 0) с датой начисления раньше
+// before — очистка истории баллов (BR-030, Q-029: хранение 24 месяца). Активные лоты (remaining > 0)
+// не трогаются, поэтому кэш баллов не рассинхронизируется. Возвращает число удалённых лотов.
+func (r *Repository) DeleteConsumedLotsBefore(ctx context.Context, tx *gorm.DB, centerID int64, before time.Time) (int64, error) {
+	res := tx.WithContext(ctx).
+		Where("center_id = ? AND remaining = 0 AND granted_at < ?", centerID, before).
+		Delete(&PointLot{})
+	if res.Error != nil {
+		return 0, fmt.Errorf("cashier: delete consumed lots: %w", res.Error)
+	}
+	return res.RowsAffected, nil
+}
+
 // --- настройки ---
 
 // Settings возвращает настройки кассы центра (nil — не заданы).

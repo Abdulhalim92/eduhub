@@ -18,23 +18,26 @@ type PeopleGroup struct {
 	Capacity int    `json:"capacity"`
 }
 
-// PeopleStudent — ученик в составе центра. Телефон не выводится (BR-022, BR-025).
+// PeopleStudent — ученик в составе центра. Телефон виден SuperAdmin (Q-022, PLT-CTR-060).
 type PeopleStudent struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
+	Phone   string `json:"phone"`
 	Status  string `json:"status"`
 	GroupID *int64 `json:"groupId"`
 }
 
-// PeopleStaff — сотрудник в составе центра. Телефон не выводится (BR-022, BR-025).
+// PeopleStaff — сотрудник в составе центра. Телефон виден SuperAdmin (Q-022, PLT-CTR-060).
 type PeopleStaff struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
+	Phone  string `json:"phone"`
 	Role   string `json:"role"`
 	Status string `json:"status"`
 }
 
-// PeopleResponse — состав центра для SuperAdmin: группы, ученики, сотрудники без телефонов (PLT-CTR-060).
+// PeopleResponse — состав центра для SuperAdmin: группы, ученики, сотрудники с телефонами; касса,
+// платежи и зарплаты не показываются (Q-022, PLT-CTR-060, BR-022).
 type PeopleResponse struct {
 	Center   centers.DTO     `json:"center"`
 	Groups   []PeopleGroup   `json:"groups"`
@@ -42,7 +45,8 @@ type PeopleResponse struct {
 	Staff    []PeopleStaff   `json:"staff"`
 }
 
-// People возвращает состав центра без персональных данных учеников и сотрудников (PLT-CTR-060, BR-022).
+// People возвращает состав центра с телефонами учеников и сотрудников; касса и финансы скрыты
+// (Q-022, PLT-CTR-060, BR-022).
 func (s *Service) People(ctx context.Context, centerID int64) (PeopleResponse, error) {
 	centerDTO, err := s.centers.DTOByID(ctx, centerID)
 	if err != nil {
@@ -83,10 +87,10 @@ func (s *Service) People(ctx context.Context, centerID int64) (PeopleResponse, e
 		})
 	}
 	for _, st := range students {
-		out.Students = append(out.Students, PeopleStudent{ID: st.ID, Name: st.Name, Status: st.Status, GroupID: st.GroupID})
+		out.Students = append(out.Students, PeopleStudent{ID: st.ID, Name: st.Name, Phone: st.Phone, Status: st.Status, GroupID: st.GroupID})
 	}
 	for _, m := range staff {
-		out.Staff = append(out.Staff, PeopleStaff{ID: m.ID, Name: m.Name, Role: m.Role, Status: m.Status})
+		out.Staff = append(out.Staff, PeopleStaff{ID: m.ID, Name: m.Name, Phone: m.Phone, Role: m.Role, Status: m.Status})
 	}
 	return out, nil
 }

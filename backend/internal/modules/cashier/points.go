@@ -119,6 +119,31 @@ func (s *Service) BurnExpiredPoints(ctx context.Context, actor audit.Actor, cent
 	return burned, err
 }
 
+const pointHistoryRetentionMonths = 24 // срок хранения истории баллов, месяцев (BR-030, Q-029)
+
+// PurgePointHistory удаляет потреблённые лоты баллов (remaining = 0) старше 24 месяцев (BR-030,
+// Q-029). Активные лоты (remaining > 0) не трогаются, кэш баллов не меняется. Идемпотентно.
+// Вызывается планировщиком (cmd/worker).
+func (s *Service) PurgePointHistory(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error) {
+	before := now.AddDate(0, -pointHistoryRetentionMonths, 0)
+	var deleted int64
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		n, err := s.repo.DeleteConsumedLotsBefore(ctx, tx, centerID, before)
+		if err != nil {
+			return err
+		}
+		deleted = n
+		if n > 0 {
+			return s.audit.Log(ctx, tx, audit.Event{
+				Actor: actor, Action: "points.history_purged", EntityType: "center", EntityID: itoa(centerID),
+				After: map[string]any{"deletedLots": n}, Reason: "Очистка истории баллов (24 месяца)",
+			})
+		}
+		return nil
+	})
+	return int(deleted), err
+}
+
 // PayPointsRequest — тело оплаты месяца баллами.
 type PayPointsRequest struct {
 	StudentID int64  `json:"studentId"`
@@ -180,6 +205,14 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 			return apierr.Field("Баллов больше, чем долг за месяц", "points", "Не больше долга")
 		}
 
+		limitDiram := charge.TotalDiram / 2
+		alreadyPoints, err := s.repo.PointsPaidForCharge(ctx, tx, charge.ID)
+		if err != nil {
+			return err
+		}
+		if alreadyPoints+moneyDiram > limitDiram {
+			return apierr.Field("Баллами можно закрыть не более 50% стоимости месяца", "points", "Не больше 50% месяца")
+		}
 		if err := s.spendFIFO(ctx, tx, centerID, req.StudentID, req.Points); err != nil {
 			return err
 		}
