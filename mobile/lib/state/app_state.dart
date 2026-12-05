@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../core/error/error_formatter.dart';
+import '../core/net/network_error.dart';
+import '../core/outbox/outbox.dart';
+import '../core/grading/quiz_models.dart';
 import '../core/storage/app_preferences.dart';
 import '../data/models/auth_models.dart';
+import '../data/models/course_models.dart';
 import '../data/models/journal_models.dart';
 import '../data/models/role_models.dart';
 import '../data/models/salary_models.dart';
@@ -11,8 +17,27 @@ import '../data/repositories/edu_repository.dart';
 import '../data/repositories/http_edu_repository.dart';
 import '../data/repositories/mock_edu_repository.dart';
 import '../l10n/app_strings.dart';
+import 'materials_service.dart';
+import 'payments_service.dart';
+import 'teaching_overview.dart';
 
 enum DataMode { mock, api }
+
+/// Итог сохранения отметок: либо ответ сервера, либо операция поставлена в очередь (нет сети).
+class AttendanceSaveResult {
+  const AttendanceSaveResult({this.detail, this.queued = false});
+
+  final LessonDetail? detail;
+  final bool queued;
+}
+
+/// Итог начисления баллов: остаток бюджета либо постановка в очередь (нет сети).
+class GrantPointsResult {
+  const GrantPointsResult({this.remaining, this.queued = false});
+
+  final int? remaining;
+  final bool queued;
+}
 
 /// Единое состояние приложения «Линия» (авторизация, тема, персистентность, выбор роли,
 /// смена, расписание, тесты, зарплата, каталог центров, контуры Ученик / Родитель).
@@ -22,20 +47,58 @@ class AppState extends ChangeNotifier {
     DataMode initialMode = DataMode.mock,
     String initialBaseUrl = 'http://localhost:8080',
     AppPreferences? preferences,
+    Outbox? outbox,
   })  : _mode = initialMode,
         _baseUrl = initialBaseUrl,
         _prefs = preferences ?? AppPreferences(),
-        _repo = initialRepository ??
-            (initialMode == DataMode.mock
-                ? MockEduRepository()
-                : HttpEduRepository(baseUrl: initialBaseUrl));
+        _outbox = outbox ?? Outbox() {
+    _repo = initialRepository ??
+        (initialMode == DataMode.mock
+            ? MockEduRepository()
+            : _newHttpRepository(initialBaseUrl));
+    _outbox.addListener(notifyListeners);
+    teaching = TeachingOverviewService(
+      repo: () => _repo,
+      token: () => _token,
+      teacherId: () => _teacherId,
+      memberships: () => _session?.memberships ?? const [],
+    );
+    materials = MaterialsService(
+      repo: () => _repo,
+      token: () => _token,
+      centerId: () => _centerId,
+    );
+    payments = PaymentsService(
+      repo: () => _repo,
+      token: () => _token,
+      centerId: () => _centerId,
+      role: () => _session?.role ?? 'parent',
+      isMock: () => _mode == DataMode.mock,
+    )..afterPayment = () => _session?.role == 'student'
+        ? refreshStudentWorkspace()
+        : refreshParentWorkspace();
+  }
+
+  /// «Материалы» текущего центра: темы, материалы, задания, тесты.
+  late final MaterialsService materials;
+
+  /// Начисления по месяцам, платежи, квитанции и сверка платежей центра.
+  late final PaymentsService payments;
+
+  /// Кросс-центровые данные преподавателя с кешем (центры, группы, история зарплаты, прогноз).
+  late final TeachingOverviewService teaching;
 
   final AppPreferences _prefs;
+  final Outbox _outbox;
+
+  HttpEduRepository _newHttpRepository(String baseUrl) =>
+      HttpEduRepository(baseUrl: baseUrl, localeProvider: () => _locale.code);
+
   AppLocale _locale = AppLocale.ru;
   ThemeMode _themeMode = ThemeMode.system;
   DataMode _mode;
   String _baseUrl;
-  EduRepository _repo;
+  late EduRepository _repo;
 
   // Сессия и выбор членства (BR-035, BR-040)
   MobileSession? _session;
@@ -161,9 +224,10 @@ class AppState extends ChangeNotifier {
       }
       _repo = _mode == DataMode.mock
           ? MockEduRepository()
-          : HttpEduRepository(baseUrl: _baseUrl);
+          : _newHttpRepository(_baseUrl);
     }
 
+    await _outbox.load();
     _doneHomeworkIds = await _prefs.loadDoneHomeworkIds();
     _readMaterialIds = await _prefs.loadReadMaterialIds();
 
@@ -176,6 +240,10 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Подмена сессии в тестах без прохода через вход.
+  @visibleForTesting
+  void debugSetSession(MobileSession session) => _session = session;
 
   void setLocale(AppLocale next) {
     if (_locale == next) return;
@@ -211,8 +279,9 @@ class AppState extends ChangeNotifier {
     }
     _repo = _mode == DataMode.mock
         ? MockEduRepository()
-        : HttpEduRepository(baseUrl: _baseUrl);
+        : _newHttpRepository(_baseUrl);
     _prefs.saveDataConfig(_mode, _baseUrl);
+    teaching.clear();
     logout();
   }
 
@@ -299,6 +368,7 @@ class AppState extends ChangeNotifier {
   }
 
   void logout() {
+    teaching.clear();
     _session = null;
     _pendingSelectToken = null;
     _pendingMemberships = const [];
@@ -335,11 +405,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _activateSession(MobileSession sess) async {
+    teaching.clear();
     _session = sess;
     _pendingSelectToken = null;
     _pendingMemberships = const [];
     await _prefs.saveSession(sess);
     notifyListeners();
+    unawaited(_flushOutboxAfterLogin());
 
     if (sess.role == 'teacher') {
       await refreshTeacherWorkspace();
@@ -364,6 +436,8 @@ class AppState extends ChangeNotifier {
 
     _isLoadingTeacherData = true;
     _teacherDataError = null;
+    // Явное обновление (pull-to-refresh, после проведения занятия): кросс-центровой кеш тоже сбрасываем.
+    teaching.clear();
     notifyListeners();
 
     try {
@@ -519,18 +593,31 @@ class AppState extends ChangeNotifier {
     return detail;
   }
 
-  Future<LessonDetail> saveAttendance(
+  Future<AttendanceSaveResult> saveAttendance(
     int lessonId,
     List<AttendanceEntry> entries,
   ) async {
-    final updated = await _repo.setAttendance(
-      centerId: _centerId,
-      lessonId: lessonId,
-      entries: entries,
-      token: _token,
-    );
-    await _prefs.clearJournalDraft(lessonId);
-    return updated;
+    // Один ключ на логическую операцию: повтор из очереди уходит с тем же Idempotency-Key.
+    final key = generateUuid();
+    try {
+      final updated = await _repo.setAttendance(
+        centerId: _centerId,
+        lessonId: lessonId,
+        entries: entries,
+        token: _token,
+        idempotencyKey: key,
+      );
+      await _prefs.clearJournalDraft(lessonId);
+      return AttendanceSaveResult(detail: updated);
+    } catch (e) {
+      final queued = isNetworkError(e) &&
+          await _enqueue(OutboxKind.attendance, key, {
+            'lessonId': lessonId,
+            'entries': entries.map((x) => x.toJson()).toList(),
+          });
+      if (queued) return const AttendanceSaveResult(queued: true);
+      rethrow;
+    }
   }
 
   Future<void> saveJournalDraft(
@@ -583,25 +670,191 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<int> grantPoints({
+  Future<GrantPointsResult> grantPoints({
     required int groupId,
     required int studentId,
     required int amount,
     required String reason,
     int? lessonId,
   }) async {
-    final remaining = await _repo.grantPoints(
-      centerId: _centerId,
-      groupId: groupId,
-      studentId: studentId,
-      amount: amount,
-      reason: reason,
-      lessonId: lessonId,
-      token: _token,
-    );
-    _groups = await _repo.listTeacherGroups(_centerId, _teacherId, token: _token);
-    notifyListeners();
-    return remaining;
+    final key = generateUuid();
+    try {
+      final remaining = await _repo.grantPoints(
+        centerId: _centerId,
+        groupId: groupId,
+        studentId: studentId,
+        amount: amount,
+        reason: reason,
+        lessonId: lessonId,
+        token: _token,
+        idempotencyKey: key,
+      );
+      _groups =
+          await _repo.listTeacherGroups(_centerId, _teacherId, token: _token);
+      teaching.invalidateGroups(_centerId);
+      notifyListeners();
+      return GrantPointsResult(remaining: remaining);
+    } catch (e) {
+      // Сервер пока не дедуплицирует начисление по Idempotency-Key, поэтому при таймауте
+      // (запрос мог дойти) не ставим в очередь: повтор рискует начислить баллы дважды.
+      final safeToQueue = isNetworkError(e) && e is! TimeoutException;
+      final queued = safeToQueue &&
+          await _enqueue(OutboxKind.points, key, {
+            'groupId': groupId,
+            'studentId': studentId,
+            'amount': amount,
+            'reason': reason,
+            if (lessonId != null) 'lessonId': lessonId,
+          });
+      if (queued) return const GrantPointsResult(queued: true);
+      rethrow;
+    }
+  }
+
+  // --- Курсы преподавателя, тесты с автопроверкой, ручная проверка ---
+  // Тонкие обёртки над репозиторием: в mock-режиме работают, в API-режиме бросают
+  // ApiException.notAvailable (экран показывает «в разработке на сервере»).
+
+  Future<List<Course>> listMyCourses() =>
+      _repo.listMyCourses(teacherId: _teacherId, token: _token);
+
+  Future<List<Course>> listCenterCourses(int centerId) =>
+      _repo.listCenterCourses(centerId: centerId, token: _token);
+
+  Future<Course> createCourse({
+    required String title,
+    required String description,
+    required String subject,
+    required String level,
+  }) =>
+      _repo.createCourse(
+        teacherId: _teacherId,
+        authorName: _session?.name ?? '',
+        title: title,
+        description: description,
+        subject: subject,
+        level: level,
+        token: _token,
+      );
+
+  Future<LessonMaterial> addCourseMaterial({
+    required int courseId,
+    required String title,
+    required String kind,
+    required String urlOrSize,
+  }) =>
+      _repo.addCourseMaterial(
+        courseId: courseId,
+        title: title,
+        kind: kind,
+        urlOrSize: urlOrSize,
+        token: _token,
+      );
+
+  Future<CourseTest> createCourseTest({
+    required int courseId,
+    required String title,
+    required GradingMode mode,
+    required List<QuizQuestion> questions,
+  }) =>
+      _repo.createCourseTest(
+        courseId: courseId,
+        title: title,
+        mode: mode,
+        questions: questions,
+        token: _token,
+      );
+
+  Future<Course> transferCourseToCenter(int courseId, int centerId) =>
+      _repo.transferCourseToCenter(
+          courseId: courseId, centerId: centerId, token: _token);
+
+  Future<List<ReviewItem>> listPendingReviews() =>
+      _repo.listPendingReviews(teacherId: _teacherId, token: _token);
+
+  Future<ReviewItem> gradeManualAnswer({
+    required int submissionId,
+    required int questionIndex,
+    required int points,
+  }) =>
+      _repo.gradeManualAnswer(
+        submissionId: submissionId,
+        questionIndex: questionIndex,
+        points: points,
+        token: _token,
+      );
+
+  // --- Очередь записей преподавателя (офлайн) ---
+
+  bool _ownsOp(OutboxOp op) {
+    final sess = _session;
+    return sess != null &&
+        op.accountId == sess.accountId &&
+        op.centerId == sess.tenantId;
+  }
+
+  /// Число операций текущей сессии, ожидающих отправки.
+  int get pendingOutboxCount => _outbox.pendingWhere(_ownsOp);
+
+  Future<bool> _enqueue(
+    OutboxKind kind,
+    String key,
+    Map<String, dynamic> payload,
+  ) async {
+    final sess = _session;
+    if (sess == null || _mode != DataMode.api) return false;
+    return _outbox.enqueue(OutboxOp(
+      id: key,
+      kind: kind,
+      accountId: sess.accountId,
+      centerId: sess.tenantId,
+      payload: payload,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  /// Отправляет накопленные операции текущей сессии (при старте, после входа и вручную).
+  Future<OutboxFlushResult?> flushOutbox() async {
+    if (_session == null || _mode != DataMode.api) return null;
+    return _outbox.flush(_ownsOp, _sendOutboxOp);
+  }
+
+  Future<void> _flushOutboxAfterLogin() async {
+    final res = await flushOutbox();
+    if (res != null && res.sent > 0 && _session?.role == 'teacher') {
+      await refreshTeacherWorkspace();
+    }
+  }
+
+  Future<void> _sendOutboxOp(OutboxOp op) async {
+    switch (op.kind) {
+      case OutboxKind.attendance:
+        final lessonId = (op.payload['lessonId'] as num).toInt();
+        final entries = (op.payload['entries'] as List)
+            .whereType<Map>()
+            .map((m) => AttendanceEntry.fromJson(Map<String, dynamic>.from(m)))
+            .toList();
+        await _repo.setAttendance(
+          centerId: op.centerId,
+          lessonId: lessonId,
+          entries: entries,
+          token: _token,
+          idempotencyKey: op.id,
+        );
+        await _prefs.clearJournalDraft(lessonId);
+      case OutboxKind.points:
+        final p = op.payload;
+        await _repo.grantPoints(
+          centerId: op.centerId,
+          groupId: (p['groupId'] as num).toInt(),
+          studentId: (p['studentId'] as num).toInt(),
+          amount: (p['amount'] as num).toInt(),
+          reason: (p['reason'] ?? '').toString(),
+          lessonId: (p['lessonId'] as num?)?.toInt(),
+          token: _token,
+          idempotencyKey: op.id,
+        );
+    }
   }
 
   Future<List<LessonMaterial>> listMaterials(int groupId) {
@@ -782,22 +1035,9 @@ class AppState extends ChangeNotifier {
     try {
       final dash =
           await _repo.loadStudentDashboard(centerId: _centerId, token: _token);
-      var tests = await _repo.listTests(_centerId, token: _token);
-      if (tests.isEmpty && _mode == DataMode.mock) {
-        tests = await _repo.listTests(1, token: _token);
-      }
-      var mats = await _repo.listMaterials(
-        centerId: _centerId,
-        groupId: 10,
-        token: _token,
-      );
-      if (mats.isEmpty && _mode == DataMode.mock) {
-        mats = await _repo.listMaterials(
-          centerId: 1,
-          groupId: 10,
-          token: _token,
-        );
-      }
+      final tests = await _repo.listMyTests(centerId: _centerId, token: _token);
+      final mats =
+          await _repo.listMyMaterials(centerId: _centerId, token: _token);
       final results = await Future.wait([
         _repo.listNotifications(
           centerId: _centerId,
@@ -825,8 +1065,26 @@ class AppState extends ChangeNotifier {
         ),
       ]);
 
-      _studentDashboard = dash;
+      final name = _session?.name ?? '';
+      _studentDashboard = dash.studentName.isEmpty && name.isNotEmpty
+          ? dash.copyWith(studentName: name)
+          : dash;
       _tests = tests;
+      for (final t in tests) {
+        final pct = t.myScorePct;
+        if (pct == null) continue;
+        _completedTestResults.putIfAbsent(
+          t.id,
+          () => TestAttemptResult(
+            testId: t.id,
+            totalQuestions: t.questions.length,
+            correctAnswers: (pct * t.questions.length / 100).round(),
+            scorePct: pct,
+            earnedCoins: 0,
+            submittedAt: t.mySubmittedAt ?? DateTime.now(),
+          ),
+        );
+      }
       _studentMaterials = mats;
       _notifications = results[0] as List<AppNotification>;
       _studentSchedule = results[1] as List<ScheduleEventItem>;
@@ -1173,6 +1431,24 @@ class AppState extends ChangeNotifier {
       token: _token,
     );
     notifyListeners();
+  }
+
+  /// Оценка качества за период (POST /me/nps, POST /me/children/:sid/nps).
+  Future<void> submitNps({
+    required String kind,
+    required int stars,
+    String comment = '',
+    int? childId,
+  }) {
+    return _repo.submitNps(
+      centerId: _centerId,
+      kind: kind,
+      stars: stars,
+      comment: comment,
+      childId: childId,
+      role: _session?.role ?? 'student',
+      token: _token,
+    );
   }
 
   Future<void> _reloadScheduleOnly() async {

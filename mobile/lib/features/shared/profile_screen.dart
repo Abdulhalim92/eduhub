@@ -6,6 +6,7 @@ import '../../core/error/error_formatter.dart';
 import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../teacher/workplaces_screen.dart';
 import 'notifications_sheet.dart';
 
 /// Вкладка «Профиль»: данные аккаунта, тема оформления, безопасность (пароль и сеансы), переключение роли/центра (NFR-CLI-020), язык RU/TJ, режим API.
@@ -113,18 +114,17 @@ class ProfileScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        HeroImageBanner(
-          imageAsset: LiniyaAssets.heroCampus,
+        SummaryPanel(
           padding: const EdgeInsets.all(18),
           child: Row(
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: Colors.white.withValues(alpha: 0.22),
+                backgroundColor: LiniyaColors.brandLight,
                 child: Text(
                   sess.name.isNotEmpty ? sess.name[0].toUpperCase() : 'У',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: LiniyaColors.brandDark,
                     fontWeight: FontWeight.w800,
                     fontSize: 22,
                   ),
@@ -137,18 +137,18 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Text(
                       sess.name.isEmpty ? sess.phone : sess.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        color: context.ink,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       sess.phone,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: LiniyaColors.slate200,
+                        color: context.inkSubtle,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -158,18 +158,17 @@ class ProfileScreen extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: context.isDark
+                            ? LiniyaColors.darkInfoBg
+                            : LiniyaColors.brandSubtle,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.24),
-                        ),
                       ),
                       child: Text(
                         '${s.roleName(sess.role)} · ${sess.tenantName}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: context.accent,
                         ),
                       ),
                     ),
@@ -223,6 +222,10 @@ class ProfileScreen extends StatelessWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: appState.beginMembershipSwitch,
                 ),
+                const Divider(height: 1),
+              ],
+              if (sess.role == 'teacher') ...[
+                WorkplacesEntryTile(appState: appState),
                 const Divider(height: 1),
               ],
               ListTile(
@@ -569,12 +572,12 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: sess.isCurrent
-                      ? LiniyaColors.emerald100
+                      ? LiniyaColors.success100
                       : LiniyaColors.brandSubtle,
                   child: Icon(
                     sess.isCurrent ? Icons.smartphone : Icons.laptop_mac,
                     color: sess.isCurrent
-                        ? LiniyaColors.emerald800
+                        ? LiniyaColors.success800
                         : LiniyaColors.brandDark,
                   ),
                 ),
@@ -589,7 +592,7 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: sess.isCurrent
-                        ? LiniyaColors.emerald700
+                        ? LiniyaColors.success700
                         : LiniyaColors.slate500,
                   ),
                 ),
