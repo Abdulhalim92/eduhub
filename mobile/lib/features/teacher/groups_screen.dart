@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/design.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
@@ -7,6 +8,7 @@ import '../../data/models/journal_models.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'all_groups_screen.dart';
 
 /// Вкладка «Группы»: назначенные группы и замены, поиск, ростер (без телефонов/долгов), бюджет баллов и материалы (LRN-TCH-030, LRN-TCH-040).
 class GroupsScreen extends StatefulWidget {
@@ -40,6 +42,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          AllGroupsEntryCard(appState: widget.appState),
           TextField(
             onChanged: (v) => setState(() => _query = v),
             decoration: const InputDecoration(
@@ -111,13 +114,12 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Widget _buildGroupCard(BuildContext context, TeacherGroup g) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cover = LiniyaAssets.coverForCourse('${g.course} ${g.name}');
     final occupancy =
         g.capacity > 0 ? (g.membersCount / g.capacity).clamp(0.0, 1.0) : 0.0;
 
     return Card(
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(LiniyaRadii.card),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => GroupDetailScreen(
@@ -131,22 +133,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  cover,
-                  width: 64,
-                  height: 74,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: 64,
-                    height: 74,
-                    color: LiniyaColors.brandSubtle,
-                    child: const Icon(Icons.groups_outlined,
-                        color: LiniyaColors.brandDark),
-                  ),
-                ),
-              ),
+              SubjectBadge(subject: '${g.course} ${g.name}', size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -213,24 +200,15 @@ class _GroupsScreenState extends State<GroupsScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: occupancy,
-                        minHeight: 5,
-                        backgroundColor: isDark
-                            ? LiniyaColors.darkCanvas
-                            : LiniyaColors.slate100,
-                        color: LiniyaColors.emerald600,
-                      ),
-                    ),
+                    LiniyaProgressBar(value: occupancy, height: 8),
                   ],
                 ),
               ),
               const SizedBox(width: 4),
               Icon(
                 Icons.chevron_right,
-                color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
+                color:
+                    isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
               ),
             ],
           ),
@@ -256,7 +234,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
           Icon(
             icon,
             size: 14,
-            color: isDark ? const Color(0xFF99F6E4) : LiniyaColors.brandDark,
+            color: isDark ? LiniyaColors.darkInfoFg : LiniyaColors.brandDark,
           ),
           const SizedBox(width: 4),
           Text(
@@ -366,8 +344,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 if (err != null) ...[
                   Text(
                     err!,
-                    style:
-                        const TextStyle(color: LiniyaColors.red700, fontSize: 12),
+                    style: const TextStyle(
+                        color: LiniyaColors.red700, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -568,7 +546,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   Future<void> _grantPointsSheet(GroupStudent student) async {
     final s = L10n.of(context);
-    final remaining = await showModalBottomSheet<int>(
+    final result = await showModalBottomSheet<GrantPointsResult>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _GroupGrantPointsSheet(
@@ -579,13 +557,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         strings: s,
       ),
     );
-    if (remaining != null) {
+    if (result != null) {
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Баллы начислены (${student.name}). Остаток бюджета: $remaining',
+              result.queued
+                  ? '${s.queuedPointsOffline} (${student.name})'
+                  : 'Баллы начислены (${student.name}). Остаток бюджета: ${result.remaining}',
             ),
           ),
         );
@@ -691,15 +671,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                 label: 'Учеников в группе',
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox.shrink(),
                             Expanded(
+
                               child: StatKpiTile(
                                 icon: Icons.stars_outlined,
                                 value: _budget != null
                                     ? '${_budget!.remaining}'
                                     : '—',
                                 label: 'Остаток баллов',
-                                accent: LiniyaColors.emerald100,
                               ),
                             ),
                           ],
@@ -764,7 +744,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: LiniyaColors.emerald700,
+                                    color: LiniyaColors.success700,
                                   ),
                                 ),
                               ],
@@ -778,7 +758,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                 backgroundColor: isDark
                                     ? LiniyaColors.darkCanvas
                                     : LiniyaColors.slate100,
-                                color: LiniyaColors.emerald600,
+                                color: LiniyaColors.success600,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -941,7 +921,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       'Баланс: ${entry.value.coin} б.',
                                       style: const TextStyle(
                                         fontSize: 12,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -951,7 +931,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       tooltip: s.grantPoints,
                                       icon: const Icon(
                                         Icons.stars_rounded,
-                                        color: LiniyaColors.emerald600,
+                                        color: LiniyaColors.success600,
                                       ),
                                     ),
                                   ),
@@ -991,10 +971,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                   if (e.key > 0) const Divider(height: 1),
                                   ListTile(
                                     leading: const CircleAvatar(
-                                      backgroundColor: LiniyaColors.emerald50,
+                                      backgroundColor: LiniyaColors.success50,
                                       child: Icon(
                                         Icons.add_task,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                         size: 18,
                                       ),
                                     ),
@@ -1013,7 +993,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       '+${tx.amount} б.',
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
-                                        color: LiniyaColors.emerald700,
+                                        color: LiniyaColors.success700,
                                       ),
                                     ),
                                   ),
@@ -1051,7 +1031,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         return const Card(
                           child: Padding(
                             padding: EdgeInsets.all(14),
-                            child: Text('Историй урока по этой группе пока нет.'),
+                            child:
+                                Text('Историй урока по этой группе пока нет.'),
                           ),
                         );
                       }
@@ -1107,13 +1088,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           };
                           final badgeBg = switch (hw.status) {
                             'submitted' => LiniyaColors.amber50,
-                            'graded' => LiniyaColors.emerald50,
+                            'graded' => LiniyaColors.success50,
                             'needs_revision' => LiniyaColors.red50,
                             _ => LiniyaColors.slate100,
                           };
                           final badgeFg = switch (hw.status) {
                             'submitted' => LiniyaColors.amber700,
-                            'graded' => LiniyaColors.emerald800,
+                            'graded' => LiniyaColors.success800,
                             'needs_revision' => LiniyaColors.red700,
                             _ => LiniyaColors.slate700,
                           };
@@ -1259,7 +1240,7 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: LiniyaColors.emerald700,
+                color: LiniyaColors.success700,
               ),
             ),
           ],
@@ -1300,7 +1281,8 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
                     }
                     if (reason.runes.length < 5) {
                       setState(
-                        () => _localErr = 'Укажите причину (минимум 5 символов)',
+                        () =>
+                            _localErr = 'Укажите причину (минимум 5 символов)',
                       );
                       return;
                     }
@@ -1309,13 +1291,13 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
                       _localErr = null;
                     });
                     try {
-                      final remaining = await widget.appState.grantPoints(
+                      final result = await widget.appState.grantPoints(
                         groupId: widget.groupId,
                         studentId: widget.student.id,
                         amount: amount,
                         reason: reason,
                       );
-                      if (context.mounted) Navigator.pop(context, remaining);
+                      if (context.mounted) Navigator.pop(context, result);
                     } catch (e) {
                       if (mounted) {
                         setState(() {

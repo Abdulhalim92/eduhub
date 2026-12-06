@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
@@ -96,19 +97,18 @@ class _TodayScreenState extends State<TodayScreen> {
     setState(() => _openingLesson = true);
     try {
       final detail = await widget.appState.openOrLoadLesson(slot);
-      final matched =
-          widget.appState.groups.where((g) => g.id == slot.groupId);
+      final matched = widget.appState.groups.where((g) => g.id == slot.groupId);
       final group = matched.isNotEmpty ? matched.first : null;
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => LessonJournalScreen(
-            appState: widget.appState,
-            initialDetail: detail,
-            groupName: slot.groupName,
-            courseName: slot.courseName,
-            gradeScale: group?.gradeScale ?? 5,
-          ),
+      // Журнал занятия: экран с несохранённым вводом, нижнее меню скрыто.
+      await pushFullScreen<void>(
+        context,
+        (_) => LessonJournalScreen(
+          appState: widget.appState,
+          initialDetail: detail,
+          groupName: slot.groupName,
+          courseName: slot.courseName,
+          gradeScale: group?.gradeScale ?? 5,
         ),
       );
     } catch (e) {
@@ -138,7 +138,8 @@ class _TodayScreenState extends State<TodayScreen> {
                 initialValue: chosen.id,
                 decoration: InputDecoration(labelText: s.tabGroups),
                 items: groups
-                    .map((g) => DropdownMenuItem(value: g.id, child: Text(g.name)))
+                    .map((g) =>
+                        DropdownMenuItem(value: g.id, child: Text(g.name)))
                     .toList(),
                 onChanged: (id) {
                   if (id != null) {
@@ -149,7 +150,8 @@ class _TodayScreenState extends State<TodayScreen> {
               const SizedBox(height: 10),
               Text(
                 'Дата: $todayStr (вне расписания, adHoc)',
-                style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+                style:
+                    const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
               ),
             ],
           ),
@@ -172,15 +174,15 @@ class _TodayScreenState extends State<TodayScreen> {
     try {
       final detail = await widget.appState.openAdHocLesson(chosen.id, todayStr);
       if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => LessonJournalScreen(
-            appState: widget.appState,
-            initialDetail: detail,
-            groupName: chosen.name,
-            courseName: chosen.course,
-            gradeScale: chosen.gradeScale,
-          ),
+      // Журнал занятия: экран с несохранённым вводом, нижнее меню скрыто.
+      await pushFullScreen<void>(
+        context,
+        (_) => LessonJournalScreen(
+          appState: widget.appState,
+          initialDetail: detail,
+          groupName: chosen.name,
+          courseName: chosen.course,
+          gradeScale: chosen.gradeScale,
         ),
       );
     } catch (e) {
@@ -241,8 +243,8 @@ class _TodayScreenState extends State<TodayScreen> {
 
     final conductedCount =
         widget.appState.slots.where((sl) => sl.isConducted).length;
-    final totalEarnedDirams = widget.appState.accruals
-        .fold<int>(0, (sum, a) => sum + a.amountDirams);
+    final totalEarnedDirams =
+        widget.appState.accruals.fold<int>(0, (sum, a) => sum + a.amountDirams);
 
     final longShift = shift != null &&
         DateTime.now().difference(shift.startedAt).inHours >= 10;
@@ -262,8 +264,7 @@ class _TodayScreenState extends State<TodayScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          HeroImageBanner(
-            imageAsset: LiniyaAssets.bgAbstract,
+          SummaryPanel(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,18 +277,18 @@ class _TodayScreenState extends State<TodayScreen> {
                         children: [
                           Text(
                             'Здравствуйте, ${sess?.name ?? 'преподаватель'}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: context.ink,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             'Дата: $todayIso · Групп в работе: ${widget.appState.groups.length}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: LiniyaColors.slate200,
+                              color: context.inkSubtle,
                             ),
                           ),
                         ],
@@ -300,13 +301,13 @@ class _TodayScreenState extends State<TodayScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: LiniyaColors.emerald600,
+                          color: LiniyaColors.success600,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.timer_outlined,
                               size: 14,
                               color: Colors.white,
@@ -314,7 +315,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             const SizedBox(width: 4),
                             _ShiftDurationText(
                               startedAt: shift.startedAt,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -335,17 +336,18 @@ class _TodayScreenState extends State<TodayScreen> {
                         label: 'Сегодня уроков',
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.check_circle_outline,
                         value: '$conductedCount',
                         label: 'Проведено',
-                        accent: const Color(0xFF99F6E4),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox.shrink(),
                     Expanded(
+
                       child: StatKpiTile(
                         icon: Icons.payments_outlined,
                         value: Dirams.format(
@@ -375,18 +377,18 @@ class _TodayScreenState extends State<TodayScreen> {
                                 'Нақшаи рӯз: $todayDone аз ${todayAll.length}',
                                 'Today progress: $todayDone of ${todayAll.length}',
                               ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: LiniyaColors.slate200,
+                                color: context.inkSubtle,
                               ),
                             ),
                             Text(
                               '${(pct * 100).round()}%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: LiniyaColors.emerald100,
+                                color: context.accent,
                               ),
                             ),
                           ],
@@ -397,8 +399,8 @@ class _TodayScreenState extends State<TodayScreen> {
                           child: LinearProgressIndicator(
                             value: pct,
                             minHeight: 5,
-                            backgroundColor: Colors.white.withValues(alpha: 0.2),
-                            color: LiniyaColors.emerald100,
+                            backgroundColor: context.hairline,
+                            color: context.accent,
                           ),
                         ),
                       ],
@@ -410,17 +412,6 @@ class _TodayScreenState extends State<TodayScreen> {
                   ElevatedButton.icon(
                     onPressed:
                         _openingLesson ? null : () => _openSlot(nextPlanned),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.18),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(double.infinity, 42),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.3),
-                        ),
-                      ),
-                    ),
                     icon: const Icon(Icons.play_lesson_outlined, size: 18),
                     label: Text(
                       'Ближайший урок: ${nextPlanned.groupName} (${nextPlanned.startTime})',
@@ -532,7 +523,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   widget.appState.groups.isEmpty ? null : _openAdHocDialog,
             )
           else ...[
-            ...visibleSlots.map((slot) => _buildLessonCard(s, cs, isDark, slot)),
+            ...visibleSlots
+                .map((slot) => _buildLessonCard(s, cs, isDark, slot)),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed:
@@ -568,7 +560,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   height: 40,
                   decoration: BoxDecoration(
                     color: shift != null
-                        ? LiniyaColors.emerald100
+                        ? LiniyaColors.success100
                         : LiniyaColors.brandSubtle,
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -577,7 +569,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         ? Icons.where_to_vote_rounded
                         : Icons.location_on_outlined,
                     color: shift != null
-                        ? LiniyaColors.emerald700
+                        ? LiniyaColors.success700
                         : LiniyaColors.brandDark,
                   ),
                 ),
@@ -603,7 +595,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: shift != null
-                              ? LiniyaColors.emerald600
+                              ? LiniyaColors.success600
                               : (isDark
                                   ? LiniyaColors.darkSubtext
                                   : LiniyaColors.slate500),
@@ -617,7 +609,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.emerald50,
+                      color: LiniyaColors.success50,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Text(
@@ -625,7 +617,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: LiniyaColors.emerald700,
+                        color: LiniyaColors.success700,
                       ),
                     ),
                   ),
@@ -701,9 +693,6 @@ class _TodayScreenState extends State<TodayScreen> {
                 onPressed: (_shiftBusy || activeBranch == null)
                     ? null
                     : () => _startShift(branches),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: LiniyaColors.emerald600,
-                ),
                 icon: _shiftBusy
                     ? const SizedBox(
                         width: 16,
@@ -734,9 +723,9 @@ class _TodayScreenState extends State<TodayScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.emerald50,
+                  color: LiniyaColors.success50,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.emerald100),
+                  border: Border.all(color: LiniyaColors.success100),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -748,7 +737,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           'Начало: ${shift.startedAt.hour.toString().padLeft(2, '0')}:${shift.startedAt.minute.toString().padLeft(2, '0')}',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: LiniyaColors.emerald800,
+                            color: LiniyaColors.success800,
                           ),
                         ),
                         _ShiftDurationText(
@@ -757,7 +746,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.emerald800,
+                            color: LiniyaColors.success800,
                           ),
                         ),
                       ],
@@ -780,7 +769,6 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _buildLessonCard(
       AppStrings s, ColorScheme cs, bool isDark, LessonSlot slot) {
     final conducted = slot.isConducted;
-    final cover = LiniyaAssets.coverForCourse('${slot.courseName} ${slot.groupName}');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Card(
@@ -790,43 +778,17 @@ class _TodayScreenState extends State<TodayScreen> {
           child: Row(
             children: [
               SizedBox(
-                width: 82,
-                height: 102,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      cover,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          Container(color: LiniyaColors.brandSubtle),
+                width: 76,
+                child: Center(
+                  child: Text(
+                    slot.startTime,
+                    style: TextStyle(
+                      color: context.accent,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: LiniyaType.tabular,
                     ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.15),
-                            Colors.black.withValues(alpha: 0.55),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 6,
-                      right: 6,
-                      bottom: 6,
-                      child: Text(
-                        slot.startTime,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               Expanded(
@@ -859,7 +821,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: conducted
-                                  ? LiniyaColors.emerald50
+                                  ? LiniyaColors.success50
                                   : LiniyaColors.amber50,
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -869,7 +831,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: conducted
-                                    ? LiniyaColors.emerald700
+                                    ? LiniyaColors.success700
                                     : LiniyaColors.amber700,
                               ),
                             ),

@@ -9,8 +9,10 @@ import 'package:liniya_mobile/core/error/error_formatter.dart';
 import 'package:liniya_mobile/core/geo/haversine.dart';
 import 'package:liniya_mobile/core/money/dirams.dart';
 import 'package:liniya_mobile/core/storage/app_preferences.dart';
+import 'package:liniya_mobile/core/storage/session_store.dart';
 import 'package:liniya_mobile/data/models/auth_models.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
+import 'package:liniya_mobile/features/payments/payment_widgets.dart';
 import 'package:liniya_mobile/l10n/app_strings.dart';
 import 'package:liniya_mobile/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    AppPreferences.sessionStoreFactory = MemorySessionStore.new;
   });
 
   group('Dirams.format (BR-027)', () {
@@ -350,7 +353,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Уровень 4 · Исследователь'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('5'));
+    // Шапка стала выше (плитки KPI): карточка оценки строится лениво, сначала прокручиваем.
+    await tester.scrollUntilVisible(find.byTooltip('5'), 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('5'));
     await tester.pumpAndSettle();
@@ -448,27 +453,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Без телефона'), findsOneWidget);
 
-    // Оплата счёта баллами и просмотр квитанции с QR
+    // Оплата месяца наличными: заявка, демо-подтверждение центром, квитанция «не фискальный документ».
     await tester.tap(find.text('Оплаты'));
+    // Снэкбар «ребёнок добавлен» закрывает нижние кнопки: убираем его.
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first).clearSnackBars();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Оплатить').first);
+    await tester.tap(find.byKey(const Key('payStart')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byType(ChargeCard).first);
     await tester.pumpAndSettle();
-    expect(find.text('390 с.'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Подтвердить оплату'));
+    await tester.ensureVisible(find.byKey(const Key('amountContinue')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.textContaining('Квитанции'));
+    await tester.tap(find.byKey(const Key('amountContinue')));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('REC-2026-00801'));
+    await tester.ensureVisible(find.byKey(const Key('method_cash')));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Внутренняя электронная квитанция (не является фискальным чеком)'),
-      findsOneWidget,
-    );
+    await tester.tap(find.byKey(const Key('method_cash')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('cashCreate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cashCreate')));
+    await tester.pumpAndSettle();
+    expect(find.text('Платёж создан'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('emulateConfirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('emulateConfirm')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('openReceipt')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('openReceipt')));
+    await tester.pumpAndSettle();
+    expect(find.text('Не фискальный документ'), findsOneWidget);
   });
 
   testWidgets('Трёхъязычное переключение RU -> TJ -> EN -> RU на экране входа',
@@ -713,7 +728,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Зарплата'));
     await tester.pumpAndSettle();
-    expect(find.text('Прогноз на конец периода'), findsOneWidget);
+    expect(find.text('Прогноз на конец периода', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('Student upgrades: рейтинг группы, фильтр ДЗ, сертификат бейджа и QR приза',
@@ -847,16 +862,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Квитанции'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('child_106')));
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('REC-2026-00800'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Скопировать квитанцию'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Скопировать квитанцию'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300)); // снэкбар успевает появиться
     expect(
       find.text('Квитанция скопирована в буфер обмена'),
       findsOneWidget,
     );
+    // Квитанция открыта отдельным экраном (раньше была шторкой): закрываем перед сменой роли.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     // Контур администратора центра: сводка дисциплины, чат из инцидента и смена статуса заявки
     final adminState = AppState();
