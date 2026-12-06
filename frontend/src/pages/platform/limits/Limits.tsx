@@ -1,7 +1,7 @@
 /* «Центры у лимита» (PLT-TRF-040, BR-021): рабочее место менеджера по допродажам. Прототип: src/js/views/platform/limits.js.
    Слева список с фильтрами и массовым предложением, справа карточка выбранного центра; уже 1280 px карточка открывается панелью.
-   Порог, метрика, тариф, статус, порядок, поиск и страница — в адресе. Кто у лимита (от 80 %), рекомендуемый тариф и вместимость
-   решает сервер; порог 90/100 %, метрика, тариф, статус и поиск только сужают его список на экране. */
+   Порог, метрика, тариф, статус, порядок, поиск и страница — в адресе. Кто у лимита по порогу и рекомендуемый тариф решает сервер;
+   метрика, тариф, статус и поиск сужают его список на экране. */
 import { useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -30,10 +30,10 @@ import { LIMIT_TONE, limitLevel } from './limit-tone'
 import { useGetNearLimitQuery, useSendOfferMutation } from './api/limitsApi'
 import { LimitDetail, UsagePill } from './components/LimitDetail'
 
-const THRESHOLDS = ['80', '90', '100'] as const
+const THRESHOLDS = ['70', '80', '90', '100'] as const
 const METRICS = ['any', 'staff', 'storage', 'branches'] as const satisfies readonly LimitMetric[]
 const STATUSES = ['all', 'nooffer', 'offered', 'pending', 'full'] as const satisfies readonly NearLimitStatus[]
-const SORTS = ['usage', 'name'] as const satisfies readonly NearLimitSort[]
+const SORTS = ['usage', 'potential', 'name'] as const satisfies readonly NearLimitSort[]
 
 const metricPct = (c: CenterDto, metric: LimitMetric) => (metric === 'any' ? c.worst.pct : (c.usage.find(u => u.key === metric)?.pct ?? 0))
 const isFull = (c: CenterDto) => c.usage.some(u => u.full)
@@ -52,7 +52,7 @@ export function Limits() {
   )
   const v = f.values
   const thresholdPct = Number(v.th)
-  const query = useGetNearLimitQuery()
+  const query = useGetNearLimitQuery(thresholdPct)
   const data = query.data
   // выборка по порогу и метрике — от неё считаются плитки и счётчики статусов; остальные фильтры сужают список
   const scope: NearLimitEntry[] = (data?.items ?? []).map(c => ({ center: c, metricPct: metricPct(c, v.metric as LimitMetric) })).filter(e => e.metricPct >= thresholdPct)
@@ -64,7 +64,13 @@ export function Limits() {
         (v.status === 'all' || STATUS_OF[v.status as Exclude<NearLimitStatus, 'all'>](c)) &&
         (!needle || [c.name, c.city, c.owner].some(x => x?.toLocaleLowerCase('ru').includes(needle))),
     )
-    .sort((a, b) => (v.sort === 'name' ? a.center.name.localeCompare(b.center.name, 'ru') : b.metricPct - a.metricPct))
+    .sort((a, b) =>
+      v.sort === 'name'
+        ? a.center.name.localeCompare(b.center.name, 'ru')
+        : v.sort === 'potential'
+          ? (b.center.suggestion?.delta ?? 0) - (a.center.suggestion?.delta ?? 0) || b.metricPct - a.metricPct
+          : b.metricPct - a.metricPct,
+    )
   const plans = useGetDictionariesQuery().data?.plans ?? []
   const actions = useCenterActions()
   const [sendOffer, { isLoading: sending }] = useSendOfferMutation()
@@ -379,6 +385,8 @@ function LimitRow({
             <StatusBadge tone="amber">{t('limits.pending')}</StatusBadge>
           ) : c.offer ? (
             <StatusBadge tone="indigo">{t('limits.offered')}</StatusBadge>
+          ) : c.suggestion ? (
+            <span className="text-[11px] whitespace-nowrap text-slate-500">{t('limits.suggest', { plan: c.suggestion.name, delta: formatNumber(c.suggestion.delta) })}</span>
           ) : (
             <span className="text-[11px] text-slate-400">{c.worst.label}</span>
           )}

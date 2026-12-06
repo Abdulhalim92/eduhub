@@ -78,6 +78,8 @@ export interface CenterDto {
   worst: UsageItem
   /** Владельцу отправлено предложение перейти на тариф (PLT-TRF-040); снимается при смене тарифа. */
   offer: { planId: string; planName: string } | null
+  /** Только в GET /plans/near-limit: следующий тариф дороже текущего и разница в цене, сомони/мес; null — тариф уже самый дорогой. */
+  suggestion?: { planId: string; name: string; price: number; delta: number } | null
   isChurn: boolean
   isExpiring: boolean
   nearLimit: boolean

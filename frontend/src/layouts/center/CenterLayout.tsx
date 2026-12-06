@@ -89,7 +89,8 @@ function CenterSidebar() {
     <Sidebar
       header={
         <div className="flex items-center gap-3 px-2 py-2">
-          {center ? (
+          {/* без логотипа — значок здания, а не пустой белый квадрат */}
+          {center?.logo ? (
             <img src={assetUrl(center.logo)} alt="" className="size-10 shrink-0 rounded-xl bg-white" />
           ) : (
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10" aria-hidden>
