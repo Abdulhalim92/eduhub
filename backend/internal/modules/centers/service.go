@@ -297,22 +297,29 @@ func (s *Service) Expiring(ctx context.Context, withinDays int) (ExpiringRespons
 }
 
 // NearLimit возвращает центры «у лимита» (BR-021): использование сотрудников, хранилища или филиалов
-// достигло порога. Сортировка — по убыванию худшего процента использования. Экран PLT-DSH.
-func (s *Service) NearLimit(ctx context.Context) (NearLimitResponse, error) {
+// достигло порога threshold (в процентах). Каждому центру подбирается рекомендованный тариф
+// (следующий уровень дороже текущего) с разницей в цене. Сортировка — по убыванию худшего процента
+// использования. Экран PLT-DSH.
+func (s *Service) NearLimit(ctx context.Context, threshold int) (NearLimitResponse, error) {
 	rows, err := s.repo.AllRows(ctx)
+	if err != nil {
+		return NearLimitResponse{}, err
+	}
+	plans, err := s.repo.AllActivePlans(ctx)
 	if err != nil {
 		return NearLimitResponse{}, err
 	}
 	var selected []Row
 	for _, r := range rows {
-		if nearLimit(r, nearLimitPct) {
+		if nearLimit(r, threshold) {
 			selected = append(selected, r)
 		}
 	}
 	items := make([]DTO, 0, len(selected))
-	var meta NearLimitMeta
+	meta := NearLimitMeta{Threshold: threshold}
 	for _, r := range selected {
 		dto := toDTO(r)
+		dto.Suggestion = suggestPlan(r, plans)
 		if dto.Offer != nil {
 			meta.WithOffer++
 		}
@@ -321,6 +328,23 @@ func (s *Service) NearLimit(ctx context.Context) (NearLimitResponse, error) {
 	meta.Count = len(items)
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Worst.Pct > items[j].Worst.Pct })
 	return NearLimitResponse{Items: items, Meta: meta}, nil
+}
+
+// suggestPlan подбирает рекомендованный тариф центру у лимита: самый дешёвый активный тариф дороже
+// текущего (следующий уровень). plans отсортированы по цене по возрастанию. nil — центр уже на самом
+// дорогом тарифе (повышать некуда).
+func suggestPlan(r Row, plans []PlanRef) *Suggestion {
+	for _, p := range plans {
+		if p.PriceDiram > r.PlanPriceDiram {
+			return &Suggestion{
+				PlanID: p.ID,
+				Name:   p.Name,
+				Price:  p.PriceDiram,
+				Delta:  p.PriceDiram.Somoni() - r.PlanPriceDiram.Somoni(),
+			}
+		}
+	}
+	return nil
 }
 
 func hasManager(r Row) bool {

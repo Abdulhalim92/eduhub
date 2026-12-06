@@ -163,6 +163,7 @@ func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
 // DebtorDTO — строка свода должников (CTR-ANL-010): суммарный остаток и просроченная часть ученика.
 type DebtorDTO struct {
 	StudentID   int64       `json:"studentId"`
+	StudentName string      `json:"studentName,omitempty"`
 	Outstanding money.Diram `json:"outstanding"`
 	Overdue     money.Diram `json:"overdue"`
 	Charges     int         `json:"charges"`

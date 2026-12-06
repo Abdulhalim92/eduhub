@@ -128,9 +128,16 @@ func (s *Service) DebtorsSummary(ctx context.Context, centerID int64) ([]DebtorD
 			a.overdue += out
 		}
 	}
+	names, err := s.repo.StudentNames(ctx, centerID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]DebtorDTO, 0, len(byStudent))
 	for sid, a := range byStudent {
-		out = append(out, DebtorDTO{StudentID: sid, Outstanding: a.outstanding, Overdue: a.overdue, Charges: a.count})
+		out = append(out, DebtorDTO{
+			StudentID: sid, StudentName: names[sid],
+			Outstanding: a.outstanding, Overdue: a.overdue, Charges: a.count,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Outstanding != out[j].Outstanding {

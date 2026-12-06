@@ -142,14 +142,15 @@ func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) 
 
 // ProfileCentersRow — строка переключателя кабинетов.
 type ProfileCentersRow struct {
-	ID        int64  `gorm:"column:id"`
-	Name      string `gorm:"column:name"`
-	City      string `gorm:"column:city"`
-	Owner     string `gorm:"column:owner"`
-	PlanName  string `gorm:"column:plan_name"`
-	Status    string `gorm:"column:status"`
-	Direction string `gorm:"column:direction"`
-	Logo      string `gorm:"column:logo"`
+	ID                int64  `gorm:"column:id"`
+	Name              string `gorm:"column:name"`
+	City              string `gorm:"column:city"`
+	Owner             string `gorm:"column:owner"`
+	PlanName          string `gorm:"column:plan_name"`
+	Status            string `gorm:"column:status"`
+	SubscriptionState string `gorm:"column:subscription_state"`
+	Direction         string `gorm:"column:direction"`
+	Logo              string `gorm:"column:logo"`
 }
 
 // ProfileCenters возвращает центры для переключателя кабинетов (BR-022, NFR-SEC-010):
@@ -160,7 +161,7 @@ func (r *Repository) ProfileCenters(ctx context.Context, all bool, tenantID *int
 		return []ProfileCentersRow{}, nil
 	}
 	q := r.db.WithContext(ctx).Table("centers AS c").
-		Select(`c.id, c.name, c.city, c.owner, p.name AS plan_name, c.status,
+		Select(`c.id, c.name, c.city, c.owner, p.name AS plan_name, c.status, c.subscription_state,
 			COALESCE(cp.direction, '') AS direction, COALESCE(cp.logo, '') AS logo`).
 		Joins("JOIN plans p ON p.id = c.plan_id").
 		Joins("LEFT JOIN center_profiles cp ON cp.center_id = c.id").

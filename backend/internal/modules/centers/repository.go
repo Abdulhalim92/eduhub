@@ -260,6 +260,18 @@ func (r *Repository) ActivePlansAbove(ctx context.Context, tx *gorm.DB, price mo
 	return out, nil
 }
 
+// AllActivePlans возвращает активные тарифы (id, имя, цена) по возрастанию цены — для подбора
+// рекомендованного тарифа центрам у лимита (GET /plans/near-limit, BR-021).
+func (r *Repository) AllActivePlans(ctx context.Context) ([]PlanRef, error) {
+	var out []PlanRef
+	err := r.db.WithContext(ctx).Table("plans").Select("id, name, price_diram").
+		Where("active = true").Order("price_diram").Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("centers: active plans: %w", err)
+	}
+	return out, nil
+}
+
 // SetOfferTx записывает предложенный центру тариф (подбор предложения, PLT-DSH).
 func (r *Repository) SetOfferTx(ctx context.Context, tx *gorm.DB, centerID int64, planID string) error {
 	err := tx.WithContext(ctx).Exec("UPDATE centers SET offer_plan_id = ?, updated_at = now() WHERE id = ?", planID, centerID).Error
