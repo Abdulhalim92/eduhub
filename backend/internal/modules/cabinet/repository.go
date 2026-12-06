@@ -140,6 +140,31 @@ func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) 
 	return out, nil
 }
 
+// WeekdayAttendanceRow — посещаемость по дню недели (ISODOW: 1=Пн..7=Вс).
+type WeekdayAttendanceRow struct {
+	ISODoW  int `gorm:"column:isodow"`
+	Present int `gorm:"column:present"`
+	Total   int `gorm:"column:total"`
+}
+
+// WeeklyAttendance агрегирует отметки посещаемости занятий центра начиная с даты from по дню недели
+// (график на дашборде, CTR-DSH-010): present+late к общему числу отметок. День без отметок в результат
+// не попадает (на дашборде станет 0). Считает по реальным данным, а не по синтетике.
+func (r *Repository) WeeklyAttendance(ctx context.Context, centerID int64, from time.Time) ([]WeekdayAttendanceRow, error) {
+	var out []WeekdayAttendanceRow
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT EXTRACT(ISODOW FROM l.date)::int AS isodow,
+		       COUNT(*) FILTER (WHERE a.status IN ('present', 'late')) AS present,
+		       COUNT(*) AS total
+		FROM lessons l JOIN attendance a ON a.lesson_id = l.id
+		WHERE l.center_id = ? AND l.date >= ?
+		GROUP BY isodow`, centerID, from).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cabinet: weekly attendance: %w", err)
+	}
+	return out, nil
+}
+
 // ProfileCentersRow — строка переключателя кабинетов.
 type ProfileCentersRow struct {
 	ID                int64  `gorm:"column:id"`

@@ -31,6 +31,18 @@ type PlanChangeResponse struct {
 	Invoice *InvoiceDTO `json:"invoice"`
 }
 
+// UsageItem — использование одного лимита на тарифе (как в centerDto usage): для диалога смены тарифа
+// показывает, как лягут лимиты центра на выбранном тарифе.
+type UsageItem struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Used  int    `json:"used"`
+	Limit int    `json:"limit"`
+	Pct   int    `json:"pct"`
+	Near  bool   `json:"near"`
+	Full  bool   `json:"full"`
+}
+
 // PlanOption — вариант смены тарифа (planOptions).
 type PlanOption struct {
 	ID          string      `json:"id"`
@@ -41,13 +53,49 @@ type PlanOption struct {
 	Payable     bool        `json:"payable"`
 	Recommended bool        `json:"recommended"`
 	Exceeded    []string    `json:"exceeded"`
+	// After — использование лимитов центра на этом тарифе; BalanceAfter — баланс после списания цены.
+	After        []UsageItem `json:"after"`
+	BalanceAfter money.Diram `json:"balanceAfter"`
+}
+
+// PlanHistoryItem — запись истории смен тарифа центра (из журнала аудита).
+type PlanHistoryItem struct {
+	At        time.Time `json:"at"`
+	From      string    `json:"from"`
+	To        string    `json:"to"`
+	Reason    string    `json:"reason"`
+	Scheduled bool      `json:"scheduled"` // true — запланированное понижение (вступит в конце периода)
 }
 
 // PlanChangeInfo — данные для диалога смены тарифа (planChangeInfo).
 type PlanChangeInfo struct {
-	Center  CenterBrief  `json:"center"`
-	Options []PlanOption `json:"options"`
-	Pending *InvoiceDTO  `json:"pending"`
+	Center  CenterBrief       `json:"center"`
+	Options []PlanOption      `json:"options"`
+	Pending *InvoiceDTO       `json:"pending"`
+	History []PlanHistoryItem `json:"history"`
+}
+
+// planChangeNearPct — порог «у лимита» для меток usage в диалоге (BR-021).
+const planChangeNearPct = 80
+
+func usageOn(c *CenterInfo, p PlanInfo) []UsageItem {
+	return []UsageItem{
+		usageItem("staff", "Сотрудники", c.StaffUsed, p.LimitStaff),
+		usageItem("storage", "Хранилище, ГБ", c.StorageUsedGB, p.LimitStorageGB),
+		usageItem("branches", "Филиалы", c.BranchesUsed, p.LimitBranches),
+	}
+}
+
+func usageItem(key, label string, used, limit int) UsageItem {
+	pct := 0
+	if limit > 0 {
+		pct = int(float64(used)/float64(limit)*100 + 0.5)
+	}
+	return UsageItem{
+		Key: key, Label: label, Used: used, Limit: limit, Pct: pct,
+		Near: pct >= planChangeNearPct && pct < 100,
+		Full: pct >= 100,
+	}
 }
 
 // PlanChangeInfo возвращает варианты смены тарифа и текущий открытый счёт.
@@ -71,6 +119,17 @@ func (s *Service) PlanChangeInfo(ctx context.Context, centerID int64) (PlanChang
 		dto := toInvoiceDTO(*pc, brief, nil)
 		info.Pending = &dto
 	}
+	rows, err := s.repo.PlanChangeHistory(ctx, centerID)
+	if err != nil {
+		return PlanChangeInfo{}, err
+	}
+	info.History = make([]PlanHistoryItem, 0, len(rows))
+	for _, h := range rows {
+		info.History = append(info.History, PlanHistoryItem{
+			At: h.At, From: h.From, To: h.To, Reason: h.Reason,
+			Scheduled: h.Action == "plan.downgrade_scheduled",
+		})
+	}
 	return info, nil
 }
 
@@ -89,10 +148,12 @@ func (s *Service) planOptions(ctx context.Context, c *CenterInfo) ([]PlanOption,
 		exceeded := fitExceed(c, p)
 		opt := PlanOption{
 			ID: p.ID, Name: p.Name, Price: p.PriceDiram,
-			Delta:    p.PriceDiram.Somoni() - c.PlanPriceDiram.Somoni(),
-			Fits:     len(exceeded) == 0,
-			Payable:  p.PriceDiram == 0 || available >= p.PriceDiram,
-			Exceeded: exceeded,
+			Delta:        p.PriceDiram.Somoni() - c.PlanPriceDiram.Somoni(),
+			Fits:         len(exceeded) == 0,
+			Payable:      p.PriceDiram == 0 || available >= p.PriceDiram,
+			Exceeded:     exceeded,
+			After:        usageOn(c, p),
+			BalanceAfter: c.BalanceDiram - p.PriceDiram,
 		}
 		out = append(out, opt)
 		// Рекомендуемый — самый дешёвый апгрейд, в который центр комфортно вмещается.

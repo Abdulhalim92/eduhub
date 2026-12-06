@@ -2,6 +2,7 @@ package cashier
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
@@ -120,4 +121,193 @@ func (s *Service) ListAccruals(ctx context.Context, centerID, teacherID int64, f
 		out = append(out, accrualToDTO(&accruals[i]))
 	}
 	return out, nil
+}
+
+// CreateSalaryEntryRequest — тело ручной записи зарплаты. Сумма — в сомони.
+type CreateSalaryEntryRequest struct {
+	TeacherID int64       `json:"teacherId"`
+	Kind      string      `json:"kind"`
+	Amount    money.Diram `json:"amount"`
+	Period    string      `json:"period"` // YYYY-MM
+	Reason    string      `json:"reason"`
+}
+
+// CreateSalaryEntry вносит ручную запись зарплаты (аванс/штраф/премия) с обязательной причиной
+// (CTR-PAY-030, крит.1). Пишет в журнал центра.
+func (s *Service) CreateSalaryEntry(ctx context.Context, actor audit.Actor, centerID int64, req CreateSalaryEntryRequest) (SalaryEntryDTO, error) {
+	if !salaryEntryKinds[req.Kind] {
+		return SalaryEntryDTO{}, apierr.Field("Выберите вид записи", "kind", "advance | fine | bonus")
+	}
+	if strings.TrimSpace(req.Reason) == "" {
+		return SalaryEntryDTO{}, apierr.Field("Укажите причину записи", "reason", "Причина обязательна")
+	}
+	if req.Amount < money.FromSomoni(1) {
+		return SalaryEntryDTO{}, apierr.Field("Сумма — минимум 1 сомони", "amount", "Минимум 1")
+	}
+	month, err := parsePeriod(req.Period)
+	if err != nil {
+		return SalaryEntryDTO{}, err
+	}
+	var out SalaryEntryDTO
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if ok, err := s.repo.TeacherExists(ctx, tx, centerID, req.TeacherID); err != nil {
+			return err
+		} else if !ok {
+			return apierr.Field("Преподаватель не найден в этом центре", "teacherId", "Неизвестный преподаватель")
+		}
+		e := &SalaryEntry{
+			CenterID: centerID, TeacherID: req.TeacherID, Kind: req.Kind, AmountDiram: req.Amount,
+			Reason: strings.TrimSpace(req.Reason), Period: month, CreatedBy: actor.Name, CreatedAt: time.Now().UTC(),
+		}
+		if err := s.repo.CreateEntry(ctx, tx, e); err != nil {
+			return err
+		}
+		if err := s.audit.Log(ctx, tx, audit.Event{
+			Actor: actor, Action: "salary.entry_created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+			After:  map[string]any{"teacher": req.TeacherID, "kind": req.Kind, "amount": req.Amount.Somoni(), "period": req.Period},
+			Reason: e.Reason,
+		}); err != nil {
+			return err
+		}
+		out = salaryEntryToDTO(e)
+		return nil
+	})
+	return out, err
+}
+
+// ListSalaryEntries возвращает ручные записи зарплаты центра (фильтры: преподаватель, месяц ГГГГ-ММ).
+func (s *Service) ListSalaryEntries(ctx context.Context, centerID, teacherID int64, period string) ([]SalaryEntryDTO, error) {
+	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
+		return nil, err
+	}
+	var pp *time.Time
+	if period != "" {
+		m, err := parsePeriod(period)
+		if err != nil {
+			return nil, err
+		}
+		pp = &m
+	}
+	entries, err := s.repo.Entries(ctx, centerID, teacherID, pp)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SalaryEntryDTO, 0, len(entries))
+	for i := range entries {
+		out = append(out, salaryEntryToDTO(&entries[i]))
+	}
+	return out, nil
+}
+
+// PayoutRequest — тело отметки выплаты зарплаты за период.
+type PayoutRequest struct {
+	TeacherID int64  `json:"teacherId"`
+	Period    string `json:"period"` // YYYY-MM
+}
+
+// MarkSalaryPayout отмечает выплату зарплаты преподавателю за период (CTR-PAY-030, крит.2): итог =
+// начислено по схемам + премии − авансы − штрафы за месяц. Этот итог входит в зарплатные расходы центра
+// (их считает отчёт о прибыли по начислению и ручным записям, CTR-FIN-080) — отдельного расхода выплата
+// не создаёт, двойного счёта нет. Идемпотентна: повтор за тот же период отклоняется.
+func (s *Service) MarkSalaryPayout(ctx context.Context, actor audit.Actor, centerID int64, req PayoutRequest) (SalaryPayoutDTO, error) {
+	month, err := parsePeriod(req.Period)
+	if err != nil {
+		return SalaryPayoutDTO{}, err
+	}
+	var out SalaryPayoutDTO
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if ok, err := s.repo.TeacherExists(ctx, tx, centerID, req.TeacherID); err != nil {
+			return err
+		} else if !ok {
+			return apierr.Field("Преподаватель не найден в этом центре", "teacherId", "Неизвестный преподаватель")
+		}
+		if exists, err := s.repo.PayoutExists(ctx, tx, centerID, req.TeacherID, month); err != nil {
+			return err
+		} else if exists {
+			return apierr.Conflict("Выплата за этот период уже отмечена")
+		}
+		net, err := s.salaryNet(ctx, centerID, req.TeacherID, month)
+		if err != nil {
+			return err
+		}
+		if net <= 0 {
+			return apierr.Field("К выплате нет суммы: итог за период не больше нуля", "period", "Нет суммы к выплате")
+		}
+		p := &SalaryPayout{
+			CenterID: centerID, TeacherID: req.TeacherID, Period: month, AmountDiram: net,
+			PaidBy: actor.Name, PaidAt: time.Now().UTC(),
+		}
+		if err := s.repo.CreatePayout(ctx, tx, p); err != nil {
+			return err
+		}
+		if err := s.audit.Log(ctx, tx, audit.Event{
+			Actor: actor, Action: "salary.paid_out", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+			After:  map[string]any{"teacher": req.TeacherID, "period": req.Period, "amount": net.Somoni()},
+			Reason: "Выплата зарплаты за " + req.Period,
+		}); err != nil {
+			return err
+		}
+		out = salaryPayoutToDTO(p)
+		return nil
+	})
+	return out, err
+}
+
+// ListSalaryPayouts возвращает отметки выплат центра (фильтры: преподаватель, месяц ГГГГ-ММ).
+func (s *Service) ListSalaryPayouts(ctx context.Context, centerID, teacherID int64, period string) ([]SalaryPayoutDTO, error) {
+	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
+		return nil, err
+	}
+	var pp *time.Time
+	if period != "" {
+		m, err := parsePeriod(period)
+		if err != nil {
+			return nil, err
+		}
+		pp = &m
+	}
+	payouts, err := s.repo.Payouts(ctx, centerID, teacherID, pp)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SalaryPayoutDTO, 0, len(payouts))
+	for i := range payouts {
+		out = append(out, salaryPayoutToDTO(&payouts[i]))
+	}
+	return out, nil
+}
+
+// salaryNet считает итог к выплате преподавателю за месяц: начислено по схемам + премии − авансы − штрафы.
+func (s *Service) salaryNet(ctx context.Context, centerID, teacherID int64, month time.Time) (money.Diram, error) {
+	start := month
+	endInclusive := month.AddDate(0, 1, 0).Add(-time.Nanosecond)
+	accruals, err := s.repo.Accruals(ctx, centerID, teacherID, &start, &endInclusive)
+	if err != nil {
+		return 0, err
+	}
+	var net money.Diram
+	for i := range accruals {
+		net += accruals[i].AmountDiram
+	}
+	entries, err := s.repo.Entries(ctx, centerID, teacherID, &month)
+	if err != nil {
+		return 0, err
+	}
+	for i := range entries {
+		switch entries[i].Kind {
+		case SalaryBonus:
+			net += entries[i].AmountDiram
+		case SalaryAdvance, SalaryFine:
+			net -= entries[i].AmountDiram
+		}
+	}
+	return net, nil
 }

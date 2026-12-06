@@ -170,18 +170,18 @@ func (Expense) TableName() string { return "expenses" }
 // Charge — начисление ученику за месяц на связку «ученик + группа» (CTR-FIN-050). base — цена группы
 // на момент создания; total — сумма после корректировок; paid заполняет привязка платежей (3.6).
 type Charge struct {
-	ID         int64       `gorm:"column:id;primaryKey"`
-	CenterID   int64       `gorm:"column:center_id"`
-	StudentID  int64       `gorm:"column:student_id"`
-	GroupID    int64       `gorm:"column:group_id"`
+	ID            int64       `gorm:"column:id;primaryKey"`
+	CenterID      int64       `gorm:"column:center_id"`
+	StudentID     int64       `gorm:"column:student_id"`
+	GroupID       int64       `gorm:"column:group_id"`
 	Period        time.Time   `gorm:"column:period"`
 	BaseDiram     money.Diram `gorm:"column:base_diram"`
 	DiscountDiram money.Diram `gorm:"column:discount_diram"` // снимок ручных скидок (CTR-FIN-100); total = base − discount
 	TotalDiram    money.Diram `gorm:"column:total_diram"`
 	PaidDiram     money.Diram `gorm:"column:paid_diram"`
 	Source        string      `gorm:"column:source"`
-	Note       string      `gorm:"column:note"`
-	CreatedAt  time.Time   `gorm:"column:created_at"`
+	Note          string      `gorm:"column:note"`
+	CreatedAt     time.Time   `gorm:"column:created_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -218,3 +218,42 @@ type SalaryAccrual struct {
 
 // TableName задаёт имя таблицы для GORM.
 func (SalaryAccrual) TableName() string { return "salary_accruals" }
+
+// Виды ручных записей зарплаты (CTR-PAY-030): аванс и штраф уменьшают выплату, премия увеличивает.
+const (
+	SalaryAdvance = "advance"
+	SalaryFine    = "fine"
+	SalaryBonus   = "bonus"
+)
+
+var salaryEntryKinds = map[string]bool{SalaryAdvance: true, SalaryFine: true, SalaryBonus: true}
+
+// SalaryEntry — ручная запись зарплаты (аванс/штраф/премия) с обязательной причиной (CTR-PAY-030).
+type SalaryEntry struct {
+	ID          int64       `gorm:"column:id;primaryKey"`
+	CenterID    int64       `gorm:"column:center_id"`
+	TeacherID   int64       `gorm:"column:teacher_id"`
+	Kind        string      `gorm:"column:kind"`
+	AmountDiram money.Diram `gorm:"column:amount_diram"`
+	Reason      string      `gorm:"column:reason"`
+	Period      time.Time   `gorm:"column:period"`
+	CreatedBy   string      `gorm:"column:created_by"`
+	CreatedAt   time.Time   `gorm:"column:created_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (SalaryEntry) TableName() string { return "salary_entries" }
+
+// SalaryPayout — отметка выплаты зарплаты преподавателю за период (ведомость закрыта, CTR-PAY-030).
+type SalaryPayout struct {
+	ID          int64       `gorm:"column:id;primaryKey"`
+	CenterID    int64       `gorm:"column:center_id"`
+	TeacherID   int64       `gorm:"column:teacher_id"`
+	Period      time.Time   `gorm:"column:period"`
+	AmountDiram money.Diram `gorm:"column:amount_diram"`
+	PaidBy      string      `gorm:"column:paid_by"`
+	PaidAt      time.Time   `gorm:"column:paid_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (SalaryPayout) TableName() string { return "salary_payouts" }

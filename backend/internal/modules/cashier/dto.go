@@ -234,3 +234,37 @@ func accrualToDTO(a *SalaryAccrual) AccrualDTO {
 		SchemeType: a.SchemeType, Detail: a.Detail, At: a.At,
 	}
 }
+
+// SalaryEntryDTO — ручная запись зарплаты (аванс/штраф/премия).
+type SalaryEntryDTO struct {
+	ID        int64       `json:"id"`
+	TeacherID int64       `json:"teacherId"`
+	Kind      string      `json:"kind"`
+	Amount    money.Diram `json:"amount"`
+	Reason    string      `json:"reason"`
+	Period    string      `json:"period"` // YYYY-MM
+	CreatedAt time.Time   `json:"createdAt"`
+}
+
+func salaryEntryToDTO(e *SalaryEntry) SalaryEntryDTO {
+	return SalaryEntryDTO{
+		ID: e.ID, TeacherID: e.TeacherID, Kind: e.Kind, Amount: e.AmountDiram,
+		Reason: e.Reason, Period: e.Period.Format("2006-01"), CreatedAt: e.CreatedAt,
+	}
+}
+
+// SalaryPayoutDTO — отметка выплаты зарплаты преподавателю за период.
+type SalaryPayoutDTO struct {
+	ID        int64       `json:"id"`
+	TeacherID int64       `json:"teacherId"`
+	Period    string      `json:"period"` // YYYY-MM
+	Amount    money.Diram `json:"amount"`
+	PaidAt    time.Time   `json:"paidAt"`
+}
+
+func salaryPayoutToDTO(p *SalaryPayout) SalaryPayoutDTO {
+	return SalaryPayoutDTO{
+		ID: p.ID, TeacherID: p.TeacherID, Period: p.Period.Format("2006-01"),
+		Amount: p.AmountDiram, PaidAt: p.PaidAt,
+	}
+}

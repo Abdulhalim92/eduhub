@@ -257,6 +257,35 @@ func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*Center
 	return &c, nil
 }
 
+// PlanHistoryRow — строка истории смен тарифа центра из журнала аудита.
+type PlanHistoryRow struct {
+	At     time.Time `gorm:"column:at"`
+	Action string    `gorm:"column:action"`
+	From   string    `gorm:"column:from_plan"`
+	To     string    `gorm:"column:to_plan"`
+	Reason string    `gorm:"column:reason"`
+}
+
+// PlanChangeHistory возвращает последние смены тарифа центра из журнала аудита (применённые смены и
+// запланированные понижения), новые сверху. Источник — audit_log: он фиксирует и бесплатные переходы,
+// и отложенные понижения, которых нет среди счетов.
+func (r *Repository) PlanChangeHistory(ctx context.Context, centerID int64) ([]PlanHistoryRow, error) {
+	var out []PlanHistoryRow
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT at, action,
+		       COALESCE(before->>'plan', '') AS from_plan,
+		       COALESCE(after->>'plan', after->>'scheduledPlan', '') AS to_plan,
+		       COALESCE(reason, '') AS reason
+		FROM audit_log
+		WHERE entity_type = 'center' AND entity_id = ? AND action IN ('plan.changed', 'plan.downgrade_scheduled')
+		ORDER BY at DESC, id DESC
+		LIMIT 10`, strconv.FormatInt(centerID, 10)).Scan(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("billing: plan change history: %w", err)
+	}
+	return out, nil
+}
+
 // PlanInfo — тариф для расчёта смены.
 type PlanInfo struct {
 	ID             string      `gorm:"column:id"`
