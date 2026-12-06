@@ -4,8 +4,8 @@ import type { NearLimitList } from './types'
 
 export const limitsApi = baseApi.injectEndpoints({
   endpoints: build => ({
-    getNearLimit: build.query<NearLimitList, void>({
-      query: () => '/plans/near-limit',
+    getNearLimit: build.query<NearLimitList, number>({
+      query: threshold => ({ url: '/plans/near-limit', params: { threshold } }),
       providesTags: [{ type: 'Center', id: 'LIST' }],
     }),
     /** Без planId — рекомендуемый тариф. Пропускаются заблокированные, без тарифа выше и с открытым счётом. */

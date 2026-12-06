@@ -25,6 +25,7 @@ export interface Charge {
 /** Строка свода должников (CTR-ANL-010): общий долг ученика, из него просрочено, число неоплаченных начислений. */
 export interface Debtor {
   studentId: number
+  studentName?: string
   outstanding: number
   overdue: number
   charges: number

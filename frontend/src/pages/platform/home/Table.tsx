@@ -19,7 +19,7 @@ export function Table() {
   const navigate = useNavigate()
   const finance = useFinanceUi()
   const { data, error, refetch } = useGetRecentActivityQuery(5)
-  // сервер не всегда заполняет entity.name — название берём из реестра (до 100 центров)
+  // у записей журнала, сделанных до заполнения entity.name сервером, имени нет — берём из реестра (до 100 центров)
   const needNames = !!data?.some(e => !e.entity.name)
   const centers = useGetCentersQuery({ page: 1, pageSize: 100 }, { skip: !needNames }).data?.items
   const centerId = (e: AuditEntry) => Number(e.entity.id) || 0
