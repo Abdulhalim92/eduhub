@@ -72,7 +72,11 @@ func (h *Handler) expiring(c *gin.Context) {
 }
 
 func (h *Handler) nearLimit(c *gin.Context) {
-	res, err := h.svc.NearLimit(c.Request.Context())
+	threshold := nearLimitPct // порог по умолчанию (BR-021)
+	if v, err := strconv.Atoi(c.Query("threshold")); err == nil && v >= 1 && v <= 100 {
+		threshold = v
+	}
+	res, err := h.svc.NearLimit(c.Request.Context(), threshold)
 	if err != nil {
 		httpx.Fail(c, err)
 		return

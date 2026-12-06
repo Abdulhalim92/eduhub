@@ -20,7 +20,7 @@ func TestNearLimitListsCentersAtLimit(t *testing.T) {
 	atLimit := makeCenter(t, db, "pro", 0, 0, 50) // 50/50 = 100% ≥ 80%
 	below := makeCenter(t, db, "pro", 0, 0, 1)    // 1/50 — не у лимита
 
-	res, err := newCenters(db).NearLimit(ctx)
+	res, err := newCenters(db).NearLimit(ctx, 80)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/modules/centers"
-	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 )
 
@@ -43,14 +42,16 @@ type ProfileResponse struct {
 	Ledger  []LedgerItem `json:"ledger"`
 }
 
-// Profile возвращает профиль центра (CTR-PRF-010).
+// Profile возвращает профиль центра (CTR-PRF-010). Если профиль ещё не заполнен (центры,
+// подключённые до появления автосоздания профиля), отдаёт карточку с пустыми полями, а не 404:
+// экран «Профиль центра» должен открываться у любого существующего центра.
 func (s *Service) Profile(ctx context.Context, centerID int64) (ProfileResponse, error) {
 	p, err := s.repo.Profile(ctx, centerID)
 	if err != nil {
 		return ProfileResponse{}, err
 	}
 	if p == nil {
-		return ProfileResponse{}, apierr.NotFound("Профиль центра не заполнен")
+		p = &CenterProfile{CenterID: centerID}
 	}
 	centerDTO, err := s.centers.DTOByID(ctx, centerID)
 	if err != nil {
@@ -99,14 +100,18 @@ type ProfileCentersResponse struct {
 
 // ProfileCenterItem — центр в переключателе.
 type ProfileCenterItem struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	City      string `json:"city"`
-	Owner     string `json:"owner"`
-	Plan      string `json:"plan"`
-	Status    string `json:"status"`
-	Direction string `json:"direction"`
-	Logo      string `json:"logo"`
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	City  string `json:"city"`
+	Owner string `json:"owner"`
+	Plan  string `json:"plan"`
+	// Status — статус центра платформой (active|blocked). SubscriptionState — состояние подписки
+	// (BR-034: active|grace|read_only|suspended): по нему фронт заранее прячет меню заблокированного
+	// центра, не дожидаясь 409 на /centers/{id}/dashboard (он закрыт общим гейтом записи).
+	Status            string `json:"status"`
+	SubscriptionState string `json:"subscriptionState"`
+	Direction         string `json:"direction"`
+	Logo              string `json:"logo"`
 }
 
 // ProfileCenters возвращает центры для переключателя (eduhub.html): SuperAdmin (all=true) — все,
@@ -120,7 +125,7 @@ func (s *Service) ProfileCenters(ctx context.Context, all bool, tenantID *int64)
 	for _, r := range rows {
 		items = append(items, ProfileCenterItem{
 			ID: r.ID, Name: r.Name, City: r.City, Owner: r.Owner, Plan: r.PlanName,
-			Status: r.Status, Direction: r.Direction, Logo: r.Logo,
+			Status: r.Status, SubscriptionState: r.SubscriptionState, Direction: r.Direction, Logo: r.Logo,
 		})
 	}
 	return ProfileCentersResponse{Items: items}, nil

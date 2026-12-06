@@ -61,14 +61,11 @@ type DTO struct {
 	Contacted         bool   `json:"contacted"`
 	Reminded          bool   `json:"reminded"`
 
-	Balance        money.Diram `json:"balance"`
-	OverdraftLimit money.Diram `json:"overdraftLimit"`
-	MonthlyPrice   money.Diram `json:"monthlyPrice"`
-	OverdraftUsed  money.Diram `json:"overdraftUsed"`
-	Available      money.Diram `json:"available"`
-	OverdraftPct   *int        `json:"overdraftPct"`
-	FinanceStatus  string      `json:"financeStatus"`
-	SMSBalance     int         `json:"smsBalance"`
+	Balance       money.Diram `json:"balance"`
+	MonthlyPrice  money.Diram `json:"monthlyPrice"`
+	Available     money.Diram `json:"available"`
+	FinanceStatus string      `json:"financeStatus"`
+	SMSBalance    int         `json:"smsBalance"`
 
 	IsChurn    bool        `json:"isChurn"`
 	IsExpiring bool        `json:"isExpiring"`
@@ -84,12 +81,23 @@ type DTO struct {
 	// offer — адресное предложение смены тарифа (near-limit); null, если оффера нет.
 	Offer         *Offer         `json:"offer"`
 	PendingChange *PendingChange `json:"pendingChange"`
+	// suggestion — рекомендованный тариф для центра у лимита (GET /plans/near-limit): следующий
+	// уровень дороже текущего и разница в цене. null вне near-limit или на самом дорогом тарифе.
+	Suggestion *Suggestion `json:"suggestion"`
 }
 
 // Offer — предложенный центру тариф (PLT-DSH, near-limit).
 type Offer struct {
 	PlanID   string `json:"planId"`
 	PlanName string `json:"planName"`
+}
+
+// Suggestion — рекомендованный центру тариф и разница в цене к текущему (PLT-DSH, near-limit, BR-021).
+type Suggestion struct {
+	PlanID string      `json:"planId"`
+	Name   string      `json:"name"`
+	Price  money.Diram `json:"price"` // в JSON — целые сомони
+	Delta  int64       `json:"delta"` // сомони: цена рекомендованного минус цена текущего тарифа
 }
 
 // ListMeta — сводка над списком центров.
@@ -140,10 +148,12 @@ type ExpiringResponse struct {
 	Meta  ExpiringMeta `json:"meta"`
 }
 
-// NearLimitMeta — плитки экрана «Центры у лимита» (PLT-DSH, BR-021).
+// NearLimitMeta — плитки экрана «Центры у лимита» (PLT-DSH, BR-021). Threshold — применённый порог
+// использования в процентах (по умолчанию 80), эхо параметра запроса.
 type NearLimitMeta struct {
 	Count     int `json:"count"`
 	WithOffer int `json:"withOffer"`
+	Threshold int `json:"threshold"`
 }
 
 // NearLimitResponse — ответ GET /plans/near-limit.
@@ -233,24 +243,10 @@ func toDTO(r Row) DTO {
 		}
 	}
 
-	used := money.Diram(0)
-	if r.BalanceDiram < 0 {
-		used = -r.BalanceDiram
-	}
-	var overdraftPct *int
+	// Овердрафт отключён (спека 2.9, BR-005): доступно = баланс, отрицательный баланс — просто «overdraft».
 	financeStatus := "ok"
 	if r.BalanceDiram < 0 {
-		if r.OverdraftLimitDiram > 0 {
-			p := int(float64(used)/float64(r.OverdraftLimitDiram)*100 + 0.5)
-			overdraftPct = &p
-			if p >= 80 {
-				financeStatus = "critical"
-			} else {
-				financeStatus = "overdraft"
-			}
-		} else {
-			financeStatus = "overdraft"
-		}
+		financeStatus = "overdraft"
 	}
 
 	var offer *Offer
@@ -292,14 +288,11 @@ func toDTO(r Row) DTO {
 		Contacted:         r.Contacted,
 		Reminded:          r.Reminded,
 
-		Balance:        r.BalanceDiram,
-		OverdraftLimit: r.OverdraftLimitDiram,
-		MonthlyPrice:   r.PlanPriceDiram,
-		OverdraftUsed:  used,
-		Available:      r.BalanceDiram, // овердрафт отключён (спека 2.9, BR-005)
-		OverdraftPct:   overdraftPct,
-		FinanceStatus:  financeStatus,
-		SMSBalance:     0,
+		Balance:       r.BalanceDiram,
+		MonthlyPrice:  r.PlanPriceDiram,
+		Available:     r.BalanceDiram,
+		FinanceStatus: financeStatus,
+		SMSBalance:    0,
 
 		IsChurn:    churn,
 		IsExpiring: isExpiring(r, expiringWithin),
