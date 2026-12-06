@@ -148,8 +148,10 @@ func (s *Service) ChangePassword(ctx context.Context, req ChangePasswordRequest)
 // открытым текстом единожды для показа; в журнал и ответы он не попадает.
 func (s *Service) ProvisionCenterAdmin(ctx context.Context, tx *gorm.DB, centerID int64, name, login string) (string, string, error) {
 	login = normalizeLogin(login)
+	// Тело запроса (POST /centers, одобрение заявки) называет поле adminLogin — переносим подсказку
+	// под это имя, иначе клиент не подсветит нужное поле (ValidateLogin отдаёт поле "login").
 	if _, aerr := credentials.ValidateLogin(login); aerr != nil {
-		return "", "", aerr
+		return "", "", apierr.Field(aerr.Message, "adminLogin", aerr.Fields["login"])
 	}
 	var n int64
 	if err := tx.WithContext(ctx).Model(&User{}).Where("login = ?", login).Count(&n).Error; err != nil {
@@ -172,6 +174,51 @@ func (s *Service) ProvisionCenterAdmin(ctx context.Context, tx *gorm.DB, centerI
 		return "", "", fmt.Errorf("auth: create center admin: %w", err)
 	}
 	return login, password, nil
+}
+
+// ResetCenterAdmin перевыдаёт владельцу центра (center_admin) одноразовый пароль (POST
+// /centers/{id}/admin-access, PLT-CTR, BR-025): логин сохраняется, пароль меняется, must_change=true.
+// Пароль возвращается открытым текстом единожды и в журнал не попадает. Требует причину (BR).
+func (s *Service) ResetCenterAdmin(ctx context.Context, actor audit.Actor, centerID int64, reason string) (login, password string, err error) {
+	reason = strings.TrimSpace(reason)
+	if len([]rune(reason)) < 5 {
+		return "", "", apierr.Field("Укажите основание (минимум 5 символов)", "reason", "Минимум 5 символов")
+	}
+	u, err := s.repo.FindCenterAdmin(ctx, centerID)
+	if err != nil {
+		return "", "", err
+	}
+	if u == nil {
+		return "", "", apierr.NotFound("У центра нет администратора")
+	}
+	password, err = credentials.GeneratePassword(10)
+	if err != nil {
+		return "", "", err
+	}
+	hash, err := s.HashPassword(password)
+	if err != nil {
+		return "", "", err
+	}
+	exp := time.Now().UTC().Add(tempPasswordTTL)
+	u.PasswordHash = hash
+	u.MustChangePassword = true
+	u.TempPasswordExpiresAt = &exp
+	u.Active = true
+	if err := s.repo.SaveUser(ctx, u); err != nil {
+		return "", "", err
+	}
+	// Пароль в журнал не попадает (BR-025) — только факт сброса с основанием.
+	if err := s.audit.Log(ctx, s.db, audit.Event{
+		Actor:      actor,
+		Action:     "access.admin_reset",
+		EntityType: "center",
+		EntityID:   fmt.Sprintf("%d", centerID),
+		EntityName: u.Name,
+		Reason:     reason,
+	}); err != nil {
+		return "", "", err
+	}
+	return u.Login, password, nil
 }
 
 // Refresh обменивает refresh-токен на новую пару (POST /auth/refresh).

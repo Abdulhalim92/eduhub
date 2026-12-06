@@ -163,6 +163,9 @@ func (s *Service) VerifyOtp(ctx context.Context, phone, code string) (VerifyResu
 		if err := s.autoLinkStudents(ctx, tx, account.ID, norm); err != nil {
 			return err
 		}
+		if err := s.autoLinkStaff(ctx, tx, account.ID, norm); err != nil {
+			return err
+		}
 		rows, err := s.repo.Memberships(ctx, tx, account.ID)
 		if err != nil {
 			return err
@@ -296,6 +299,28 @@ func (s *Service) autoLinkStudents(ctx context.Context, tx *gorm.DB, accountID i
 			return err
 		}
 		// Имя аккаунта — по имени ученика, если ещё не задано.
+		if err := tx.WithContext(ctx).Model(&Account{}).Where("id = ? AND display_name = ''", accountID).
+			Update("display_name", st.Name).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// autoLinkStaff заводит членства кабинета (teacher/admin) для аккаунта по совпадению телефона с
+// активным сотрудником центра. Сотрудники не хранят account_id — связь выражается членством; без
+// этого шага вход по OTP не возвращал членства сотрудникам (видели только ученика/родителя).
+func (s *Service) autoLinkStaff(ctx context.Context, tx *gorm.DB, accountID int64, phone string) error {
+	staff, err := s.repo.StaffByDigits(ctx, tx, digitsOnly(phone))
+	if err != nil {
+		return err
+	}
+	for _, st := range staff {
+		m := &Membership{AccountID: accountID, TenantID: st.CenterID, Role: st.Role, Status: MembershipActive, CreatedBy: "otp-autolink", CreatedAt: time.Now().UTC()}
+		if err := s.repo.CreateMembershipIfMissing(ctx, tx, m); err != nil {
+			return err
+		}
+		// Имя аккаунта — по имени сотрудника, если ещё не задано.
 		if err := tx.WithContext(ctx).Model(&Account{}).Where("id = ? AND display_name = ''", accountID).
 			Update("display_name", st.Name).Error; err != nil {
 			return err

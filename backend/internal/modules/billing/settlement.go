@@ -38,23 +38,35 @@ func (TopUpRequest) TableName() string { return "topup_requests" }
 
 // TopUpRequestDTO — запрос на пополнение для ответа.
 type TopUpRequestDTO struct {
-	ID        int64       `json:"id"`
-	CenterID  int64       `json:"centerId"`
-	Amount    money.Diram `json:"amount"`
-	Note      string      `json:"note"`
-	Status    string      `json:"status"`
-	CreatedAt time.Time   `json:"createdAt"`
+	ID         int64       `json:"id"`
+	CenterID   int64       `json:"centerId"`
+	CenterName string      `json:"centerName,omitempty"`
+	Amount     money.Diram `json:"amount"`
+	Note       string      `json:"note"`
+	Status     string      `json:"status"`
+	CreatedAt  time.Time   `json:"createdAt"`
 }
 
 func toTopUpDTO(r TopUpRequest) TopUpRequestDTO {
 	return TopUpRequestDTO{ID: r.ID, CenterID: r.CenterID, Amount: r.AmountDiram, Note: r.Note, Status: r.Status, CreatedAt: r.CreatedAt}
 }
 
+// LedgerItem — проводка по балансу центра для раздела «Баланс и счета» (CTR-STL-010).
+type LedgerItem struct {
+	At           time.Time   `json:"at"`
+	Type         string      `json:"type"`
+	Amount       money.Diram `json:"amount"`
+	BalanceAfter money.Diram `json:"balanceAfter"`
+	Comment      string      `json:"comment"`
+}
+
 // SettlementDTO — раздел «Баланс и счета» кабинета центра (CTR-STL-010): баланс на платформе,
-// доступно к расходу, открытые счета и ожидающие запросы пополнения.
+// доступно к расходу, остаток SMS, последние проводки, открытые счета и запросы пополнения.
 type SettlementDTO struct {
 	Balance       money.Diram       `json:"balance"`
 	Available     money.Diram       `json:"available"`
+	SMSBalance    int               `json:"smsBalance"`
+	Ledger        []LedgerItem      `json:"ledger"`
 	Invoices      []InvoiceDTO      `json:"invoices"`
 	TopUpRequests []TopUpRequestDTO `json:"topUpRequests"`
 }
@@ -73,9 +85,23 @@ func (s *Service) Settlement(ctx context.Context, centerID int64) (SettlementDTO
 	if err != nil {
 		return SettlementDTO{}, err
 	}
+	ledgerRows, err := s.repo.LedgerTail(ctx, centerID, 10)
+	if err != nil {
+		return SettlementDTO{}, err
+	}
+	ledger := make([]LedgerItem, 0, len(ledgerRows))
+	for _, e := range ledgerRows {
+		ledger = append(ledger, LedgerItem{At: e.At, Type: e.Type, Amount: e.AmountDiram, BalanceAfter: e.BalanceAfterDiram, Comment: e.Comment})
+	}
+	smsBalance, err := s.repo.SMSBalance(ctx, centerID)
+	if err != nil {
+		return SettlementDTO{}, err
+	}
 	return SettlementDTO{
 		Balance:       brief.BalanceDiram,
-		Available:     brief.BalanceDiram + brief.OverdraftLimitDiram,
+		Available:     brief.BalanceDiram, // овердрафт отключён (спека 2.9, BR-005)
+		SMSBalance:    smsBalance,
+		Ledger:        ledger,
 		Invoices:      invoices,
 		TopUpRequests: reqs,
 	}, nil
@@ -149,20 +175,29 @@ func (s *Service) ListTopUpRequests(ctx context.Context, status string) ([]TopUp
 }
 
 func (s *Service) topUpRequests(ctx context.Context, centerID *int64, status string) ([]TopUpRequestDTO, error) {
-	q := s.db.WithContext(ctx).Model(&TopUpRequest{})
+	// JOIN centers даёт название центра: в очереди SuperAdmin запросы идут из разных центров.
+	type topUpRow struct {
+		TopUpRequest
+		CenterName string `gorm:"column:center_name"`
+	}
+	q := s.db.WithContext(ctx).Table("topup_requests AS t").
+		Select("t.*, c.name AS center_name").
+		Joins("JOIN centers c ON c.id = t.center_id")
 	if centerID != nil {
-		q = q.Where("center_id = ?", *centerID)
+		q = q.Where("t.center_id = ?", *centerID)
 	}
 	if status != "" {
-		q = q.Where("status = ?", status)
+		q = q.Where("t.status = ?", status)
 	}
-	var rows []TopUpRequest
-	if err := q.Order("created_at DESC, id DESC").Find(&rows).Error; err != nil {
+	var rows []topUpRow
+	if err := q.Order("t.created_at DESC, t.id DESC").Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("billing: topup requests: %w", err)
 	}
 	out := make([]TopUpRequestDTO, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, toTopUpDTO(r))
+		dto := toTopUpDTO(r.TopUpRequest)
+		dto.CenterName = r.CenterName
+		out = append(out, dto)
 	}
 	return out, nil
 }

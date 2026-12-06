@@ -108,6 +108,17 @@ func (r *Repository) Profile(ctx context.Context, centerID int64) (*CenterProfil
 	return &p, nil
 }
 
+// InitProfile создаёт пустой профиль центра при подключении (в транзакции), чтобы cabinet.Profile
+// и переключатель кабинетов сразу видели центр. Идемпотентно: повтор для существующего профиля — no-op.
+func (r *Repository) InitProfile(ctx context.Context, tx *gorm.DB, centerID int64) error {
+	p := CenterProfile{CenterID: centerID}
+	err := tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&p).Error
+	if err != nil {
+		return fmt.Errorf("cabinet: init profile: %w", err)
+	}
+	return nil
+}
+
 // LedgerRow — проводка по балансу центра для карточки профиля (CTR-PRF-010).
 type LedgerRow struct {
 	At                time.Time   `gorm:"column:at"`
@@ -131,27 +142,35 @@ func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) 
 
 // ProfileCentersRow — строка переключателя кабинетов.
 type ProfileCentersRow struct {
-	ID        int64  `gorm:"column:id"`
-	Name      string `gorm:"column:name"`
-	City      string `gorm:"column:city"`
-	Owner     string `gorm:"column:owner"`
-	PlanName  string `gorm:"column:plan_name"`
-	Status    string `gorm:"column:status"`
-	Direction string `gorm:"column:direction"`
-	Logo      string `gorm:"column:logo"`
+	ID                int64  `gorm:"column:id"`
+	Name              string `gorm:"column:name"`
+	City              string `gorm:"column:city"`
+	Owner             string `gorm:"column:owner"`
+	PlanName          string `gorm:"column:plan_name"`
+	Status            string `gorm:"column:status"`
+	SubscriptionState string `gorm:"column:subscription_state"`
+	Direction         string `gorm:"column:direction"`
+	Logo              string `gorm:"column:logo"`
 }
 
-// ProfileCenters возвращает центры с заполненным профилем (переключатель).
-func (r *Repository) ProfileCenters(ctx context.Context) ([]ProfileCentersRow, error) {
+// ProfileCenters возвращает центры для переключателя кабинетов (BR-022, NFR-SEC-010):
+// all=true (SuperAdmin) — все центры; иначе только центр tenantID (сотрудник своего центра).
+// LEFT JOIN по профилю: новый центр без заполненного профиля тоже попадает в список.
+func (r *Repository) ProfileCenters(ctx context.Context, all bool, tenantID *int64) ([]ProfileCentersRow, error) {
+	if !all && tenantID == nil {
+		return []ProfileCentersRow{}, nil
+	}
+	q := r.db.WithContext(ctx).Table("centers AS c").
+		Select(`c.id, c.name, c.city, c.owner, p.name AS plan_name, c.status, c.subscription_state,
+			COALESCE(cp.direction, '') AS direction, COALESCE(cp.logo, '') AS logo`).
+		Joins("JOIN plans p ON p.id = c.plan_id").
+		Joins("LEFT JOIN center_profiles cp ON cp.center_id = c.id").
+		Order("c.id")
+	if !all {
+		q = q.Where("c.id = ?", *tenantID)
+	}
 	var rows []ProfileCentersRow
-	err := r.db.WithContext(ctx).Raw(`
-		SELECT c.id, c.name, c.city, c.owner, p.name AS plan_name, c.status,
-		       cp.direction, cp.logo
-		FROM center_profiles cp
-		JOIN centers c ON c.id = cp.center_id
-		JOIN plans p ON p.id = c.plan_id
-		ORDER BY c.id`).Scan(&rows).Error
-	if err != nil {
+	if err := q.Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("cabinet: profile centers: %w", err)
 	}
 	return rows, nil
@@ -214,9 +233,13 @@ func (r *Repository) FindStaff(ctx context.Context, tx *gorm.DB, centerID, id in
 }
 
 // StaffPhoneExists сообщает, есть ли активный сотрудник центра с таким телефоном.
+// Сравнение по цифрам: телефоны сидера хранятся с пробелами (+992 90 ...), новые — без,
+// поэтому точное равенство строк не ловит дубль.
 func (r *Repository) StaffPhoneExists(ctx context.Context, tx *gorm.DB, centerID int64, phone string) (bool, error) {
 	var n int64
-	err := tx.WithContext(ctx).Model(&Staff{}).Where("center_id = ? AND status = ? AND phone = ?", centerID, StaffActive, phone).Count(&n).Error
+	err := tx.WithContext(ctx).Model(&Staff{}).
+		Where("center_id = ? AND status = ? AND regexp_replace(phone, '[^0-9]', '', 'g') = regexp_replace(?, '[^0-9]', '', 'g')", centerID, StaffActive, phone).
+		Count(&n).Error
 	if err != nil {
 		return false, fmt.Errorf("cabinet: staff phone: %w", err)
 	}
@@ -287,9 +310,12 @@ func (r *Repository) FindStudent(ctx context.Context, tx *gorm.DB, centerID, id 
 }
 
 // StudentPhoneExists сообщает, есть ли у центра ученик с таким телефоном.
+// Сравнение по цифрам (см. StaffPhoneExists): форматирование телефона не влияет на поиск дубля.
 func (r *Repository) StudentPhoneExists(ctx context.Context, tx *gorm.DB, centerID int64, phone string) (bool, error) {
 	var n int64
-	err := tx.WithContext(ctx).Model(&Student{}).Where("center_id = ? AND phone = ?", centerID, phone).Count(&n).Error
+	err := tx.WithContext(ctx).Model(&Student{}).
+		Where("center_id = ? AND regexp_replace(phone, '[^0-9]', '', 'g') = regexp_replace(?, '[^0-9]', '', 'g')", centerID, phone).
+		Count(&n).Error
 	if err != nil {
 		return false, fmt.Errorf("cabinet: student phone: %w", err)
 	}

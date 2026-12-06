@@ -23,7 +23,9 @@ type PaymentDTO struct {
 	ID           int64       `json:"id"`
 	ReceiptNo    string      `json:"receiptNo"`
 	StudentID    int64       `json:"studentId"`
+	StudentName  string      `json:"studentName,omitempty"`
 	GroupID      *int64      `json:"groupId,omitempty"`
+	GroupName    string      `json:"groupName,omitempty"`
 	Purpose      string      `json:"purpose"`
 	Amount       money.Diram `json:"amount"`
 	DiscountCoin int         `json:"discountCoin"`
@@ -132,7 +134,9 @@ type ReversalLineDTO struct {
 type ChargeDTO struct {
 	ID          int64       `json:"id"`
 	StudentID   int64       `json:"studentId"`
+	StudentName string      `json:"studentName,omitempty"`
 	GroupID     int64       `json:"groupId"`
+	GroupName   string      `json:"groupName,omitempty"`
 	Period      string      `json:"period"` // YYYY-MM
 	Base        money.Diram `json:"base"`
 	Discount    money.Diram `json:"discount"` // ручные скидки отдельной строкой (CTR-FIN-100)
@@ -159,6 +163,7 @@ func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
 // DebtorDTO — строка свода должников (CTR-ANL-010): суммарный остаток и просроченная часть ученика.
 type DebtorDTO struct {
 	StudentID   int64       `json:"studentId"`
+	StudentName string      `json:"studentName,omitempty"`
 	Outstanding money.Diram `json:"outstanding"`
 	Overdue     money.Diram `json:"overdue"`
 	Charges     int         `json:"charges"`

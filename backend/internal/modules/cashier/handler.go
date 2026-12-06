@@ -27,6 +27,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.PUT("/centers/:id/cash/settings", both, h.updateSettings)
 
 	r.POST("/centers/:id/cash/shifts", both, h.openShift)
+	r.GET("/centers/:id/cash/shifts/current", both, h.currentShift)
 	r.POST("/centers/:id/cash/shifts/:sid/close", both, h.closeShift)
 	r.GET("/centers/:id/cash/shifts/:sid", both, h.getShift)
 
@@ -203,6 +204,15 @@ func (h *Handler) getShift(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.GetShift(c.Request.Context(), id, sid)
+	reply(c, res, err)
+}
+
+func (h *Handler) currentShift(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.CurrentShift(c.Request.Context(), id)
 	reply(c, res, err)
 }
 

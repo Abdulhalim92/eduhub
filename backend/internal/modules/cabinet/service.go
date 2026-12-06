@@ -37,6 +37,12 @@ func NewService(repo *Repository, centersSvc *centers.Service, creds *credential
 // SetPointsGranter подключает начисление баллов лотами (CTR-FIN-030).
 func (s *Service) SetPointsGranter(g PointsGranter) { s.points = g }
 
+// InitCenterProfile создаёт пустой профиль нового центра в транзакции подключения
+// (реализует centers.ProfileInitializer; инъекция избегает цикла centers↔cabinet).
+func (s *Service) InitCenterProfile(ctx context.Context, tx *gorm.DB, centerID int64) error {
+	return s.repo.InitProfile(ctx, tx, centerID)
+}
+
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func deref(p *string) string {
