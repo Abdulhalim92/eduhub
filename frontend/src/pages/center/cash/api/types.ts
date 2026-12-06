@@ -8,7 +8,9 @@ export interface Payment {
   id: number
   receiptNo: string
   studentId: number
+  studentName?: string
   groupId?: number
+  groupName?: string
   purpose: string
   amount: number
   discountCoin: number

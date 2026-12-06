@@ -62,7 +62,6 @@ function TopUpForm({ center, topUp, saving, onDone }: TopUpFormProps) {
   const amount = Number(amountText)
   const validAmount = Number.isInteger(amount) && amount >= 1
   const after = center.balance + amount
-  const repaid = validAmount ? Math.min(amount, center.overdraftUsed) : 0
 
   const onSubmit = handleSubmit(async v => {
     try {
@@ -133,7 +132,6 @@ function TopUpForm({ center, topUp, saving, onDone }: TopUpFormProps) {
         {validAmount ? (
           <>
             {t('topUp.preview', { before: formatMoney(center.balance), after: formatMoney(after) })}
-            {repaid > 0 && ` ${t('topUp.previewRepaid', { value: formatMoney(repaid) })}`}
           </>
         ) : (
           t('topUp.previewEmpty')

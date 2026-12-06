@@ -1,4 +1,4 @@
-import type { CenterStatus } from '@/features/centers/api/types'
+import type { CenterStatus, SubscriptionState } from '@/features/centers/api/types'
 import type { Course } from '@/features/course/api/types'
 
 /** Центр в переключателе кабинета (GET /cabinet/centers). logo — путь или URL (см. lib/assets). */
@@ -9,6 +9,8 @@ export interface CabinetCenter {
   owner: string
   plan: string
   status: CenterStatus
+  /** Нет в ответе — подписка считается действующей. */
+  subscriptionState?: SubscriptionState
   direction: string
   logo: string
 }

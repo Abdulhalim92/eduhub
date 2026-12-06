@@ -153,10 +153,7 @@ function SmsForm({ center: c, packages, accrueSms, saving, onDone }: FormProps) 
         <div role="radiogroup" aria-label={t('smsAccrue.payment')} className="flex flex-col gap-2">
           <ChoiceCard checked={mode === 'balance'} disabled={!balanceOk} onSelect={() => pick({ mode: 'balance' })} title={t('smsAccrue.modes.balance')}>
             {balanceOk && pk ? (
-              <>
-                {t('smsAccrue.balanceOk', { balance: formatMoney(c.balance), available: formatMoney(c.available), after: formatMoney(after) })}
-                {after < 0 && <span className="text-amber-700"> {t('smsAccrue.balanceOverdraft')}</span>}
-              </>
+              t('smsAccrue.balanceOk', { balance: formatMoney(c.balance), available: formatMoney(c.available), after: formatMoney(after) })
             ) : (
               <span className="text-rose-600">{t('smsAccrue.balanceShort', { available: formatMoney(c.available), price: formatMoney(pk?.price ?? 0) })}</span>
             )}

@@ -1,4 +1,4 @@
-/* Подтверждение оплаты счёта с баланса на платформе (PLT-BAL-040): последствия до подтверждения — баланс до и после, уход в овердрафт.
+/* Подтверждение оплаты счёта с баланса на платформе (PLT-BAL-040): последствия до подтверждения — баланс до и после.
    Закрывается после ответа сервера; при ошибке — тост и закрытие (данные перечитаются). */
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -52,7 +52,6 @@ export function PayFromBalanceConfirm({ invoice, onClose, onPaid }: Props) {
                     {invoice.purpose} · {formatMoney(invoice.amount)}
                   </p>
                   <p>{t('finance.payConfirm.after', { before: formatMoney(fb.balance), after: formatMoney(fb.after) })}</p>
-                  {fb.usesOverdraft && <p className="text-amber-700">{t('finance.payConfirm.overdraft')}</p>}
                   <p>{t('finance.payConfirm.audit')}</p>
                 </div>
               </AlertDialogDescription>

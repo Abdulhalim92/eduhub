@@ -1,4 +1,4 @@
-/* Баланс на платформе: баланс, лимит овердрафта, доступно к расходу, статус (BR-005, BR-019) и последние операции.
+/* Баланс на платформе: баланс, доступно к расходу, статус (BR-005, BR-019) и последние операции. Овердрафт отключён (Q-002).
    Только отображение: деньги меняет платформа. Операций в ответе нет — ссылка на раздел «Баланс и счета». */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -23,9 +23,8 @@ export function Balance({ c, ledger }: { c: CenterDto; ledger: ProfileLedgerItem
         </h2>
         <StatusBadge tone={TONE[c.financeStatus]}>{t(`profile.balance.status.${c.financeStatus}`)}</StatusBadge>
       </div>
-      <dl className="grid grid-cols-3 gap-3 text-xs">
+      <dl className="grid grid-cols-2 gap-3 text-xs">
         <Amount label={t('profile.balance.balance')} value={formatMoney(c.balance)} negative={c.balance < 0} />
-        <Amount label={t('profile.balance.overdraft')} value={c.overdraftLimit ? formatMoney(c.overdraftLimit) : t('profile.balance.noOverdraft')} />
         <Amount label={t('profile.balance.available')} value={formatMoney(c.available)} />
       </dl>
       <div className="border-t border-slate-100 pt-3">

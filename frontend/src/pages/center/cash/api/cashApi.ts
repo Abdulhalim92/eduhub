@@ -26,9 +26,9 @@ export const cashApi = baseApi.injectEndpoints({
       query: ({ centerId, id, selfConfirm }) => ({ url: `/centers/${centerId}/payments/${id}/reconcile`, method: 'POST', body: { selfConfirm } }),
       invalidatesTags: ['Cash', 'Profit'],
     }),
-    getShift: build.query<Shift, { centerId: number; id: number }>({
-      query: ({ centerId, id }) => `/centers/${centerId}/cash/shifts/${id}`,
-      transformResponse: (r: Shift | { shift: Shift }) => ('shift' in r ? r.shift : r),
+    /** Открытая смена центра или null, если смена не открыта. */
+    getCurrentShift: build.query<Shift | null, number>({
+      query: centerId => `/centers/${centerId}/cash/shifts/current`,
       providesTags: ['Cash'],
     }),
     openShift: build.mutation<Shift, { centerId: number; cashierName: string }>({
@@ -55,7 +55,7 @@ export const {
   useCreatePaymentMutation,
   useRefundPaymentMutation,
   useReconcilePaymentMutation,
-  useGetShiftQuery,
+  useGetCurrentShiftQuery,
   useOpenShiftMutation,
   useCloseShiftMutation,
   useGetCashSettingsQuery,

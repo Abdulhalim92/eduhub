@@ -1,16 +1,13 @@
 import type { InvoiceDto } from '@/features/billing/api/types'
-import type { CenterDto, UsageItem } from '@/features/centers/api/types'
 
-/** Запись журнала аудита (неизменяема, BR-010). */
-export interface AuditEntry {
+/** Краткие данные центра в ответах смены тарифа. Использование лимитов, цена тарифа и баланс — в CenterDto экрана. */
+export interface PlanCenterBrief {
   id: number
-  at: string
-  actor: { name: string; role: string }
-  action: string
-  entity: { type: string; id: number | string; name: string }
-  before: Record<string, unknown> | null
-  after: Record<string, unknown> | null
-  reason: string
+  name: string
+  city: string
+  owner: string
+  phone: string
+  plan: string
 }
 
 /** Тариф-кандидат при смене тарифа центра (PLT-TRF-020). */
@@ -20,25 +17,20 @@ export interface PlanOption {
   price: number
   /** Разница в цене с текущим тарифом, сомони/мес. */
   delta: number
-  limits: { staff: number; storageGb: number; branches: number }
-  /** Использование лимитов на новом тарифе. */
-  after: UsageItem[]
-  /** Лимиты, которые центр превысит (BR-008: такой тариф недоступен). */
-  exceeded: UsageItem[]
+  /** Лимиты, которые центр превысит, готовым текстом («сотрудники 7 > 5»); BR-008: такой тариф недоступен. */
+  exceeded: string[] | null
   fits: boolean
-  /** Хватает «баланса + овердрафта», чтобы сразу списать оплату (BR-005). */
+  /** Хватает баланса, чтобы сразу списать оплату (BR-005, овердрафт отключён). */
   payable: boolean
-  balanceAfter: number
   recommended: boolean
 }
 
 /** GET /centers/{id}/plan-change */
 export interface PlanChangeInfo {
-  center: CenterDto
+  center: PlanCenterBrief
   options: PlanOption[]
   /** Открытый счёт на смену тарифа (BR-007: один на центр); пока он есть, новую смену начать нельзя. */
   pending: InvoiceDto | null
-  history: AuditEntry[]
 }
 
 export interface PlanChangePayload {
@@ -54,6 +46,6 @@ export interface PlanChangePayload {
 /** invoice — выставлен счёт (тариф сменится после оплаты, BR-001); paid — списано с баланса и применено; deferred — применено с отсрочкой; applied — бесплатный тариф. */
 export interface PlanChangeResult {
   mode: 'invoice' | 'paid' | 'deferred' | 'applied'
-  center: CenterDto
+  center: PlanCenterBrief
   invoice: InvoiceDto | null
 }

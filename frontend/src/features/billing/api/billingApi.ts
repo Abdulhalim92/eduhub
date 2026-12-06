@@ -27,7 +27,7 @@ export const billingApi = baseApi.injectEndpoints({
       query: ({ invoiceId, reason }) => ({ url: `/billing/invoices/${encodeURIComponent(invoiceId)}/cancel`, method: 'POST', body: { reason } }),
       invalidatesTags: afterInvoice,
     }),
-    /** В пределах «баланс + овердрафт» (BR-005). */
+    /** В пределах баланса: ниже нуля списание запрещено (BR-005, Q-002) — проверяет сервер. */
     payFromBalance: build.mutation<InvoiceDto, string>({
       query: invoiceId => ({ url: `/billing/invoices/${encodeURIComponent(invoiceId)}/pay-from-balance`, method: 'POST' }),
       invalidatesTags: afterInvoice,

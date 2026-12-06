@@ -42,10 +42,13 @@ export function CabinetProvider({ children }: { children: ReactNode }) {
       setParams(p => withParam(p, 'center', String(centerId)), { replace: true })
   }, [centerId, params, setParams])
 
+  const locked = !!center && !support && (center.status === 'blocked' || center.subscriptionState === 'read_only' || center.subscriptionState === 'suspended')
+
   const value: Cabinet = {
     center,
     centers,
     support,
+    locked,
     search: centerId ? `?center=${centerId}${support ? '&support=1' : ''}` : '',
     isPending,
     error,

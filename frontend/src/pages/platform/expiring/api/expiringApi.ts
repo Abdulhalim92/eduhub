@@ -12,7 +12,7 @@ export const expiringApi = baseApi.injectEndpoints({
     /** Напоминание о продлении; ответ — сколько центров получили напоминание. */
     remindCenters: build.mutation<number, number[]>({
       query: ids => ({ url: '/centers/remind', method: 'POST', body: { ids } }),
-      transformResponse: (r: { updated: number }) => r.updated,
+      transformResponse: (r: { reminded: number }) => r.reminded,
       invalidatesTags: [...centerListTags],
     }),
     /** Счёт на продление; подписка продлится после оплаты. */
