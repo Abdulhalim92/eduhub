@@ -52,8 +52,8 @@ export function Table() {
       header: t('cash.columns.student'),
       cell: p => (
         <>
-          <div className="text-heading">{names.student(p.studentId)}</div>
-          <div className="text-[11px] text-slate-400">{names.group(p.groupId)}</div>
+          <div className="text-heading">{names.student(p.studentId, p.studentName)}</div>
+          <div className="text-[11px] text-slate-400">{names.group(p.groupId, p.groupName)}</div>
         </>
       ),
     },

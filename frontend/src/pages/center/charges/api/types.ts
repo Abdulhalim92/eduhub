@@ -4,7 +4,9 @@
 export interface Charge {
   id: number
   studentId: number
+  studentName?: string
   groupId: number
+  groupName?: string
   /** YYYY-MM */
   period: string
   base: number

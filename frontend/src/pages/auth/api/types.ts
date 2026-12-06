@@ -62,10 +62,10 @@ export interface CenterApplicationPayload {
   consent: boolean
 }
 
+/** POST /signup/connect-request: номер заявки (REQ-…) и телефон, по которому свяжется платформа (PLT-CTR-070). */
 export interface CenterApplication {
-  id: string
-  status: 'new'
-  createdAt: string
+  number: string
+  phone: string
 }
 
 /** Ответ входа и смены пароля: сессия и токены сервера. */

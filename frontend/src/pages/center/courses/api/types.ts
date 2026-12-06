@@ -28,3 +28,9 @@ export interface OwnCoursePayload {
   direction: string
   description: string
 }
+
+/** GET /centers/{id}/courses/catalog */
+export interface CourseCatalog {
+  items: CatalogCourse[]
+  directions: string[]
+}

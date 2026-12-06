@@ -12,6 +12,8 @@ export default defineConfig({
   },
   // /api/* уходит на сервер «Линия» (backend/, по умолчанию :8080) — без CORS и с телефона по http://<ip>:5173
   server: {
+    // публичная ссылка на dev-сервер для тестирования: cloudflared tunnel --url http://localhost:5173
+    allowedHosts: ['.trycloudflare.com'],
     proxy: {
       '/api': {
         target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8080',

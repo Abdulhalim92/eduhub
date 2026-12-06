@@ -1,49 +1,21 @@
 /* Маршруты. Адреса прототипа (#/centers, eduhub.html#/center-groups?center=1) заменены на обычные пути:
    /platform/… — кабинет платформы, /center/… — кабинет центра. Пока экран не перенесён, на его месте ScreenPlaceholder. */
+import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { ScreenPlaceholder } from '@/components/ScreenPlaceholder'
-import { Billing } from '@/pages/platform/billing/Billing'
-import { Centers } from '@/pages/platform/centers/Centers'
-import { Churn } from '@/pages/platform/churn/Churn'
-import { Expiring } from '@/pages/platform/expiring/Expiring'
-import { Limits } from '@/pages/platform/limits/Limits'
-import { Course } from '@/pages/platform/marketplace/course/Course'
-import { Marketplace } from '@/pages/platform/marketplace/Marketplace'
-import { Moderation } from '@/pages/platform/moderation/Moderation'
-import { Plans } from '@/pages/platform/plans/Plans'
-import { Sms } from '@/pages/platform/sms/Sms'
-import { Home } from '@/pages/platform/home/Home'
 import { CabinetIndexRedirect, CenterLayout } from '@/layouts/center/CenterLayout'
 import { PlatformLayout } from '@/layouts/platform/PlatformLayout'
 import { Login } from '@/pages/auth/login/Login'
 import { Register } from '@/pages/auth/register/Register'
-import { Acquiring } from '@/pages/center/acquiring/Acquiring'
-import { Analytics } from '@/pages/center/analytics/Analytics'
-import { Cash } from '@/pages/center/cash/Cash'
-import { Charges } from '@/pages/center/charges/Charges'
-import { Discounts } from '@/pages/center/discounts/Discounts'
-import { Expenses } from '@/pages/center/expenses/Expenses'
-import { Inventory } from '@/pages/center/inventory/Inventory'
-import { Nps } from '@/pages/center/nps/Nps'
-import { Audit } from '@/pages/platform/audit/Audit'
-import { CenterNew } from '@/pages/platform/centers/new/CenterNew'
-import { CenterPeople } from '@/pages/platform/centers/people/CenterPeople'
-import { Settings } from '@/pages/platform/settings/Settings'
-import { Balance } from '@/pages/center/balance/Balance'
-import { Branches } from '@/pages/center/branches/Branches'
-import { CoinRules } from '@/pages/center/coin-rules/CoinRules'
-import { Course as CenterCourse } from '@/pages/center/courses/course/Course'
-import { Courses as CenterCourses } from '@/pages/center/courses/Courses'
-import { Dashboard } from '@/pages/center/dashboard/Dashboard'
-import { Group } from '@/pages/center/groups/group/Group'
-import { Groups } from '@/pages/center/groups/Groups'
-import { Profile } from '@/pages/center/profile/Profile'
-import { Schedule } from '@/pages/center/schedule/Schedule'
-import { Staff } from '@/pages/center/staff/Staff'
-import { Users } from '@/pages/center/users/Users'
+import { LoadingScreen } from './LoadingScreen'
 import { NotFound } from './NotFound'
 import { RequireSession } from './RequireSession'
 import type { RouteHandle, ScreenKey } from './route-handle'
+
+/** Экран загружается отдельным файлом при первом переходе на него: начальная загрузка меньше. */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return async () => ({ Component: (await load())[name] })
+}
 
 /** Экран-заглушка: заголовок, файл прототипа (относительно src/js/views/), родитель для дочерних страниц. */
 function screen(title: ScreenKey, prototype: string, parent?: RouteHandle['parent']): Pick<RouteObject, 'element' | 'handle'> {
@@ -69,23 +41,25 @@ export const routes: RouteObject[] = [
         <PlatformLayout />
       </RequireSession>
     ),
+    HydrateFallback: LoadingScreen,
     children: [
-      { index: true, element: <Home />, handle: { title: 'screens.platform.home' } satisfies RouteHandle },
-      { path: 'centers', element: <Centers />, handle: { title: 'screens.platform.centers' } satisfies RouteHandle },
-      { path: 'centers/new', element: <CenterNew />, handle: { title: 'screens.platform.centerNew' } satisfies RouteHandle },
-      { path: 'centers/:centerId/people', element: <CenterPeople />, handle: { title: 'screens.platform.centerPeople', parent: centers } satisfies RouteHandle },
-      { path: 'moderation', element: <Moderation />, handle: { title: 'screens.platform.moderation' } satisfies RouteHandle },
-      { path: 'expiring', element: <Expiring />, handle: { title: 'screens.platform.expiring' } satisfies RouteHandle },
-      { path: 'churn', element: <Churn />, handle: { title: 'screens.platform.churn' } satisfies RouteHandle },
-      { path: 'limits', element: <Limits />, handle: { title: 'screens.platform.limits' } satisfies RouteHandle },
-      { path: 'plans', element: <Plans />, handle: { title: 'screens.platform.plans' } satisfies RouteHandle },
-      { path: 'billing', element: <Billing />, handle: { title: 'screens.platform.billing' } satisfies RouteHandle },
-      { path: 'marketplace', element: <Marketplace />, handle: { title: 'screens.platform.marketplace' } satisfies RouteHandle },
-      { path: 'marketplace/courses/:courseId', element: <Course />, handle: { title: 'screens.platform.course', parent: marketplace } satisfies RouteHandle },
-      { path: 'sms', element: <Sms />, handle: { title: 'screens.platform.sms' } satisfies RouteHandle },
+      { index: true, lazy: page(() => import('@/pages/platform/home/Home'), 'Home'), handle: { title: 'screens.platform.home' } satisfies RouteHandle },
+      { path: 'centers', lazy: page(() => import('@/pages/platform/centers/Centers'), 'Centers'), handle: { title: 'screens.platform.centers' } satisfies RouteHandle },
+      { path: 'centers/new', lazy: page(() => import('@/pages/platform/centers/new/CenterNew'), 'CenterNew'), handle: { title: 'screens.platform.centerNew' } satisfies RouteHandle },
+      { path: 'requests', lazy: page(() => import('@/pages/platform/requests/Requests'), 'Requests'), handle: { title: 'screens.platform.requests' } satisfies RouteHandle },
+      { path: 'centers/:centerId/people', lazy: page(() => import('@/pages/platform/centers/people/CenterPeople'), 'CenterPeople'), handle: { title: 'screens.platform.centerPeople', parent: centers } satisfies RouteHandle },
+      { path: 'moderation', lazy: page(() => import('@/pages/platform/moderation/Moderation'), 'Moderation'), handle: { title: 'screens.platform.moderation' } satisfies RouteHandle },
+      { path: 'expiring', lazy: page(() => import('@/pages/platform/expiring/Expiring'), 'Expiring'), handle: { title: 'screens.platform.expiring' } satisfies RouteHandle },
+      { path: 'churn', lazy: page(() => import('@/pages/platform/churn/Churn'), 'Churn'), handle: { title: 'screens.platform.churn' } satisfies RouteHandle },
+      { path: 'limits', lazy: page(() => import('@/pages/platform/limits/Limits'), 'Limits'), handle: { title: 'screens.platform.limits' } satisfies RouteHandle },
+      { path: 'plans', lazy: page(() => import('@/pages/platform/plans/Plans'), 'Plans'), handle: { title: 'screens.platform.plans' } satisfies RouteHandle },
+      { path: 'billing', lazy: page(() => import('@/pages/platform/billing/Billing'), 'Billing'), handle: { title: 'screens.platform.billing' } satisfies RouteHandle },
+      { path: 'marketplace', lazy: page(() => import('@/pages/platform/marketplace/Marketplace'), 'Marketplace'), handle: { title: 'screens.platform.marketplace' } satisfies RouteHandle },
+      { path: 'marketplace/courses/:courseId', lazy: page(() => import('@/pages/platform/marketplace/course/Course'), 'Course'), handle: { title: 'screens.platform.course', parent: marketplace } satisfies RouteHandle },
+      { path: 'sms', lazy: page(() => import('@/pages/platform/sms/Sms'), 'Sms'), handle: { title: 'screens.platform.sms' } satisfies RouteHandle },
       { path: 'broadcast', ...screen('screens.platform.broadcast', 'platform/broadcast.js') },
-      { path: 'audit', element: <Audit />, handle: { title: 'screens.platform.audit' } satisfies RouteHandle },
-      { path: 'settings', element: <Settings />, handle: { title: 'screens.platform.settings' } satisfies RouteHandle },
+      { path: 'audit', lazy: page(() => import('@/pages/platform/audit/Audit'), 'Audit'), handle: { title: 'screens.platform.audit' } satisfies RouteHandle },
+      { path: 'settings', lazy: page(() => import('@/pages/platform/settings/Settings'), 'Settings'), handle: { title: 'screens.platform.settings' } satisfies RouteHandle },
     ],
   },
   {
@@ -95,30 +69,32 @@ export const routes: RouteObject[] = [
         <CenterLayout />
       </RequireSession>
     ),
+    HydrateFallback: LoadingScreen,
     children: [
       // в прототипе кабинет открывается на профиле центра
       { index: true, element: <CabinetIndexRedirect /> },
-      { path: 'dashboard', element: <Dashboard />, handle: { title: 'screens.center.dashboard' } satisfies RouteHandle },
-      { path: 'profile', element: <Profile />, handle: { title: 'screens.center.profile' } satisfies RouteHandle },
-      { path: 'users', element: <Users />, handle: { title: 'screens.center.users' } satisfies RouteHandle },
-      { path: 'staff', element: <Staff />, handle: { title: 'screens.center.staff' } satisfies RouteHandle },
-      { path: 'branches', element: <Branches />, handle: { title: 'screens.center.branches' } satisfies RouteHandle },
-      { path: 'courses', element: <CenterCourses />, handle: { title: 'screens.center.courses' } satisfies RouteHandle },
-      { path: 'courses/:courseId', element: <CenterCourse />, handle: { title: 'screens.center.course', parent: courses } satisfies RouteHandle },
-      { path: 'groups', element: <Groups />, handle: { title: 'screens.center.groups' } satisfies RouteHandle },
-      { path: 'groups/:groupId', element: <Group />, handle: { title: 'screens.center.group', parent: groups } satisfies RouteHandle },
-      { path: 'schedule', element: <Schedule />, handle: { title: 'screens.center.schedule' } satisfies RouteHandle },
+      { path: 'dashboard', lazy: page(() => import('@/pages/center/dashboard/Dashboard'), 'Dashboard'), handle: { title: 'screens.center.dashboard' } satisfies RouteHandle },
+      { path: 'profile', lazy: page(() => import('@/pages/center/profile/Profile'), 'Profile'), handle: { title: 'screens.center.profile' } satisfies RouteHandle },
+      { path: 'users', lazy: page(() => import('@/pages/center/users/Users'), 'Users'), handle: { title: 'screens.center.users' } satisfies RouteHandle },
+      { path: 'staff', lazy: page(() => import('@/pages/center/staff/Staff'), 'Staff'), handle: { title: 'screens.center.staff' } satisfies RouteHandle },
+      { path: 'branches', lazy: page(() => import('@/pages/center/branches/Branches'), 'Branches'), handle: { title: 'screens.center.branches' } satisfies RouteHandle },
+      { path: 'courses', lazy: page(() => import('@/pages/center/courses/Courses'), 'Courses'), handle: { title: 'screens.center.courses' } satisfies RouteHandle },
+      { path: 'courses/:courseId', lazy: page(() => import('@/pages/center/courses/course/Course'), 'Course'), handle: { title: 'screens.center.course', parent: courses } satisfies RouteHandle },
+      { path: 'groups', lazy: page(() => import('@/pages/center/groups/Groups'), 'Groups'), handle: { title: 'screens.center.groups' } satisfies RouteHandle },
+      { path: 'groups/:groupId', lazy: page(() => import('@/pages/center/groups/group/Group'), 'Group'), handle: { title: 'screens.center.group', parent: groups } satisfies RouteHandle },
+      { path: 'schedule', lazy: page(() => import('@/pages/center/schedule/Schedule'), 'Schedule'), handle: { title: 'screens.center.schedule' } satisfies RouteHandle },
       { path: 'rewards', ...screen('screens.center.rewards', 'cabinet/center-rewards.js') },
-      { path: 'coin-rules', element: <CoinRules />, handle: { title: 'screens.center.coinRules' } satisfies RouteHandle },
-      { path: 'analytics', element: <Analytics />, handle: { title: 'screens.center.analytics' } satisfies RouteHandle },
-      { path: 'cash', element: <Cash />, handle: { title: 'screens.center.cash' } satisfies RouteHandle },
-      { path: 'charges', element: <Charges />, handle: { title: 'screens.center.charges' } satisfies RouteHandle },
-      { path: 'discounts', element: <Discounts />, handle: { title: 'screens.center.discounts' } satisfies RouteHandle },
-      { path: 'expenses', element: <Expenses />, handle: { title: 'screens.center.expenses' } satisfies RouteHandle },
-      { path: 'acquiring', element: <Acquiring />, handle: { title: 'screens.center.acquiring' } satisfies RouteHandle },
-      { path: 'nps', element: <Nps />, handle: { title: 'screens.center.nps' } satisfies RouteHandle },
-      { path: 'inventory', element: <Inventory />, handle: { title: 'screens.center.inventory' } satisfies RouteHandle },
-      { path: 'balance', element: <Balance />, handle: { title: 'screens.center.balance' } satisfies RouteHandle },
+      { path: 'coin-rules', lazy: page(() => import('@/pages/center/coin-rules/CoinRules'), 'CoinRules'), handle: { title: 'screens.center.coinRules' } satisfies RouteHandle },
+      { path: 'analytics', lazy: page(() => import('@/pages/center/analytics/Analytics'), 'Analytics'), handle: { title: 'screens.center.analytics' } satisfies RouteHandle },
+      { path: 'cash', lazy: page(() => import('@/pages/center/cash/Cash'), 'Cash'), handle: { title: 'screens.center.cash' } satisfies RouteHandle },
+      { path: 'charges', lazy: page(() => import('@/pages/center/charges/Charges'), 'Charges'), handle: { title: 'screens.center.charges' } satisfies RouteHandle },
+      { path: 'discounts', lazy: page(() => import('@/pages/center/discounts/Discounts'), 'Discounts'), handle: { title: 'screens.center.discounts' } satisfies RouteHandle },
+      { path: 'expenses', lazy: page(() => import('@/pages/center/expenses/Expenses'), 'Expenses'), handle: { title: 'screens.center.expenses' } satisfies RouteHandle },
+      { path: 'salary', lazy: page(() => import('@/pages/center/salary/Salary'), 'Salary'), handle: { title: 'screens.center.salary' } satisfies RouteHandle },
+      { path: 'acquiring', lazy: page(() => import('@/pages/center/acquiring/Acquiring'), 'Acquiring'), handle: { title: 'screens.center.acquiring' } satisfies RouteHandle },
+      { path: 'nps', lazy: page(() => import('@/pages/center/nps/Nps'), 'Nps'), handle: { title: 'screens.center.nps' } satisfies RouteHandle },
+      { path: 'inventory', lazy: page(() => import('@/pages/center/inventory/Inventory'), 'Inventory'), handle: { title: 'screens.center.inventory' } satisfies RouteHandle },
+      { path: 'balance', lazy: page(() => import('@/pages/center/balance/Balance'), 'Balance'), handle: { title: 'screens.center.balance' } satisfies RouteHandle },
     ],
   },
   { path: '*', element: <NotFound /> },

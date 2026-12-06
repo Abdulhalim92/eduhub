@@ -11,7 +11,7 @@ import { compact, useCenterActions } from '@/features/centers/use-center-actions
 import { formatNumber } from '@/lib/format'
 import { PAGE_SIZE, pageCount } from '@/lib/pager'
 import { useGetCentersQuery } from './api/centersApi'
-import { BalanceInfo, NameInfo, OverdraftInfo, PlanInfo, SmsInfo, StaffInfo, StatusInfo } from './components/cells'
+import { BalanceInfo, NameInfo, PlanInfo, SmsInfo, StaffInfo, StatusInfo } from './components/cells'
 import type { useCentersFilters } from './use-centers-filters'
 
 export function Table({ state }: { state: ReturnType<typeof useCentersFilters> }) {
@@ -37,7 +37,6 @@ export function Table({ state }: { state: ReturnType<typeof useCentersFilters> }
     { key: 'staff', header: t('centers.columns.staff'), headerClassName: 'whitespace-normal!', cell: c => <StaffInfo c={c} /> },
     { key: 'sms', header: t('centers.columns.sms'), align: 'right', headerClassName: 'whitespace-normal!', cell: c => <SmsInfo c={c} /> },
     { key: 'balance', header: t('centers.columns.balance'), align: 'right', headerClassName: 'whitespace-normal!', cell: c => <BalanceInfo c={c} /> },
-    { key: 'overdraft', header: t('centers.columns.overdraft'), className: 'max-w-40 whitespace-normal!', cell: c => <OverdraftInfo c={c} /> },
     { key: 'status', header: t('centers.columns.status'), className: 'max-w-32 whitespace-normal!', cell: c => <StatusInfo c={c} /> },
   ]
 

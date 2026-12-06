@@ -41,10 +41,8 @@ export interface InvoiceDto {
   /** Можно ли оплатить с баланса на платформе (BR-005, BR-012) и что будет после; null — счёт закрыт. */
   fromBalance: {
     balance: number
-    overdraftLimit: number
     available: number
     after: number
-    usesOverdraft: boolean
     possible: boolean
   } | null
 }

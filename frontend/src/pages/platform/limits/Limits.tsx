@@ -1,13 +1,14 @@
 /* «Центры у лимита» (PLT-TRF-040, BR-021): рабочее место менеджера по допродажам. Прототип: src/js/views/platform/limits.js.
    Слева список с фильтрами и массовым предложением, справа карточка выбранного центра; уже 1280 px карточка открывается панелью.
-   Порог, метрика, тариф, статус, порядок, поиск и страница — в адресе. Правила (кто у лимита, рекомендуемый тариф, вместимость) — в api. */
+   Порог, метрика, тариф, статус, порядок, поиск и страница — в адресе. Кто у лимита (от 80 %), рекомендуемый тариф и вместимость
+   решает сервер; порог 90/100 %, метрика, тариф, статус и поиск только сужают его список на экране. */
 import { useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
+import type { CenterDto } from '@/features/centers/api/types'
 import type { PlanOption } from '@/features/plan-change/api/types'
 import type { LimitMetric, NearLimitEntry, NearLimitSort, NearLimitStatus } from './api/types'
-import { isShowingPrevious } from '@/api/query-state'
 import { useGetDictionariesQuery } from '@/features/dictionaries/api/dictionariesApi'
 import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
 import { ListEmpty, ListSkeleton } from '@/components/list-states'
@@ -20,7 +21,7 @@ import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useCenterActions } from '@/features/centers/use-center-actions'
-import { formatMoney, formatNumber } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
 import { paginate, useUrlFilters } from '@/lib/use-url-filters'
 import { MQ, useMediaQuery } from '@/lib/use-media-query'
@@ -29,10 +30,19 @@ import { LIMIT_TONE, limitLevel } from './limit-tone'
 import { useGetNearLimitQuery, useSendOfferMutation } from './api/limitsApi'
 import { LimitDetail, UsagePill } from './components/LimitDetail'
 
-const THRESHOLDS = ['70', '80', '90', '100'] as const
+const THRESHOLDS = ['80', '90', '100'] as const
 const METRICS = ['any', 'staff', 'storage', 'branches'] as const satisfies readonly LimitMetric[]
 const STATUSES = ['all', 'nooffer', 'offered', 'pending', 'full'] as const satisfies readonly NearLimitStatus[]
-const SORTS = ['usage', 'potential', 'name'] as const satisfies readonly NearLimitSort[]
+const SORTS = ['usage', 'name'] as const satisfies readonly NearLimitSort[]
+
+const metricPct = (c: CenterDto, metric: LimitMetric) => (metric === 'any' ? c.worst.pct : (c.usage.find(u => u.key === metric)?.pct ?? 0))
+const isFull = (c: CenterDto) => c.usage.some(u => u.full)
+const STATUS_OF: Record<Exclude<NearLimitStatus, 'all'>, (c: CenterDto) => boolean> = {
+  nooffer: c => !c.offer && !c.pendingChange,
+  offered: c => !!c.offer && !c.pendingChange,
+  pending: c => !!c.pendingChange,
+  full: isFull,
+}
 
 export function Limits() {
   const { t } = useTranslation()
@@ -42,22 +52,25 @@ export function Limits() {
   )
   const v = f.values
   const thresholdPct = Number(v.th)
-  const query = useGetNearLimitQuery({
-    threshold: thresholdPct / 100,
-    metric: v.metric as LimitMetric,
-    q: v.q,
-    plan: v.plan,
-    status: v.status as NearLimitStatus,
-    sort: v.sort as NearLimitSort,
-  })
+  const query = useGetNearLimitQuery()
   const data = query.data
+  // выборка по порогу и метрике — от неё считаются плитки и счётчики статусов; остальные фильтры сужают список
+  const scope: NearLimitEntry[] = (data?.items ?? []).map(c => ({ center: c, metricPct: metricPct(c, v.metric as LimitMetric) })).filter(e => e.metricPct >= thresholdPct)
+  const needle = v.q.trim().toLocaleLowerCase('ru')
+  const items = scope
+    .filter(
+      ({ center: c }) =>
+        (v.plan === 'all' || c.plan === v.plan) &&
+        (v.status === 'all' || STATUS_OF[v.status as Exclude<NearLimitStatus, 'all'>](c)) &&
+        (!needle || [c.name, c.city, c.owner].some(x => x?.toLocaleLowerCase('ru').includes(needle))),
+    )
+    .sort((a, b) => (v.sort === 'name' ? a.center.name.localeCompare(b.center.name, 'ru') : b.metricPct - a.metricPct))
   const plans = useGetDictionariesQuery().data?.plans ?? []
   const actions = useCenterActions()
   const [sendOffer, { isLoading: sending }] = useSendOfferMutation()
   const fail = (e: unknown) => toast.error(errorMessage(e, t('common.saveError')))
   const wide = useMediaQuery(MQ.xl)
 
-  const items = data?.items ?? []
   const ids = new Set(items.map(e => e.center.id))
   // отметки и выбор живут только для центров, которые остались в выдаче
   const [checkedRaw, setChecked] = useState<Set<number>>(new Set())
@@ -66,9 +79,6 @@ export function Limits() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const selId = selRaw !== null && ids.has(selRaw) ? selRaw : wide ? (items[0]?.center.id ?? null) : null
   const selected = items.find(e => e.center.id === selId) ?? null
-  const [picked, setPicked] = useState<Record<number, string>>({})
-  const pickedOf = (e: NearLimitEntry): PlanOption | null =>
-    e.options.find(o => o.id === picked[e.center.id]) ?? e.options.find(o => o.recommended) ?? e.options[0] ?? null
 
   const pageData = paginate(items, f.page, PAGE_SIZE)
   // порог и метрика меняют смысл выборки — отметки сбрасываются (прототип)
@@ -103,7 +113,7 @@ export function Limits() {
   const issue = (e: NearLimitEntry, o: PlanOption) => {
     const w = e.center.worst
     setSheetOpen(false)
-    actions.openPlanChange(e.center.id, {
+    actions.openPlanChange(e.center, {
       planId: o.id,
       reason: t('limits.detail.reason', { label: w.label.replace(', ГБ', ''), used: w.used, limit: w.limit, pct: w.pct }),
     })
@@ -111,18 +121,17 @@ export function Limits() {
 
   const detail = (e: NearLimitEntry, inSheet = false) => (
     <LimitDetail
-      entry={e}
+      key={e.center.id}
+      center={e.center}
       nameHidden={inSheet}
       thresholdPct={thresholdPct}
-      picked={pickedOf(e)}
-      onPick={planId => setPicked(p => ({ ...p, [e.center.id]: planId }))}
       onIssue={o => issue(e, o)}
       onOffer={o => sendOne(e, o)}
       offerPending={sending}
       onConfirmPayment={id => actions.confirmPayment(id)}
       onPlanChange={() => {
         setSheetOpen(false)
-        actions.openPlanChange(e.center.id)
+        actions.openPlanChange(e.center)
       }}
       onEnter={() => actions.enter(e.center)}
       onModules={() => {
@@ -153,9 +162,9 @@ export function Limits() {
       </ul>
     )
 
-  const m = data?.meta
-  const statusCount = (s: NearLimitStatus) =>
-    !m ? null : s === 'nooffer' ? m.withoutOffer : s === 'offered' ? m.offered : s === 'pending' ? m.pending : s === 'full' ? m.full : null
+  const count = (s: Exclude<NearLimitStatus, 'all'>) => scope.filter(e => STATUS_OF[s](e.center)).length
+  const m = data && { total: scope.length, full: count('full'), offered: count('offered'), withoutOffer: count('nooffer'), pending: count('pending') }
+  const statusCount = (s: NearLimitStatus) => (!m || s === 'all' ? null : count(s))
   const allChecked = items.length > 0 && checked.size === items.length
 
   return (
@@ -183,7 +192,7 @@ export function Limits() {
             <StatTile
               label={t('limits.tiles.total')}
               value={formatNumber(m.total)}
-              sub={t('limits.tiles.totalSub', { pct: m.threshold })}
+              sub={t('limits.tiles.totalSub', { pct: thresholdPct })}
               valueClassName={m.total ? 'text-amber-600' : 'text-emerald-600'}
             />
             <StatTile
@@ -197,7 +206,12 @@ export function Limits() {
               value={t('limits.tiles.offeredValue', { offered: m.offered, total: m.total })}
               sub={m.withoutOffer ? t('limits.tiles.withoutOffer', { count: m.withoutOffer }) : t('limits.tiles.allOffered')}
             />
-            <StatTile label={t('limits.tiles.potential')} value={formatMoney(m.potential)} sub={t('limits.tiles.potentialSub')} valueClassName="text-emerald-600" />
+            <StatTile
+              label={t('limits.tiles.pending')}
+              value={formatNumber(m.pending)}
+              sub={t('limits.tiles.pendingSub')}
+              valueClassName={m.pending ? 'text-amber-600' : undefined}
+            />
           </>
         ) : (
           Array.from({ length: 4 }, (_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-100" />)
@@ -279,9 +293,7 @@ export function Limits() {
               <span className="text-[11px] text-slate-400">{t('limits.bulkHint')}</span>
             )}
           </div>
-          <div className={cn('transition-opacity', isShowingPrevious(query) && 'opacity-60')} aria-busy={query.isFetching}>
-            {list}
-          </div>
+          <div aria-busy={query.isFetching}>{list}</div>
           {data && items.length > 0 && <Pager page={pageData.page} total={pageData.total} onPage={f.setPage} />}
         </Panel>
         {wide && (
@@ -367,10 +379,8 @@ function LimitRow({
             <StatusBadge tone="amber">{t('limits.pending')}</StatusBadge>
           ) : c.offer ? (
             <StatusBadge tone="indigo">{t('limits.offered')}</StatusBadge>
-          ) : e.suggestion ? (
-            <span className="text-[11px] text-slate-500">{t('limits.toPlan', { plan: e.suggestion.name })}</span>
           ) : (
-            <span className="text-[11px] text-slate-400">{t('limits.topPlan')}</span>
+            <span className="text-[11px] text-slate-400">{c.worst.label}</span>
           )}
         </div>
       </button>
