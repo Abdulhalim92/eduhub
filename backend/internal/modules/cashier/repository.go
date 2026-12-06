@@ -617,6 +617,34 @@ func (r *Repository) ChargesForStudentGroup(ctx context.Context, tx *gorm.DB, ce
 	return out, nil
 }
 
+// nameRow — пара id→имя для карт имён (ученики, группы).
+type nameRow struct {
+	ID   int64  `gorm:"column:id"`
+	Name string `gorm:"column:name"`
+}
+
+func namesMap(ctx context.Context, db *gorm.DB, table string, centerID int64) (map[int64]string, error) {
+	var rows []nameRow
+	if err := db.WithContext(ctx).Table(table).Select("id, name").Where("center_id = ?", centerID).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("cashier: names %s: %w", table, err)
+	}
+	m := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		m[r.ID] = r.Name
+	}
+	return m, nil
+}
+
+// StudentNames возвращает карту id→имя учеников центра (для обогащения списков начислений/оплат).
+func (r *Repository) StudentNames(ctx context.Context, centerID int64) (map[int64]string, error) {
+	return namesMap(ctx, r.db, "students", centerID)
+}
+
+// GroupNames возвращает карту id→название групп центра.
+func (r *Repository) GroupNames(ctx context.Context, centerID int64) (map[int64]string, error) {
+	return namesMap(ctx, r.db, "groups", centerID)
+}
+
 // Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
 func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
 	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)

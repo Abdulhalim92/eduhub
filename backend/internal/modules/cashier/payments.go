@@ -383,12 +383,25 @@ func (s *Service) ListPayments(ctx context.Context, centerID int64, status strin
 	if err != nil {
 		return nil, err
 	}
+	sNames, err := s.repo.StudentNames(ctx, centerID)
+	if err != nil {
+		return nil, err
+	}
+	gNames, err := s.repo.GroupNames(ctx, centerID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]PaymentDTO, 0, len(ps))
 	for i := range ps {
 		if status != "" && ps[i].Status != status {
 			continue
 		}
-		out = append(out, paymentToDTO(&ps[i]))
+		d := paymentToDTO(&ps[i])
+		d.StudentName = sNames[d.StudentID]
+		if d.GroupID != nil {
+			d.GroupName = gNames[*d.GroupID]
+		}
+		out = append(out, d)
 	}
 	return out, nil
 }

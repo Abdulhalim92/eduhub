@@ -25,6 +25,41 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // DB возвращает соединение для транзакций.
 func (r *Repository) DB() *gorm.DB { return r.db }
 
+// LedgerRow — проводка по балансу центра (таблица ledger, читается сырым SQL).
+type LedgerRow struct {
+	At                time.Time   `gorm:"column:at"`
+	Type              string      `gorm:"column:type"`
+	AmountDiram       money.Diram `gorm:"column:amount_diram"`
+	BalanceAfterDiram money.Diram `gorm:"column:balance_after_diram"`
+	Comment           string      `gorm:"column:comment"`
+}
+
+// LedgerTail возвращает последние проводки по балансу центра (новые сверху) для раздела «Баланс и счета».
+func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) ([]LedgerRow, error) {
+	var rows []LedgerRow
+	err := r.db.WithContext(ctx).Table("ledger").
+		Select("at, type, amount_diram, balance_after_diram, comment").
+		Where("center_id = ?", centerID).Order("at DESC, id DESC").Limit(limit).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("billing: ledger tail: %w", err)
+	}
+	return rows, nil
+}
+
+// SMSBalance возвращает остаток SMS центра — сумму неизрасходованных пакетов (sms_sales).
+func (r *Repository) SMSBalance(ctx context.Context, centerID int64) (int, error) {
+	var total *int64
+	err := r.db.WithContext(ctx).Table("sms_sales").
+		Select("SUM(remaining)").Where("center_id = ?", centerID).Scan(&total).Error
+	if err != nil {
+		return 0, fmt.Errorf("billing: sms balance: %w", err)
+	}
+	if total == nil {
+		return 0, nil
+	}
+	return int(*total), nil
+}
+
 // NextInvoiceID выдаёт следующий номер счёта INV-N из последовательности.
 func (r *Repository) NextInvoiceID(ctx context.Context, tx *gorm.DB) (string, error) {
 	var n int64
