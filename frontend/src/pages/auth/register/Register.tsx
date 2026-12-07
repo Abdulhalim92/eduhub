@@ -67,7 +67,7 @@ function ApplicationForm({ onDone }: { onDone: (d: { id: string; phone: string }
     setError('')
     try {
       const app = await submitApplication(v).unwrap()
-      onDone({ id: app.id, phone: v.phone.trim() })
+      onDone({ id: app.number, phone: app.phone || v.phone.trim() })
     } catch (e) {
       if (!applyServerErrors(e, setFieldError, [...ERROR_ORDER])) setError(errorMessage(e, t('common.saveError')))
     }

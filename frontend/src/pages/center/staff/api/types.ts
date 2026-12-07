@@ -47,5 +47,5 @@ export interface AddStaffPayload {
 /** POST /centers/{id}/staff: сотрудник и данные для входа (пароль — один раз, BR-025). */
 export interface AddStaffResult {
   staff: StaffMember
-  credentials: Omit<IssuedCredentials, 'name' | 'hadAccess'>
+  credentials: IssuedCredentials
 }

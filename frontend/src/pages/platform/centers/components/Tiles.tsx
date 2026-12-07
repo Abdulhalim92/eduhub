@@ -5,7 +5,7 @@ import { StatTile } from '@/components/StatTile'
 import { formatNumber } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
 
-/** Плитки реестра (PLT-CTR-010): всего на платформе, активные подписки, новые за месяц, в овердрафте.
+/** Плитки реестра (PLT-CTR-010): всего на платформе, активные подписки, новые за месяц, баланс в минусе.
     Тот же запрос, что у таблицы (те же параметры) — RTK Query отправляет его один раз. */
 export function Tiles({ state }: { state: ReturnType<typeof useCentersFilters> }) {
   const { t } = useTranslation()

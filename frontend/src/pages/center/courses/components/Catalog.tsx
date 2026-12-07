@@ -15,7 +15,8 @@ import { RequestDialog } from './RequestDialog'
 export function Catalog({ centerId }: { centerId: number }) {
   const { t } = useTranslation()
   const { center } = useCabinet()
-  const { data, error, refetch } = useGetCatalogQuery(centerId)
+  const { data: catalog, error, refetch } = useGetCatalogQuery(centerId)
+  const data = catalog?.items
   const [asking, setAsking] = useState<CatalogCourse | null>(null)
   if (error && !data) return <Panel><QueryError error={error} onRetry={() => refetch()} /></Panel>
   if (!data) return <div className="h-48 animate-pulse rounded-2xl bg-slate-100" aria-busy />

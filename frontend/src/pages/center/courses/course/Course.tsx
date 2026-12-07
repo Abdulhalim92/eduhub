@@ -15,14 +15,16 @@ import { useGetCourseQuery, useUpdateCourseMutation } from '@/features/course/ap
 import { EditCourseDialog } from '@/features/course/dialogs'
 import { Program } from '@/features/course/Program'
 import { formatNumber } from '@/lib/format'
+import { useGetCatalogQuery } from '../api/coursesApi'
 
 export function Course() {
   const { t } = useTranslation()
-  const { search } = useCabinet()
+  const { center, search } = useCabinet()
   const id = Number(useParams().courseId)
   const { data: view, error, refetch } = useGetCourseQuery(id, { skip: !id })
   const [editing, setEditing] = useState(false)
   const [update, { isLoading }] = useUpdateCourseMutation()
+  const directions = useGetCatalogQuery(center?.id ?? 0, { skip: !center }).data?.directions ?? []
   const c = view?.course
 
   return (
@@ -61,7 +63,7 @@ export function Course() {
           <Program view={view} />
           <EditCourseDialog
             course={c}
-            directions={[c.direction]}
+            directions={directions}
             open={editing}
             busy={isLoading}
             onClose={() => setEditing(false)}

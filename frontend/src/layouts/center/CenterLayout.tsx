@@ -1,6 +1,6 @@
 /* Кабинет учебного центра. Прототип: eduhub.html + src/js/core/center-app.js.
    Центр и режим поддержки — в адресе (?center=&support=1, см. CabinetProvider); все ссылки меню их сохраняют. */
-import { ArrowLeft, ArrowRight, Building, Radio } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building, Lock, Radio } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation } from 'react-router'
 import { CENTER_NAV } from '@/app/navigation'
@@ -16,7 +16,16 @@ import { Sidebar, SidebarLink, SidebarUser } from '../shared/Sidebar'
 export function CenterLayout() {
   return (
     <CabinetProvider>
-      <AppShell banner={<SupportBanner />} sidebar={<CenterSidebar />} header={<CenterHeader />} />
+      <AppShell
+        banner={
+          <>
+            <SupportBanner />
+            <LockedBanner />
+          </>
+        }
+        sidebar={<CenterSidebar />}
+        header={<CenterHeader />}
+      />
     </CabinetProvider>
   )
 }
@@ -51,15 +60,37 @@ function SupportBanner() {
   )
 }
 
+const BALANCE_PATH = '/center/balance'
+
+/** Подписка истекла или центр заблокирован (BR-034, Q-034): сервер открывает кабинет центра только в «Баланс и счета»
+   (CenterOwnerSettlementOnly), остальные разделы переводят туда. В режиме поддержки ограничения нет (locked = false). */
+function LockedBanner() {
+  const { t } = useTranslation()
+  const { locked, search } = useCabinet()
+  const { pathname } = useLocation()
+  if (!locked) return null
+  if (pathname !== BALANCE_PATH) return <Navigate to={{ pathname: BALANCE_PATH, search }} replace />
+  return (
+    <div role="region" aria-label={t('layout.locked.label')} className="z-40 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-rose-900">
+      <div className="flex items-center gap-2.5 text-xs">
+        <Lock className="size-4 shrink-0 text-rose-600" aria-hidden />
+        <span>{t('layout.locked.text')}</span>
+      </div>
+    </div>
+  )
+}
+
 function CenterSidebar() {
   const { t } = useTranslation()
   const activePath = useActiveNavPath()
-  const { center, search } = useCabinet()
+  const { center, search, locked } = useCabinet()
+  const nav = locked ? CENTER_NAV.filter(item => item.to === BALANCE_PATH) : CENTER_NAV
   return (
     <Sidebar
       header={
         <div className="flex items-center gap-3 px-2 py-2">
-          {center ? (
+          {/* без логотипа — значок здания, а не пустой белый квадрат */}
+          {center?.logo ? (
             <img src={assetUrl(center.logo)} alt="" className="size-10 shrink-0 rounded-xl bg-white" />
           ) : (
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10" aria-hidden>
@@ -82,7 +113,7 @@ function CenterSidebar() {
         </>
       }
     >
-      {CENTER_NAV.map(item => (
+      {nav.map(item => (
         <SidebarLink key={item.to} item={item} active={item.to === activePath} search={search} />
       ))}
     </Sidebar>
