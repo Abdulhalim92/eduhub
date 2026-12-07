@@ -1,5 +1,8 @@
 export type CenterStatus = 'active' | 'blocked'
 
+/** Состояние подписки (BR-034): grace — льготные 7 дней, read_only — только чтение, suspended — вход заблокирован. */
+export type SubscriptionState = 'active' | 'grace' | 'read_only' | 'suspended'
+
 /** Использование лимита тарифа: сотрудники, хранилище, филиалы. */
 export interface UsageItem {
   key: 'staff' | 'storage' | 'branches'
@@ -24,7 +27,7 @@ export interface PendingPlanChange {
   overdue: boolean
 }
 
-/** ok — баланс ≥ 0; overdraft — в минусе; critical — использовано ≥ 80 % лимита овердрафта. */
+/** ok — баланс ≥ 0; overdraft и critical — баланс в минусе (critical сервер ставил при глубоком минусе; овердрафт отключён, Q-002). */
 export type FinanceStatus = 'ok' | 'overdraft' | 'critical'
 
 /** Центр в реестре и виджетах платформы. */
@@ -37,6 +40,7 @@ export interface CenterDto {
   /** Название тарифа: «Старт», «Базовый», «Про», «Бизнес». */
   plan: string
   status: CenterStatus
+  subscriptionState: SubscriptionState
   /** Дней с последнего входа (0 — сегодня). */
   loginDays: number
   /** Ещё ни разу не входили (новый центр). */
@@ -45,15 +49,10 @@ export interface CenterDto {
   lessons7d: number
   /** Дней до конца подписки: < 0 — просрочена, null — не истекает (бесплатный тариф). */
   expiresIn: number | null
-  /** Баланс на платформе, сомони (может быть отрицательным — овердрафт). */
+  /** Баланс на платформе, сомони. Ниже нуля — долг центра перед платформой (остался с периода до отключения овердрафта, Q-002). */
   balance: number
-  overdraftLimit: number
-  /** Сколько центр должен платформе (баланс ниже нуля), сомони. */
-  overdraftUsed: number
-  /** Доступно к расходу: баланс + лимит овердрафта (BR-005). */
+  /** Доступно к расходу; считает сервер (BR-005: овердрафт отключён — не больше баланса). */
   available: number
-  /** Доля использованного овердрафта, %; null — овердрафт не предусмотрен. */
-  overdraftPct: number | null
   financeStatus: FinanceStatus
   /** Цена тарифа в месяц; 0 — бесплатный. */
   monthlyPrice: number
@@ -79,6 +78,8 @@ export interface CenterDto {
   worst: UsageItem
   /** Владельцу отправлено предложение перейти на тариф (PLT-TRF-040); снимается при смене тарифа. */
   offer: { planId: string; planName: string } | null
+  /** Только в GET /plans/near-limit: следующий тариф дороже текущего и разница в цене, сомони/мес; null — тариф уже самый дорогой. */
+  suggestion?: { planId: string; name: string; price: number; delta: number } | null
   isChurn: boolean
   isExpiring: boolean
   nearLimit: boolean

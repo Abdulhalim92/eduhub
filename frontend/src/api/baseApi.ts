@@ -74,7 +74,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (arg
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Center', 'Attention', 'Finance', 'Invoice', 'PlanChange', 'Plans', 'Sms', 'Moderation', 'Dictionaries', 'CabinetCenters', 'Courses', 'Cabinet', 'CenterPeople', 'Groups', 'CoinRules', 'Audit', 'Cash', 'CashSettings', 'Charges', 'Expenses', 'Profit', 'Acquiring', 'Nps', 'Inventory', 'Settings', 'Discounts'],
+  tagTypes: ['Center', 'Attention', 'Finance', 'Invoice', 'PlanChange', 'Plans', 'Sms', 'Moderation', 'Dictionaries', 'CabinetCenters', 'Courses', 'Cabinet', 'CenterPeople', 'Groups', 'CoinRules', 'Audit', 'Cash', 'CashSettings', 'Charges', 'Expenses', 'Profit', 'Acquiring', 'Nps', 'Inventory', 'Settings', 'Discounts', 'TopUpRequests', 'ConnectRequests', 'Integrations', 'Salary'],
   // данные экрана свежие 30 с: переход туда-обратно не дёргает сервер
   refetchOnMountOrArgChange: 30,
   endpoints: () => ({}),

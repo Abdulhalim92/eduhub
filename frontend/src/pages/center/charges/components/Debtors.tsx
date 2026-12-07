@@ -20,7 +20,7 @@ export function Debtors({ centerId, page, onPage }: { centerId: number; page: nu
   const items = query.data ?? []
   const view = paginate(items, page, PAGE_SIZE)
   const columns: Column<Debtor>[] = [
-    { key: 'student', header: t('charges.columns.student'), card: 'title', className: 'font-semibold text-heading', cell: d => names.student(d.studentId) },
+    { key: 'student', header: t('charges.columns.student'), card: 'title', className: 'font-semibold text-heading', cell: d => names.student(d.studentId, d.studentName) },
     { key: 'outstanding', header: t('charges.debtors.outstanding'), align: 'right', cell: d => <span className="font-bold tabular-nums text-heading">{formatMoney(d.outstanding)}</span> },
     { key: 'overdue', header: t('charges.debtors.overdue'), align: 'right', cell: d => <span className={d.overdue > 0 ? 'font-semibold text-rose-600 tabular-nums' : 'text-slate-400 tabular-nums'}>{formatMoney(d.overdue)}</span> },
     { key: 'charges', header: t('charges.debtors.charges'), align: 'right', className: 'tabular-nums text-slate-500', cell: d => formatNumber(d.charges) },
@@ -38,7 +38,7 @@ export function Debtors({ centerId, page, onPage }: { centerId: number; page: nu
             data={query.data ? view.items : undefined}
             columns={columns}
             rowKey={d => d.studentId}
-            rowLabel={d => names.student(d.studentId)}
+            rowLabel={d => names.student(d.studentId, d.studentName)}
             error={query.error}
             onRetry={query.refetch}
             empty={{ text: t('charges.debtors.empty') }}

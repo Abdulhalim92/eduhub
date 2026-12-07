@@ -25,7 +25,7 @@ export function ChargeDialogs({ dialog, centerId, period, onClose }: Props) {
   const { t } = useTranslation()
   const names = useNames()
   const c = dialog && 'charge' in dialog ? dialog.charge : null
-  const who = c ? `${names.student(c.studentId)} · ${names.group(c.groupId)} · ${periodLabel(c.period)}` : undefined
+  const who = c ? `${names.student(c.studentId, c.studentName)} · ${names.group(c.groupId, c.groupName)} · ${periodLabel(c.period)}` : undefined
   const title = dialog ? t(`charges.dialogs.${dialog.kind}`) : ''
   const text = dialog?.kind === 'generate' ? t('charges.dialogs.generateText', { period: periodLabel(period) }) : dialog?.kind === 'create' ? t('charges.dialogs.createText') : who
   return (

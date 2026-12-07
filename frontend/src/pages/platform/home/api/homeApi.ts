@@ -1,8 +1,8 @@
-/* «Главная» (PLT-DSH-010): сводка «Требует внимания» и последние активные центры.
+/* «Главная» (PLT-DSH-010): сводка «Требует внимания» и последние действия по центрам.
    Сводку читают и другие экраны (чипы реестра) — через этот же endpoint. */
 import { baseApi } from '@/api/baseApi'
 import type { ApiError } from '@/api/errors'
-import type { CenterDto } from '@/features/centers/api/types'
+import type { AuditEntry } from '@/pages/platform/audit/api/types'
 import type { Attention, DashboardResponse, HomeKpi } from './types'
 
 export const homeApi = baseApi.injectEndpoints({
@@ -15,6 +15,7 @@ export const homeApi = baseApi.injectEndpoints({
         churn: a.churn,
         nearLimit: a.nearLimit,
         overdraft: kpi.overdraft,
+        blocked: a.blocked,
         total: a.total,
       }),
       providesTags: ['Attention'],
@@ -47,10 +48,11 @@ export const homeApi = baseApi.injectEndpoints({
       },
       providesTags: [{ type: 'Center', id: 'LIST' }, 'Plans', 'Sms'],
     }),
-    getRecentActivity: build.query<CenterDto[], number>({
-      query: limit => ({ url: '/centers/activity', params: { limit } }),
-      transformResponse: (r: { items: CenterDto[] }) => r.items,
-      providesTags: [{ type: 'Center', id: 'LIST' }],
+    /** Последние события журнала аудита по центрам (GET /centers/activity). */
+    getRecentActivity: build.query<AuditEntry[], number>({
+      query: limit => ({ url: '/centers/activity', params: { page: 1, pageSize: limit } }),
+      transformResponse: (r: { items: AuditEntry[] }) => r.items,
+      providesTags: [{ type: 'Center', id: 'LIST' }, 'Audit'],
     }),
   }),
 })

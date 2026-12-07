@@ -74,35 +74,10 @@ export function BalanceInfo({ c }: { c: CenterDto }) {
     <>
       <div className={cn('font-semibold tabular-nums', c.balance < 0 ? 'text-rose-600' : 'text-heading')}>{formatMoney(c.balance)}</div>
       <div className="text-[11px] text-slate-400">{t('centers.row.available', { value: formatMoney(c.available) })}</div>
-    </>
-  )
-}
-
-export function OverdraftInfo({ c }: { c: CenterDto }) {
-  const { t } = useTranslation()
-  const pct = c.overdraftPct ?? 0
-  return (
-    <>
-      {!c.overdraftLimit ? (
-        <div className="text-slate-400">{t('centers.row.overdraftNone')}</div>
-      ) : !c.overdraftUsed ? (
-        <>
-          <div className="text-[11px] text-slate-500">{t('centers.row.overdraftLimit', { value: formatMoney(c.overdraftLimit) })}</div>
-          <div className="text-[11px] text-slate-400">{t('centers.row.overdraftIdle')}</div>
-        </>
-      ) : (
-        <>
-          <div className={cn('text-[11px] font-semibold', pct >= 80 ? 'text-rose-600' : 'text-amber-600')}>
-            {t('centers.row.overdraftUsed', { value: formatMoney(c.overdraftUsed) })}
-          </div>
-          <div className="text-[11px] text-slate-400">{t('centers.row.overdraftOf', { value: formatMoney(c.overdraftLimit) })}</div>
-          <ProgressBar pct={pct} barClassName={pct >= 80 ? 'bg-rose-500' : 'bg-amber-500'} />
-        </>
-      )}
-      {c.financeStatus !== 'ok' && (
+      {c.balance < 0 && (
         <div className="mt-1.5">
-          <StatusBadge tone={c.financeStatus === 'critical' ? 'rose' : 'amber'} wrap>
-            {c.financeStatus === 'critical' ? t('center.finance.critical') : t('center.finance.overdraft')}
+          <StatusBadge tone="rose" wrap>
+            {t('center.finance.overdraft')}
           </StatusBadge>
         </div>
       )}

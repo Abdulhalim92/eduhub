@@ -1,13 +1,13 @@
 /* «Материалы и тесты»: каталог платформы, заявки на курс (подать, отменить до счёта, оплатить онлайн), собственный курс.
    Купленные и собственные курсы — useGetCenterCoursesQuery (features/cabinet). Правила (BR-012, BR-014, дубли заявок) — на сервере. */
 import { baseApi } from '@/api/baseApi'
-import type { CatalogCourse, CenterRequest, OwnCoursePayload } from './types'
+import type { CenterRequest, CourseCatalog, OwnCoursePayload } from './types'
 
 export const centerCoursesApi = baseApi.injectEndpoints({
   endpoints: build => ({
-    getCatalog: build.query<CatalogCourse[], number>({
+    /** Каталог платформы и справочник направлений курсов (для формы собственного курса). */
+    getCatalog: build.query<CourseCatalog, number>({
       query: centerId => `/centers/${centerId}/courses/catalog`,
-      transformResponse: (r: { items: CatalogCourse[] }) => r.items,
       providesTags: ['Courses'],
     }),
     getCenterRequests: build.query<CenterRequest[], number>({
