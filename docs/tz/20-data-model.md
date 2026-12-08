@@ -26,7 +26,7 @@
 | `credentials` | `account_id`, `login` (уникален без учёта регистра), `password_hash` (argon2id), `must_change`, `failed_attempts`, `locked_until` (`BR-025`) |
 | `otp_codes` | `phone`, `code_hash`, `expires_at`, `attempts`, `used_at`, `ip` |
 | `sessions` | `id`, `account_id`, `refresh_hash`, `device`, `ip`, `expires_at`, `revoked_at` |
-| `memberships` | `account_id`, `tenant_id`, `role`, `status`, `branch_id` (обязательно для `admin` и `cashier`, `BR-038`), `created_by`; уникальна пара (`account_id`, `tenant_id`, `role`); у человека может быть несколько строк, по одной на роль (`BR-040`) |
+| `memberships` | `account_id`, `tenant_id`, `role`, `status` (`invited`, `active`, `declined`, `expired`, `revoked`), `branch_id` (обязательно для `admin` и `cashier`, `BR-038`), `created_by`, `invited_at`, `expires_at` (для `invited`, +7 дней); уникальна пара (`account_id`, `tenant_id`, `role`); у человека может быть несколько строк, по одной на роль (`BR-040`); к лимиту сотрудников тарифа считаются `invited` и `active` (`BR-041`, `BR-023`) |
 | `guardians` | `tenant_id`, `student_id`, `parent_account_id`, `relation` (`BR-036`) |
 | `platform_staff` | `account_id`, `role` (`owner`, `manager`, `finance`, `moderator`, `support`) |
 
