@@ -617,6 +617,34 @@ func (r *Repository) ChargesForStudentGroup(ctx context.Context, tx *gorm.DB, ce
 	return out, nil
 }
 
+// nameRow — пара id→имя для карт имён (ученики, группы).
+type nameRow struct {
+	ID   int64  `gorm:"column:id"`
+	Name string `gorm:"column:name"`
+}
+
+func namesMap(ctx context.Context, db *gorm.DB, table string, centerID int64) (map[int64]string, error) {
+	var rows []nameRow
+	if err := db.WithContext(ctx).Table(table).Select("id, name").Where("center_id = ?", centerID).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("cashier: names %s: %w", table, err)
+	}
+	m := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		m[r.ID] = r.Name
+	}
+	return m, nil
+}
+
+// StudentNames возвращает карту id→имя учеников центра (для обогащения списков начислений/оплат).
+func (r *Repository) StudentNames(ctx context.Context, centerID int64) (map[int64]string, error) {
+	return namesMap(ctx, r.db, "students", centerID)
+}
+
+// GroupNames возвращает карту id→название групп центра.
+func (r *Repository) GroupNames(ctx context.Context, centerID int64) (map[int64]string, error) {
+	return namesMap(ctx, r.db, "groups", centerID)
+}
+
 // Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
 func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
 	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
@@ -679,6 +707,75 @@ func (r *Repository) Accruals(ctx context.Context, centerID, teacherID int64, fr
 	var out []SalaryAccrual
 	if err := q.Order("at DESC, id DESC").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("cashier: accruals: %w", err)
+	}
+	return out, nil
+}
+
+// CreateEntry вставляет ручную запись зарплаты (CTR-PAY-030).
+func (r *Repository) CreateEntry(ctx context.Context, tx *gorm.DB, e *SalaryEntry) error {
+	if err := tx.WithContext(ctx).Create(e).Error; err != nil {
+		return fmt.Errorf("cashier: create salary entry: %w", err)
+	}
+	return nil
+}
+
+// Entries возвращает ручные записи зарплаты центра (опционально по преподавателю и месяцу), новые сверху.
+func (r *Repository) Entries(ctx context.Context, centerID, teacherID int64, period *time.Time) ([]SalaryEntry, error) {
+	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
+	if teacherID != 0 {
+		q = q.Where("teacher_id = ?", teacherID)
+	}
+	if period != nil {
+		q = q.Where("period = ?", *period)
+	}
+	var out []SalaryEntry
+	if err := q.Order("created_at DESC, id DESC").Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("cashier: salary entries: %w", err)
+	}
+	return out, nil
+}
+
+// EntriesForMonth возвращает все ручные записи зарплаты центра за месяц (для отчёта о прибыли).
+func (r *Repository) EntriesForMonth(ctx context.Context, centerID int64, month time.Time) ([]SalaryEntry, error) {
+	var out []SalaryEntry
+	err := r.db.WithContext(ctx).Where("center_id = ? AND period = ?", centerID, month).Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("cashier: salary entries for month: %w", err)
+	}
+	return out, nil
+}
+
+// PayoutExists сообщает, отмечена ли уже выплата преподавателю за период.
+func (r *Repository) PayoutExists(ctx context.Context, tx *gorm.DB, centerID, teacherID int64, period time.Time) (bool, error) {
+	var n int64
+	err := tx.WithContext(ctx).Model(&SalaryPayout{}).
+		Where("center_id = ? AND teacher_id = ? AND period = ?", centerID, teacherID, period).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("cashier: payout exists: %w", err)
+	}
+	return n > 0, nil
+}
+
+// CreatePayout вставляет отметку выплаты.
+func (r *Repository) CreatePayout(ctx context.Context, tx *gorm.DB, p *SalaryPayout) error {
+	if err := tx.WithContext(ctx).Create(p).Error; err != nil {
+		return fmt.Errorf("cashier: create payout: %w", err)
+	}
+	return nil
+}
+
+// Payouts возвращает отметки выплат центра (опционально по преподавателю и месяцу), новые сверху.
+func (r *Repository) Payouts(ctx context.Context, centerID, teacherID int64, period *time.Time) ([]SalaryPayout, error) {
+	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
+	if teacherID != 0 {
+		q = q.Where("teacher_id = ?", teacherID)
+	}
+	if period != nil {
+		q = q.Where("period = ?", *period)
+	}
+	var out []SalaryPayout
+	if err := q.Order("paid_at DESC, id DESC").Find(&out).Error; err != nil {
+		return nil, fmt.Errorf("cashier: payouts: %w", err)
 	}
 	return out, nil
 }

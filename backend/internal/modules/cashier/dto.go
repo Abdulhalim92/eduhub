@@ -23,7 +23,9 @@ type PaymentDTO struct {
 	ID           int64       `json:"id"`
 	ReceiptNo    string      `json:"receiptNo"`
 	StudentID    int64       `json:"studentId"`
+	StudentName  string      `json:"studentName,omitempty"`
 	GroupID      *int64      `json:"groupId,omitempty"`
+	GroupName    string      `json:"groupName,omitempty"`
 	Purpose      string      `json:"purpose"`
 	Amount       money.Diram `json:"amount"`
 	DiscountCoin int         `json:"discountCoin"`
@@ -132,7 +134,9 @@ type ReversalLineDTO struct {
 type ChargeDTO struct {
 	ID          int64       `json:"id"`
 	StudentID   int64       `json:"studentId"`
+	StudentName string      `json:"studentName,omitempty"`
 	GroupID     int64       `json:"groupId"`
+	GroupName   string      `json:"groupName,omitempty"`
 	Period      string      `json:"period"` // YYYY-MM
 	Base        money.Diram `json:"base"`
 	Discount    money.Diram `json:"discount"` // ручные скидки отдельной строкой (CTR-FIN-100)
@@ -159,6 +163,7 @@ func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
 // DebtorDTO — строка свода должников (CTR-ANL-010): суммарный остаток и просроченная часть ученика.
 type DebtorDTO struct {
 	StudentID   int64       `json:"studentId"`
+	StudentName string      `json:"studentName,omitempty"`
 	Outstanding money.Diram `json:"outstanding"`
 	Overdue     money.Diram `json:"overdue"`
 	Charges     int         `json:"charges"`
@@ -227,5 +232,39 @@ func accrualToDTO(a *SalaryAccrual) AccrualDTO {
 	return AccrualDTO{
 		ID: a.ID, TeacherID: a.TeacherID, LessonID: a.LessonID, Amount: a.AmountDiram,
 		SchemeType: a.SchemeType, Detail: a.Detail, At: a.At,
+	}
+}
+
+// SalaryEntryDTO — ручная запись зарплаты (аванс/штраф/премия).
+type SalaryEntryDTO struct {
+	ID        int64       `json:"id"`
+	TeacherID int64       `json:"teacherId"`
+	Kind      string      `json:"kind"`
+	Amount    money.Diram `json:"amount"`
+	Reason    string      `json:"reason"`
+	Period    string      `json:"period"` // YYYY-MM
+	CreatedAt time.Time   `json:"createdAt"`
+}
+
+func salaryEntryToDTO(e *SalaryEntry) SalaryEntryDTO {
+	return SalaryEntryDTO{
+		ID: e.ID, TeacherID: e.TeacherID, Kind: e.Kind, Amount: e.AmountDiram,
+		Reason: e.Reason, Period: e.Period.Format("2006-01"), CreatedAt: e.CreatedAt,
+	}
+}
+
+// SalaryPayoutDTO — отметка выплаты зарплаты преподавателю за период.
+type SalaryPayoutDTO struct {
+	ID        int64       `json:"id"`
+	TeacherID int64       `json:"teacherId"`
+	Period    string      `json:"period"` // YYYY-MM
+	Amount    money.Diram `json:"amount"`
+	PaidAt    time.Time   `json:"paidAt"`
+}
+
+func salaryPayoutToDTO(p *SalaryPayout) SalaryPayoutDTO {
+	return SalaryPayoutDTO{
+		ID: p.ID, TeacherID: p.TeacherID, Period: p.Period.Format("2006-01"),
+		Amount: p.AmountDiram, PaidAt: p.PaidAt,
 	}
 }

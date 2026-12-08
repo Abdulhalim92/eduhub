@@ -49,5 +49,5 @@ export interface AddStudentPayload {
 /** POST /centers/{id}/students: ученик и выданные данные для входа (пароль — один раз, BR-025). */
 export interface AddStudentResult {
   student: { id: number; name: string }
-  credentials: Omit<IssuedCredentials, 'name' | 'hadAccess'>
+  credentials: IssuedCredentials
 }

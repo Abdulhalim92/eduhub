@@ -1,16 +1,16 @@
 /* «Смена тарифа центра» (PLT-TRF-020/030) — прототип: components/plan-change.js.
    Тариф не меняется напрямую (BR-001): выставляется счёт, тариф сменится после оплаты. Исключения: бесплатный тариф — сразу;
    «списать с баланса» — сразу с оплатой; «сменить сейчас, оплата позже» — решение SuperAdmin с подтверждением.
-   Пока счёт открыт (BR-007), вместо выбора тарифа — действия с этим счётом. Вместимость и прочие правила проверяет сервер (BR-008). */
+   Пока счёт открыт (BR-007), вместо выбора тарифа — действия с этим счётом. Вместимость и прочие правила проверяет сервер (BR-008).
+   Тарифы и открытый счёт — GET /centers/{id}/plan-change; использование лимитов, цена тарифа и баланс — из CenterDto экрана. */
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage, isApiError } from '@/api/errors'
 import type { InvoiceDto } from '@/features/billing/api/types'
 import type { CenterDto, UsageItem } from '@/features/centers/api/types'
-import type { AuditEntry, PlanChangeInfo, PlanOption } from './api/types'
+import type { PlanChangeInfo, PlanOption } from './api/types'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { usePayOnlineMutation } from '@/features/billing/api/billingApi'
 import { useGetPlanChangeQuery, useRequestPlanChangeMutation } from './api/planChangeApi'
@@ -34,8 +34,9 @@ const sectionTitle = 'text-[11px] font-bold tracking-wider text-slate-400 upperc
 /** Предвыбор из «Центры у лимита»: тариф и причина подставлены, их можно поправить. */
 export type PlanChangePreset = { planId: string; reason: string }
 
-export function PlanChangeDialog({ centerId, preset, onClose }: { centerId: number | null; preset?: PlanChangePreset | null; onClose: () => void }) {
+export function PlanChangeDialog({ center, preset, onClose }: { center: CenterDto | null; preset?: PlanChangePreset | null; onClose: () => void }) {
   const { t } = useTranslation()
+  const centerId = center?.id ?? null
   const info = useGetPlanChangeQuery(centerId ?? skipToken)
   const data = info.data && info.data.center.id === centerId ? info.data : undefined
   const [requestPlanChange, { isLoading: requesting }] = useRequestPlanChangeMutation()
@@ -43,7 +44,7 @@ export function PlanChangeDialog({ centerId, preset, onClose }: { centerId: numb
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [payInvoice, setPayInvoice] = useState<InvoiceDto | null>(null)
   const [cancelInvoice, setCancelInvoice] = useState<InvoiceDto | null>(null)
-  const c = data?.center
+  const c = data?.center ?? center
 
   return (
     <>
@@ -55,11 +56,11 @@ export function PlanChangeDialog({ centerId, preset, onClose }: { centerId: numb
           </DialogHeader>
           {info.error && !data ? (
             <QueryError error={info.error} onRetry={() => info.refetch()} />
-          ) : !data ? (
+          ) : !data || !center ? (
             <div className="h-64 animate-pulse rounded-xl bg-slate-100" />
           ) : (
             <div className="flex flex-col gap-5">
-              <CurrentPlan c={data.center} />
+              <CurrentPlan c={center} plan={data.center.plan} />
               {data.pending ? (
                 <PendingInvoice
                   inv={data.pending}
@@ -73,13 +74,13 @@ export function PlanChangeDialog({ centerId, preset, onClose }: { centerId: numb
                 <PlanForm
                   key={`${data.center.plan}-${data.options.length}`}
                   info={data}
+                  center={center}
                   preset={preset}
                   requestPlanChange={requestPlanChange} requesting={requesting}
                   onDone={onClose}
                   onRefresh={() => info.refetch()}
                 />
               )}
-              <History items={data.history} />
             </div>
           )}
         </DialogContent>
@@ -107,7 +108,8 @@ function UsageRow({ u }: { u: UsageItem }) {
   )
 }
 
-function CurrentPlan({ c }: { c: CenterDto }) {
+/** plan — название тарифа из свежего ответа сервера; остальное — из CenterDto экрана. */
+function CurrentPlan({ c, plan }: { c: CenterDto; plan: string }) {
   const { t } = useTranslation()
   return (
     <section aria-label={t('planChange.now')} className="flex flex-col gap-2.5">
@@ -115,8 +117,8 @@ function CurrentPlan({ c }: { c: CenterDto }) {
         <div className={sectionTitle}>{t('planChange.now')}</div>
         <StatusBadge tone="slate">
           {t('planChange.currentPlan', {
-            plan: c.plan,
-            price: c.monthlyPrice ? t('planChange.perMonth', { price: formatMoney(c.monthlyPrice) }) : t('planChange.free'),
+            plan,
+            price: plan === c.plan && c.monthlyPrice ? t('planChange.perMonth', { price: formatMoney(c.monthlyPrice) }) : t('planChange.free'),
           })}
         </StatusBadge>
       </div>
@@ -127,10 +129,7 @@ function CurrentPlan({ c }: { c: CenterDto }) {
   )
 }
 
-/** Подписи использования лимитов по ключу (у сервера подпись «Хранилище, ГБ» — для фразы нужна единица после числа). */
-const usageText = (t: TFunction, u: UsageItem) => t(`planChange.usage2.${u.key}`, { used: u.used, limit: u.limit })
-
-/** Тариф, в который центр помещается: цена и разница словами, можно ли оплатить с баланса, что будет занято после перехода. */
+/** Тариф, в который центр помещается: цена и разница словами, можно ли оплатить с баланса. */
 function OptionCard({ o, checked, onSelect }: { o: PlanOption; checked: boolean; onSelect: () => void }) {
   const { t } = useTranslation()
   return (
@@ -157,18 +156,6 @@ function OptionCard({ o, checked, onSelect }: { o: PlanOption; checked: boolean;
           {o.payable ? `✓ ${t('planChange.payableHint')}` : t('planChange.notPayableHint')}
         </span>
       )}
-      <span className="mt-2 block text-slate-500">{t('planChange.afterTitle')}</span>
-      <span className="mt-1 flex flex-wrap gap-1.5">
-        {o.after.map(u => (
-          <span
-            key={u.key}
-            className={cn('rounded-md px-1.5 py-0.5 text-[11px] font-medium', u.pct >= 80 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700')}
-          >
-            {usageText(t, u)}
-            {u.pct >= 80 && ` · ${u.pct}%`}
-          </span>
-        ))}
-      </span>
     </ChoiceCard>
   )
 }
@@ -194,7 +181,7 @@ function UnfitPlans({ options }: { options: PlanOption[] }) {
                 {o.name} · {o.price ? t('planChange.perMonth', { price: formatMoney(o.price) }) : t('planChange.freeCap')}
               </span>
               <span className="block text-rose-600">
-                {o.exceeded.map(u => t(`planChange.over.${u.key}`, { used: u.used, limit: u.limit })).join('; ')}
+                {o.exceeded?.join('; ')}
               </span>
             </li>
           ))}
@@ -209,6 +196,8 @@ type Form = { plan: string; reason: string; payMode: PayMode; deferConfirmed: bo
 
 type PlanFormProps = {
   info: PlanChangeInfo
+  /** Центр с экрана: баланс и «доступно» для подсказки об оплате с баланса. */
+  center: CenterDto
   preset?: PlanChangePreset | null
   requestPlanChange: ReturnType<typeof useRequestPlanChangeMutation>[0]
   requesting: boolean
@@ -216,9 +205,9 @@ type PlanFormProps = {
   onRefresh: () => void
 }
 
-function PlanForm({ info, preset, requestPlanChange, requesting, onDone, onRefresh }: PlanFormProps) {
+function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDone, onRefresh }: PlanFormProps) {
   const { t } = useTranslation()
-  const { center: c, options } = info
+  const { options } = info
   const initial = options.find(o => o.id === preset?.planId && o.fits) ?? options.find(o => o.recommended && o.fits) ?? options.find(o => o.fits)
   const { register, handleSubmit, control, setValue, setError, clearErrors, formState } = useForm<Form>({
     defaultValues: { plan: initial?.id ?? '', reason: preset?.reason ?? '', payMode: 'invoice', deferConfirmed: false, payment: '' },
@@ -334,10 +323,7 @@ function PlanForm({ info, preset, requestPlanChange, requesting, onDone, onRefre
             </ChoiceCard>
             <ChoiceCard checked={payMode === 'balance'} disabled={!sel.payable} onSelect={() => pickMode('balance')} title={t('planChange.modes.balance')}>
               {sel.payable ? (
-                <>
-                  {t('planChange.modes.balanceOk', { balance: formatMoney(c.balance), available: formatMoney(c.available), after: formatMoney(sel.balanceAfter) })}
-                  {sel.balanceAfter < 0 && <span className="text-amber-700"> {t('planChange.modes.balanceOverdraft')}</span>}
-                </>
+                t('planChange.modes.balanceOk', { balance: formatMoney(c.balance), available: formatMoney(c.available) })
               ) : (
                 <span className="text-rose-600">{t('planChange.modes.balanceShort', { available: formatMoney(c.available), price: formatMoney(sel.price) })}</span>
               )}
@@ -424,36 +410,6 @@ function PendingInvoice({ inv, onConfirm, onPayFromBalance, onCancel, onPaid }: 
         </Button>
       </div>
       {!canPay && <p className="text-[11px] text-amber-800">{t('planChange.pending.cannotPay')}</p>}
-    </section>
-  )
-}
-
-const HISTORY_KEYS = {
-  'plan.changed': 'planChange.history.plan_changed',
-  'invoice.created': 'planChange.history.invoice_created',
-  'invoice.paid': 'planChange.history.invoice_paid',
-  'invoice.cancelled': 'planChange.history.invoice_cancelled',
-} as const
-
-function History({ items }: { items: AuditEntry[] }) {
-  const { t } = useTranslation()
-  if (!items.length) return null
-  return (
-    <section aria-labelledby="pc-history" className="flex flex-col gap-2">
-      <h3 id="pc-history" className={sectionTitle}>
-        {t('planChange.history.title')}
-      </h3>
-      <ul className="flex flex-col gap-2">
-        {items.map(h => (
-          <li key={h.id} className="flex items-start justify-between gap-3 text-[11px]">
-            <span className="text-slate-700">
-              <strong>{h.action in HISTORY_KEYS ? t(HISTORY_KEYS[h.action as keyof typeof HISTORY_KEYS]) : h.action}</strong>
-              {h.reason && ` · ${h.reason}`}
-            </span>
-            <span className="whitespace-nowrap text-slate-400">{formatDateTime(h.at)}</span>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

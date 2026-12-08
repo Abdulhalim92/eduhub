@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -85,10 +86,38 @@ func (r *Recorder) Log(ctx context.Context, db *gorm.DB, ev Event) error {
 		After:      after,
 		Reason:     ptr(ev.Reason),
 	}
+	// Для событий центра без явного имени подставляем название центра из той же транзакции,
+	// чтобы лента активности (GET /centers/activity) показывала его единообразно со всеми
+	// событиями (balance.*, invoice.*, integration.toggled имя не передают). Имя фиксируется
+	// в строке журнала на момент события (журнал неизменяем, BR-010).
+	if entry.EntityName == nil && ev.EntityType == "center" && ev.EntityID != "" {
+		name, err := centerName(ctx, db, ev.EntityID)
+		if err != nil {
+			return fmt.Errorf("audit: center name: %w", err)
+		}
+		if name != "" {
+			entry.EntityName = &name
+		}
+	}
 	if err := db.WithContext(ctx).Create(&entry).Error; err != nil {
 		return fmt.Errorf("audit: insert: %w", err)
 	}
 	return nil
+}
+
+// centerName читает название центра по строковому id. Нечисловой id или отсутствие центра —
+// пустая строка без ошибки (имя просто не подставляется).
+func centerName(ctx context.Context, db *gorm.DB, entityID string) (string, error) {
+	id, err := strconv.ParseInt(entityID, 10, 64)
+	if err != nil {
+		return "", nil
+	}
+	var name string
+	res := db.WithContext(ctx).Table("centers").Select("name").Where("id = ?", id).Limit(1).Scan(&name)
+	if res.Error != nil {
+		return "", res.Error
+	}
+	return name, nil
 }
 
 func marshal(v any) (json.RawMessage, error) {

@@ -112,19 +112,34 @@ func TestUsageNearFull(t *testing.T) {
 	}
 }
 
+func TestSuggestPlan(t *testing.T) {
+	plans := []PlanRef{
+		{ID: "start", Name: "Старт", PriceDiram: money.FromSomoni(0)},
+		{ID: "pro", Name: "Про", PriceDiram: money.FromSomoni(900)},
+		{ID: "max", Name: "Макс", PriceDiram: money.FromSomoni(1500)},
+	}
+
+	// Центр на «Про» → рекомендован следующий уровень «Макс» с разницей 600 сомони.
+	r := baseRow() // PlanPriceDiram = 900
+	s := suggestPlan(r, plans)
+	if s == nil || s.PlanID != "max" || s.Delta != 600 || s.Price.Somoni() != 1500 {
+		t.Fatalf("ожидался апгрейд на «Макс» (+600), got %+v", s)
+	}
+
+	// Центр на самом дорогом тарифе → рекомендации нет.
+	r.PlanPriceDiram = money.FromSomoni(1500)
+	if s := suggestPlan(r, plans); s != nil {
+		t.Fatalf("на самом дорогом тарифе рекомендации быть не должно, got %+v", s)
+	}
+}
+
 func TestDTOFinanceOverdraft(t *testing.T) {
 	r := baseRow()
 	r.BalanceDiram = money.FromSomoni(-150)
-	r.OverdraftLimitDiram = money.FromSomoni(300)
 	dto := toDTO(r)
-	if dto.OverdraftUsed.Somoni() != 150 {
-		t.Fatalf("overdraftUsed = %d, ожидалось 150", dto.OverdraftUsed.Somoni())
-	}
-	if dto.Available.Somoni() != 150 {
-		t.Fatalf("available = %d, ожидалось 150 (-150 + 300)", dto.Available.Somoni())
-	}
-	if dto.OverdraftPct == nil || *dto.OverdraftPct != 50 {
-		t.Fatalf("overdraftPct ожидался 50")
+	// Овердрафт отключён (BR-005): доступно = баланс, отрицательный баланс — статус «overdraft».
+	if dto.Available.Somoni() != -150 {
+		t.Fatalf("available = %d, ожидалось -150 (баланс; овердрафт отключён, BR-005)", dto.Available.Somoni())
 	}
 	if dto.FinanceStatus != "overdraft" {
 		t.Fatalf("financeStatus = %s, ожидался overdraft", dto.FinanceStatus)

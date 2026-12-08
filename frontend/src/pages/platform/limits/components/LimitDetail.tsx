@@ -1,9 +1,12 @@
 /* Карточка центра у лимита (PLT-TRF-040): три лимита, тарифы выше с расчётом цены, счёт на переход или предложение владельцу.
+   Тарифы, цена, вместимость и рекомендуемый — GET /centers/{id}/plan-change (считает сервер), здесь только тарифы дороже текущего.
    Тариф не меняется кнопкой: «Выставить счёт…» открывает диалог смены тарифа (PLT-TRF-020) с подставленными тарифом и причиной. */
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import type { UsageItem } from '@/features/centers/api/types'
+import { errorMessage } from '@/api/errors'
+import type { CenterDto, UsageItem } from '@/features/centers/api/types'
+import { useGetPlanChangeQuery } from '@/features/plan-change/api/planChangeApi'
 import type { PlanOption } from '@/features/plan-change/api/types'
-import type { NearLimitEntry } from '@/pages/platform/limits/api/types'
 import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { formatMoney } from '@/lib/format'
@@ -15,15 +18,10 @@ const sectionTitle = 'text-[11px] font-bold tracking-wider text-slate-400 upperc
 const actionRow = 'flex flex-col gap-2 sm:flex-row sm:flex-wrap'
 const actionBtn = 'h-auto min-h-10 w-full py-2 whitespace-normal sm:w-auto'
 const LEVEL_BADGE: Record<LimitLevel, BadgeTone> = { full: 'rose', critical: 'amber', warning: 'amber', ok: 'slate' }
-/** Окраска «после перехода»: от 80 % — как у лимита (сервер рекомендует тариф по тому же порогу). */
-const AFTER_PCT = 80
 
 type Props = {
-  entry: NearLimitEntry
+  center: CenterDto
   thresholdPct: number
-  /** Выбранный тариф (по умолчанию — рекомендуемый). */
-  picked: PlanOption | null
-  onPick: (planId: string) => void
   onIssue: (o: PlanOption) => void
   onOffer: (o: PlanOption) => void
   offerPending: boolean
@@ -35,11 +33,15 @@ type Props = {
   nameHidden?: boolean
 }
 
-export function LimitDetail({ entry, thresholdPct, picked, onPick, onIssue, onOffer, offerPending, onConfirmPayment, onPlanChange, onEnter, onModules, nameHidden }: Props) {
+export function LimitDetail({ center: c, thresholdPct, onIssue, onOffer, offerPending, onConfirmPayment, onPlanChange, onEnter, onModules, nameHidden }: Props) {
   const { t } = useTranslation()
-  const c = entry.center
   const level = limitLevel(c.worst.pct, 0)
   const pc = c.pendingChange
+  const plans = useGetPlanChangeQuery(c.id, { skip: !!pc })
+  const options = plans.data?.options.filter(o => o.delta > 0) ?? []
+  // выбранный тариф; по умолчанию — рекомендуемый сервером
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const picked = options.find(o => o.id === pickedId) ?? options.find(o => o.recommended) ?? options[0] ?? null
 
   return (
     <div className="flex flex-col gap-5">
@@ -79,7 +81,13 @@ export function LimitDetail({ entry, thresholdPct, picked, onPick, onIssue, onOf
             </Button>
           </div>
         </div>
-      ) : entry.options.length ? (
+      ) : !plans.data ? (
+        plans.error ? (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] text-rose-700">{errorMessage(plans.error, t('limits.optionsError'))}</p>
+        ) : (
+          <div className="h-32 animate-pulse rounded-xl bg-slate-100" aria-busy />
+        )
+      ) : options.length ? (
         <>
           {c.offer && (
             <p className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-[11px] text-indigo-900">
@@ -90,8 +98,8 @@ export function LimitDetail({ entry, thresholdPct, picked, onPick, onIssue, onOf
             <div className={sectionTitle} aria-hidden>
               {t('limits.detail.where')}
             </div>
-            {entry.options.map(o => (
-              <OptionCard key={o.id} o={o} name={`limit-plan-${c.id}`} on={picked?.id === o.id} onPick={() => onPick(o.id)} />
+            {options.map(o => (
+              <OptionCard key={o.id} o={o} name={`limit-plan-${c.id}`} on={picked?.id === o.id} onPick={() => setPickedId(o.id)} />
             ))}
           </div>
           {picked && (
@@ -196,11 +204,6 @@ function OptionCard({ o, name, on, onPick }: { o: PlanOption; name: string; on: 
           <div className="text-xs font-extrabold text-heading">{t('limits.detail.perMonth', { price: formatMoney(o.price) })}</div>
           <div className="text-[11px] font-semibold text-emerald-600">{t('limits.detail.delta', { value: formatMoney(o.delta) })}</div>
         </div>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
-        {o.after.map(u => (
-          <UsagePill key={u.key} u={u} thresholdPct={AFTER_PCT} />
-        ))}
       </div>
     </label>
   )

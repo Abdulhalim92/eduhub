@@ -1,6 +1,7 @@
 /* Панель «Настройка модулей» (PLT-CTR-040) — ТОЛЬКО ПРОСМОТР модулей и лимитов тарифа центра (решение владельца, Q-024).
    В прототипе переключатели и ползунки были демонстрационными и ничего не сохраняли; изменить модули и лимиты можно сменой тарифа.
-   Рабочие действия: вход в кабинет (режим поддержки), данные для входа администратора, смена тарифа. Для заблокированного центра — только просмотр (BR-012). */
+   Рабочие действия: вход в кабинет (режим поддержки), данные для входа администратора, смена тарифа, включение интеграций центра.
+   Для заблокированного центра — только просмотр (BR-012). */
 import { LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CenterDto } from '@/features/centers/api/types'
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { IntegrationsSection } from './IntegrationsSection'
 
 const MODULES = ['payroll', 'inventory', 'crm', 'geo'] as const
 const sectionTitle = 'text-[11px] font-bold tracking-wider text-slate-400 uppercase'
@@ -117,6 +119,8 @@ export function ModulesSheet({ center: c, onClose, onEnter, onAdminAccess, onCha
               ))}
               <p className="text-[11px] text-slate-500">{t('modules.readonlyNote')}</p>
             </section>
+
+            <IntegrationsSection centerId={c.id} readOnly={!active} />
           </div>
         )}
         <SheetFooter className="flex-row justify-end border-t border-slate-100 px-6 py-4">

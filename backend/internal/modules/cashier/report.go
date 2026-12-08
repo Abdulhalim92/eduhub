@@ -90,6 +90,20 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 	for i := range accruals {
 		rep.Salary += accruals[i].AmountDiram
 	}
+	// Ручные записи зарплаты за месяц входят в зарплатные расходы (CTR-PAY-030): премии увеличивают,
+	// авансы и штрафы уменьшают. Отметка выплаты отдельного расхода не создаёт — двойного счёта нет.
+	entries, err := s.repo.EntriesForMonth(ctx, centerID, start)
+	if err != nil {
+		return ProfitReportDTO{}, err
+	}
+	for i := range entries {
+		switch entries[i].Kind {
+		case SalaryBonus:
+			rep.Salary += entries[i].AmountDiram
+		case SalaryAdvance, SalaryFine:
+			rep.Salary -= entries[i].AmountDiram
+		}
+	}
 
 	rep.ExpensesTotal = rep.ExpensesDirect + rep.Salary
 	rep.Profit = rep.MoneyReceived - rep.ExpensesTotal
@@ -128,9 +142,16 @@ func (s *Service) DebtorsSummary(ctx context.Context, centerID int64) ([]DebtorD
 			a.overdue += out
 		}
 	}
+	names, err := s.repo.StudentNames(ctx, centerID)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]DebtorDTO, 0, len(byStudent))
 	for sid, a := range byStudent {
-		out = append(out, DebtorDTO{StudentID: sid, Outstanding: a.outstanding, Overdue: a.overdue, Charges: a.count})
+		out = append(out, DebtorDTO{
+			StudentID: sid, StudentName: names[sid],
+			Outstanding: a.outstanding, Overdue: a.overdue, Charges: a.count,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Outstanding != out[j].Outstanding {

@@ -40,32 +40,32 @@ type Limits struct {
 // Поля offer/pendingChange/smsBalance появятся с денежным и SMS-модулями;
 // пока отдаются нейтральные значения, чтобы не ломать форму ответа.
 type DTO struct {
-	ID            int64   `json:"id"`
-	Name          string  `json:"name"`
-	City          string  `json:"city"`
-	Owner         string  `json:"owner"`
-	Phone         string  `json:"phone"`
-	Plan          string  `json:"plan"`
-	Manager       *string `json:"manager"`
-	Status        string  `json:"status"`
-	StaffUsed     int     `json:"staffUsed"`
-	StorageUsedGB int     `json:"storageUsedGb"`
-	BranchesUsed  int     `json:"branchesUsed"`
-	Lessons7d     int     `json:"lessons7d"`
-	LoginDays     int     `json:"loginDays"`
-	NeverLogged   bool    `json:"neverLogged"`
-	ExpiresIn     *int    `json:"expiresIn"`
-	Contacted     bool    `json:"contacted"`
-	Reminded      bool    `json:"reminded"`
+	ID      int64   `json:"id"`
+	Name    string  `json:"name"`
+	City    string  `json:"city"`
+	Owner   string  `json:"owner"`
+	Phone   string  `json:"phone"`
+	Plan    string  `json:"plan"`
+	Manager *string `json:"manager"`
+	Status  string  `json:"status"`
+	// subscriptionState — состояние подписки (BR-034): active|grace|read_only|suspended.
+	// По нему кабинет пускает владельца заблокированного центра только в «Баланс и счета».
+	SubscriptionState string `json:"subscriptionState"`
+	StaffUsed         int    `json:"staffUsed"`
+	StorageUsedGB     int    `json:"storageUsedGb"`
+	BranchesUsed      int    `json:"branchesUsed"`
+	Lessons7d         int    `json:"lessons7d"`
+	LoginDays         int    `json:"loginDays"`
+	NeverLogged       bool   `json:"neverLogged"`
+	ExpiresIn         *int   `json:"expiresIn"`
+	Contacted         bool   `json:"contacted"`
+	Reminded          bool   `json:"reminded"`
 
-	Balance        money.Diram `json:"balance"`
-	OverdraftLimit money.Diram `json:"overdraftLimit"`
-	MonthlyPrice   money.Diram `json:"monthlyPrice"`
-	OverdraftUsed  money.Diram `json:"overdraftUsed"`
-	Available      money.Diram `json:"available"`
-	OverdraftPct   *int        `json:"overdraftPct"`
-	FinanceStatus  string      `json:"financeStatus"`
-	SMSBalance     int         `json:"smsBalance"`
+	Balance       money.Diram `json:"balance"`
+	MonthlyPrice  money.Diram `json:"monthlyPrice"`
+	Available     money.Diram `json:"available"`
+	FinanceStatus string      `json:"financeStatus"`
+	SMSBalance    int         `json:"smsBalance"`
 
 	IsChurn    bool        `json:"isChurn"`
 	IsExpiring bool        `json:"isExpiring"`
@@ -81,12 +81,23 @@ type DTO struct {
 	// offer — адресное предложение смены тарифа (near-limit); null, если оффера нет.
 	Offer         *Offer         `json:"offer"`
 	PendingChange *PendingChange `json:"pendingChange"`
+	// suggestion — рекомендованный тариф для центра у лимита (GET /plans/near-limit): следующий
+	// уровень дороже текущего и разница в цене. null вне near-limit или на самом дорогом тарифе.
+	Suggestion *Suggestion `json:"suggestion"`
 }
 
 // Offer — предложенный центру тариф (PLT-DSH, near-limit).
 type Offer struct {
 	PlanID   string `json:"planId"`
 	PlanName string `json:"planName"`
+}
+
+// Suggestion — рекомендованный центру тариф и разница в цене к текущему (PLT-DSH, near-limit, BR-021).
+type Suggestion struct {
+	PlanID string      `json:"planId"`
+	Name   string      `json:"name"`
+	Price  money.Diram `json:"price"` // в JSON — целые сомони
+	Delta  int64       `json:"delta"` // сомони: цена рекомендованного минус цена текущего тарифа
 }
 
 // ListMeta — сводка над списком центров.
@@ -137,6 +148,20 @@ type ExpiringResponse struct {
 	Meta  ExpiringMeta `json:"meta"`
 }
 
+// NearLimitMeta — плитки экрана «Центры у лимита» (PLT-DSH, BR-021). Threshold — применённый порог
+// использования в процентах (по умолчанию 80), эхо параметра запроса.
+type NearLimitMeta struct {
+	Count     int `json:"count"`
+	WithOffer int `json:"withOffer"`
+	Threshold int `json:"threshold"`
+}
+
+// NearLimitResponse — ответ GET /plans/near-limit.
+type NearLimitResponse struct {
+	Items []DTO         `json:"items"`
+	Meta  NearLimitMeta `json:"meta"`
+}
+
 // SetManagerRequest — тело PUT /centers/{id}/manager.
 type SetManagerRequest struct {
 	Manager *string `json:"manager"`
@@ -176,6 +201,16 @@ type SendOffersResult struct {
 	Skipped int `json:"skipped"`
 }
 
+// RemindRequest — тело POST /centers/remind: напомнить выбранным центрам о продлении подписки.
+type RemindRequest struct {
+	IDs []int64 `json:"ids"`
+}
+
+// RemindResult — сколько центров отмечено напоминанием (уже напомненные не считаются повторно).
+type RemindResult struct {
+	Reminded int `json:"reminded"`
+}
+
 // SupportRequest — тело POST /support/sessions (вход в режим поддержки).
 type SupportRequest struct {
 	CenterID int64  `json:"centerId"`
@@ -208,24 +243,10 @@ func toDTO(r Row) DTO {
 		}
 	}
 
-	used := money.Diram(0)
-	if r.BalanceDiram < 0 {
-		used = -r.BalanceDiram
-	}
-	var overdraftPct *int
+	// Овердрафт отключён (спека 2.9, BR-005): доступно = баланс, отрицательный баланс — просто «overdraft».
 	financeStatus := "ok"
 	if r.BalanceDiram < 0 {
-		if r.OverdraftLimitDiram > 0 {
-			p := int(float64(used)/float64(r.OverdraftLimitDiram)*100 + 0.5)
-			overdraftPct = &p
-			if p >= 80 {
-				financeStatus = "critical"
-			} else {
-				financeStatus = "overdraft"
-			}
-		} else {
-			financeStatus = "overdraft"
-		}
+		financeStatus = "overdraft"
 	}
 
 	var offer *Offer
@@ -248,32 +269,30 @@ func toDTO(r Row) DTO {
 	}
 
 	return DTO{
-		ID:            r.ID,
-		Name:          r.Name,
-		City:          r.City,
-		Owner:         r.Owner,
-		Phone:         r.Phone,
-		Plan:          r.PlanName,
-		Manager:       r.ManagerName,
-		Status:        r.Status,
-		StaffUsed:     r.StaffUsed,
-		StorageUsedGB: r.StorageUsedGB,
-		BranchesUsed:  r.BranchesUsed,
-		Lessons7d:     r.Lessons7d,
-		LoginDays:     days,
-		NeverLogged:   never,
-		ExpiresIn:     expiresInDays(r.ExpiresAt),
-		Contacted:     r.Contacted,
-		Reminded:      r.Reminded,
+		ID:                r.ID,
+		Name:              r.Name,
+		City:              r.City,
+		Owner:             r.Owner,
+		Phone:             r.Phone,
+		Plan:              r.PlanName,
+		Manager:           r.ManagerName,
+		Status:            r.Status,
+		SubscriptionState: r.SubscriptionState,
+		StaffUsed:         r.StaffUsed,
+		StorageUsedGB:     r.StorageUsedGB,
+		BranchesUsed:      r.BranchesUsed,
+		Lessons7d:         r.Lessons7d,
+		LoginDays:         days,
+		NeverLogged:       never,
+		ExpiresIn:         expiresInDays(r.ExpiresAt),
+		Contacted:         r.Contacted,
+		Reminded:          r.Reminded,
 
-		Balance:        r.BalanceDiram,
-		OverdraftLimit: r.OverdraftLimitDiram,
-		MonthlyPrice:   r.PlanPriceDiram,
-		OverdraftUsed:  used,
-		Available:      r.BalanceDiram + r.OverdraftLimitDiram,
-		OverdraftPct:   overdraftPct,
-		FinanceStatus:  financeStatus,
-		SMSBalance:     0,
+		Balance:       r.BalanceDiram,
+		MonthlyPrice:  r.PlanPriceDiram,
+		Available:     r.BalanceDiram,
+		FinanceStatus: financeStatus,
+		SMSBalance:    0,
 
 		IsChurn:    churn,
 		IsExpiring: isExpiring(r, expiringWithin),

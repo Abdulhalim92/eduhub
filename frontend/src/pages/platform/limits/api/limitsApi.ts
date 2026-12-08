@@ -1,11 +1,11 @@
 /* «Центры у лимита» (PLT-TRF-040, BR-021): кто у лимита, рекомендуемый тариф, предложение владельцу. */
 import { baseApi, centerListTags } from '@/api/baseApi'
-import type { NearLimitList, NearLimitParams } from './types'
+import type { NearLimitList } from './types'
 
 export const limitsApi = baseApi.injectEndpoints({
   endpoints: build => ({
-    getNearLimit: build.query<NearLimitList, NearLimitParams>({
-      query: params => ({ url: '/plans/near-limit', params }),
+    getNearLimit: build.query<NearLimitList, number>({
+      query: threshold => ({ url: '/plans/near-limit', params: { threshold } }),
       providesTags: [{ type: 'Center', id: 'LIST' }],
     }),
     /** Без planId — рекомендуемый тариф. Пропускаются заблокированные, без тарифа выше и с открытым счётом. */

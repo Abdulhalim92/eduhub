@@ -59,14 +59,15 @@
 | `marketplace` | `/marketplace/courses` (список, создание, цена, публикация, снятие, `grants`, `buyers`), `/marketplace/requests`, `/marketplace/access/{id}/revoke`, `/courses/{id}` и вложенные модули, уроки, материалы, `/centers/{id}/courses`, `/centers/{id}/courses/catalog`, `/centers/{id}/course-requests` |
 | `moderation` | `GET /moderation`, `POST /moderation/{id}/decision`, `POST /moderation/{id}/requeue`, `/centers/{id}/branches`, `GET /geocode` |
 | `audit`, `support` | `GET /audit`, `POST /support/sessions` |
-| `identity` | `POST /auth/login`, `POST /auth/password`, `POST /centers/{id}/admin-access`, `POST /cabinet/centers/{c}/access` |
-| `people`, `learning`, `points` | `/cabinet/centers/{c}/dashboard`, `/schedule`, `/users`, `/students`, `/students/{id}/status`, `/groups` и состав, `/points/rules` (автоправила), `/analytics`, `/students/{id}/points`, `/centers/{id}/staff` |
+| `identity` | `POST /auth/login`, `POST /auth/password`, `POST /centers/{id}/admin-access`, `POST /centers/{id}/access` |
+| `people`, `learning`, `points` | `/centers/{id}/dashboard`, `/schedule`, `/users`, `/students`, `/students/{id}/status`, `/groups` и состав, `/points/rules` (автоправила), `/analytics`, `/students/{id}/points`, `/centers/{id}/staff` |
 
 Онлайн-оплата счетов закрывается вебхуками шлюза, а не вызовом клиента.
 
 ## Новые методы (спецификация 2.4)
 
-Префикс `/cabinet/centers/{c}`, если не указано иное.
+Префикс `/centers/{c}`, если не указано иное (список кабинетов центра — `/cabinet/centers`). Сервер
+использует `/centers/{c}/…` для всех per-центровых маршрутов кабинета.
 
 ### Вход
 
@@ -110,7 +111,7 @@
 | `expenses.categories` | `GET/POST /expense-categories` |
 | `reports.profit` | `GET /reports/profit?from=&to=` |
 | `reports.payments` | `GET /reports/payments?from=&to=` (отчёт владельцу) |
-| `payroll.statement` | `GET /payroll/{period}` · `POST /payroll/{period}/entries {kind, amountDirams, reason}` · `POST /payroll/{period}/close` |
+| `salary` (`CTR-PAY-030`) | `GET/PUT /salary/schemes` · `GET /salary/accruals` · `POST /salary/entries {teacherId, kind, amount, period, reason}` (аванс/штраф/премия, причина обязательна) · `GET /salary/entries` · `POST /salary/payouts {teacherId, period}` (отметка выплаты, итог в расходы) · `GET /salary/payouts` |
 
 ### Обучение
 
