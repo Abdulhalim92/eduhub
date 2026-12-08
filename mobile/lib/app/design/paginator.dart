@@ -111,8 +111,7 @@ class Paginator extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(s.pageLoadFailed,
-                    style: const TextStyle(
-                        fontSize: 12, color: LiniyaColors.red700)),
+                    style: TextStyle(fontSize: 12, color: context.dangerFg)),
                 TextButton(
                   key: const Key('paginatorRetry'),
                   onPressed: onRetry,
@@ -223,7 +222,7 @@ class Paginator extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: selected ? cs.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(LiniyaRadii.field - 2),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 '$p',

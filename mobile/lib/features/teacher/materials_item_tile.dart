@@ -57,11 +57,11 @@ class ProgressSummary extends StatelessWidget {
         Wrap(
           spacing: 10,
           children: [
-            _t(s.progressOpened(p.opened)),
+            _t(context, s.progressOpened(p.opened)),
             if (showSubmission) ...[
-              _t(s.progressSubmitted(p.submitted)),
-              _t(s.progressGraded(p.graded)),
-              _t(s.progressMissing(p.notSubmitted)),
+              _t(context, s.progressSubmitted(p.submitted)),
+              _t(context, s.progressGraded(p.graded)),
+              _t(context, s.progressMissing(p.notSubmitted)),
             ],
           ],
         ),
@@ -69,8 +69,8 @@ class ProgressSummary extends StatelessWidget {
     );
   }
 
-  Widget _t(String text) => Text(text,
-      style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500));
+  Widget _t(BuildContext context, String text) => Text(text,
+      style: TextStyle(fontSize: 12, color: context.inkSubtle));
 }
 
 /// Строка элемента в списке «Материалов».
@@ -125,15 +125,13 @@ class ContentItemTile extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: archived || context.isDark
-                            ? context.hairline
-                            : LiniyaColors.brandSubtle,
+                        color: archived ? context.hairline : context.infoBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(contentIcon(i),
                           size: 22,
                           color: archived
-                              ? LiniyaColors.slate500
+                              ? context.inkSubtle
                               : context.accent),
                     ),
                   ),
@@ -151,8 +149,8 @@ class ContentItemTile extends StatelessWidget {
                           showTopic
                               ? '$kindLine · ${entry.topic.title} · ${entry.topic.groupName}'
                               : kindLine,
-                          style: const TextStyle(
-                              fontSize: 12, color: LiniyaColors.slate500),
+                          style: TextStyle(
+                              fontSize: 12, color: context.inkSubtle),
                         ),
                         const SizedBox(height: 4),
                         Wrap(
@@ -169,11 +167,48 @@ class ContentItemTile extends StatelessWidget {
                               },
                               label: chips.first,
                             ),
+                            if (i.kind == ContentKind.assignment ||
+                                i.kind == ContentKind.quiz)
+                              Container(
+                                key: ValueKey('group-badge-${i.id}'),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: context.infoBg,
+                                  borderRadius:
+                                      BorderRadius.circular(LiniyaRadii.chip),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.groups_outlined,
+                                      size: 13,
+                                      color: context.infoFg,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 180),
+                                      child: Text(
+                                        entry.topic.groupName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.infoFg,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             if (chips.length > 1)
                               Text(chips.skip(1).join(' · '),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12,
-                                      color: LiniyaColors.slate500)),
+                                      color: context.inkSubtle)),
                           ],
                         ),
                         if (progress != null &&

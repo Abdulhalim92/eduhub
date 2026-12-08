@@ -212,8 +212,8 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(s.accrualsTotalLabel,
-                          style: const TextStyle(
-                              fontSize: 12, color: LiniyaColors.slate500)),
+                          style: TextStyle(
+                              fontSize: 12, color: context.inkSubtle)),
                       Text(
                         _error != null && _items.isEmpty
                             ? '—'
@@ -264,7 +264,7 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
                 child: Text(
                   s.historyCentersFailed(_failed.length),
                   style:
-                      const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                      TextStyle(fontSize: 12, color: context.dangerFg),
                 ),
               ),
           ],
@@ -297,7 +297,7 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
           Text(formatUserError(_error!, s),
               key: const Key('accrualsError'),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: LiniyaColors.red700)),
+              style: TextStyle(color: context.dangerFg)),
           const SizedBox(height: 8),
           Center(
             child: TextButton(

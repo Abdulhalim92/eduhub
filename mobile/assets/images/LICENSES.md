@@ -9,3 +9,13 @@
 | cover_chess_board.jpg | https://commons.wikimedia.org/wiki/File:Chess_game_Staunton_No._6.jpg | Wilfredo Rodríguez (Wilfredor) | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-04 |
 | cover_classroom.jpg | https://commons.wikimedia.org/wiki/File:20230709_English_classroom_in_school.jpg | Orgio89 | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-04 |
 | cover_books_stack.jpg | https://commons.wikimedia.org/wiki/File:Library_books_1.jpg | Hussy~B | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-04 |
+
+## Иконки витрины наград
+
+Эмодзи-иллюстрации Noto Emoji (Google). Лицензия Apache 2.0 — свободное использование без обязательной атрибуции пользователю; текст лицензии: https://github.com/googlefonts/noto-emoji/blob/main/LICENSE. Источник (релиз v2.047): https://github.com/googlefonts/noto-emoji/tree/v2.047/png/128
+
+| Файл | Эмодзи (codepoint) | Лицензия | Дата |
+|---|---|---|---|
+| reward_merch.png | 🎁 подарок (U+1F381) | Apache 2.0 | 2026-12-06 |
+| reward_discount.png | 🏷️ ярлык (U+1F3F7) | Apache 2.0 | 2026-12-06 |
+| reward_privilege.png | 🎓 диплом (U+1F393) | Apache 2.0 | 2026-12-06 |

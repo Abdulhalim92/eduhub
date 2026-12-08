@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/motion.dart';
+import '../../app/design/paginated_list.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
@@ -26,7 +28,6 @@ class _TestsScreenState extends State<TestsScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tests = widget.appState.tests;
     final groups = widget.appState.groups;
 
@@ -51,8 +52,6 @@ class _TestsScreenState extends State<TestsScreen> {
             builder: (_) => TestBuilderScreen(appState: widget.appState),
           ),
         ),
-        backgroundColor: LiniyaColors.brand,
-        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: Text(s.createTest),
       ),
@@ -155,7 +154,10 @@ class _TestsScreenState extends State<TestsScreen> {
                 ),
               )
             else
-              ...filtered.map((t) {
+              PaginatedSection(
+                items: filtered,
+                resetKey: '$_groupFilterId|${_query.trim()}',
+                itemBuilder: (context, t, _) {
                 final matchedGroups = groups.where((g) => g.id == t.groupId);
                 final groupName =
                     matchedGroups.isNotEmpty ? matchedGroups.first.name : null;
@@ -183,12 +185,12 @@ class _TestsScreenState extends State<TestsScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: LiniyaColors.brandSubtle,
+                                    color: context.infoBg,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.quiz_outlined,
-                                    color: LiniyaColors.brandDark,
+                                    color: context.infoFg,
                                     size: 20,
                                   ),
                                 ),
@@ -205,9 +207,7 @@ class _TestsScreenState extends State<TestsScreen> {
                                 ),
                                 Icon(
                                   Icons.chevron_right,
-                                  color: isDark
-                                      ? LiniyaColors.darkSubtext
-                                      : LiniyaColors.slate500,
+                                  color: context.inkSubtle,
                                 ),
                               ],
                             ),
@@ -217,22 +217,18 @@ class _TestsScreenState extends State<TestsScreen> {
                               runSpacing: 6,
                               children: [
                                 if (groupName != null)
-                                  _tag(groupName, LiniyaColors.brandSubtle,
-                                      LiniyaColors.brandDark),
+                                  _tag(groupName, context.infoBg,
+                                      context.infoFg),
                                 _tag(
                                   '${t.questions.length} вопр. · ${t.timeLimitMin} мин',
-                                  isDark
-                                      ? LiniyaColors.darkCanvas
-                                      : LiniyaColors.slate100,
-                                  isDark
-                                      ? LiniyaColors.darkText
-                                      : LiniyaColors.slate700,
+                                  context.altSurface,
+                                  context.ink,
                                 ),
                                 if (t.avgScorePct != null)
                                   _tag(
                                     'Ср. балл: ${t.avgScorePct}% (${t.submissionsCount} сдач)',
-                                    LiniyaColors.success50,
-                                    LiniyaColors.success800,
+                                    context.successBg,
+                                    context.successFg,
                                   ),
                               ],
                             ),
@@ -242,7 +238,8 @@ class _TestsScreenState extends State<TestsScreen> {
                     ),
                   ),
                 );
-              }),
+              },
+              ),
           ],
         ),
       ),
@@ -250,7 +247,7 @@ class _TestsScreenState extends State<TestsScreen> {
   }
 
   Widget _groupChip(String label, int? groupId) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final selected = _groupFilterId == groupId;
     return ChoiceChip(
       label: Text(
@@ -258,14 +255,12 @@ class _TestsScreenState extends State<TestsScreen> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected
-              ? Colors.white
-              : (isDark ? LiniyaColors.darkText : LiniyaColors.slate700),
+          color: selected ? cs.onPrimary : context.ink,
         ),
       ),
       selected: selected,
-      selectedColor: LiniyaColors.brand,
-      backgroundColor: isDark ? LiniyaColors.darkSurface : Colors.white,
+      selectedColor: cs.primary,
+      backgroundColor: cs.surface,
       showCheckmark: false,
       onSelected: (_) => setState(() => _groupFilterId = groupId),
     );
@@ -273,10 +268,10 @@ class _TestsScreenState extends State<TestsScreen> {
 
   Widget _tag(String text, Color bg, Color fg) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(LiniyaRadii.pill),
       ),
       child: Text(
         text,
@@ -370,7 +365,6 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final questions = widget.test.questions;
     final answeredCount = _selected.where((v) => v != null).length;
     final progress =
@@ -399,9 +393,9 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
           if (widget.allowTeacherKeyToggle && submissions.isNotEmpty) ...[
             Card(
               child: ExpansionTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.people_alt_outlined,
-                  color: LiniyaColors.brand,
+                  color: context.accent,
                 ),
                 title: Text(
                   'Результаты учеников (${submissions.length})',
@@ -415,7 +409,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                   widget.test.avgScorePct != null
                       ? 'Средний балл по группе: ${widget.test.avgScorePct}%'
                       : 'Детализация попыток',
-                  style: const TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: 12, color: context.inkSubtle),
                 ),
                 children: submissions
                     .map(
@@ -427,7 +421,8 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                         ),
                         subtitle: Text(
                           '${sub.correctAnswers}/${sub.totalQuestions} верных · ${sub.submittedAtLabel}',
-                          style: const TextStyle(fontSize: 12),
+                          style:
+                              TextStyle(fontSize: 12, color: context.inkSubtle),
                         ),
                         trailing: Container(
                           padding: const EdgeInsets.symmetric(
@@ -436,8 +431,8 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: sub.scorePct >= 80
-                                ? LiniyaColors.success50
-                                : LiniyaColors.amber50,
+                                ? context.successBg
+                                : context.warningBg,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -446,8 +441,8 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
                               color: sub.scorePct >= 80
-                                  ? LiniyaColors.success800
-                                  : LiniyaColors.amber700,
+                                  ? context.successFg
+                                  : context.warningFg,
                             ),
                           ),
                         ),
@@ -459,6 +454,18 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
             const SizedBox(height: 12),
           ],
           if (_result != null) ...[
+            Builder(builder: (context) {
+              final s = L10n.of(context);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: RewardBurstBanner(
+                  key: const Key('test-reward-banner'),
+                  title: s.rewardQuizGreatTitle,
+                  subtitle: s.rewardQuizEarnedLabel(_result!.earnedCoins),
+                  badgeLabel: '+${_result!.earnedCoins}',
+                ),
+              );
+            }),
             SummaryPanel(
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,8 +478,10 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    '${_result!.scorePct}% · ${_result!.correctAnswers} из ${_result!.totalQuestions}',
+                  AnimatedCounterText(
+                    value: _result!.scorePct,
+                    formatter: (v) =>
+                        '$v% · ${_result!.correctAnswers} из ${_result!.totalQuestions}',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
@@ -550,39 +559,44 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Прогресс: $answeredCount из ${questions.length}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            'Прогресс: $answeredCount из ${questions.length}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurface,
+                            ),
                           ),
-                        ),
-                        Row(
-                          children: [
-                            Text(
-                              'Лимит: ${widget.test.timeLimitMin} мин · ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Лимит: ${widget.test.timeLimitMin} мин · ',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: context.inkSubtle,
+                                ),
                               ),
-                            ),
-                            Text(
-                              '${(progress * 100).round()}%',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: LiniyaColors.success700,
+                              Text(
+                                '${(progress * 100).round()}%',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.successFg,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     ClipRRect(
@@ -590,9 +604,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 7,
-                        backgroundColor: isDark
-                            ? LiniyaColors.darkCanvas
-                            : LiniyaColors.slate100,
+                        backgroundColor: context.hairline,
                         color: LiniyaColors.success600,
                       ),
                     ),
@@ -607,13 +619,14 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
               padding: const EdgeInsets.all(12),
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: LiniyaColors.red50,
+                color: context.dangerBg,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: LiniyaColors.red200),
+                border:
+                    Border.all(color: context.dangerFg.withValues(alpha: 0.35)),
               ),
               child: Text(
                 _error!,
-                style: const TextStyle(color: LiniyaColors.red700),
+                style: TextStyle(color: context.dangerFg),
               ),
             ),
           ],
@@ -635,9 +648,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? LiniyaColors.darkInfoFg
-                              : LiniyaColors.brandDark,
+                          color: context.infoFg,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -656,25 +667,21 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                         final isKey = optIdx == q.correct;
                         final reveal = _result != null || _showKeys;
 
-                        var bg = isDark
-                            ? LiniyaColors.darkCanvas
-                            : LiniyaColors.slate50;
-                        var border = isDark
-                            ? LiniyaColors.darkBorder
-                            : LiniyaColors.slate200;
+                        var bg = context.altSurface;
+                        var border = context.hairline;
                         var optTextColor = cs.onSurface;
                         if (reveal && isKey) {
-                          bg = LiniyaColors.success50;
-                          border = LiniyaColors.success600;
-                          optTextColor = LiniyaColors.success800;
+                          bg = context.successBg;
+                          border = context.successFg;
+                          optTextColor = context.successFg;
                         } else if (reveal && isChosen && !isKey) {
-                          bg = LiniyaColors.red50;
-                          border = LiniyaColors.red600;
-                          optTextColor = LiniyaColors.red700;
+                          bg = context.dangerBg;
+                          border = context.dangerFg;
+                          optTextColor = context.dangerFg;
                         } else if (isChosen) {
-                          bg = LiniyaColors.brandSubtle;
-                          border = LiniyaColors.brand;
-                          optTextColor = LiniyaColors.brandDark;
+                          bg = context.infoBg;
+                          border = cs.primary;
+                          optTextColor = context.infoFg;
                         }
 
                         return Padding(
@@ -705,8 +712,8 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                                         : Icons.radio_button_unchecked,
                                     size: 19,
                                     color: isChosen
-                                        ? LiniyaColors.brandDark
-                                        : LiniyaColors.slate500,
+                                        ? optTextColor
+                                        : context.inkSubtle,
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -720,10 +727,10 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
                                     ),
                                   ),
                                   if (reveal && isKey)
-                                    const Icon(
+                                    Icon(
                                       Icons.verified_outlined,
                                       size: 18,
-                                      color: LiniyaColors.success700,
+                                      color: context.successFg,
                                     ),
                                 ],
                               ),
@@ -743,6 +750,7 @@ class _TestRunnerScreenState extends State<TestRunnerScreen> {
               onPressed: _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
                 backgroundColor: LiniyaColors.success600,
+                foregroundColor: Colors.white,
               ),
               child: _submitting
                   ? const SizedBox(
@@ -841,6 +849,7 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: LiniyaColors.red600,
+              foregroundColor: Colors.white,
             ),
             child: Text(s.discardAndExit),
           ),
@@ -893,7 +902,6 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final groups = widget.appState.groups;
 
     return PopScope(
@@ -912,13 +920,14 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.red50,
+                  color: context.dangerBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.red200),
+                  border: Border.all(
+                      color: context.dangerFg.withValues(alpha: 0.35)),
                 ),
                 child: Text(
                   _error!,
-                  style: const TextStyle(color: LiniyaColors.red700),
+                  style: TextStyle(color: context.dangerFg),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1003,9 +1012,9 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
                                     removed.dispose();
                                   });
                                 },
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.delete_outline,
-                                  color: LiniyaColors.red600,
+                                  color: context.dangerFg,
                                 ),
                                 visualDensity: VisualDensity.compact,
                               ),
@@ -1024,9 +1033,7 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
                           'Варианты (нажмите на кружок, чтобы отметить верный):',
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark
-                                ? LiniyaColors.darkSubtext
-                                : LiniyaColors.slate500,
+                            color: context.inkSubtle,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1048,15 +1055,11 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
                                       shape: BoxShape.circle,
                                       color: isCorrect
                                           ? LiniyaColors.success600
-                                          : (isDark
-                                              ? LiniyaColors.darkCanvas
-                                              : LiniyaColors.slate100),
+                                          : context.altSurface,
                                       border: Border.all(
                                         color: isCorrect
                                             ? LiniyaColors.success600
-                                            : (isDark
-                                                ? LiniyaColors.darkBorder
-                                                : LiniyaColors.slate300),
+                                            : context.hairline,
                                       ),
                                     ),
                                     child: Icon(
@@ -1066,7 +1069,7 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
                                       size: 16,
                                       color: isCorrect
                                           ? Colors.white
-                                          : LiniyaColors.slate500,
+                                          : context.inkSubtle,
                                     ),
                                   ),
                                 ),
@@ -1103,12 +1106,12 @@ class _TestBuilderScreenState extends State<TestBuilderScreen> {
             ElevatedButton(
               onPressed: _saving ? null : _submit,
               child: _saving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: cs.onPrimary,
                       ),
                     )
                   : Text(s.save),

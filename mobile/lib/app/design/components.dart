@@ -82,15 +82,14 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Строка-карточка раскладки «плотный рабочий»: без тени и рамки вокруг,
-/// отделена от следующей тонкой линией снизу. Если задан [color] (плашка-
-/// подсказка), рисуется плоской плашкой с радиусом 6 и тонкой рамкой.
+/// Скруглённая карточка «Свежий EdTech»: поверхность с тонкой границей и
+/// мягкой тенью в светлой теме. Если задан [color], рисуется тональной плашкой.
 class LiniyaCard extends StatelessWidget {
   const LiniyaCard({
     super.key,
     required this.child,
     this.onTap,
-    this.padding = const EdgeInsets.symmetric(vertical: 12),
+    this.padding = const EdgeInsets.all(14),
     this.color,
   });
 
@@ -103,33 +102,37 @@ class LiniyaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final line = dark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
+    final surface = Theme.of(context).colorScheme.surface;
     final tinted = color != null;
-    final radius = tinted
-        ? BorderRadius.circular(LiniyaRadii.card)
-        : BorderRadius.zero;
+    final radius = BorderRadius.circular(LiniyaRadii.card);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? surface,
         borderRadius: radius,
-        border: tinted
-            ? Border.all(color: line)
-            : Border(bottom: BorderSide(color: line)),
+        border: Border.all(color: line),
+        boxShadow: tinted || dark
+            ? null
+            : const [
+                BoxShadow(
+                  color: LiniyaColors.shadowSoft,
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-              padding: tinted ? const EdgeInsets.all(12) : padding,
-              child: child),
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
   }
 }
 
-/// Полоса из равных ячеек с вертикальными разделителями на светлом фоне
+/// Полоса из равных ячеек с вертикальными разделителями на мягком фоне
 /// (сводка в начале экрана, 2-3 показателя).
 class LiniyaKpiStrip extends StatelessWidget {
   const LiniyaKpiStrip({super.key, required this.cells});
@@ -145,13 +148,16 @@ class LiniyaKpiStrip extends StatelessWidget {
       if (i > 0) children.add(VerticalDivider(width: 1, color: line));
       children.add(Expanded(child: cells[i]));
     }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.altSurface,
-        border: Border(
-            top: BorderSide(color: line), bottom: BorderSide(color: line)),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(LiniyaRadii.card),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.altSurface,
+          borderRadius: BorderRadius.circular(LiniyaRadii.card),
+          border: Border.all(color: line),
+        ),
+        child: IntrinsicHeight(child: Row(children: children)),
       ),
-      child: IntrinsicHeight(child: Row(children: children)),
     );
   }
 }
@@ -245,7 +251,7 @@ class LiniyaProgressBar extends StatelessWidget {
     final fill = color ?? (dark ? LiniyaColors.darkBrand : LiniyaColors.brand);
     final track = dark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
     Widget bar(double t) => ClipRRect(
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(height),
           child: SizedBox(
             height: height,
             child: ColoredBox(
@@ -258,7 +264,7 @@ class LiniyaProgressBar extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: fill,
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(height),
                     ),
                   ),
                 ),
@@ -376,7 +382,7 @@ class StreakChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: dark ? LiniyaColors.darkAccentBg : LiniyaColors.accent100,
-        borderRadius: BorderRadius.circular(LiniyaRadii.chip),
+        borderRadius: BorderRadius.circular(LiniyaRadii.pill),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -468,9 +474,9 @@ class StatusPill extends StatelessWidget {
         status == LiniyaStatus.success || status == LiniyaStatus.published;
     final shownIcon = icon ?? (isSuccess ? Icons.check_rounded : null);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-          color: bg, borderRadius: BorderRadius.circular(LiniyaRadii.chip)),
+          color: bg, borderRadius: BorderRadius.circular(LiniyaRadii.pill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

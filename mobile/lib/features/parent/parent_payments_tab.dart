@@ -61,7 +61,9 @@ class _ParentPaymentsTabState extends State<ParentPaymentsTab> {
     final next = open.length == 1
         ? AmountStepScreen(appState: widget.appState, charge: open.first)
         : ChargePickerScreen(appState: widget.appState);
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => next));
+    // Мастер оплаты — поверх нижнего меню (на корневом навигаторе).
+    Navigator.of(context, rootNavigator: true)
+        .push(MaterialPageRoute<void>(builder: (_) => next));
   }
 
   @override
@@ -111,9 +113,10 @@ class _ParentPaymentsTabState extends State<ParentPaymentsTab> {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => ChargeDetailScreen(
                         appState: widget.appState, chargeId: c.id))),
-                onPay: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) =>
-                        AmountStepScreen(appState: widget.appState, charge: c))),
+                onPay: () => Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => AmountStepScreen(
+                            appState: widget.appState, charge: c))),
               ),
             ),
         ];

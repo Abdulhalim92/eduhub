@@ -14,6 +14,7 @@ import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import 'assignment_detail_screen.dart';
 import 'assignment_editor_screen.dart';
+import 'lesson_path_screen.dart';
 import 'material_detail_screen.dart';
 import 'material_edit_screen.dart';
 import 'materials_dialogs.dart';
@@ -155,8 +156,13 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
 
   // --- создание ---
 
+  bool get _kindNeedsGroup =>
+      _query.kind == ContentKind.assignment ||
+      _query.kind == ContentKind.quiz;
+
   Future<void> _add() async {
     final s = L10n.of(context);
+    final kind = _query.kind;
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -169,24 +175,27 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               title: Text(s.addTopic),
               onTap: () => Navigator.pop(ctx, 'topic'),
             ),
-            ListTile(
-              key: const Key('add-material'),
-              leading: const Icon(Icons.description_outlined),
-              title: Text(s.addMaterialItem),
-              onTap: () => Navigator.pop(ctx, 'material'),
-            ),
-            ListTile(
-              key: const Key('add-assignment'),
-              leading: const Icon(Icons.assignment_outlined),
-              title: Text(s.addAssignment),
-              onTap: () => Navigator.pop(ctx, 'assignment'),
-            ),
-            ListTile(
-              key: const Key('add-quiz'),
-              leading: const Icon(Icons.quiz_outlined),
-              title: Text(s.addQuiz),
-              onTap: () => Navigator.pop(ctx, 'quiz'),
-            ),
+            if (kind == null || kind == ContentKind.material)
+              ListTile(
+                key: const Key('add-material'),
+                leading: const Icon(Icons.description_outlined),
+                title: Text(s.addMaterialItem),
+                onTap: () => Navigator.pop(ctx, 'material'),
+              ),
+            if (kind == null || kind == ContentKind.assignment)
+              ListTile(
+                key: const Key('add-assignment'),
+                leading: const Icon(Icons.assignment_outlined),
+                title: Text(s.addAssignment),
+                onTap: () => Navigator.pop(ctx, 'assignment'),
+              ),
+            if (kind == null || kind == ContentKind.quiz)
+              ListTile(
+                key: const Key('add-quiz'),
+                leading: const Icon(Icons.quiz_outlined),
+                title: Text(s.addQuiz),
+                onTap: () => Navigator.pop(ctx, 'quiz'),
+              ),
           ],
         ),
       ),
@@ -196,7 +205,21 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
       await _addTopic();
       return;
     }
-    final topic = await pickTopic(context, _app);
+    var targetGroupId = _query.groupId;
+    if (targetGroupId == null &&
+        (choice == 'assignment' || choice == 'quiz') &&
+        _kindNeedsGroup &&
+        _app.groups.isNotEmpty) {
+      if (_app.groups.length == 1) {
+        targetGroupId = _app.groups.first.id;
+      } else {
+        final pickedGroup = await pickGroup(context, _app.groups);
+        if (pickedGroup == null || !mounted) return;
+        targetGroupId = pickedGroup.id;
+        _setQuery(_query.copyWith(groupId: targetGroupId));
+      }
+    }
+    final topic = await pickTopic(context, _app, groupId: targetGroupId);
     if (topic == null || !mounted) return;
     ContentItem? saved;
     switch (choice) {
@@ -216,8 +239,12 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
 
   Future<void> _addTopic() async {
     final s = L10n.of(context);
-    final t =
-        await showTopicEditor(context, _app, presetGroupId: _query.groupId);
+    final t = await showTopicEditor(
+      context,
+      _app,
+      presetGroupId: _query.groupId,
+      lockGroup: _kindNeedsGroup && _query.groupId != null,
+    );
     if (t != null && mounted) {
       _snack(s.topicCreated);
       _reload();
@@ -318,7 +345,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     final p = _progress[e.item.id];
     showModalBottomSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
+      builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -328,8 +355,41 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               Text(e.item.title,
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
               Text('${e.topic.title} · ${e.topic.groupName}',
-                  style: const TextStyle(color: LiniyaColors.slate500)),
+                  style: TextStyle(color: ctx.inkSubtle)),
+              if (e.item.kind == ContentKind.quiz ||
+                  e.item.kind == ContentKind.assignment) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: ctx.infoBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_outline, size: 16, color: ctx.infoFg),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          s.tr3(
+                            'Привязано к группе «${e.topic.groupName}» — недоступно другим группам',
+                            'Ба гурӯҳи «${e.topic.groupName}» вобаста аст',
+                            'Bound to "${e.topic.groupName}" — isolated from other groups',
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: ctx.infoFg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (e.item.kind == ContentKind.material && e.item.url.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -361,8 +421,6 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
         key: const Key('materials-add'),
         tooltip: s.addMaterialItem,
         onPressed: _add,
-        backgroundColor: LiniyaColors.brand,
-        foregroundColor: Colors.white,
         child: const Icon(Icons.add),
       ),
       body: Column(
@@ -382,21 +440,34 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
 
   Widget _controls(AppStrings s) {
     final groups = _app.groups;
-    Widget kindChip(ContentKind k) => Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: FilterChip(
-            key: ValueKey('kind-${k.name}'),
-            label: Text(s.kindLabel(k)),
-            selected: _query.kind == k,
-            onSelected: (v) => _setQuery(v
-                ? _query.copyWith(kind: k)
-                : _query.copyWith(clearKind: true)),
-          ),
-        );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Column(
         children: [
+          SizedBox(
+            width: double.infinity,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _sectionChip(s, null, s.tr3('Все типы', 'Ҳама', 'All types'),
+                      Icons.apps_outlined),
+                  const SizedBox(width: 8),
+                  _sectionChip(s, ContentKind.material,
+                      s.kindLabel(ContentKind.material),
+                      Icons.folder_copy_outlined),
+                  const SizedBox(width: 8),
+                  _sectionChip(s, ContentKind.assignment,
+                      s.kindLabel(ContentKind.assignment),
+                      Icons.assignment_outlined),
+                  const SizedBox(width: 8),
+                  _sectionChip(s, ContentKind.quiz,
+                      s.kindLabel(ContentKind.quiz), Icons.quiz_outlined),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: SegmentedButton<ContentView>(
@@ -430,7 +501,6 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final k in ContentKind.values) kindChip(k),
                     PopupMenuButton<PublishStatus?>(
                       key: const Key('status-filter'),
                       onSelected: (v) => _setQuery(v == null
@@ -522,10 +592,10 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                 : (t.lessonDate == null
                     ? '${t.title} · ${s.freeTopic}'
                     : '${t.title} · ${s.lessonOn(t.lessonDate!)}'),
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: LiniyaColors.slate500),
+                color: context.inkSubtle),
           ),
         ));
         lastTopic = t.id;
@@ -541,7 +611,155 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     return out;
   }
 
+  Widget _sectionChip(
+      AppStrings s, ContentKind? kind, String label, IconData icon) {
+    final cs = Theme.of(context).colorScheme;
+    final selected = _query.kind == kind;
+    return ChoiceChip(
+      key: ValueKey('section-${kind?.name ?? 'all'}'),
+      avatar: Icon(icon,
+          size: 16, color: selected ? cs.onPrimary : context.inkSubtle),
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: cs.primary,
+      backgroundColor: cs.surface,
+      labelStyle: TextStyle(
+        color: selected ? cs.onPrimary : context.ink,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+      onSelected: (_) => _setQuery(kind == null
+          ? _query.copyWith(clearKind: true)
+          : _query.copyWith(kind: kind)),
+    );
+  }
+
+  Widget _groupPickPrompt(AppStrings s) {
+    final groups = _app.groups;
+    final kindLabel = s.kindLabel(_query.kind!);
+    return Card(
+      key: const Key('group-pick-prompt'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.groups_outlined, color: context.infoFg),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    s.tr3(
+                      'Выберите группу, чтобы видеть её «$kindLabel»',
+                      'Гурӯҳро интихоб кунед',
+                      'Pick a group to see its "$kindLabel"',
+                    ),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              s.tr3(
+                'ДЗ и тесты привязаны к группе и не видны другим группам.',
+                'Вазифа ва санҷишҳо ба гурӯҳ вобастаанд.',
+                'Homework and tests are bound to a group and not shared.',
+              ),
+              style: TextStyle(fontSize: 12, color: context.inkSubtle),
+            ),
+            const SizedBox(height: 10),
+            if (groups.isEmpty)
+              Text(s.tr3('Групп нет', 'Гурӯҳ нест', 'No groups'),
+                  style: TextStyle(color: context.inkSubtle))
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final g in groups)
+                    ActionChip(
+                      key: ValueKey('pick-group-${g.id}'),
+                      avatar: const Icon(Icons.arrow_forward, size: 16),
+                      label: Text(g.name),
+                      onPressed: () =>
+                          _setQuery(_query.copyWith(groupId: g.id)),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _activeGroupBanner(AppStrings s) {
+    final groups = _app.groups;
+    final matched = groups.where((g) => g.id == _query.groupId);
+    if (matched.isEmpty) return const SizedBox.shrink();
+    final group = matched.first;
+    final kindLabel = s.kindLabel(_query.kind!);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Container(
+        key: const Key('active-group-banner'),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: context.infoBg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.groups_outlined,
+              size: 18,
+              color: context.infoFg,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                s.tr3(
+                  '$kindLabel группы: ${group.name}',
+                  '$kindLabel гурӯҳ: ${group.name}',
+                  '$kindLabel for ${group.name}',
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: context.infoFg,
+                ),
+              ),
+            ),
+            if (groups.length > 1)
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: () async {
+                  final next = await pickGroup(context, groups,
+                      excludeGroupId: group.id);
+                  if (next != null && mounted) {
+                    _setQuery(_query.copyWith(groupId: next.id));
+                  }
+                },
+                child: Text(
+                  s.tr3('Сменить', 'Иваз', 'Switch'),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _list(AppStrings s) {
+    final kindNeedsGroup = _kindNeedsGroup;
     final header = <Widget>[
       MyCoursesEntryCard(appState: _app),
       Row(
@@ -551,12 +769,48 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               key: const Key('add-topic-inline'),
               onPressed: _addTopic,
               icon: const Icon(Icons.topic_outlined, size: 18),
-              label: Text(s.addTopic),
+              label: Text(
+                s.addTopic,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const Key('teacher-lesson-path-btn'),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TeacherLessonPathScreen(
+                      appState: _app,
+                      initialGroupId: _query.groupId,
+                    ),
+                  ),
+                );
+                if (mounted) _reload(keepPages: true);
+              },
+              icon: const Icon(Icons.route_rounded, size: 18),
+              label: Text(
+                s.teacherCoursePathBtn,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],
       ),
+      if (kindNeedsGroup && _query.groupId != null) _activeGroupBanner(s),
     ];
+    // ДЗ и тесты строго по группе: без выбранной группы — просим выбрать.
+    if (kindNeedsGroup && _query.groupId == null) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [...header, const SizedBox(height: 8), _groupPickPrompt(s)],
+      );
+    }
     if (_loading && _entries.isEmpty) {
       return ListView(children: const [
         Padding(
@@ -584,7 +838,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
           Text(formatUserError(_error!, s),
               key: const Key('materialsError'),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: LiniyaColors.red700)),
+              style: TextStyle(color: context.dangerFg)),
           Center(
               child:
                   TextButton(onPressed: () => _reload(), child: Text(s.retry))),

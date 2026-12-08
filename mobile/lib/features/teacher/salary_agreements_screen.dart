@@ -93,7 +93,7 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(s.salaryAgreementsHint,
-                style: const TextStyle(color: LiniyaColors.slate500)),
+                style: TextStyle(color: context.inkSubtle)),
             const SizedBox(height: 12),
             if (_loading && data == null)
               const Padding(
@@ -125,7 +125,7 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
         Card(
           child: ListTile(
             leading:
-                const Icon(Icons.error_outline, color: LiniyaColors.red700),
+                Icon(Icons.error_outline, color: context.dangerFg),
             title: Text(formatUserError(c.error!, s)),
             trailing: TextButton(
                 onPressed: () => _load(force: true), child: Text(s.retry)),
@@ -172,7 +172,7 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 16, color: LiniyaColors.slate500),
+            Icon(icon, size: 16, color: context.inkSubtle),
             const SizedBox(width: 6),
             Expanded(child: Text('$title: $terms')),
           ],

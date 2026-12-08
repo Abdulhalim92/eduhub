@@ -185,7 +185,7 @@ class _AllCentersGroupsScreenState extends State<AllCentersGroupsScreen> {
             else ...[
               Text(
                 s.groupsTotal(total),
-                style: const TextStyle(color: LiniyaColors.slate500),
+                style: TextStyle(color: context.inkSubtle),
               ),
               const SizedBox(height: 8),
               if (total == 0 && visibleCenters.every((c) => c.error == null))
@@ -224,8 +224,8 @@ class _AllCentersGroupsScreenState extends State<AllCentersGroupsScreen> {
             ),
             if (isCurrent)
               Text(s.workplaceCurrent,
-                  style: const TextStyle(
-                      color: LiniyaColors.success700,
+                  style: TextStyle(
+                      color: context.successFg,
                       fontWeight: FontWeight.w600,
                       fontSize: 12)),
           ],
@@ -235,7 +235,7 @@ class _AllCentersGroupsScreenState extends State<AllCentersGroupsScreen> {
         Card(
           child: ListTile(
             leading:
-                const Icon(Icons.error_outline, color: LiniyaColors.red700),
+                Icon(Icons.error_outline, color: context.dangerFg),
             title: Text(s.groupsCenterFailed(c.centerName)),
             subtitle: Text(formatUserError(c.error!, s)),
             trailing: TextButton(
@@ -247,8 +247,8 @@ class _AllCentersGroupsScreenState extends State<AllCentersGroupsScreen> {
           padding: const EdgeInsets.only(left: 4, top: 4, bottom: 4),
           child: Text(
             '${e.key} · ${e.value.length}',
-            style: const TextStyle(
-                fontWeight: FontWeight.w600, color: LiniyaColors.slate500),
+            style: TextStyle(
+                fontWeight: FontWeight.w600, color: context.inkSubtle),
           ),
         ),
         for (final g in e.value)
@@ -269,12 +269,12 @@ class _AllCentersGroupsScreenState extends State<AllCentersGroupsScreen> {
                   Text('${g.membersCount}/${g.capacity}',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(s.studentsShort,
-                      style: const TextStyle(
-                          fontSize: 11, color: LiniyaColors.slate500)),
+                      style: TextStyle(
+                          fontSize: 11, color: context.inkSubtle)),
                   if (g.isSubstitution)
                     Text(s.substitutionBadge,
-                        style: const TextStyle(
-                            fontSize: 11, color: LiniyaColors.amber700)),
+                        style: TextStyle(
+                            fontSize: 11, color: context.warningFg)),
                 ],
               ),
             ),

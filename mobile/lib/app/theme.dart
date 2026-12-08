@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Дизайн-токены «Линии» (docs/design/ui-principles.md). Раскладка «плотный
-/// рабочий»: белый холст, строки с тонкими разделителями, шапка цвета бренда,
-/// ОДИН акцентный цвет (зелёный).
+import 'design/motion.dart';
+
+/// Дизайн-токены «Линии» (стиль «Свежий EdTech»): мягкий мятный холст,
+/// скруглённые белые карточки с тонкой границей, воздушный AppBar и свежий
+/// изумрудный акцент.
 ///
 /// Как сменить акцент: изменить ТОЛЬКО [_accent]. Оттенки `brandDark`,
 /// `brandLight`, `brandSubtle` и `darkBrand` вычисляются из него константными
@@ -15,12 +17,13 @@ class LiniyaColors {
   LiniyaColors._();
 
   // --- Акцент (единственная точка смены) ---
-  static const int _accent = 0xFF1E6B45;
+  static const int _accent = 0xFF158051;
   static const int _r = (_accent >> 16) & 0xFF;
   static const int _g = (_accent >> 8) & 0xFF;
   static const int _b = _accent & 0xFF;
 
   static const Color brand = Color(_accent);
+  static const Color brandBright = Color(0xFF1E9B63);
   // Темнее на 25 %.
   static const Color brandDark =
       Color.fromARGB(255, _r * 75 ~/ 100, _g * 75 ~/ 100, _b * 75 ~/ 100);
@@ -42,86 +45,86 @@ class LiniyaColors {
       _g + (255 - _g) * 45 ~/ 100,
       _b + (255 - _b) * 45 ~/ 100);
 
-  // --- Нейтральные токены (светлая тема, зелёный подтон) ---
-  /// Фон экрана: белый (строки отделяются линиями, а не цветом).
-  static const Color canvas = Color(0xFFFFFFFF);
+  // --- Нейтральные токены (светлая тема, свежий мятный подтон) ---
+  /// Мягкий мятно-серый холст: белые карточки естественно выделяются на фоне.
+  static const Color canvas = Color(0xFFF4F7F5);
   static const Color surface = Colors.white;
-  /// Светлая полоса (KPI, группы строк).
-  static const Color slate50 = Color(0xFFF1F7F3);
-  /// Тонкая линия-разделитель.
-  static const Color slate100 = Color(0xFFE0EAE4);
-  static const Color slate200 = Color(0xFFCBDAD1);
-  /// Сильная линия (контур вторичной кнопки, поля).
-  static const Color slate300 = Color(0xFFA9C2B3);
+  /// Светлая полоса (KPI, тональные блоки).
+  static const Color slate50 = Color(0xFFEDF5F0);
+  /// Тонкая линия-разделитель и граница карточек.
+  static const Color slate100 = Color(0xFFE0EBE4);
+  static const Color slate200 = Color(0xFFC8DBD0);
+  /// Контур полей и второстепенных элементов.
+  static const Color slate300 = Color(0xFFA7C2B3);
   /// Второстепенный текст.
-  static const Color slate500 = Color(0xFF667A6E);
-  static const Color slate700 = Color(0xFF33473B);
+  static const Color slate500 = Color(0xFF5D7366);
+  static const Color slate700 = Color(0xFF2D4035);
 
-  static const Color heading = Color(0xFF14281D);
-  static const Color sidebar = Color(0xFF1B3A2B);
+  static const Color heading = Color(0xFF10241A);
+  static const Color sidebar = Color(0xFF143827);
 
   // Статусы «успех»: тот же зелёный, всегда с галочкой и текстом.
-  static const Color success50 = Color(0xFFEBF7F0);
-  static const Color success100 = Color(0xFFDCF1E4);
-  static const Color success600 = Color(0xFF2A7F55);
-  static const Color success700 = Color(0xFF1E6B45);
-  static const Color success800 = Color(0xFF14502F);
+  static const Color success50 = Color(0xFFEAF7F0);
+  static const Color success100 = Color(0xFFD6EFE2);
+  static const Color success600 = Color(0xFF1E8E5A);
+  static const Color success700 = Color(0xFF158051);
+  static const Color success800 = Color(0xFF0F5737);
 
   // Предупреждения и ошибки
-  static const Color amber50 = Color(0xFFFFF1D6);
+  static const Color amber50 = Color(0xFFFFF4DC);
   static const Color amber200 = Color(0xFFFDE68A);
   static const Color amber700 = Color(0xFF8A5A00);
 
-  static const Color red50 = Color(0xFFFDE4E1);
+  static const Color red50 = Color(0xFFFDE8E6);
   static const Color red200 = Color(0xFFF5C2BC);
-  static const Color red600 = Color(0xFFB42318);
-  static const Color red700 = Color(0xFF8E1B12);
+  static const Color red600 = Color(0xFFC02B1F);
+  static const Color red700 = Color(0xFF931E15);
 
-  // Тёплый акцент (янтарная гамма): только баллы, серии, награды.
-  static const Color accent50 = Color(0xFFFFF6E0);
-  static const Color accent100 = Color(0xFFFFEBBD);
+  // Тёплый акцент (янтарная гамма): баллы, награды, промо.
+  static const Color accent50 = Color(0xFFFFF7E6);
+  static const Color accent100 = Color(0xFFFFECC2);
   static const Color accent300 = Color(0xFFFFCF70);
-  static const Color accent500 = Color(0xFFF5A524);
-  static const Color accent600 = Color(0xFFD98A0B);
+  static const Color accent500 = Color(0xFFF59E0B);
+  static const Color accent600 = Color(0xFFD97706);
   static const Color accent700 = Color(0xFF8A4B08);
 
-  /// Тени карточек не используются; токен оставлен для тени у плавающих слоёв.
-  static const Color shadowSoft = Color(0x0F14281D);
+  /// Мягкая тень карточек и плавающих слоёв.
+  static const Color shadowSoft = Color(0x0D10241A);
 
   // Слои над фото и картой (подложка заголовка, подписи, метки).
-  static const Color scrimDeep = Color(0xE8142B1F);
-  static const Color scrimMid = Color(0xCC1F4A33);
-  static const Color scrimSoft = Color(0xB82A7F55);
+  static const Color scrimDeep = Color(0xE6102A1D);
+  static const Color scrimMid = Color(0xCC164A32);
+  static const Color scrimSoft = Color(0xB31E8555);
   /// Светлая подпись на тёмной подложке.
-  static const Color onScrimMint = Color(0xFFC6EBD6);
+  static const Color onScrimMint = Color(0xFFC8EFE0);
   /// Почти чёрный для значков поверх светлой подложки.
-  static const Color ink900 = Color(0xFF14281D);
+  static const Color ink900 = Color(0xFF10241A);
   /// Бронзовый для 3-го места рейтинга.
   static const Color bronze = Color(0xFF8A5A00);
 
   // Карта каталога (рисуется кодом, поэтому токены, а не литералы).
-  static const Color mapLand = Color(0xFFEAF1EC);
-  static const Color mapPark = Color(0xFFD6EADF);
-  static const Color mapWater = Color(0xFFBAD7EC);
-  static const Color mapDarkLand = Color(0xFF1A2620);
-  static const Color mapDarkPark = Color(0xFF1F352E);
-  static const Color mapDarkWater = Color(0xFF234B6E);
-  static const Color mapDarkRoad = Color(0xFF2D3E36);
+  static const Color mapLand = Color(0xFFEAF2ED);
+  static const Color mapPark = Color(0xFFD6ECDF);
+  static const Color mapWater = Color(0xFFBBD8ED);
+  static const Color mapDarkLand = Color(0xFF18241E);
+  static const Color mapDarkPark = Color(0xFF1D342C);
+  static const Color mapDarkWater = Color(0xFF214A6B);
+  static const Color mapDarkRoad = Color(0xFF2B3D34);
 
-  // --- Тёмная тема (те же роли, зелёный подтон) ---
-  static const Color darkCanvas = Color(0xFF0E1411);
-  static const Color darkSurface = Color(0xFF151C18);
-  static const Color darkBorder = Color(0xFF26332B);
-  static const Color darkText = Color(0xFFEEF5F0);
-  static const Color darkSubtext = Color(0xFF9AAFA2);
-  /// Шапка в тёмной теме: глубокий бренд, белый текст.
-  static const Color darkHeader = Color(0xFF165034);
-  static const Color darkAccentBg = Color(0xFF3D2F14);
-  static const Color darkRedBg = Color(0xFF4A2229);
-  static const Color darkRedFg = Color(0xFFF4B3BC);
-  static const Color darkInfoBg = Color(0xFF1F3A2C);
-  static const Color darkInfoFg = Color(0xFFB9E0C9);
-  static const Color darkSuccessFg = Color(0xFFC6EBD6);
+  // --- Тёмная тема (глубокий графитово-изумрудный холст) ---
+  static const Color darkCanvas = Color(0xFF0B110E);
+  static const Color darkSurface = Color(0xFF141E19);
+  static const Color darkBorder = Color(0xFF24342B);
+  static const Color darkText = Color(0xFFEDF5F0);
+  static const Color darkSubtext = Color(0xFF96ADA0);
+  /// Глубокий изумрудный для тёмных баннеров юнитов в тёмной теме.
+  static const Color darkHeader = Color(0xFF154D32);
+  static const Color darkAccentBg = Color(0xFF3A2C12);
+  static const Color darkRedBg = Color(0xFF472027);
+  static const Color darkRedFg = Color(0xFFF5B6BF);
+  static const Color darkInfoBg = Color(0xFF1B3628);
+  static const Color darkInfoFg = Color(0xFFBAE3CC);
+  static const Color darkSuccessFg = Color(0xFFC8EFE0);
 }
 
 /// Пара цветов предмета: фон и контрастный цвет значка/текста (светлая и тёмная тема).
@@ -252,12 +255,14 @@ class SubjectStyle {
 class LiniyaRadii {
   LiniyaRadii._();
 
-  static const double button = 6;
-  static const double card = 6;
-  static const double field = 6;
+  static const double button = 14;
+  static const double card = 16;
+  static const double field = 14;
   /// Метки и чипы.
-  static const double chip = 4;
-  static const double sheet = 16;
+  static const double chip = 12;
+  /// Капсулы статусов и бейджей.
+  static const double pill = 999;
+  static const double sheet = 20;
 }
 
 /// Шкала шрифтов: заголовок экрана, раздел, заголовок карточки, текст, подпись.
@@ -290,19 +295,42 @@ extension LiniyaThemeColors on BuildContext {
   Color get hairline =>
       isDark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
 
-  /// Светлая полоса (KPI, группы строк).
+  /// Светлая полоса (KPI, тональные блоки).
   Color get altSurface =>
-      isDark ? LiniyaColors.darkBorder.withValues(alpha: 0.45) : LiniyaColors.slate50;
+      isDark ? LiniyaColors.darkInfoBg.withValues(alpha: 0.45) : LiniyaColors.slate50;
 
-  /// Текст и значки на шапке бренда (белый; подпись чуть приглушена).
-  Color get onHeader => Colors.white;
-  Color get onHeaderMuted => Colors.white.withValues(alpha: 0.82);
+  /// Текст и значки на воздушной шапке экрана.
+  Color get onHeader => isDark ? LiniyaColors.darkText : LiniyaColors.heading;
+  Color get onHeaderMuted =>
+      isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500;
 
-  /// Шапка экрана: бренд (в тёмной теме глубокий бренд).
-  Color get headerBg => isDark ? LiniyaColors.darkHeader : LiniyaColors.brand;
+  /// Фон шапки экрана (светлая поверхность в light, глубокий графит в dark).
+  Color get headerBg =>
+      isDark ? LiniyaColors.darkSurface : LiniyaColors.surface;
 
   /// Единый акцент интерфейса (числа, значки, ссылки, главная кнопка).
   Color get accent => Theme.of(this).colorScheme.primary;
+
+  /// Адаптивные подложки и контрастный цвет текста для статусов (light + dark).
+  Color get successBg =>
+      isDark ? LiniyaColors.success800 : LiniyaColors.success100;
+  Color get successFg =>
+      isDark ? LiniyaColors.darkSuccessFg : LiniyaColors.success800;
+
+  Color get warningBg =>
+      isDark ? LiniyaColors.darkAccentBg : LiniyaColors.amber50;
+  Color get warningFg =>
+      isDark ? LiniyaColors.accent300 : LiniyaColors.amber700;
+
+  Color get dangerBg =>
+      isDark ? LiniyaColors.darkRedBg : LiniyaColors.red50;
+  Color get dangerFg =>
+      isDark ? LiniyaColors.darkRedFg : LiniyaColors.red700;
+
+  Color get infoBg =>
+      isDark ? LiniyaColors.darkInfoBg : LiniyaColors.brandSubtle;
+  Color get infoFg =>
+      isDark ? LiniyaColors.darkInfoFg : LiniyaColors.brandDark;
 }
 
 const _buttonShape = RoundedRectangleBorder(
@@ -317,22 +345,31 @@ TextTheme _textTheme(TextTheme base, Color body, Color heading) {
     headlineSmall: base.headlineSmall?.copyWith(
         fontSize: LiniyaType.screenTitle,
         fontWeight: FontWeight.w800,
-        letterSpacing: -0.2,
+        letterSpacing: -0.3,
+        height: 1.22,
         color: heading),
     titleLarge: base.titleLarge?.copyWith(
         fontSize: LiniyaType.sectionTitle,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.1,
+        letterSpacing: -0.15,
+        height: 1.25,
         color: heading),
     titleMedium: base.titleMedium?.copyWith(
         fontSize: LiniyaType.cardTitle,
         fontWeight: FontWeight.w700,
+        height: 1.3,
         color: heading,
         fontFeatures: tab),
-    bodyMedium: base.bodyMedium
-        ?.copyWith(fontSize: LiniyaType.body, color: body, fontFeatures: tab),
+    bodyMedium: base.bodyMedium?.copyWith(
+        fontSize: LiniyaType.body,
+        height: 1.4,
+        color: body,
+        fontFeatures: tab),
     bodySmall: base.bodySmall?.copyWith(
-        fontSize: LiniyaType.caption, color: body, fontFeatures: tab),
+        fontSize: LiniyaType.caption,
+        height: 1.35,
+        color: body,
+        fontFeatures: tab),
   );
 }
 
@@ -341,11 +378,16 @@ ThemeData _build({required bool dark}) {
   final onPrimary = dark ? LiniyaColors.darkCanvas : Colors.white;
   final surface = dark ? LiniyaColors.darkSurface : LiniyaColors.surface;
   final canvas = dark ? LiniyaColors.darkCanvas : LiniyaColors.canvas;
-  final header = dark ? LiniyaColors.darkHeader : LiniyaColors.brand;
-  final border = dark ? LiniyaColors.darkBorder : LiniyaColors.slate300;
+  final header = dark ? LiniyaColors.darkSurface : LiniyaColors.surface;
+  final border = dark ? LiniyaColors.darkBorder : LiniyaColors.slate200;
   final hairline = dark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
   final onSurface = dark ? LiniyaColors.darkText : LiniyaColors.heading;
   final subtle = dark ? LiniyaColors.darkSubtext : LiniyaColors.slate500;
+  final fieldFill = dark ? const Color(0xFF19251E) : const Color(0xFFEFF5F1);
+  final tonalBg = dark
+      ? LiniyaColors.darkInfoBg.withValues(alpha: 0.72)
+      : LiniyaColors.brandSubtle;
+  final tonalFg = dark ? LiniyaColors.darkInfoFg : LiniyaColors.brandDark;
 
   final base = ThemeData(
     useMaterial3: true,
@@ -368,17 +410,17 @@ ThemeData _build({required bool dark}) {
 
   final fieldBorder = OutlineInputBorder(
     borderRadius: BorderRadius.circular(LiniyaRadii.field),
-    borderSide: BorderSide(color: border),
+    borderSide: BorderSide(color: hairline),
   );
 
   final outlinedSide = WidgetStateProperty.resolveWith((states) {
     if (states.contains(WidgetState.focused)) {
       return BorderSide(color: primary, width: 2);
     }
-    return BorderSide(color: border);
+    return BorderSide(color: hairline);
   });
 
-  // Нажатие без «объёма»: цвет чуть темнеет, тени нет.
+  // Мягкий отклик нажатия.
   final pressedOverlay = WidgetStateProperty.resolveWith((states) =>
       states.contains(WidgetState.pressed)
           ? onPrimary.withValues(alpha: 0.14)
@@ -392,38 +434,54 @@ ThemeData _build({required bool dark}) {
   return base.copyWith(
     scaffoldBackgroundColor: canvas,
     textTheme: _textTheme(base.textTheme, onSurface, onSurface),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: LiniyaPageTransitionsBuilder(),
+        TargetPlatform.iOS: LiniyaPageTransitionsBuilder(),
+        TargetPlatform.macOS: LiniyaPageTransitionsBuilder(),
+        TargetPlatform.linux: LiniyaPageTransitionsBuilder(),
+        TargetPlatform.windows: LiniyaPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: LiniyaPageTransitionsBuilder(),
+      },
+    ),
     dividerTheme: DividerThemeData(color: hairline, thickness: 1, space: 1),
-    // Шапка цвета бренда: белый заголовок, компактная, без тени.
+    // Воздушная шапка на цвете поверхности с тонкой нижней линией.
     appBarTheme: AppBarTheme(
       backgroundColor: header,
-      foregroundColor: Colors.white,
+      foregroundColor: onSurface,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
-      toolbarHeight: 56,
-      titleSpacing: 14,
-      iconTheme: const IconThemeData(color: Colors.white),
-      actionsIconTheme: const IconThemeData(color: Colors.white),
+      toolbarHeight: 58,
+      titleSpacing: 16,
+      shape: Border(bottom: BorderSide(color: hairline)),
+      iconTheme: IconThemeData(color: onSurface),
+      actionsIconTheme: IconThemeData(color: onSurface),
       titleTextStyle: (tt.titleLarge ?? const TextStyle()).copyWith(
-        color: Colors.white,
+        color: onSurface,
         fontSize: 18,
         fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
       ),
     ),
-    // Карточка плоская: без тени, углов и рамки; от соседней строки её
-    // отделяет только нижняя тонкая линия.
+    // Скруглённые белые карточки с тонкой границей поверх мятного холста.
     cardTheme: CardThemeData(
       color: surface,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
+      shadowColor: LiniyaColors.shadowSoft,
       margin: EdgeInsets.zero,
-      shape: Border(bottom: BorderSide(color: hairline)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(LiniyaRadii.card),
+        side: BorderSide(color: hairline),
+      ),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: subtle,
-      shape: const RoundedRectangleBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(LiniyaRadii.card - 4),
+      ),
       titleTextStyle: (tt.titleMedium ?? const TextStyle()).copyWith(
           fontSize: 15, fontWeight: FontWeight.w600, color: onSurface),
       subtitleTextStyle: (tt.bodyMedium ?? const TextStyle())
@@ -431,8 +489,8 @@ ThemeData _build({required bool dark}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      fillColor: fieldFill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: OutlineInputBorder(
@@ -448,7 +506,7 @@ ThemeData _build({required bool dark}) {
         borderSide: const BorderSide(color: LiniyaColors.red600, width: 2),
       ),
     ),
-    // Основная кнопка: плоский цвет акцента, радиус 12, без тени.
+    // Основная кнопка: сочный изумрудный акцент, радиус 14, уверенная высота 50.
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: primary,
@@ -456,12 +514,12 @@ ThemeData _build({required bool dark}) {
         elevation: 0,
         shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        minimumSize: const Size(48, 48),
+        minimumSize: const Size(48, 50),
         padding: const EdgeInsets.symmetric(horizontal: 20),
         shape: _buttonShape,
         animationDuration: const Duration(milliseconds: 100),
         textStyle:
-            labelLarge.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+            labelLarge.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
       ).copyWith(overlayColor: pressedOverlay),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -470,25 +528,25 @@ ThemeData _build({required bool dark}) {
         foregroundColor: onPrimary,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        minimumSize: const Size(48, 48),
+        minimumSize: const Size(48, 50),
         padding: const EdgeInsets.symmetric(horizontal: 20),
         shape: _buttonShape,
         animationDuration: const Duration(milliseconds: 100),
         textStyle:
-            labelLarge.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+            labelLarge.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
       ).copyWith(overlayColor: pressedOverlay),
     ),
-    // Вторичная кнопка: контурная, на цвете поверхности.
+    // Вторичная кнопка: мягкая мятная тональная подложка вместо жёсткой рамки.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: dark ? LiniyaColors.darkText : LiniyaColors.brand,
-        backgroundColor: surface,
-        minimumSize: const Size(48, 48),
+        foregroundColor: tonalFg,
+        backgroundColor: tonalBg.withValues(alpha: 0.72),
+        minimumSize: const Size(48, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18),
         shape: _buttonShape,
         animationDuration: const Duration(milliseconds: 100),
         textStyle:
-            labelLarge.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+            labelLarge.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
       ).copyWith(side: outlinedSide),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -497,7 +555,7 @@ ThemeData _build({required bool dark}) {
         minimumSize: const Size(48, 48),
         shape: _buttonShape,
         textStyle:
-            labelLarge.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+            labelLarge.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -506,12 +564,12 @@ ThemeData _build({required bool dark}) {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: primary,
       foregroundColor: onPrimary,
-      elevation: 0,
-      focusElevation: 0,
-      hoverElevation: 0,
-      highlightElevation: 0,
+      elevation: 2,
+      focusElevation: 2,
+      hoverElevation: 3,
+      highlightElevation: 1,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(LiniyaRadii.card + 4),
+        borderRadius: BorderRadius.circular(LiniyaRadii.card + 2),
       ),
     ),
     chipTheme: base.chipTheme.copyWith(
@@ -519,7 +577,7 @@ ThemeData _build({required bool dark}) {
           borderRadius: BorderRadius.circular(LiniyaRadii.chip)),
       side: BorderSide(color: border),
       backgroundColor: surface,
-      selectedColor: dark ? LiniyaColors.darkInfoBg : LiniyaColors.brandLight,
+      selectedColor: dark ? LiniyaColors.darkInfoBg : LiniyaColors.brandSubtle,
       labelStyle: labelLarge.copyWith(
           fontSize: 13, fontWeight: FontWeight.w600, color: onSurface),
     ),
@@ -528,10 +586,10 @@ ThemeData _build({required bool dark}) {
         backgroundColor: surface,
         foregroundColor: onSurface,
         selectedBackgroundColor:
-            dark ? LiniyaColors.darkInfoBg : LiniyaColors.brandLight,
+            dark ? LiniyaColors.darkInfoBg : LiniyaColors.brandSubtle,
         selectedForegroundColor: dark ? Colors.white : LiniyaColors.brandDark,
         side: BorderSide(color: border),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         textStyle:
             labelLarge.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
         shape: const RoundedRectangleBorder(
@@ -541,8 +599,8 @@ ThemeData _build({required bool dark}) {
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: primary,
       linearTrackColor: hairline,
-      linearMinHeight: 6,
-      borderRadius: BorderRadius.circular(2),
+      linearMinHeight: 7,
+      borderRadius: BorderRadius.circular(999),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: surface,
@@ -560,15 +618,15 @@ ThemeData _build({required bool dark}) {
         borderRadius: BorderRadius.circular(LiniyaRadii.sheet),
       ),
     ),
-    // Нижнее меню: значок и подпись, выбранный пункт — акцент и жирный шрифт, без «таблетки».
+    // Нижнее меню: мягкая мятная капсула под активной вкладкой.
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
       elevation: 0,
-      height: 64,
-      indicatorColor: Colors.transparent,
-      indicatorShape: const RoundedRectangleBorder(),
+      height: 68,
+      indicatorColor: tonalBg,
+      indicatorShape: const StadiumBorder(),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return (tt.labelSmall ?? const TextStyle()).copyWith(
@@ -584,8 +642,8 @@ ThemeData _build({required bool dark}) {
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: surface,
-      indicatorColor: Colors.transparent,
-      indicatorShape: const RoundedRectangleBorder(),
+      indicatorColor: tonalBg,
+      indicatorShape: const StadiumBorder(),
       selectedIconTheme: IconThemeData(color: primary),
       unselectedIconTheme: IconThemeData(color: subtle),
       selectedLabelTextStyle:

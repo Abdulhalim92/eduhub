@@ -43,7 +43,7 @@ class NoteView extends StatelessWidget {
                     base.copyWith(
                         fontSize: _headingSize(b.level),
                         fontWeight: FontWeight.w800,
-                        color: LiniyaColors.heading))),
+                        color: context.ink))),
               ),
             NoteBlockKind.bullet => Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 4),

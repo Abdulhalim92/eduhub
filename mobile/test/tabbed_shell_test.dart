@@ -199,4 +199,31 @@ void main() {
     await tester.pump();
     expect(find.text('snack'), findsOneWidget);
   });
+
+  testWidgets('контроллер переключает активную вкладку изнутри',
+      (tester) async {
+    await narrow(tester);
+    final controller = TabbedShellController();
+    await tester.pumpWidget(MaterialApp(
+      home: TabbedShell(
+        controller: controller,
+        rootAppBarBuilder: (_, i) => AppBar(title: Text('root-bar-$i')),
+        tabs: [
+          for (final t in ['A', 'B', 'C'])
+            TabbedShellTab(
+              destination: NavigationDestination(
+                  icon: const Icon(Icons.circle), label: 'tab$t'),
+              rootBuilder: (_) => _Page(t),
+            ),
+        ],
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('page:A:0'), findsOneWidget);
+
+    controller.goTo(2);
+    await tester.pumpAndSettle();
+    expect(find.text('root-bar-2'), findsOneWidget);
+    expect(find.text('page:C:0'), findsOneWidget);
+  });
 }

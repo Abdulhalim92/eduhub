@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/design/motion.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
+import '../../core/journal/lesson_window.dart';
 import '../../core/money/dirams.dart';
 import '../../data/models/journal_models.dart';
 import '../../data/repositories/mock_edu_repository.dart';
@@ -131,7 +133,121 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
     }
   }
 
+  /// Окно редактирования: отсчитывается от начала урока («Начать урок») и длится
+  /// длительность + 1 час. До начала и спустя час — только просмотр.
+  LessonEditState get _editState => lessonEditState(
+        openedAt: _lesson.openedAt,
+        durationMin: _lesson.durationMin,
+        conducted: _lesson.isConducted,
+      );
+
+  bool get _editable => _editState == LessonEditState.open;
+  bool _starting = false;
+
+  String _lockReason(AppStrings s) {
+    switch (_editState) {
+      case LessonEditState.notStarted:
+        return s.tr3(
+          'Урок ещё не начат. Нажмите «Начать урок», чтобы вести журнал.',
+          'Дарс ҳанӯз оғоз нашуд. «Оғози дарс»-ро пахш кунед.',
+          'Lesson not started. Tap “Start lesson” to edit the journal.',
+        );
+      case LessonEditState.closed:
+        return s.tr3(
+          'Окно отметок закрыто: прошло больше часа после урока.',
+          'Тирезаи қайдҳо баста: аз дарс зиёда аз як соат гузашт.',
+          'Marking window is closed: over an hour has passed since the lesson.',
+        );
+      case LessonEditState.conducted:
+        return s.tr3(
+          'Урок проведён — журнал закрыт для изменений.',
+          'Дарс гузаронида шуд — журнал баста аст.',
+          'Lesson conducted — journal is read-only.',
+        );
+      case LessonEditState.open:
+        return '';
+    }
+  }
+
+  void _hintLocked() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_lockReason(L10n.of(context)))),
+    );
+  }
+
+  Widget _lockBanner(BuildContext context, AppStrings s) {
+    final notStarted = _editState == LessonEditState.notStarted;
+    final conducted = _editState == LessonEditState.conducted;
+    final bg = conducted ? context.successBg : context.warningBg;
+    final fg = conducted ? context.successFg : context.warningFg;
+    return Container(
+      width: double.infinity,
+      color: bg,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Row(
+        children: [
+          Icon(
+            conducted ? Icons.lock_outline : Icons.schedule_outlined,
+            size: 18,
+            color: fg,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              _lockReason(s),
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
+          if (notStarted) ...[
+            const SizedBox(width: 10),
+            ElevatedButton.icon(
+              key: const Key('startLesson'),
+              onPressed: _starting ? null : _startLesson,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: LiniyaColors.success600,
+                foregroundColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: _starting
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.play_arrow_rounded, size: 18),
+              label: Text(s.tr3('Начать урок', 'Оғози дарс', 'Start lesson')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _startLesson() async {
+    if (_starting || _lesson.openedAt != null || _lesson.isConducted) return;
+    final s = L10n.of(context);
+    setState(() => _starting = true);
+    try {
+      final updated = await widget.appState.startLesson(_lesson.id);
+      if (mounted) setState(() => _lesson = updated);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(formatUserError(e, s))));
+      }
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
   void _updateEntry(int index, AttendanceEntry next) {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     setState(() {
       _entries[index] = next;
       _dirty = true;
@@ -142,6 +258,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   void _markAllPresent() {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     setState(() {
       _entries = _entries
           .map((e) => e.copyWith(status: AttendanceStatus.present, lateMin: 0))
@@ -154,6 +274,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   void _applyBatchUpdate(AttendanceEntry Function(AttendanceEntry e) transform) {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     if (_selectedStudentIds.isEmpty) return;
     setState(() {
       _entries = _entries.map((e) {
@@ -179,6 +303,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   Future<void> _openNotesSheet() async {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     final s = L10n.of(context);
     final updated = await showModalBottomSheet<LessonDto>(
       context: context,
@@ -200,6 +328,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   Future<bool> _saveAttendance({bool silentSuccess = false}) async {
+    if (!_editable) {
+      _hintLocked();
+      return false;
+    }
     final s = L10n.of(context);
     setState(() => _saving = true);
     try {
@@ -235,6 +367,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   Future<void> _conductLesson() async {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     final s = L10n.of(context);
     final presentAndLateCount = _entries
         .where((e) =>
@@ -260,25 +396,27 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.success50,
+                  color: ctx.successBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.success100),
+                  border: Border.all(
+                    color: ctx.successFg.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.payments_outlined,
                       size: 18,
-                      color: LiniyaColors.success700,
+                      color: ctx.successFg,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Предварительное начисление ($presentAndLateCount уч.): ${Dirams.format(estDirams, currencyLabel: s.somoniShort)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: LiniyaColors.success800,
+                          color: ctx.successFg,
                         ),
                       ),
                     ),
@@ -297,6 +435,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: LiniyaColors.success600,
+              foregroundColor: Colors.white,
             ),
             child: Text(s.conductLesson),
           ),
@@ -320,8 +459,21 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
           _restoredDraft = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Урок переведён в «Проведён», начисление сформировано'),
+          SnackBar(
+            content: Row(
+              children: [
+                const CheckPop(
+                  size: 20,
+                  color: LiniyaColors.darkSuccessFg,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Урок переведён в «Проведён», начисление сформировано',
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       }
@@ -348,6 +500,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: LiniyaColors.red600,
+              foregroundColor: Colors.white,
             ),
             child: Text(s.discardAndExit),
           ),
@@ -361,6 +514,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   Future<void> _openLateMinutesDialog(int index, AttendanceEntry entry) async {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     final minutes = await showDialog<int>(
       context: context,
       builder: (_) => _LateMinutesDialog(entry: entry),
@@ -378,6 +535,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   Future<void> _openDetailsSheet(int index, AttendanceEntry entry) async {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     final s = L10n.of(context);
     final updated = await showModalBottomSheet<AttendanceEntry>(
       context: context,
@@ -407,15 +568,18 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
 
   void _openTeamMakerSheet() {
     HapticFeedback.selectionClick();
-    final presentStudents = _entries
+    var pool = _entries
         .where((e) =>
             e.status != AttendanceStatus.absent &&
             e.status != AttendanceStatus.excused)
         .toList();
-    if (presentStudents.length < 2) {
-      _showError('Для деления на команды нужно минимум 2 присутствующих ученика');
+    // Пока посещаемость не отмечена (все absent по умолчанию) — делим весь ростер.
+    if (pool.length < 2) pool = List.of(_entries);
+    if (pool.length < 2) {
+      _showError('Для деления на команды нужно минимум 2 ученика в группе');
       return;
     }
+    final presentStudents = pool;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -434,13 +598,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
             e.status != AttendanceStatus.excused &&
             !_pickedRandomIds.contains(e.studentId))
         .toList();
-    final effectivePool = pool.isNotEmpty
-        ? pool
-        : _entries
-            .where((e) => e.status != AttendanceStatus.absent)
-            .toList();
+    // Пока никого не отметили присутствующим — выбираем из всего ростера.
+    final effectivePool = pool.isNotEmpty ? pool : List.of(_entries);
     if (effectivePool.isEmpty) {
-      _showError('Нет присутствующих учеников для выбора');
+      _showError('В группе нет учеников для выбора');
       return;
     }
     if (pool.isEmpty) {
@@ -453,11 +614,11 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.casino_outlined, color: LiniyaColors.brand),
-            SizedBox(width: 8),
-            Text('К доске / отвечает'),
+            Icon(Icons.casino_outlined, color: ctx.accent),
+            const SizedBox(width: 8),
+            const Text('К доске / отвечает'),
           ],
         ),
         content: Column(
@@ -465,13 +626,13 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
           children: [
             CircleAvatar(
               radius: 28,
-              backgroundColor: LiniyaColors.brandSubtle,
+              backgroundColor: ctx.infoBg,
               child: Text(
                 chosen.name.isNotEmpty ? chosen.name[0] : '?',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: LiniyaColors.brandDark,
+                  color: ctx.infoFg,
                 ),
               ),
             ),
@@ -484,7 +645,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
             const SizedBox(height: 4),
             Text(
               'Осталось в очереди: ${math.max(0, effectivePool.length - 1)}',
-              style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+              style: TextStyle(fontSize: 12, color: ctx.inkSubtle),
             ),
           ],
         ),
@@ -587,7 +748,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                       : m.kind == 'slides'
                                           ? Icons.slideshow_outlined
                                           : Icons.picture_as_pdf_outlined,
-                              color: LiniyaColors.brand,
+                              color: ctx.accent,
                             ),
                             title: Text(
                               m.title,
@@ -642,8 +803,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                 if (err != null) ...[
                   Text(
                     err!,
-                    style:
-                        const TextStyle(color: LiniyaColors.red700, fontSize: 12),
+                    style: TextStyle(color: ctx.dangerFg, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -755,6 +915,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   }
 
   Future<void> _openGrantPointsSheet(AttendanceEntry entry) async {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
     final s = L10n.of(context);
     final result = await showModalBottomSheet<GrantPointsResult>(
       context: context,
@@ -786,33 +950,36 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
 
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: LiniyaColors.red700),
+      SnackBar(
+        content: Text(msg, style: const TextStyle(color: Colors.white)),
+        backgroundColor: LiniyaColors.red700,
+      ),
     );
   }
 
-  Color _avatarBgForStatus(AttendanceStatus status) {
+  Color _avatarBgForStatus(BuildContext context, AttendanceStatus status) {
     switch (status) {
       case AttendanceStatus.present:
-        return LiniyaColors.success100;
+        return context.successBg;
       case AttendanceStatus.late:
-        return LiniyaColors.amber50;
+        return context.warningBg;
       case AttendanceStatus.absent:
-        return LiniyaColors.red50;
+        return context.dangerBg;
       case AttendanceStatus.excused:
-        return LiniyaColors.brandSubtle;
+        return context.infoBg;
     }
   }
 
-  Color _avatarFgForStatus(AttendanceStatus status) {
+  Color _avatarFgForStatus(BuildContext context, AttendanceStatus status) {
     switch (status) {
       case AttendanceStatus.present:
-        return LiniyaColors.success800;
+        return context.successFg;
       case AttendanceStatus.late:
-        return LiniyaColors.amber700;
+        return context.warningFg;
       case AttendanceStatus.absent:
-        return LiniyaColors.red700;
+        return context.dangerFg;
       case AttendanceStatus.excused:
-        return LiniyaColors.brandDark;
+        return context.infoFg;
     }
   }
 
@@ -820,7 +987,6 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final conducted = _lesson.isConducted;
 
     final presentCount =
@@ -863,9 +1029,9 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               ),
               Text(
                 '${_lesson.date} · ${_lesson.startTime} · ${widget.courseName}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: LiniyaColors.slate200,
+                  color: context.onHeaderMuted,
                   fontWeight: FontWeight.w400,
                 ),
               ),
@@ -873,7 +1039,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
           ),
           actions: [
             IconButton(
-              onPressed: _openNotesSheet,
+              onPressed: _editable ? _openNotesSheet : null,
               tooltip: '${s.lessonTopicLabel} / ДЗ',
               icon: const Icon(Icons.edit_calendar_outlined),
             ),
@@ -881,6 +1047,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
         ),
         body: Column(
           children: [
+            if (!_editable) _lockBanner(context, s),
             Container(
               width: double.infinity,
               color: cs.surface,
@@ -906,8 +1073,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
                                 color: conducted
-                                    ? LiniyaColors.success50
-                                    : LiniyaColors.amber50,
+                                    ? context.successBg
+                                    : context.warningBg,
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -916,8 +1083,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: conducted
-                                      ? LiniyaColors.success700
-                                      : LiniyaColors.amber700,
+                                      ? context.successFg
+                                      : context.warningFg,
                                 ),
                               ),
                             ),
@@ -926,22 +1093,22 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: LiniyaColors.brandSubtle,
+                                  color: context.infoBg,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
                                   '${s.budgetLabel}: ${_budget!.remaining}/${_budget!.amount}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: LiniyaColors.brandDark,
+                                    color: context.infoFg,
                                   ),
                                 ),
                               ),
                           ],
                         ),
                         TextButton(
-                          onPressed: _markAllPresent,
+                          onPressed: _editable ? _markAllPresent : null,
                           style: TextButton.styleFrom(
                             visualDensity: VisualDensity.compact,
                           ),
@@ -955,20 +1122,18 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      _miniStat('Был: $presentCount', LiniyaColors.success50,
-                          LiniyaColors.success800),
-                      _miniStat('Опоздал: $lateCount', LiniyaColors.amber50,
-                          LiniyaColors.amber700),
-                      _miniStat('Не был: $absentCount', LiniyaColors.red50,
-                          LiniyaColors.red700),
+                      _miniStat('Был: $presentCount', context.successBg,
+                          context.successFg),
+                      _miniStat('Опоздал: $lateCount', context.warningBg,
+                          context.warningFg),
+                      _miniStat('Не был: $absentCount', context.dangerBg,
+                          context.dangerFg),
                       if (excusedCount > 0)
                         _miniStat('Уважит.: $excusedCount',
-                            LiniyaColors.brandSubtle, LiniyaColors.brandDark),
+                            context.infoBg, context.infoFg),
                       _miniStat(
                         'Ср. оценка: $avgGrade',
-                        isDark
-                            ? LiniyaColors.darkCanvas
-                            : LiniyaColors.slate100,
+                        context.altSurface,
                         cs.onSurface,
                       ),
                     ],
@@ -1036,17 +1201,17 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                color: LiniyaColors.brandSubtle,
+                color: context.infoBg,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
                       Text(
                         'Выбрано: ${_selectedStudentIds.length}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: LiniyaColors.brandDark,
+                          color: context.infoFg,
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1087,7 +1252,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               ),
             Divider(
               height: 1,
-              color: isDark ? LiniyaColors.darkBorder : LiniyaColors.slate200,
+              color: context.hairline,
             ),
             Expanded(
               child: ListView(
@@ -1101,25 +1266,27 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: LiniyaColors.brandSubtle,
+                        color: context.infoBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: LiniyaColors.brandLight),
+                        border: Border.all(
+                          color: context.infoFg.withValues(alpha: 0.3),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.restore,
                             size: 18,
-                            color: LiniyaColors.brandDark,
+                            color: context.infoFg,
                           ),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               'Восстановлен локальный черновик отметок',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: LiniyaColors.brandDark,
+                                color: context.infoFg,
                               ),
                             ),
                           ),
@@ -1134,10 +1301,10 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                               });
                             },
                             tooltip: 'Сбросить черновик',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close,
                               size: 16,
-                              color: LiniyaColors.brandDark,
+                              color: context.infoFg,
                             ),
                             visualDensity: VisualDensity.compact,
                           ),
@@ -1177,11 +1344,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                 decoration: BoxDecoration(
                   color: cs.surface,
                   border: Border(
-                    top: BorderSide(
-                      color: isDark
-                          ? LiniyaColors.darkBorder
-                          : LiniyaColors.slate200,
-                    ),
+                    top: BorderSide(color: context.hairline),
                   ),
                 ),
                 child: Row(
@@ -1189,7 +1352,9 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed:
-                            (_saving || _conducting) ? null : _saveAttendance,
+                            (_saving || _conducting || !_editable)
+                                ? null
+                                : _saveAttendance,
                         child: _saving
                             ? const SizedBox(
                                 width: 18,
@@ -1205,9 +1370,12 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed:
-                              (_saving || _conducting) ? null : _conductLesson,
+                              (_saving || _conducting || !_editable)
+                                  ? null
+                                  : _conductLesson,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: LiniyaColors.success600,
+                            foregroundColor: Colors.white,
                           ),
                           child: _conducting
                               ? const SizedBox(
@@ -1252,7 +1420,6 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
 
   Widget _buildTopicCard(AppStrings s) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasTopic = _lesson.topic.trim().isNotEmpty;
     final hasHw = _lesson.homework.trim().isNotEmpty;
     return Card(
@@ -1267,12 +1434,12 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.brandSubtle,
+                  color: context.infoBg,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.menu_book_outlined,
-                  color: LiniyaColors.brandDark,
+                  color: context.infoFg,
                   size: 20,
                 ),
               ),
@@ -1286,11 +1453,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: hasTopic
-                            ? cs.onSurface
-                            : (isDark
-                                ? LiniyaColors.darkSubtext
-                                : LiniyaColors.slate500),
+                        color: hasTopic ? cs.onSurface : context.inkSubtle,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -1300,9 +1463,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                           : 'Нажмите, чтобы добавить домашнее задание',
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark
-                            ? LiniyaColors.darkSubtext
-                            : LiniyaColors.slate500,
+                        color: context.inkSubtle,
                       ),
                     ),
                   ],
@@ -1334,7 +1495,6 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
   Widget _buildStudentCard(
       AppStrings s, int index, AttendanceEntry entry) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final quickGrades =
         widget.gradeScale == 5 ? const [5, 4, 3, 2] : const [100, 90, 80, 70];
     final tagParts = entry.tags
@@ -1368,13 +1528,13 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                   ),
                 CircleAvatar(
                   radius: 17,
-                  backgroundColor: _avatarBgForStatus(entry.status),
+                  backgroundColor: _avatarBgForStatus(context, entry.status),
                   child: Text(
                     entry.name.isNotEmpty ? entry.name[0].toUpperCase() : '?',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: _avatarFgForStatus(entry.status),
+                      color: _avatarFgForStatus(context, entry.status),
                     ),
                   ),
                 ),
@@ -1390,14 +1550,14 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                   ),
                 ),
                 if (entry.reportToCenter)
-                  const Padding(
-                    padding: EdgeInsets.only(right: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
                     child: Tooltip(
                       message: 'Сигнал передаётся центру и родителям',
                       child: Icon(
                         Icons.campaign_outlined,
                         size: 18,
-                        color: LiniyaColors.red600,
+                        color: context.dangerFg,
                       ),
                     ),
                   ),
@@ -1407,15 +1567,15 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.brandSubtle,
+                      color: context.infoBg,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '${_gradeKindLabel(entry.gradeKind)}: ${entry.grade}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: LiniyaColors.brandDark,
+                        color: context.infoFg,
                       ),
                     ),
                   ),
@@ -1427,9 +1587,9 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                 ),
                 IconButton(
                   onPressed: () => _openGrantPointsSheet(entry),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.stars_rounded,
-                    color: LiniyaColors.success600,
+                    color: context.successFg,
                   ),
                   tooltip: s.grantPoints,
                   visualDensity: VisualDensity.compact,
@@ -1452,24 +1612,22 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                           HomeworkStatus.none => '',
                         },
                         entry.hwStatus == HomeworkStatus.done
-                            ? LiniyaColors.success50
+                            ? context.successBg
                             : entry.hwStatus == HomeworkStatus.partial
-                                ? LiniyaColors.amber50
-                                : LiniyaColors.red50,
+                                ? context.warningBg
+                                : context.dangerBg,
                         entry.hwStatus == HomeworkStatus.done
-                            ? LiniyaColors.success800
+                            ? context.successFg
                             : entry.hwStatus == HomeworkStatus.partial
-                                ? LiniyaColors.amber700
-                                : LiniyaColors.red700,
+                                ? context.warningFg
+                                : context.dangerFg,
                       ),
                     ...tagParts.map((t) {
                       final isNeg = MockEduRepository.isNegativeBehaviorTag(t);
                       return _miniStat(
                         t,
-                        isNeg ? LiniyaColors.red50 : LiniyaColors.success50,
-                        isNeg
-                            ? LiniyaColors.red700
-                            : LiniyaColors.success800,
+                        isNeg ? context.dangerBg : context.successBg,
+                        isNeg ? context.dangerFg : context.successFg,
                       );
                     }),
                   ],
@@ -1483,9 +1641,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontStyle: FontStyle.italic,
-                    color: isDark
-                        ? LiniyaColors.darkSubtext
-                        : LiniyaColors.slate500,
+                    color: context.inkSubtle,
                   ),
                 ),
               ),
@@ -1497,8 +1653,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                 _statusChip(
                   label: s.attPresent,
                   selected: entry.status == AttendanceStatus.present,
-                  selectedColor: LiniyaColors.success100,
-                  selectedTextColor: LiniyaColors.success800,
+                  selectedColor: context.successBg,
+                  selectedTextColor: context.successFg,
                   onTap: () => _updateEntry(
                     index,
                     entry.copyWith(
@@ -1513,15 +1669,15 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                       ? '${s.attLate} (${entry.lateMin}м)'
                       : s.attLate,
                   selected: entry.status == AttendanceStatus.late,
-                  selectedColor: LiniyaColors.amber50,
-                  selectedTextColor: LiniyaColors.amber700,
+                  selectedColor: context.warningBg,
+                  selectedTextColor: context.warningFg,
                   onTap: () => _openLateMinutesDialog(index, entry),
                 ),
                 _statusChip(
                   label: s.attAbsent,
                   selected: entry.status == AttendanceStatus.absent,
-                  selectedColor: LiniyaColors.red50,
-                  selectedTextColor: LiniyaColors.red700,
+                  selectedColor: context.dangerBg,
+                  selectedTextColor: context.dangerFg,
                   onTap: () => _updateEntry(
                     index,
                     entry.copyWith(
@@ -1533,8 +1689,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                 _statusChip(
                   label: s.attExcused,
                   selected: entry.status == AttendanceStatus.excused,
-                  selectedColor: LiniyaColors.brandSubtle,
-                  selectedTextColor: LiniyaColors.brandDark,
+                  selectedColor: context.infoBg,
+                  selectedTextColor: context.infoFg,
                   onTap: () => _updateEntry(
                     index,
                     entry.copyWith(
@@ -1552,9 +1708,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                   '${s.gradeLabel}:',
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark
-                        ? LiniyaColors.darkSubtext
-                        : LiniyaColors.slate500,
+                    color: context.inkSubtle,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1583,17 +1737,13 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: isSel
-                                    ? LiniyaColors.brand
-                                    : (isDark
-                                        ? LiniyaColors.darkCanvas
-                                        : LiniyaColors.slate50),
+                                    ? cs.primary
+                                    : context.altSurface,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: isSel
-                                      ? LiniyaColors.brand
-                                      : (isDark
-                                          ? LiniyaColors.darkBorder
-                                          : LiniyaColors.slate200),
+                                      ? cs.primary
+                                      : context.hairline,
                                 ),
                               ),
                               child: Text(
@@ -1602,10 +1752,8 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: isSel
-                                      ? Colors.white
-                                      : (isDark
-                                          ? LiniyaColors.darkText
-                                          : LiniyaColors.slate700),
+                                      ? cs.onPrimary
+                                      : context.ink,
                                 ),
                               ),
                             ),
@@ -1630,26 +1778,23 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
     required Color selectedTextColor,
     required VoidCallback onTap,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ChoiceChip(
       label: Text(
         label,
         style: TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected
-              ? selectedTextColor
-              : (isDark ? LiniyaColors.darkText : LiniyaColors.slate700),
+          color: selected ? selectedTextColor : context.ink,
         ),
       ),
       selected: selected,
       selectedColor: selectedColor,
-      backgroundColor: isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
+      backgroundColor: context.altSurface,
       showCheckmark: false,
       side: BorderSide(
         color: selected
             ? selectedTextColor.withAlpha(102)
-            : (isDark ? LiniyaColors.darkBorder : LiniyaColors.slate200),
+            : context.hairline,
       ),
       onSelected: (_) => onTap(),
     );
@@ -1718,7 +1863,7 @@ class _LessonNotesSheetState extends State<_LessonNotesSheet> {
             const SizedBox(height: 8),
             Text(
               _err!,
-              style: const TextStyle(fontSize: 13, color: LiniyaColors.red700),
+              style: TextStyle(fontSize: 13, color: context.dangerFg),
             ),
           ],
           const SizedBox(height: 12),
@@ -1767,12 +1912,12 @@ class _LessonNotesSheetState extends State<_LessonNotesSheet> {
                     }
                   },
             child: _saving
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: cs.onPrimary,
                     ),
                   )
                 : Text(s.save),
@@ -1915,7 +2060,6 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
   Widget build(BuildContext context) {
     final s = widget.strings;
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final maxGrade = widget.maxGrade;
     final selectedTags = _parseTags(_tagsCtrl.text);
 
@@ -1943,7 +2087,7 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               const SizedBox(height: 8),
               Text(
                 _err!,
-                style: const TextStyle(fontSize: 13, color: LiniyaColors.red700),
+                style: TextStyle(fontSize: 13, color: context.dangerFg),
               ),
             ],
             const SizedBox(height: 12),
@@ -1961,7 +2105,7 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate700,
+                color: context.inkSubtle,
               ),
             ),
             const SizedBox(height: 6),
@@ -1986,7 +2130,7 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate700,
+                color: context.inkSubtle,
               ),
             ),
             const SizedBox(height: 6),
@@ -2001,14 +2145,28 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
                   (HomeworkStatus.notDone, 'Не сделано ✗'),
                 ])
                   ChoiceChip(
-                    label: Text(item.$2, style: const TextStyle(fontSize: 12)),
+                    label: Text(
+                      item.$2,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: _hwStatus == item.$1
+                            ? (item.$1 == HomeworkStatus.done
+                                ? context.successFg
+                                : item.$1 == HomeworkStatus.partial
+                                    ? context.warningFg
+                                    : item.$1 == HomeworkStatus.notDone
+                                        ? context.dangerFg
+                                        : context.ink)
+                            : context.ink,
+                      ),
+                    ),
                     selected: _hwStatus == item.$1,
                     selectedColor: item.$1 == HomeworkStatus.done
-                        ? LiniyaColors.success100
+                        ? context.successBg
                         : item.$1 == HomeworkStatus.partial
-                            ? LiniyaColors.amber50
+                            ? context.warningBg
                             : item.$1 == HomeworkStatus.notDone
-                                ? LiniyaColors.red50
+                                ? context.dangerBg
                                 : null,
                     onSelected: (_) => setState(() {
                       _hwStatus = item.$1;
@@ -2020,12 +2178,12 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Позитивные отметки (ClassDojo)',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: LiniyaColors.success700,
+                color: context.successFg,
               ),
             ),
             const SizedBox(height: 6),
@@ -2034,22 +2192,32 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               runSpacing: 6,
               children: widget.positiveTags
                   .map(
-                    (tag) => FilterChip(
-                      label: Text(tag, style: const TextStyle(fontSize: 12)),
-                      selected: selectedTags.contains(tag),
-                      selectedColor: LiniyaColors.success100,
-                      onSelected: (_) => _toggleTag(tag),
-                    ),
+                    (tag) {
+                      final sel = selectedTags.contains(tag);
+                      return FilterChip(
+                        label: Text(
+                          tag,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: sel ? context.successFg : context.ink,
+                          ),
+                        ),
+                        selected: sel,
+                        selectedColor: context.successBg,
+                        checkmarkColor: context.successFg,
+                        onSelected: (_) => _toggleTag(tag),
+                      );
+                    },
                   )
                   .toList(),
             ),
             const SizedBox(height: 10),
-            const Text(
+            Text(
               'Замечания (уведомит центр и родителя)',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: LiniyaColors.red700,
+                color: context.dangerFg,
               ),
             ),
             const SizedBox(height: 6),
@@ -2058,12 +2226,22 @@ class _StudentDetailsSheetState extends State<_StudentDetailsSheet> {
               runSpacing: 6,
               children: widget.warningTags
                   .map(
-                    (tag) => FilterChip(
-                      label: Text(tag, style: const TextStyle(fontSize: 12)),
-                      selected: selectedTags.contains(tag),
-                      selectedColor: LiniyaColors.red50,
-                      onSelected: (_) => _toggleTag(tag, isWarning: true),
-                    ),
+                    (tag) {
+                      final sel = selectedTags.contains(tag);
+                      return FilterChip(
+                        label: Text(
+                          tag,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: sel ? context.dangerFg : context.ink,
+                          ),
+                        ),
+                        selected: sel,
+                        selectedColor: context.dangerBg,
+                        checkmarkColor: context.dangerFg,
+                        onSelected: (_) => _toggleTag(tag, isWarning: true),
+                      );
+                    },
                   )
                   .toList(),
             ),
@@ -2204,9 +2382,9 @@ class _LessonGrantPointsSheetState extends State<_LessonGrantPointsSheet> {
             const SizedBox(height: 4),
             Text(
               'Остаток бюджета группы: ${widget.budget!.remaining} из ${widget.budget!.amount}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: LiniyaColors.success700,
+                color: context.successFg,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -2215,9 +2393,9 @@ class _LessonGrantPointsSheetState extends State<_LessonGrantPointsSheet> {
             const SizedBox(height: 10),
             Text(
               _localErr!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: LiniyaColors.red700,
+                color: context.dangerFg,
               ),
             ),
           ],
@@ -2275,12 +2453,12 @@ class _LessonGrantPointsSheetState extends State<_LessonGrantPointsSheet> {
                     }
                   },
             child: _submitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: cs.onPrimary,
                     ),
                   )
                 : Text(s.grantPoints),
@@ -2381,10 +2559,10 @@ class _LessonTimerSheetState extends State<_LessonTimerSheet> {
             const SizedBox(height: 14),
             Text(
               _fmt(_remainingSeconds),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 40,
                 fontWeight: FontWeight.w800,
-                color: LiniyaColors.brandDark,
+                color: context.accent,
               ),
             ),
             const SizedBox(height: 10),
@@ -2466,11 +2644,11 @@ class _TeamMakerSheetState extends State<_TeamMakerSheet> {
     for (var i = 0; i < _shuffled.length; i++) {
       teams[i % effectiveTeams].add(_shuffled[i]);
     }
-    const palette = [
-      (LiniyaColors.success50, LiniyaColors.success800),
-      (LiniyaColors.brandSubtle, LiniyaColors.brandDark),
-      (LiniyaColors.amber50, LiniyaColors.amber700),
-      (LiniyaColors.red50, LiniyaColors.red700),
+    final palette = [
+      (context.successBg, context.successFg),
+      (context.infoBg, context.infoFg),
+      (context.warningBg, context.warningFg),
+      (context.dangerBg, context.dangerFg),
     ];
 
     return SingleChildScrollView(
@@ -2482,7 +2660,7 @@ class _TeamMakerSheetState extends State<_TeamMakerSheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.groups_2_outlined, color: LiniyaColors.brand),
+                Icon(Icons.groups_2_outlined, color: context.accent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

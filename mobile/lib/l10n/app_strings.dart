@@ -991,6 +991,91 @@ class AppStrings {
         'descriptionTooLong' => errDescriptionTooLong,
         _ => fieldRequired,
       };
+
+  // --- Путь уроков (Lesson Path) ---
+
+  String get studyPathSegment => tr3('Путь', 'Масир', 'Path');
+  String get lessonPathTitle => tr3('Путь уроков', 'Масири дарсҳо', 'Lesson path');
+  String get pathContinueBtn => tr3('Продолжить', 'Идома додан', 'Continue');
+  String get pathStartBadge => tr3('СТАРТ', 'ОҒОЗ', 'START');
+  String get pathNextBadge => tr3('ДАЛЕЕ', 'НАВБАТӢ', 'NEXT');
+  String get pathAllDoneBanner => tr3(
+      'Весь путь пройден!', 'Тамоми масир тай шуд!', 'All lessons completed!');
+  String pathStepsProgress(int done, int total) => tr3(
+      '$done из $total шагов',
+      '$done аз $total қадам',
+      '$done of $total steps');
+  String pathUnitNumber(int n) => tr3('Раздел $n', 'Бахши $n', 'Unit $n');
+  String get pathSequentialBadge =>
+      tr3('По порядку', 'Бо тартиб', 'Sequential');
+  String pathLockedByHint(String blocker) => blocker.isEmpty
+      ? tr3(
+          'Сначала завершите предыдущий шаг темы.',
+          'Аввал қадами қаблии мавзӯъро анҷом диҳед.',
+          'Complete the previous step first.',
+        )
+      : tr3(
+          'Откроется после шага «$blocker».',
+          'Пас аз «$blocker» кушода мешавад.',
+          'Unlocks after "$blocker".',
+        );
+  String get pathEmptyTitle =>
+      tr3('Путь уроков пока пуст', 'Масири дарсҳо ҳоло холӣ аст', 'No lessons on path yet');
+  String get pathEmptySubtitle => tr3(
+      'Как только преподаватель опубликует темы, здесь появится карта прохождения.',
+      'Вақте ки омӯзгор мавзӯъҳоро нашр мекунад, масир дар ин ҷо пайдо мешавад.',
+      'Published course topics will appear here as a learning path.');
+  String pathMarkMaterialDone(int xp) => tr3(
+      'Отметить изученным (+$xp XP)',
+      'Ҳамчун омӯхта қайд кардан (+$xp XP)',
+      'Mark completed (+$xp XP)');
+  String get pathNodeDoneLabel => tr3('Шаг пройден', 'Қадам анҷом ёфт', 'Step completed');
+  String pathNodeCompletedXp(int xp) => tr3(
+      'Шаг пройден! +$xp XP',
+      'Қадам анҷом ёфт! +$xp XP',
+      'Step completed! +$xp XP');
+  String get pathAnswerHint => tr3(
+      'Напишите ответ или ссылку на решение…',
+      'Ҷавоб ё истиноди ҳалро нависед…',
+      'Write your answer or link to solution…');
+  String pathSubmitAssignment(int xp) => tr3(
+      'Отправить решение (+$xp XP)',
+      'Фиристодани ҳал (+$xp XP)',
+      'Submit work (+$xp XP)');
+  String get pathOpenMaterialBtn =>
+      tr3('Открыть материал', 'Кушодани мавод', 'Open material');
+  String get pathOpenQuizBtn =>
+      tr3('Пройти тест', 'Гузаштани санҷиш', 'Take quiz');
+  String get pathQuizNotFound => tr3(
+      'Тест пока недоступен в автономном режиме.',
+      'Санҷиш ҳоло дастрас нест.',
+      'Quiz is not available yet.');
+  String get teacherCoursePathBtn =>
+      tr3('Путь курса', 'Масири курс', 'Course path');
+  String get teacherPathTitle =>
+      tr3('Путь уроков группы', 'Масири дарсҳои гурӯҳ', 'Group lesson path');
+  String get teacherSequentialToggle =>
+      tr3('Открывать по порядку', 'Кушодан бо тартиб', 'Unlock sequentially');
+  String teacherGroupProgressPill(int done, int total) => tr3(
+      'Закрыто шагов: $done/$total',
+      'Қадамҳои анҷомшуда: $done/$total',
+      'Completed: $done/$total');
+  String teacherToReviewCount(int n) =>
+      tr3('Проверить: $n', 'Санҷиш: $n', 'To review: $n');
+  String get teacherOpenDetailsBtn =>
+      tr3('Открыть детали', 'Кушодани тафсилот', 'Open details');
+  String get teacherChangeStatusTitle =>
+      tr3('Видимость шага', 'Намоёнии қадам', 'Step visibility');
+
+  // --- Анимации наград и поздравления ---
+
+  String get rewardGreatBtn => tr3('Отлично', 'Олиҷаноб', 'Awesome');
+  String get rewardQuizGreatTitle =>
+      tr3('Тест пройден!', 'Санҷиш бомуваффақият гузашт!', 'Quiz completed!');
+  String rewardQuizEarnedLabel(int coins) => tr3(
+      '+$coins монет',
+      '+$coins танга',
+      '+$coins coins');
 }
 
 /// Провайдер строк локализации через дерево виджетов.

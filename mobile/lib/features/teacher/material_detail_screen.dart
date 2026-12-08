@@ -132,7 +132,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
             Text(formatUserError(err, s),
                 key: const Key('material-error'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: LiniyaColors.red700)),
+                style: TextStyle(color: context.dangerFg)),
             Center(child: TextButton(onPressed: _load, child: Text(s.retry))),
           ],
         ],
@@ -172,7 +172,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
               s.updatedInfo(d.versionNumber, s.timeAgo(d.updatedAt, now),
                   d.updatedBy),
               key: const Key('material-version-info'),
-              style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+              style: TextStyle(fontSize: 12, color: context.inkSubtle),
             ),
           ),
           MaterialViewer(item: i, content: d.content),
@@ -213,8 +213,8 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
             SizedBox(
                 width: 130,
                 child: Text(label,
-                    style: const TextStyle(
-                        fontSize: 12, color: LiniyaColors.slate500))),
+                    style: TextStyle(
+                        fontSize: 12, color: context.inkSubtle))),
             Expanded(child: Text(value)),
           ],
         ),

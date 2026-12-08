@@ -132,7 +132,7 @@ class _TeacherShellState extends State<TeacherShell> {
             Text(
               _app.teacherDataError!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: LiniyaColors.red700),
+              style: TextStyle(color: context.dangerFg),
             ),
             const SizedBox(height: 12),
             ElevatedButton(

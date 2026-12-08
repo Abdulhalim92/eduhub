@@ -52,7 +52,7 @@ class _WorkplacesScreenState extends State<WorkplacesScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(
                   s.workplacesCount(centers.length),
-                  style: const TextStyle(color: LiniyaColors.slate500),
+                  style: TextStyle(color: context.inkSubtle),
                 ),
               ),
               for (final m in centers)
@@ -116,8 +116,8 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
             if (widget.isCurrent)
               Text(
                 '· ${s.workplaceCurrent}',
-                style: const TextStyle(
-                  color: LiniyaColors.success700,
+                style: TextStyle(
+                  color: context.successFg,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -144,7 +144,7 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
                   children: [
                     Text(
                       formatUserError(snap.error!, s),
-                      style: const TextStyle(color: LiniyaColors.red700),
+                      style: TextStyle(color: context.dangerFg),
                     ),
                     TextButton(onPressed: _load, child: Text(s.retry)),
                   ],
@@ -158,9 +158,9 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(s.workplaceBranches,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: LiniyaColors.slate500)),
+                          color: context.inkSubtle)),
                   const SizedBox(height: 4),
                   for (final b in list)
                     ListTile(

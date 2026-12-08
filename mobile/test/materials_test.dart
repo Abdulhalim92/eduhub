@@ -369,9 +369,18 @@ void main() {
 
       await tester.tap(find.text('Все'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('kind-quiz')));
+      // Раздел «Тесты» строго по группе: сначала просят выбрать группу.
+      await tester.tap(find.byKey(const ValueKey('section-quiz')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Основы Python'), findsWidgets);
+      expect(find.byKey(const Key('group-pick-prompt')), findsOneWidget);
+      await tester.tap(find
+          .descendant(
+            of: find.byKey(const Key('group-pick-prompt')),
+            matching: find.byType(ActionChip),
+          )
+          .first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-pick-prompt')), findsNothing);
       expect(find.text('Сбросить фильтры'), findsOneWidget);
 
       await tester.tap(find.text('Сбросить фильтры'));
@@ -525,6 +534,86 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byKey(const Key('materials-add')), findsNothing);
+    });
+
+    testWidgets(
+        'разделы ДЗ и Тесты: строгая привязка к группе, бейджи и создание в выбранной группе',
+        (tester) async {
+      big(tester);
+      final state = await teacher();
+      await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
+      await tester.pumpAndSettle();
+
+      // 1. В разделе ДЗ без группы — запрос выбора группы.
+      await tester.tap(find.byKey(const ValueKey('section-assignment')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-pick-prompt')), findsOneWidget);
+
+      // Выбираем группу 10 (Python Junior A2).
+      await tester.tap(find.byKey(const ValueKey('pick-group-10')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('active-group-banner')), findsOneWidget);
+      expect(find.text('Задание группы: Python Junior A2'), findsOneWidget);
+
+      // На карточках ДЗ есть явная плашка группы Python Junior A2, и нет чужих групп.
+      final g10Badges = find.descendant(
+        of: find.byType(Card),
+        matching: find.text('Python Junior A2'),
+      );
+      expect(g10Badges, findsWidgets);
+      expect(find.text('Алгебра 9-класс Профи'), findsNothing);
+
+      // Нажатие «+» внутри ДЗ показывает только «Новая тема» и «Новое задание»,
+      // а выбор темы ограничен только группой Python Junior A2.
+      await tester.tap(find.byKey(const Key('materials-add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('add-assignment')), findsOneWidget);
+      expect(find.byKey(const Key('add-material')), findsNothing);
+      expect(find.byKey(const Key('add-quiz')), findsNothing);
+      await tester.tap(find.byKey(const Key('add-assignment')));
+      await tester.pumpAndSettle();
+      expect(find.text('Тема · Python Junior A2'), findsOneWidget);
+      expect(find.text('Алгебра 9-класс Профи'), findsNothing);
+      // Закрываем лист выбора темы.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // 2. В разделе Тесты выбираем группу 11 (Алгебра 9-класс Профи): тесты группы 10 не видны.
+      await tester.tap(find.byKey(const ValueKey('section-quiz')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('active-group-banner')), findsOneWidget);
+      await tester.tap(find.text('Сменить'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Алгебра 9-класс Профи'));
+      await tester.pumpAndSettle();
+      expect(find.text('Тест группы: Алгебра 9-класс Профи'), findsOneWidget);
+      expect(find.text('Python: переменные, циклы и функции'), findsNothing);
+      expect(find.text('Математика: уравнения и функции'), findsWidgets);
+
+      // Нажатие на тест показывает явную привязку к группе.
+      await tester.tap(find.text('Математика: уравнения и функции').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Привязано к группе «Алгебра 9-класс Профи»'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('MockEduRepository: изоляция тестов по группе ученика', () {
+    test('listMyTests не отдаёт ученику тесты других групп', () async {
+      final repo = MockEduRepository();
+      final studentTests = await repo.listMyTests(centerId: 1, token: 't');
+      expect(studentTests, isNotEmpty);
+      expect(
+        studentTests.every((t) => t.groupId == null || t.groupId == 10),
+        isTrue,
+        reason: 'ученик группы 10 не должен видеть тесты группы 11 и других групп',
+      );
+      expect(
+        studentTests.any((t) => t.title.contains('Дискриминант')),
+        isFalse,
+      );
     });
   });
 }

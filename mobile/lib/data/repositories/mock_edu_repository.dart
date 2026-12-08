@@ -294,6 +294,10 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   final Map<String, List<AppNotification>> _notificationsByRole = {};
   final List<ParentInvoice> _parentInvoices = [];
   final List<PaymentReceipt> _parentReceipts = [];
+  final List<SalaryPayout> _payouts = [];
+  bool _payoutsSeeded = false;
+  int _nextPayoutId = 900;
+  final List<ParentRating> _parentRatings = [];
   final List<ParentChildSummary> _parentChildren = [];
   final Map<int, List<AttendanceRecordItem>> _childAttendance = {};
   final Map<int, List<ScheduleEventItem>> _childSchedules = {};
@@ -1093,7 +1097,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       ),
       const PointHistoryItem(
         id: 2,
-        title: 'Стрик 5 дней без пропусков',
+        title: 'Активная работа на уроках',
         reason: 'Автоматический бонус платформы',
         delta: 30,
         dateLabel: '3 дня назад',
@@ -1144,10 +1148,10 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
 
     _badges.addAll([
       const AchievementBadge(
-        id: 'streak_5',
-        title: 'Неделя в ритме',
-        subtitle: '6 дней подряд без опозданий',
-        iconName: 'fire',
+        id: 'attendance_5',
+        title: 'Стабильная посещаемость',
+        subtitle: '6 занятий без опозданий',
+        iconName: 'trophy',
         unlocked: true,
         progress: 1.0,
       ),
@@ -1170,7 +1174,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     ]);
 
     _catalogBranches.addAll([
-      const CatalogBranch(
+      CatalogBranch(
         id: 11,
         centerName: 'Сино Академия',
         branchName: 'Филиал Центр (пр. Рудаки)',
@@ -1178,7 +1182,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         district: 'Исмоили Сомони',
         lat: 38.5762,
         lng: 68.7864,
-        directions: ['IT и Python', 'Математика / НЦТ', 'Английский'],
+        directions: const ['IT и Python', 'Математика / НЦТ', 'Английский'],
         ageMin: 9,
         ageMax: 18,
         minPriceDirams: 35000,
@@ -1189,8 +1193,9 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
             'Проектное обучение программированию, олимпиадной математике и подготовка к НЦТ в малых группах до 12 человек.',
         mapX: 0.54,
         mapY: 0.42,
+        nextIntakeDate: DateTime.now().add(const Duration(days: 14)),
       ),
-      const CatalogBranch(
+      CatalogBranch(
         id: 12,
         centerName: 'Сино Академия',
         branchName: 'Филиал Сино (82 мкр)',
@@ -1198,7 +1203,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         district: 'Сино',
         lat: 38.5629,
         lng: 68.7421,
-        directions: ['IT и Python', 'Робототехника', 'Ментальная арифметика'],
+        directions: const ['IT и Python', 'Робототехника', 'Ментальная арифметика'],
         ageMin: 7,
         ageMax: 16,
         minPriceDirams: 32000,
@@ -1209,6 +1214,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
             'Современные компьютерные классы и лаборатория робототехники рядом с 82 микрорайоном.',
         mapX: 0.24,
         mapY: 0.52,
+        nextIntakeDate: DateTime.now().add(const Duration(days: 28)),
       ),
       const CatalogBranch(
         id: 21,
@@ -1229,8 +1235,9 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
             'Сильная база по точным наукам и школьным предметам. Ежемесячный срез знаний для родителей.',
         mapX: 0.44,
         mapY: 0.74,
+        offersTrial: false, // этот центр пробный урок не предлагает
       ),
-      const CatalogBranch(
+      CatalogBranch(
         id: 31,
         centerName: 'Ориён Лингва',
         branchName: 'Главный корпус (Садбарг)',
@@ -1238,7 +1245,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         district: 'Шохмансур',
         lat: 38.5675,
         lng: 68.8032,
-        directions: ['Английский', 'IELTS / TOEFL', 'Китайский язык'],
+        directions: const ['Английский', 'IELTS / TOEFL', 'Китайский язык'],
         ageMin: 8,
         ageMax: 25,
         minPriceDirams: 38000,
@@ -1249,6 +1256,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
             'Разговорные клубы с носителями, подготовка к IELTS на 7.0+ и интенсивные курсы для школьников.',
         mapX: 0.74,
         mapY: 0.56,
+        nextIntakeDate: DateTime.now().add(const Duration(days: 7)),
       ),
     ]);
 
@@ -2206,6 +2214,27 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   }
 
   @override
+  Future<LessonDto> startLesson({
+    required int centerId,
+    required int lessonId,
+    required String token,
+  }) async {
+    final lesson = _lessonsById[lessonId];
+    if (lesson == null) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Занятие не найдено',
+      );
+    }
+    if (lesson.isConducted || lesson.openedAt != null) {
+      return lesson; // Идемпотентность: повторный старт ничего не меняет.
+    }
+    final updated = lesson.copyWith(openedAt: DateTime.now());
+    _lessonsById[lessonId] = updated;
+    return updated;
+  }
+
+  @override
   Future<LessonDto> conductLesson({
     required int centerId,
     required int lessonId,
@@ -2502,7 +2531,19 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     required int centerId,
     required String token,
   }) async {
-    return listTests(centerId, token: token);
+    final all = await listTests(centerId, token: token);
+    final groups = _groupsByCenter[centerId] ?? const <TeacherGroup>[];
+    if (groups.isEmpty) return all;
+    // Определяем группу ученика (#101 в демо-центре, иначе первая группа центра).
+    final mineIds = <int>{
+      for (final g in groups)
+        if (g.students.any((st) => st.id == 101)) g.id,
+    };
+    final targetGroupId = mineIds.isNotEmpty ? mineIds.first : groups.first.id;
+    return [
+      for (final t in all)
+        if (t.groupId == null || t.groupId == targetGroupId) t,
+    ];
   }
 
   @override
@@ -2618,6 +2659,69 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     return List<RateCard>.from(_teachingSeed.rateCards[centerId] ?? const []);
   }
 
+  static const List<String> _ruMonths = [
+    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль',
+    'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+  ];
+
+  String _periodLabel(DateTime d) => '${_ruMonths[d.month - 1]} ${d.year}';
+
+  void _seedPayoutsIfNeeded(int teacherId) {
+    if (_payoutsSeeded) return;
+    _payoutsSeeded = true;
+    final now = DateTime.now();
+    // Две предыдущие выплаты (демо-история): наличными в центре.
+    for (var i = 2; i >= 1; i--) {
+      final month = DateTime(now.year, now.month - i, 1);
+      _payouts.add(SalaryPayout(
+        id: _nextPayoutId++,
+        periodLabel: _periodLabel(month),
+        amountDirams: 240000 + (2 - i) * 15000,
+        channel: PayoutChannel.cashCenter,
+        requisites: '',
+        paidAt: DateTime(month.year, month.month + 1, 5),
+      ));
+    }
+  }
+
+  @override
+  Future<List<SalaryPayout>> listTeacherPayouts({
+    required int centerId,
+    required int teacherId,
+    required String token,
+  }) async {
+    _seedPayoutsIfNeeded(teacherId);
+    final list = List<SalaryPayout>.from(_payouts)
+      ..sort((a, b) => b.paidAt.compareTo(a.paidAt));
+    return list;
+  }
+
+  @override
+  Future<SalaryPayout> emulateTeacherPayout({
+    required int centerId,
+    required int teacherId,
+    required String periodLabel,
+    required int amountDirams,
+    required PayoutChannel channel,
+    required String requisites,
+    required String token,
+  }) async {
+    _seedPayoutsIfNeeded(teacherId);
+    // Идемпотентность по периоду: повторная выплата за тот же месяц не дублируется.
+    final existing = _payouts.where((p) => p.periodLabel == periodLabel);
+    if (existing.isNotEmpty) return existing.first;
+    final payout = SalaryPayout(
+      id: _nextPayoutId++,
+      periodLabel: periodLabel,
+      amountDirams: amountDirams,
+      channel: channel,
+      requisites: requisites,
+      paidAt: DateTime.now(),
+    );
+    _payouts.add(payout);
+    return payout;
+  }
+
   // --- Материалы (данные: MockMaterialStore) ---
 
   @override
@@ -2637,6 +2741,23 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     required String token,
   }) async =>
       _materials.topicsOf(centerId, groupId: groupId);
+
+  @override
+  Future<List<Topic>> listMyTopics({
+    required int centerId,
+    required String token,
+  }) async {
+    final own = _materials.topicsOf(centerId, groupId: 10);
+    if (own.isNotEmpty) return own;
+    return _materials.topicsOf(1, groupId: 10);
+  }
+
+  @override
+  Future<CourseTest?> findCourseTestById({
+    required int testId,
+    required String token,
+  }) async =>
+      _courses.findTestById(testId);
 
   @override
   Future<Topic> createTopic({
@@ -2717,8 +2838,14 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     required int centerId,
     required int itemId,
     required String token,
-  }) async =>
-      _materialContent.detail(centerId, itemId);
+  }) async {
+    try {
+      return _materialContent.detail(centerId, itemId);
+    } on ApiException {
+      if (centerId != 1) return _materialContent.detail(1, itemId);
+      rethrow;
+    }
+  }
 
   @override
   Future<MaterialVersion> saveMaterialContent({
@@ -3237,6 +3364,33 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   }
 
   @override
+  Future<List<AchievementBadge>> listChildBadges({
+    required int centerId,
+    required int childId,
+    required String token,
+  }) async {
+    // Детерминированный набор достижений ребёнка (демо): прогресс зависит от childId.
+    final unlockedCount = 1 + (childId % 3); // 1..3 открыто
+    final defs = [
+      ('attendance_7', 'Отличная посещаемость', '7 занятий без пропусков', 'trophy'),
+      ('hw_master', 'Мастер ДЗ', 'Сдал 10 домашних заданий', 'quiz'),
+      ('top_test', 'Отличник тестов', '3 теста на 90%+', 'quiz'),
+      ('helper', 'Помощник группы', 'Помогал одногруппникам', 'code'),
+    ];
+    return [
+      for (var i = 0; i < defs.length; i++)
+        AchievementBadge(
+          id: defs[i].$1,
+          title: defs[i].$2,
+          subtitle: defs[i].$3,
+          iconName: defs[i].$4,
+          unlocked: i < unlockedCount,
+          progress: i < unlockedCount ? 1.0 : ((childId + i) % 5) / 5.0,
+        ),
+    ];
+  }
+
+  @override
   Future<List<ScheduleEventItem>> listChildSchedule({
     required int centerId,
     required int childId,
@@ -3432,6 +3586,50 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         message: 'Не выбран ребёнок',
       );
     }
+  }
+
+  @override
+  Future<List<ParentRating>> listParentRatings({
+    required int centerId,
+    required String token,
+  }) async {
+    return List<ParentRating>.from(_parentRatings);
+  }
+
+  @override
+  Future<ParentRating> submitParentRating({
+    required int centerId,
+    required String targetKind,
+    required String targetRef,
+    required String targetLabel,
+    required int stars,
+    String comment = '',
+    required String token,
+  }) async {
+    if (stars < 1 || stars > 5) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Оценка должна быть от 1 до 5 звёзд',
+      );
+    }
+    final already = _parentRatings.any(
+        (r) => r.targetKind == targetKind && r.targetRef == targetRef);
+    if (already) {
+      throw const ApiException(
+        code: 'CONFLICT',
+        message: 'Вы уже оценили',
+      );
+    }
+    final rating = ParentRating(
+      targetKind: targetKind,
+      targetRef: targetRef,
+      targetLabel: targetLabel,
+      stars: stars,
+      comment: comment.trim(),
+      at: DateTime.now(),
+    );
+    _parentRatings.add(rating);
+    return rating;
   }
 
   @override
@@ -3820,6 +4018,156 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       nearestLessons: nearest,
       lowOccupancyGroups: lowOcc,
     );
+  }
+
+  static const List<String> _staffPool = [
+    'Бахтиёр Саидов',
+    'Нигора Юсупова',
+    'Фаррух Рашидов',
+    'Мавзуна Қодирова',
+  ];
+
+  static const List<String> _attStatuses = ['present', 'late', 'absent', 'excused'];
+
+  @override
+  Future<List<CenterStudentRow>> listCenterStudents({
+    required int centerId,
+    required String token,
+  }) async {
+    final groups = _groupsByCenter[centerId] ?? const [];
+    final rows = <CenterStudentRow>[];
+    for (final g in groups) {
+      for (final st in g.students) {
+        rows.add(CenterStudentRow(
+          id: st.id,
+          name: st.name,
+          groupName: g.name,
+          branchName: g.branch,
+          attendancePct: 70 + (st.id * 7) % 30,
+          lastStatus: _attStatuses[st.id % 4],
+        ));
+      }
+    }
+    rows.sort((a, b) => a.name.compareTo(b.name));
+    return rows;
+  }
+
+  @override
+  Future<List<CenterGroupHealth>> listCenterGroups({
+    required int centerId,
+    required String token,
+  }) async {
+    final groups = _groupsByCenter[centerId] ?? const [];
+    return [
+      for (var i = 0; i < groups.length; i++)
+        CenterGroupHealth(
+          groupId: groups[i].id,
+          groupName: groups[i].name,
+          courseName: groups[i].course,
+          branchName: groups[i].branch,
+          teacherName: _staffPool[i % _staffPool.length],
+          membersCount: groups[i].membersCount,
+          capacity: groups[i].capacity,
+          nextLessonLabel:
+              '${groups[i].scheduleLabel} · ${groups[i].startTime}',
+        ),
+    ];
+  }
+
+  @override
+  Future<List<CenterStaffRow>> listCenterStaff({
+    required int centerId,
+    required String token,
+  }) async {
+    final groups = _groupsByCenter[centerId] ?? const [];
+    // Привязываем преподавателей из пула к группам детерминированно.
+    final byTeacher = <String, List<TeacherGroup>>{};
+    for (var i = 0; i < groups.length; i++) {
+      byTeacher
+          .putIfAbsent(_staffPool[i % _staffPool.length], () => [])
+          .add(groups[i]);
+    }
+    var id = 1;
+    return [
+      for (final e in byTeacher.entries)
+        CenterStaffRow(
+          id: id++,
+          name: e.key,
+          groupsCount: e.value.length,
+          subjects: {for (final g in e.value) g.course}.join(', '),
+          branchName: e.value.first.branch,
+        ),
+    ];
+  }
+
+  @override
+  Future<CenterNpsSummary> loadCenterNps({
+    required int centerId,
+    required String token,
+  }) async {
+    // Детерминированная демо-сводка: распределение и последние отзывы.
+    final dist = [1, 2, 4, 18, 41]; // 1★..5★
+    final total = dist.fold<int>(0, (a, b) => a + b);
+    final weighted =
+        dist.asMap().entries.fold<int>(0, (a, e) => a + (e.key + 1) * e.value);
+    final avg = total == 0 ? 0.0 : weighted / total;
+    final now = DateTime.now();
+    final comments = [
+      CenterNpsComment(
+        stars: 5,
+        comment: 'Преподаватель объясняет понятно, ребёнок ходит с удовольствием.',
+        kind: 'monthly',
+        at: now.subtract(const Duration(days: 2)),
+      ),
+      CenterNpsComment(
+        stars: 4,
+        comment: 'Всё хорошо, хотелось бы больше обратной связи по ДЗ.',
+        kind: 'lesson',
+        at: now.subtract(const Duration(days: 5)),
+      ),
+      CenterNpsComment(
+        stars: 2,
+        comment: 'Пару раз переносили занятие без предупреждения.',
+        kind: 'monthly',
+        at: now.subtract(const Duration(days: 9)),
+      ),
+    ];
+    return CenterNpsSummary(
+      average: avg,
+      total: total,
+      distribution: dist,
+      comments: comments,
+    );
+  }
+
+  @override
+  Future<List<CenterChargeRow>> listCenterCharges({
+    required int centerId,
+    required String token,
+  }) async {
+    final groups = _groupsByCenter[centerId] ?? const [];
+    final period = _periodLabel(DateTime.now());
+    final rows = <CenterChargeRow>[];
+    var id = 1;
+    for (final g in groups) {
+      final fee = 28000 + (g.id % 4) * 6000; // базовая месячная плата, дирамы
+      for (final st in g.students) {
+        rows.add(CenterChargeRow(
+          id: id++,
+          childName: st.name,
+          groupName: g.name,
+          period: period,
+          amountDirams: fee,
+          paid: st.id % 3 != 0, // часть — с долгом
+        ));
+      }
+    }
+    // Сначала должники.
+    rows.sort((a, b) {
+      if (a.paid != b.paid) return a.paid ? 1 : -1;
+      return a.childName.compareTo(b.childName);
+    });
+    return rows;
   }
 
   @override

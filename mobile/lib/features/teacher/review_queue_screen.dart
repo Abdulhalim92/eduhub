@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/paginated_list.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/api_error.dart';
@@ -99,14 +100,17 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
             else if (_error != null)
               Column(children: [
                 Text(formatUserError(_error!, s),
-                    style: const TextStyle(color: LiniyaColors.red700)),
+                    style: TextStyle(color: context.dangerFg)),
                 TextButton(onPressed: _load, child: Text(s.retry)),
               ])
             else if (_items.isEmpty)
               EmptyStateIllustration(
                   title: s.reviewQueueEmpty, subtitle: s.reviewQueueEmptyHint)
             else
-              for (final item in _items) _itemCard(s, item),
+              PaginatedSection<ReviewItem>(
+                items: _items,
+                itemBuilder: (context, item, _) => _itemCard(s, item),
+              ),
           ],
         ),
       ),
@@ -131,7 +135,7 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
           Text(
             s.autoPartScore(item.score.earned ~/ kScoreUnit,
                 item.score.max ~/ kScoreUnit),
-            style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+            style: TextStyle(fontSize: 12, color: context.inkSubtle),
           ),
           const SizedBox(height: 6),
           for (final qi in item.pendingQuestions) ..._questionReview(s, item, qi),
@@ -154,15 +158,15 @@ class _ReviewQueueScreenState extends State<ReviewQueueScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: LiniyaColors.slate50,
+          color: context.altSurface,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(_answerText(s, q, a),
-            style: const TextStyle(color: LiniyaColors.heading)),
+            style: TextStyle(color: context.ink)),
       ),
       const SizedBox(height: 8),
       Text(s.gradeOutOf(q.points),
-          style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500)),
+          style: TextStyle(fontSize: 12, color: context.inkSubtle)),
       Wrap(
         spacing: 6,
         children: [

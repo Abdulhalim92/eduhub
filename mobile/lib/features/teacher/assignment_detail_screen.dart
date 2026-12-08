@@ -110,7 +110,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
               '${s.assignmentKindLabel(i.assignmentKind?.name ?? 'homework')} · ${s.publishStatusLabel(i.status.name)}'
               '${i.dueAt == null ? '' : ' · ${s.dueOn(s.formatDate(i.dueAt!))}'}'
               ' · ${s.maxPointsLabel}: ${i.maxPoints}',
-              style: const TextStyle(color: LiniyaColors.slate500),
+              style: TextStyle(color: context.inkSubtle),
             ),
             const SizedBox(height: 8),
             Text(i.text),
@@ -137,7 +137,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
             else if (_error != null)
               Column(children: [
                 Text(formatUserError(_error!, s),
-                    style: const TextStyle(color: LiniyaColors.red700)),
+                    style: TextStyle(color: context.dangerFg)),
                 TextButton(onPressed: _load, child: Text(s.retry)),
               ])
             else if (_subs.isEmpty)
@@ -157,9 +157,9 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
                     isThreeLine: sub.comment.isNotEmpty,
                     trailing: sub.isGraded
                         ? Text(s.pointsOf(sub.points!, i.maxPoints),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: LiniyaColors.success700))
+                                color: context.successFg))
                         : FilledButton.tonal(
                             onPressed: () => _grade(sub),
                             child: Text(s.waitingReview)),

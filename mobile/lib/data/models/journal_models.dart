@@ -213,6 +213,7 @@ class LessonDto {
     required this.status,
     required this.adHoc,
     this.conductedAt,
+    this.openedAt,
     this.topic = '',
     this.homework = '',
   });
@@ -226,6 +227,10 @@ class LessonDto {
   final String status;
   final bool adHoc;
   final DateTime? conductedAt;
+
+  /// Когда преподаватель начал урок («Начать урок»). Отметки доступны только
+  /// после начала и в течение часа после; null — урок ещё не начат.
+  final DateTime? openedAt;
   final String topic;
   final String homework;
 
@@ -234,6 +239,7 @@ class LessonDto {
   LessonDto copyWith({
     String? status,
     DateTime? conductedAt,
+    DateTime? openedAt,
     String? topic,
     String? homework,
   }) {
@@ -247,6 +253,7 @@ class LessonDto {
       status: status ?? this.status,
       adHoc: adHoc,
       conductedAt: conductedAt ?? this.conductedAt,
+      openedAt: openedAt ?? this.openedAt,
       topic: topic ?? this.topic,
       homework: homework ?? this.homework,
     );
@@ -264,6 +271,9 @@ class LessonDto {
       adHoc: json['adHoc'] == true,
       conductedAt: json['conductedAt'] != null
           ? DateTime.parse(json['conductedAt'].toString())
+          : null,
+      openedAt: json['openedAt'] != null
+          ? DateTime.parse(json['openedAt'].toString())
           : null,
       topic: (json['topic'] ?? '').toString(),
       homework: (json['homework'] ?? '').toString(),
