@@ -405,7 +405,7 @@ void main() {
       expect(find.textContaining('Фируза Рахмонова'), findsOneWidget);
     });
 
-    testWidgets('ссылка: копирование в буфер, файл: карточка со сведениями',
+    testWidgets('ссылка: копирование в буфер, файл: просмотр содержимого и PDF',
         (tester) async {
       big(tester);
       final state = await teacher();
@@ -435,9 +435,9 @@ void main() {
       await tester.pumpWidget(
           host(state, MaterialDetailScreen(key: ValueKey(pdf), appState: state, itemId: pdf)));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('file-card')), findsOneWidget);
-      expect(find.text('book.pdf'), findsOneWidget);
-      expect(find.textContaining('стр.'), findsOneWidget);
+      expect(find.byKey(const Key('file-card')), findsNothing);
+      expect(find.byKey(const Key('open-content-pdf')), findsOneWidget);
+      expect(find.text('Учебник'), findsWidgets);
     });
 
     testWidgets('правка: выход с несохранёнными изменениями требует подтверждения',

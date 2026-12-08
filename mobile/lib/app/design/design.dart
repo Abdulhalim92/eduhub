@@ -6,4 +6,5 @@ export 'buttons.dart';
 export 'components.dart';
 export 'empty_state.dart';
 export 'motion.dart';
+export 'paginated_list.dart';
 export 'paginator.dart';

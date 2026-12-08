@@ -9,6 +9,7 @@ import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import 'salary_insights_links.dart';
+import 'salary_payout_section.dart';
 
 /// Вкладка «Зарплата»: аналитика начислений, график, фильтр периода, схемы расчёта и детальные расчётные листы (CTR-PAY-010, CTR-PAY-030).
 class SalaryScreen extends StatefulWidget {
@@ -78,12 +79,12 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.success50,
+                      color: ctx.successBg,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.receipt_long_outlined,
-                      color: LiniyaColors.success700,
+                      color: ctx.successFg,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -99,11 +100,11 @@ class _SalaryScreenState extends State<SalaryScreen> {
                             color: cs.onSurface,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'Подтверждённое начисление',
                           style: TextStyle(
                             fontSize: 12,
-                            color: LiniyaColors.success700,
+                            color: ctx.successFg,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -140,10 +141,10 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   ),
                   Text(
                     totalFormatted,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: LiniyaColors.success700,
+                      color: ctx.successFg,
                     ),
                   ),
                 ],
@@ -185,7 +186,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
 
   Widget _payslipRow(BuildContext context, String label, String value) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -195,7 +195,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
             label,
             style: TextStyle(
               fontSize: 13,
-              color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
+              color: context.inkSubtle,
             ),
           ),
         ),
@@ -218,7 +218,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final schemes = widget.appState.schemes;
     final allAccruals = widget.appState.accruals;
 
@@ -374,9 +373,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
+                                color: context.inkSubtle,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -385,10 +382,10 @@ class _SalaryScreenState extends State<SalaryScreen> {
                                 projectedTotal,
                                 currencyLabel: s.somoniShort,
                               ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
-                                color: LiniyaColors.success700,
+                                color: context.successFg,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -396,9 +393,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                               'В плане ещё $plannedCount ур. (~+${Dirams.format(projectedAdd, currencyLabel: s.somoniShort)})',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
+                                color: context.inkSubtle,
                               ),
                             ),
                           ],
@@ -410,6 +405,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
               ),
             );
           }),
+          SalaryPayoutSection(appState: widget.appState),
           if (chartValues.isNotEmpty) ...[
             const SizedBox(height: 14),
             Card(
@@ -452,11 +448,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   'Индивидуальные схемы расчёта ещё не настроены',
-                  style: TextStyle(
-                    color: isDark
-                        ? LiniyaColors.darkSubtext
-                        : LiniyaColors.slate500,
-                  ),
+                  style: TextStyle(color: context.inkSubtle),
                 ),
               ),
             )
@@ -510,11 +502,11 @@ class _SalaryScreenState extends State<SalaryScreen> {
                 child: Card(
                   child: ListTile(
                     onTap: () => _openPayslipSheet(context, a, s),
-                    leading: const CircleAvatar(
-                      backgroundColor: LiniyaColors.success50,
+                    leading: CircleAvatar(
+                      backgroundColor: context.successBg,
                       child: Icon(
                         Icons.receipt_long_outlined,
-                        color: LiniyaColors.success700,
+                        color: context.successFg,
                       ),
                     ),
                     title: Text(
@@ -528,9 +520,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                       '${s.formatDate(a.at)} · ${_schemeLabel(a.schemeType)}',
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark
-                            ? LiniyaColors.darkSubtext
-                            : LiniyaColors.slate500,
+                        color: context.inkSubtle,
                       ),
                     ),
                     trailing: Column(
@@ -539,10 +529,10 @@ class _SalaryScreenState extends State<SalaryScreen> {
                       children: [
                         Text(
                           '+${Dirams.format(a.amountDirams, currencyLabel: s.somoniShort)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.success700,
+                            color: context.successFg,
                           ),
                         ),
                         Text(
@@ -570,7 +560,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
   }
 
   Widget _periodChip(String label, String value) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final selected = _periodFilter == value;
     return ChoiceChip(
       label: Text(
@@ -578,14 +568,12 @@ class _SalaryScreenState extends State<SalaryScreen> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected
-              ? Colors.white
-              : (isDark ? LiniyaColors.darkText : LiniyaColors.slate700),
+          color: selected ? cs.onPrimary : cs.onSurface,
         ),
       ),
       selected: selected,
-      selectedColor: LiniyaColors.brand,
-      backgroundColor: isDark ? LiniyaColors.darkSurface : Colors.white,
+      selectedColor: cs.primary,
+      backgroundColor: cs.surface,
       showCheckmark: false,
       onSelected: (_) => setState(() {
         _periodFilter = value;

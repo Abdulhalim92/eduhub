@@ -39,11 +39,11 @@ class _StudentPreviewScreenState extends State<StudentPreviewScreen> {
               style:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           Text(widget.topic.groupName,
-              style: const TextStyle(color: LiniyaColors.slate500)),
+              style: TextStyle(color: context.inkSubtle)),
           const SizedBox(height: 8),
           Text(s.previewReadOnly,
               style:
-                  const TextStyle(fontSize: 12, color: LiniyaColors.amber700)),
+                  TextStyle(fontSize: 12, color: context.warningFg)),
           const SizedBox(height: 12),
           if (view.isEmpty)
             EmptyStateIllustration(
@@ -65,8 +65,8 @@ class _StudentPreviewScreenState extends State<StudentPreviewScreen> {
                             '${s.maxPointsLabel}: ${v.item.maxPoints}',
                         ].join(' · ')),
                   trailing: _submitted.contains(v.item.id)
-                      ? const Icon(Icons.check_circle,
-                          color: LiniyaColors.success700)
+                      ? Icon(Icons.check_circle,
+                          color: context.successFg)
                       : null,
                   onTap: v.locked
                       ? null
@@ -81,8 +81,8 @@ class _StudentPreviewScreenState extends State<StudentPreviewScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(s.hiddenFromStudents(hidden),
-                  style: const TextStyle(
-                      fontSize: 12, color: LiniyaColors.slate500)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.inkSubtle)),
             ),
         ],
       ),

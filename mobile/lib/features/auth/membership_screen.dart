@@ -104,9 +104,9 @@ class _MembershipScreenState extends State<MembershipScreen> {
                     const SizedBox(height: 4),
                     Text(
                       s.selectMembershipSubtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: LiniyaColors.slate200,
+                        color: Colors.white.withValues(alpha: 0.85),
                         height: 1.35,
                       ),
                     ),
@@ -118,13 +118,15 @@ class _MembershipScreenState extends State<MembershipScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: LiniyaColors.red50,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: LiniyaColors.red200),
+                    color: context.dangerBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: context.dangerFg.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Text(
                     _error!,
-                    style: const TextStyle(color: LiniyaColors.red700),
+                    style: TextStyle(color: context.dangerFg),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -147,14 +149,12 @@ class _MembershipScreenState extends State<MembershipScreen> {
                         ),
                         leading: CircleAvatar(
                           radius: 24,
-                          backgroundColor: isTeacher
-                              ? LiniyaColors.success100
-                              : LiniyaColors.brandSubtle,
+                          backgroundColor:
+                              isTeacher ? context.successBg : context.infoBg,
                           child: Icon(
                             _iconForRole(m.role),
-                            color: isTeacher
-                                ? LiniyaColors.success700
-                                : LiniyaColors.brandDark,
+                            color:
+                                isTeacher ? context.successFg : context.infoFg,
                           ),
                         ),
                         title: Column(
@@ -162,10 +162,10 @@ class _MembershipScreenState extends State<MembershipScreen> {
                           children: [
                             Text(
                               m.tenantName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: LiniyaColors.heading,
+                                color: context.ink,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -181,9 +181,9 @@ class _MembershipScreenState extends State<MembershipScreen> {
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
                             _roleHint(m.role),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: LiniyaColors.slate500,
+                              color: context.inkSubtle,
                             ),
                           ),
                         ),

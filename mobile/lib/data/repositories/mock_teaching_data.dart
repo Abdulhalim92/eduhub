@@ -623,6 +623,8 @@ class MockCourseStore {
     return updated;
   }
 
+  CourseTest? findTestById(int testId) => _findTest(testId);
+
   CourseTest? _findTest(int testId) {
     for (final c in [..._personal, ..._centerCourses.values.expand((e) => e)]) {
       for (final t in c.tests) {

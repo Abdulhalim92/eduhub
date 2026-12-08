@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/paginated_list.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/api_error.dart';
@@ -29,14 +30,14 @@ class TransferBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: LiniyaColors.success50,
+        color: context.successBg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(text,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: LiniyaColors.success700)),
+              color: context.successFg)),
     );
   }
 }
@@ -154,8 +155,6 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: _create,
-              backgroundColor: LiniyaColors.brand,
-              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: Text(s.createCourse),
             ),
@@ -178,7 +177,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
               Column(
                 children: [
                   Text(formatUserError(_error!, s),
-                      style: const TextStyle(color: LiniyaColors.red700)),
+                      style: TextStyle(color: context.dangerFg)),
                   TextButton(onPressed: _load, child: Text(s.retry)),
                 ],
               )
@@ -222,12 +221,15 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                       : s.coursesEmptyHint,
                 )
               else
-                for (final c in list)
-                  Padding(
+                PaginatedSection<Course>(
+                  items: list,
+                  resetKey: '$_showCenter|$_centerId',
+                  itemBuilder: (context, c, _) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _CourseCard(
                         course: c, onTap: () => _openCourse(c)),
                   ),
+                ),
             ],
           ],
         ),
@@ -260,11 +262,11 @@ class _CourseCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 '${course.subject} · ${courseLevelLabel(s, course.level)}',
-                style: const TextStyle(color: LiniyaColors.slate500),
+                style: TextStyle(color: context.inkSubtle),
               ),
               Text(s.courseAuthor(course.authorName),
-                  style: const TextStyle(
-                      fontSize: 12, color: LiniyaColors.slate500)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.inkSubtle)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -276,8 +278,8 @@ class _CourseCard extends StatelessWidget {
                     TransferBadge(text: s.transferredFromTeacher),
                   Text(
                     '${s.materialsCount(course.materials.length)} · ${s.testsCount(course.tests.length)}',
-                    style: const TextStyle(
-                        fontSize: 12, color: LiniyaColors.slate500),
+                    style: TextStyle(
+                        fontSize: 12, color: context.inkSubtle),
                   ),
                 ],
               ),
@@ -381,7 +383,7 @@ class _CreateCourseSheetState extends State<_CreateCourseSheet> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: LiniyaColors.red700)),
+              Text(_error!, style: TextStyle(color: context.dangerFg)),
             ],
             const SizedBox(height: 14),
             FilledButton(

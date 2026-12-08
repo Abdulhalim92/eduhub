@@ -72,7 +72,7 @@ class _SalaryHistoryScreenState extends State<SalaryHistoryScreen> {
               Column(
                 children: [
                   Text(formatUserError(_error!, s),
-                      style: const TextStyle(color: LiniyaColors.red700)),
+                      style: TextStyle(color: context.dangerFg)),
                   TextButton(onPressed: _load, child: Text(s.retry)),
                 ],
               )
@@ -92,12 +92,12 @@ class _SalaryHistoryScreenState extends State<SalaryHistoryScreen> {
     return [
       if (data.failedCenters.isNotEmpty)
         Card(
-          color: LiniyaColors.red50,
+          color: context.dangerBg,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
               s.historyCentersFailed(data.failedCenters.length),
-              style: const TextStyle(color: LiniyaColors.red700),
+              style: TextStyle(color: context.dangerFg),
             ),
           ),
         ),
@@ -153,7 +153,7 @@ class _SalaryHistoryScreenState extends State<SalaryHistoryScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Text(s.historyBreakdownHint,
-              style: const TextStyle(color: LiniyaColors.slate500)),
+              style: TextStyle(color: context.inkSubtle)),
         ),
         for (final c in month.centers)
           Card(
@@ -185,14 +185,14 @@ class _SalaryHistoryScreenState extends State<SalaryHistoryScreen> {
                       padding: const EdgeInsets.only(left: 14, top: 2),
                       child: Row(
                         children: [
-                          const Icon(Icons.place_outlined,
-                              size: 14, color: LiniyaColors.slate500),
+                          Icon(Icons.place_outlined,
+                              size: 14, color: context.inkSubtle),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               '${b.branch.isEmpty ? s.branchNotSpecified : b.branch} · ${s.lessonsCount(b.lessons)}',
-                              style: const TextStyle(
-                                  fontSize: 12, color: LiniyaColors.slate500),
+                              style: TextStyle(
+                                  fontSize: 12, color: context.inkSubtle),
                             ),
                           ),
                           Text(money(b.totalDirams),

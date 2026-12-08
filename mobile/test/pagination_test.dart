@@ -432,7 +432,7 @@ void main() {
       expect(find.textContaining('1–10 из'), findsOneWidget, reason: 'режим');
 
       await toPage3();
-      await tester.tap(find.byKey(const ValueKey('kind-material')));
+      await tester.tap(find.byKey(const ValueKey('section-material')));
       await tester.pumpAndSettle();
       expect(find.textContaining('21–'), findsNothing,
           reason: 'фильтр по типу');
@@ -440,7 +440,7 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('paginatorCaption'))).data,
           startsWith('1–'));
 
-      await tester.tap(find.byKey(const ValueKey('kind-material')));
+      await tester.tap(find.byKey(const ValueKey('section-material')));
       await tester.pumpAndSettle();
       await toPage3();
       await tester.enterText(find.byType(TextField), 'Python');

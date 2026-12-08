@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/design/paginated_list.dart';
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
@@ -30,6 +31,7 @@ class _TodayScreenState extends State<TodayScreen> {
   bool _shiftBusy = false;
   bool _openingLesson = false;
   bool _simulateNearBranch = true;
+  bool _shiftExpanded = false;
 
   @override
   void initState() {
@@ -150,8 +152,7 @@ class _TodayScreenState extends State<TodayScreen> {
               const SizedBox(height: 10),
               Text(
                 'Дата: $todayStr (вне расписания, adHoc)',
-                style:
-                    const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+                style: TextStyle(fontSize: 12, color: context.inkSubtle),
               ),
             ],
           ),
@@ -195,7 +196,7 @@ class _TodayScreenState extends State<TodayScreen> {
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: Text(msg, style: const TextStyle(color: Colors.white)),
         backgroundColor: LiniyaColors.red700,
       ),
     );
@@ -215,7 +216,6 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final sess = widget.appState.session;
     final branches = widget.appState.branches;
     final shift = widget.appState.activeShift;
@@ -301,7 +301,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: LiniyaColors.success600,
+                          color: context.successBg,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -310,13 +310,13 @@ class _TodayScreenState extends State<TodayScreen> {
                             Icon(
                               Icons.timer_outlined,
                               size: 14,
-                              color: Colors.white,
+                              color: context.successFg,
                             ),
                             const SizedBox(width: 4),
                             _ShiftDurationText(
                               startedAt: shift.startedAt,
                               style: TextStyle(
-                                color: Colors.white,
+                                color: context.successFg,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -338,7 +338,6 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                     const SizedBox.shrink(),
                     Expanded(
-
                       child: StatKpiTile(
                         icon: Icons.check_circle_outline,
                         value: '$conductedCount',
@@ -347,7 +346,6 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                     const SizedBox.shrink(),
                     Expanded(
-
                       child: StatKpiTile(
                         icon: Icons.payments_outlined,
                         value: Dirams.format(
@@ -395,7 +393,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         ),
                         const SizedBox(height: 5),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(LiniyaRadii.pill),
                           child: LinearProgressIndicator(
                             value: pct,
                             minHeight: 5,
@@ -428,21 +426,23 @@ class _TodayScreenState extends State<TodayScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: LiniyaColors.amber50,
+                color: context.warningBg,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: LiniyaColors.amber200),
+                border: Border.all(
+                  color: context.warningFg.withValues(alpha: 0.3),
+                ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.schedule, color: LiniyaColors.amber700),
-                  SizedBox(width: 10),
+                  Icon(Icons.schedule, color: context.warningFg),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Смена активна более 10 часов — не забудьте завершить её после окончания занятий.',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: LiniyaColors.amber700,
+                        color: context.warningFg,
                       ),
                     ),
                   ),
@@ -451,7 +451,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ],
           const SizedBox(height: 14),
-          _buildShiftCard(s, cs, isDark, branches, shift),
+          _buildShiftCard(s, cs, branches, shift),
           const SizedBox(height: 16),
           Text(
             s.todayLessons,
@@ -523,8 +523,12 @@ class _TodayScreenState extends State<TodayScreen> {
                   widget.appState.groups.isEmpty ? null : _openAdHocDialog,
             )
           else ...[
-            ...visibleSlots
-                .map((slot) => _buildLessonCard(s, cs, isDark, slot)),
+            PaginatedSection<LessonSlot>(
+              items: visibleSlots,
+              resetKey: '$_selectedDayIso|$_statusFilter',
+              itemBuilder: (context, slot, _) =>
+                  _buildLessonCard(s, cs, slot),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed:
@@ -541,7 +545,6 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _buildShiftCard(
     AppStrings s,
     ColorScheme cs,
-    bool isDark,
     List<BranchPoint> branches,
     TeacherShift? shift,
   ) {
@@ -549,7 +552,7 @@ class _TodayScreenState extends State<TodayScreen> {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -559,18 +562,14 @@ class _TodayScreenState extends State<TodayScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: shift != null
-                        ? LiniyaColors.success100
-                        : LiniyaColors.brandSubtle,
+                    color: shift != null ? context.successBg : context.infoBg,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
                     shift != null
                         ? Icons.where_to_vote_rounded
                         : Icons.location_on_outlined,
-                    color: shift != null
-                        ? LiniyaColors.success700
-                        : LiniyaColors.brandDark,
+                    color: shift != null ? context.successFg : context.infoFg,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -590,15 +589,17 @@ class _TodayScreenState extends State<TodayScreen> {
                       Text(
                         shift != null
                             ? '${s.shiftActive} · ${shift.branch}'
-                            : s.shiftNotStarted,
+                            : (activeBranch != null
+                                ? '${s.shiftNotStarted} · ${activeBranch.name}'
+                                : s.shiftNotStarted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: shift != null
-                              ? LiniyaColors.success600
-                              : (isDark
-                                  ? LiniyaColors.darkSubtext
-                                  : LiniyaColors.slate500),
+                              ? context.successFg
+                              : context.inkSubtle,
                         ),
                       ),
                     ],
@@ -609,84 +610,108 @@ class _TodayScreenState extends State<TodayScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.success50,
+                      color: context.successBg,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
+                    child: Text(
                       'GPS OK',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: LiniyaColors.success700,
+                        color: context.successFg,
                       ),
+                    ),
+                  )
+                else if (shift == null &&
+                    (branches.isNotEmpty ||
+                        widget.appState.mode == DataMode.mock))
+                  TextButton(
+                    key: const Key('shift-settings-toggle'),
+                    onPressed: () =>
+                        setState(() => _shiftExpanded = !_shiftExpanded),
+                    child: Text(
+                      _shiftExpanded
+                          ? s.tr3('Свернуть', 'Пинҳон', 'Hide')
+                          : s.tr3('Филиал / GPS', 'Филиал / GPS', 'Branch / GPS'),
                     ),
                   ),
               ],
             ),
             if (shift == null) ...[
-              const SizedBox(height: 12),
-              if (branches.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: activeBranch?.name,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: s.branchLabel,
-                    isDense: true,
-                  ),
-                  items: branches
-                      .map((b) => DropdownMenuItem(
-                            value: b.name,
-                            child: Text(
-                              b.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (val) => setState(() => _selectedBranch = val),
-                ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.radar_outlined,
-                    size: 16,
-                    color: LiniyaColors.slate500,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      s.geoRadiusNote,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark
-                            ? LiniyaColors.darkSubtext
-                            : LiniyaColors.slate500,
-                      ),
+              if (_shiftExpanded) ...[
+                const SizedBox(height: 12),
+                if (branches.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    initialValue: activeBranch?.name,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: s.branchLabel,
+                      isDense: true,
                     ),
+                    items: branches
+                        .map((b) => DropdownMenuItem(
+                              value: b.name,
+                              child: Text(
+                                b.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (val) => setState(() => _selectedBranch = val),
                   ),
-                ],
-              ),
-              if (widget.appState.mode == DataMode.mock &&
-                  activeBranch != null) ...[
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
+                Row(
                   children: [
-                    ChoiceChip(
-                      label: const Text('Демо GPS: 22 м (в зоне)'),
-                      selected: _simulateNearBranch,
-                      onSelected: (_) =>
-                          setState(() => _simulateNearBranch = true),
+                    Icon(
+                      Icons.radar_outlined,
+                      size: 16,
+                      color: context.inkSubtle,
                     ),
-                    ChoiceChip(
-                      label: const Text('Демо GPS: 445 м (вне зоны)'),
-                      selected: !_simulateNearBranch,
-                      onSelected: (_) =>
-                          setState(() => _simulateNearBranch = false),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        s.geoRadiusNote,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.inkSubtle,
+                        ),
+                      ),
                     ),
                   ],
                 ),
+                if (widget.appState.mode == DataMode.mock &&
+                    activeBranch != null) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Демо GPS: 22 м (в зоне)'),
+                        selected: _simulateNearBranch,
+                        onSelected: (_) =>
+                            setState(() => _simulateNearBranch = true),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Демо GPS: 445 м (вне зоны)'),
+                        selected: !_simulateNearBranch,
+                        onSelected: (_) =>
+                            setState(() => _simulateNearBranch = false),
+                      ),
+                    ],
+                  ),
+                ],
+                if (activeBranch != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Радиус контроля: ${kShiftRadiusMeters.toInt()} м от ${activeBranch.address}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: context.inkSubtle,
+                      ),
+                    ),
+                  ),
               ],
               const SizedBox(height: 12),
               ElevatedButton.icon(
@@ -705,27 +730,16 @@ class _TodayScreenState extends State<TodayScreen> {
                     : const Icon(Icons.play_arrow_rounded),
                 label: Text(s.startShift),
               ),
-              if (activeBranch != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Радиус контроля: ${kShiftRadiusMeters.toInt()} м от ${activeBranch.address}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark
-                          ? LiniyaColors.darkSubtext
-                          : LiniyaColors.slate500,
-                    ),
-                  ),
-                ),
             ] else ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: LiniyaColors.success50,
+                  color: context.successBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: LiniyaColors.success100),
+                  border: Border.all(
+                    color: context.successFg.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -735,18 +749,18 @@ class _TodayScreenState extends State<TodayScreen> {
                       children: [
                         Text(
                           'Начало: ${shift.startedAt.hour.toString().padLeft(2, '0')}:${shift.startedAt.minute.toString().padLeft(2, '0')}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: LiniyaColors.success800,
+                            color: context.successFg,
                           ),
                         ),
                         _ShiftDurationText(
                           startedAt: shift.startedAt,
                           prefix: 'Идёт: ',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.success800,
+                            color: context.successFg,
                           ),
                         ),
                       ],
@@ -767,7 +781,7 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   Widget _buildLessonCard(
-      AppStrings s, ColorScheme cs, bool isDark, LessonSlot slot) {
+      AppStrings s, ColorScheme cs, LessonSlot slot) {
     final conducted = slot.isConducted;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -806,9 +820,7 @@ class _TodayScreenState extends State<TodayScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11,
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
+                                color: context.inkSubtle,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -821,8 +833,8 @@ class _TodayScreenState extends State<TodayScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: conducted
-                                  ? LiniyaColors.success50
-                                  : LiniyaColors.amber50,
+                                  ? context.successBg
+                                  : context.warningBg,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -831,8 +843,8 @@ class _TodayScreenState extends State<TodayScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: conducted
-                                    ? LiniyaColors.success700
-                                    : LiniyaColors.amber700,
+                                    ? context.successFg
+                                    : context.warningFg,
                               ),
                             ),
                           ),
@@ -856,9 +868,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark
-                              ? LiniyaColors.darkSubtext
-                              : LiniyaColors.slate500,
+                          color: context.inkSubtle,
                         ),
                       ),
                     ],
@@ -869,8 +879,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 padding: const EdgeInsets.only(right: 10),
                 child: Icon(
                   Icons.chevron_right,
-                  color:
-                      isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
+                  color: context.inkSubtle,
                 ),
               ),
             ],

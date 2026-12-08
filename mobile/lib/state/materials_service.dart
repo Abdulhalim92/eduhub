@@ -115,11 +115,14 @@ class MaterialsService {
       .listPendingAssignmentReviews(centerId: _centerId(), token: _token());
 
   Future<AssignmentSubmission> grade(int submissionId, int points,
-          {String comment = ''}) =>
-      _repo().gradeAssignmentSubmission(
-          centerId: _centerId(),
-          submissionId: submissionId,
-          points: points,
-          comment: comment,
-          token: _token());
+      {String comment = ''}) async {
+    final res = await _repo().gradeAssignmentSubmission(
+      centerId: _centerId(),
+      submissionId: submissionId,
+      points: points,
+      comment: comment,
+      token: _token(),
+    );
+    return res;
+  }
 }

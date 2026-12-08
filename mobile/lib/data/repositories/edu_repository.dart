@@ -100,6 +100,14 @@ abstract class EduRepository {
     required String token,
   });
 
+  /// Начинает урок: фиксирует время старта (openedAt). Отметки доступны только
+  /// после начала и в течение часа после планового конца.
+  Future<LessonDto> startLesson({
+    required int centerId,
+    required int lessonId,
+    required String token,
+  });
+
   // --- Бонусные баллы группы (LRN-TCH-040) ---
   Future<PointBudget> getPointBudget({
     required int centerId,
@@ -199,6 +207,24 @@ abstract class EduRepository {
     required String token,
   });
 
+  /// История выплат зарплаты преподавателю (новые — первыми).
+  Future<List<SalaryPayout>> listTeacherPayouts({
+    required int centerId,
+    required int teacherId,
+    required String token,
+  });
+
+  /// Демо-выплата центром за период (имитация в моках; бэкенд — notAvailable).
+  Future<SalaryPayout> emulateTeacherPayout({
+    required int centerId,
+    required int teacherId,
+    required String periodLabel,
+    required int amountDirams,
+    required PayoutChannel channel,
+    required String requisites,
+    required String token,
+  });
+
   // --- Курсы преподавателя, тесты с автопроверкой и ручная проверка ---
   /// Личные курсы преподавателя (не принадлежащие центру).
   Future<List<Course>> listMyCourses({
@@ -278,6 +304,18 @@ abstract class EduRepository {
   Future<List<Topic>> listTopics({
     required int centerId,
     int? groupId,
+    required String token,
+  });
+
+  /// Темы и путь уроков текущего ученика. REST: GET /centers/:id/me/topics
+  Future<List<Topic>> listMyTopics({
+    required int centerId,
+    required String token,
+  });
+
+  /// Поиск теста курса по id (для прохождения квиза из пути уроков).
+  Future<CourseTest?> findCourseTestById({
+    required int testId,
     required String token,
   });
 
@@ -480,6 +518,13 @@ abstract class EduRepository {
     required int childId,
     required String token,
   });
+
+  /// Достижения (значки) ребёнка для родителя.
+  Future<List<AchievementBadge>> listChildBadges({
+    required int centerId,
+    required int childId,
+    required String token,
+  });
   Future<void> submitAbsenceNotice({
     required int centerId,
     required int childId,
@@ -664,6 +709,23 @@ abstract class EduRepository {
     required String token,
   });
 
+  /// Оценки родителя (центр и курсы ребёнка). Одна оценка на цель.
+  Future<List<ParentRating>> listParentRatings({
+    required int centerId,
+    required String token,
+  });
+
+  /// Отправляет оценку центра/курса. Повтор по той же цели запрещён (однократно).
+  Future<ParentRating> submitParentRating({
+    required int centerId,
+    required String targetKind,
+    required String targetRef,
+    required String targetLabel,
+    required int stars,
+    String comment = '',
+    required String token,
+  });
+
   // --- Лента урока (Class Story, стиль ClassDojo без ЛС с учителем) ---
   Future<List<ClassStoryPost>> listClassStories({
     required int centerId,
@@ -714,6 +776,37 @@ abstract class EduRepository {
     required int centerId,
     required String token,
   });
+
+  /// Ученики центра для администратора (обзор + посещаемость).
+  Future<List<CenterStudentRow>> listCenterStudents({
+    required int centerId,
+    required String token,
+  });
+
+  /// Группы центра с ближайшим занятием (для админа: группы + расписание).
+  Future<List<CenterGroupHealth>> listCenterGroups({
+    required int centerId,
+    required String token,
+  });
+
+  /// Штат (преподаватели) центра для админа.
+  Future<List<CenterStaffRow>> listCenterStaff({
+    required int centerId,
+    required String token,
+  });
+
+  /// Сводка NPS центра для админа (средняя оценка, распределение, последние отзывы).
+  Future<CenterNpsSummary> loadCenterNps({
+    required int centerId,
+    required String token,
+  });
+
+  /// Начисления/долги учеников центра для админа (обзор задолженности).
+  Future<List<CenterChargeRow>> listCenterCharges({
+    required int centerId,
+    required String token,
+  });
+
   Future<List<CenterIncident>> listCenterIncidents({
     required int centerId,
     required String token,

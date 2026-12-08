@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/error/error_formatter.dart';
+import '../core/materials/material_pdf.dart';
 import '../data/models/journal_models.dart';
 import '../data/models/role_models.dart';
+import '../features/shared/pdf_view_screen.dart';
 import '../l10n/app_strings.dart';
 import '../state/app_state.dart';
 import 'design/components.dart';
@@ -78,7 +81,7 @@ class HeroImageBanner extends StatelessWidget {
     super.key,
     required this.imageAsset,
     required this.child,
-    this.borderRadius = 6,
+    this.borderRadius = 16,
     this.padding = const EdgeInsets.all(18),
     this.overlayColors = const [
       LiniyaColors.scrimDeep,
@@ -129,8 +132,7 @@ class HeroImageBanner extends StatelessWidget {
   }
 }
 
-/// Плоская белая панель-«шапка» дашборда (вместо фотобаннера): радиус 12,
-/// тонкая граница. Цвета текста внутри брать из `context.ink` / `context.inkSubtle`.
+/// Карточка-панель сводки дашборда: радиус 16, тонкая граница, мягкая тень.
 class SummaryPanel extends StatelessWidget {
   const SummaryPanel({
     super.key,
@@ -196,9 +198,8 @@ class SoftPageBackdrop extends StatelessWidget {
   }
 }
 
-/// KPI-плитка в духе omuz: по центру крупное число цветом акцента,
-/// под ним значок и подпись. Плоская ячейка на светлой полосе с тонкими
-/// линиями; ряд плиток без зазоров образует полосу KPI раскладки «плотный рабочий».
+/// KPI-плитка: скруглённая тональная карточка со значением акцента,
+/// значком и подписью.
 class StatKpiTile extends StatelessWidget {
   const StatKpiTile({
     super.key,
@@ -213,14 +214,15 @@ class StatKpiTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = BorderSide(color: context.hairline);
     return Container(
-      constraints: const BoxConstraints(minHeight: 96),
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      constraints: const BoxConstraints(minHeight: 94),
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
         color: context.altSurface,
-        border: Border(top: line, bottom: line, right: line),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.hairline),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -231,7 +233,7 @@ class StatKpiTile extends StatelessWidget {
               value,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 24,
+                fontSize: 22,
                 height: 1.15,
                 fontWeight: FontWeight.w800,
                 color: context.accent,
@@ -239,9 +241,9 @@ class StatKpiTile extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Icon(icon, size: 16, color: context.inkSubtle),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Text(
             label,
             maxLines: 2,
@@ -251,7 +253,7 @@ class StatKpiTile extends StatelessWidget {
               fontSize: 11,
               height: 1.2,
               color: context.inkSubtle,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -397,6 +399,7 @@ class NotificationsBellButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final unread = appState.unreadNotificationsCount;
     final s = L10n.of(context);
+    final cs = Theme.of(context).colorScheme;
     return IconButton(
       onPressed: onOpen,
       tooltip: s.notificationsTitle,
@@ -411,13 +414,13 @@ class NotificationsBellButton extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cs.primary,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   '$unread',
                   style: TextStyle(
-                    color: context.headerBg,
+                    color: cs.onPrimary,
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
@@ -555,7 +558,6 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
     final s = L10n.of(context);
     final m = widget.material;
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final pages = m.pages.isNotEmpty
         ? m.pages
         : [
@@ -583,7 +585,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: LiniyaColors.slate300,
+                  color: context.hairline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -592,9 +594,8 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: LiniyaColors.brandSubtle,
-                  child:
-                      Icon(_iconForKind(m.kind), color: LiniyaColors.brandDark),
+                  backgroundColor: context.infoBg,
+                  child: Icon(_iconForKind(m.kind), color: context.infoFg),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -614,9 +615,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                         m.urlOrSize,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark
-                              ? LiniyaColors.darkSubtext
-                              : LiniyaColors.slate500,
+                          color: context.inkSubtle,
                         ),
                       ),
                     ],
@@ -644,7 +643,7 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                 m.summary,
                 style: TextStyle(
                   fontSize: 13,
-                  color: isDark ? LiniyaColors.darkText : LiniyaColors.slate700,
+                  color: context.ink,
                 ),
               ),
             ],
@@ -717,13 +716,10 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color:
-                      isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
+                  color: context.altSurface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isDark
-                        ? LiniyaColors.darkBorder
-                        : LiniyaColors.slate200,
+                    color: context.hairline,
                   ),
                 ),
                 child: Column(
@@ -735,10 +731,10 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                         Text(
                           s.tr3('Текстовый конспект', 'Конспекти матнӣ',
                               'Text note'),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.success700,
+                            color: context.successFg,
                           ),
                         ),
                         TextButton.icon(
@@ -780,13 +776,10 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color:
-                      isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
+                  color: context.altSurface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isDark
-                        ? LiniyaColors.darkBorder
-                        : LiniyaColors.slate200,
+                    color: context.hairline,
                   ),
                 ),
                 child: Column(
@@ -797,10 +790,10 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                       children: [
                         Text(
                           'Страница ${_pageIndex + 1} из ${pages.length}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.success700,
+                            color: context.successFg,
                           ),
                         ),
                         if (pages.length > 1)
@@ -836,6 +829,23 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
                   ],
                 ),
               ),
+            if (m.kind == 'pdf' || m.kind == 'slides') ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                key: const Key('open-material-pdf'),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: Text(s.tr3('Открыть как PDF', 'Кушодани PDF', 'Open as PDF')),
+                onPressed: () => openPdfView(
+                  context,
+                  title: m.title,
+                  builder: () => buildMaterialPdfFromAssets(
+                    title: m.title,
+                    subtitle: m.urlOrSize,
+                    sections: _materialPdfSections(m),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
@@ -846,6 +856,22 @@ class _MaterialPreviewSheetState extends State<_MaterialPreviewSheet> {
       ),
     );
   }
+}
+
+/// Текстовые разделы материала для mock-PDF: постранично либо единым конспектом.
+List<MaterialPdfSection> _materialPdfSections(LessonMaterial m) {
+  final sections = <MaterialPdfSection>[];
+  if (m.summary.trim().isNotEmpty) {
+    sections.add(MaterialPdfSection(text: m.summary));
+  }
+  if (m.pages.isNotEmpty) {
+    for (var i = 0; i < m.pages.length; i++) {
+      sections.add(MaterialPdfSection(label: 'Страница ${i + 1}', text: m.pages[i]));
+    }
+  } else if (m.textContent.trim().isNotEmpty) {
+    sections.add(MaterialPdfSection(text: m.textContent));
+  }
+  return sections;
 }
 
 /// Карточка оценки качества проведённого урока 1–5 звёзд (LRN-PRN-040).
@@ -916,7 +942,6 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
       child: Padding(
@@ -927,14 +952,14 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(7),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: LiniyaColors.amber50,
-                    borderRadius: BorderRadius.circular(9),
+                    color: context.warningBg,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.star_rounded,
-                    color: LiniyaColors.amber700,
+                    color: context.warningFg,
                     size: 20,
                   ),
                 ),
@@ -955,9 +980,7 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                         '${widget.pending.lessonTitle} · ${widget.pending.teacherName}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark
-                              ? LiniyaColors.darkSubtext
-                              : LiniyaColors.slate500,
+                          color: context.inkSubtle,
                         ),
                       ),
                     ],
@@ -978,8 +1001,7 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                   icon: Icon(
                     active ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: 32,
-                    color:
-                        active ? Colors.amber.shade700 : LiniyaColors.slate300,
+                    color: active ? context.warningFg : context.inkSubtle,
                   ),
                 );
               }),
@@ -993,9 +1015,9 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                       'Оценка 1–3 будет автоматически передана директору центра для улучшения качества.',
                       'Баҳои 1–3 ба директори марказ барои беҳтар кардани сифат фиристода мешавад.',
                     ),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: LiniyaColors.amber700,
+                      color: context.warningFg,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1014,8 +1036,7 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                 const SizedBox(height: 6),
                 Text(
                   _err!,
-                  style:
-                      const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                  style: TextStyle(fontSize: 12, color: context.dangerFg),
                 ),
               ],
               const SizedBox(height: 10),
@@ -1028,12 +1049,12 @@ class _NpsRatingCardState extends State<NpsRatingCard> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                   child: _submitting
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: cs.onPrimary,
                           ),
                         )
                       : Text(s.tr('Отправить оценку', 'Фиристодани баҳо')),
@@ -1158,7 +1179,7 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: LiniyaColors.slate300,
+                  color: context.hairline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1247,10 +1268,10 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                     'Интихоби файл аз дастгоҳ (демо):',
                     'Pick device file (demo):',
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: LiniyaColors.slate500,
+                    color: context.inkSubtle,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1263,9 +1284,7 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                       avatar: Icon(
                         selected ? Icons.check_circle : Icons.attach_file,
                         size: 16,
-                        color: selected
-                            ? LiniyaColors.success700
-                            : LiniyaColors.brand,
+                        color: selected ? context.successFg : context.accent,
                       ),
                       label: Text(sample, style: const TextStyle(fontSize: 12)),
                       onPressed: () {
@@ -1289,8 +1308,7 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
             if (_err != null) ...[
               Text(
                 _err!,
-                style:
-                    const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                style: TextStyle(fontSize: 12, color: context.dangerFg),
               ),
               const SizedBox(height: 8),
             ],
@@ -1307,12 +1325,12 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
                   child: ElevatedButton(
                     onPressed: _saving ? null : _submit,
                     child: _saving
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: cs.onPrimary,
                             ),
                           )
                         : Text(s.save),
@@ -1343,7 +1361,6 @@ class ClassStoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1354,11 +1371,11 @@ class ClassStoryCard extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 17,
-                  backgroundColor: LiniyaColors.brandSubtle,
-                  child: const Icon(
+                  backgroundColor: context.infoBg,
+                  child: Icon(
                     Icons.auto_stories_outlined,
                     size: 18,
-                    color: LiniyaColors.brandDark,
+                    color: context.infoFg,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1378,9 +1395,7 @@ class ClassStoryCard extends StatelessWidget {
                         post.groupName,
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark
-                              ? LiniyaColors.darkSubtext
-                              : LiniyaColors.slate500,
+                          color: context.inkSubtle,
                         ),
                       ),
                     ],
@@ -1392,9 +1407,8 @@ class ClassStoryCard extends StatelessWidget {
                     onToggleLike();
                   },
                   style: TextButton.styleFrom(
-                    foregroundColor: post.likedByMe
-                        ? LiniyaColors.red600
-                        : LiniyaColors.slate500,
+                    foregroundColor:
+                        post.likedByMe ? context.dangerFg : context.inkSubtle,
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
@@ -1421,7 +1435,7 @@ class ClassStoryCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: isDark ? LiniyaColors.darkText : LiniyaColors.slate700,
+                color: context.ink,
               ),
             ),
             if (post.attachmentLabel.isNotEmpty) ...[
@@ -1452,87 +1466,90 @@ Future<void> showQrPassSheet(
   final s = L10n.of(context);
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: LiniyaColors.slate300,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            s.qrPassTitle,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            groupName != null && groupName.isNotEmpty
-                ? '$studentName · $groupName'
-                : studentName,
-            style: const TextStyle(
-              fontSize: 13,
-              color: LiniyaColors.slate500,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: LiniyaColors.slate200),
-            ),
-            child: CustomPaint(
-              size: const Size(148, 148),
-              painter: _DeterministicQrPainter(qrToken),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SelectableText(
-            qrToken,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: qrToken));
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      SnackBar(
-                        content: Text(s.tr3('Код пропуска скопирован',
-                            'Рамзи QR нусхабардорӣ шуд', 'QR code copied')),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.copy, size: 16),
-                  label: Text(s.tr3('Копировать код', 'Нусха', 'Copy code')),
-                ),
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: ctx.hairline,
+                borderRadius: BorderRadius.circular(2),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(s.close),
-                ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              s.qrPassTitle,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              groupName != null && groupName.isNotEmpty
+                  ? '$studentName · $groupName'
+                  : studentName,
+              style: TextStyle(
+                fontSize: 13,
+                color: ctx.inkSubtle,
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: ctx.hairline),
+              ),
+              child: CustomPaint(
+                size: const Size(148, 148),
+                painter: _DeterministicQrPainter(qrToken),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SelectableText(
+              qrToken,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: qrToken));
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(
+                          content: Text(s.tr3('Код пропуска скопирован',
+                              'Рамзи QR нусхабардорӣ шуд', 'QR code copied')),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.copy, size: 16),
+                    label: Text(s.tr3('Копировать код', 'Нусха', 'Copy code')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(s.close),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -1594,6 +1611,7 @@ Future<void> showCenterChatSheet(
   BuildContext context,
   AppState appState, {
   String childName = 'Алишер Рахимов',
+  List<String> children = const [],
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -1601,15 +1619,27 @@ Future<void> showCenterChatSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (_) => _CenterChatSheet(appState: appState, childName: childName),
+    builder: (_) => _CenterChatSheet(
+      appState: appState,
+      childName: childName,
+      children: children,
+    ),
   );
 }
 
 class _CenterChatSheet extends StatefulWidget {
-  const _CenterChatSheet({required this.appState, required this.childName});
+  const _CenterChatSheet({
+    required this.appState,
+    required this.childName,
+    this.children = const [],
+  });
 
   final AppState appState;
   final String childName;
+
+  /// Список детей родителя (для выбора, с кем из центров вести переписку).
+  /// Пусто — селектор не показывается (например, у администратора).
+  final List<String> children;
 
   @override
   State<_CenterChatSheet> createState() => _CenterChatSheetState();
@@ -1619,6 +1649,13 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
   final _ctrl = TextEditingController();
   bool _sending = false;
   String? _err;
+  late String _selectedChild;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedChild = widget.childName;
+  }
 
   @override
   void dispose() {
@@ -1637,7 +1674,7 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
       _ctrl.clear();
       await widget.appState.sendCenterChatMessage(
         text: text,
-        childName: widget.childName,
+        childName: _selectedChild,
       );
     } catch (e) {
       if (mounted) _err = formatUserError(e, widget.appState.strings);
@@ -1649,13 +1686,19 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnimatedBuilder(
       animation: widget.appState,
       builder: (context, _) {
-        final msgs = widget.appState.centerChats;
+        final cs = Theme.of(context).colorScheme;
         final isAdmin = widget.appState.session?.role == 'center_admin' ||
             widget.appState.session?.role == 'owner';
+        final showSelector = !isAdmin && widget.children.length > 1;
+        // Родитель видит переписку только по выбранному ребёнку/центру.
+        final msgs = showSelector
+            ? widget.appState.centerChats
+                .where((m) => m.childName == _selectedChild)
+                .toList()
+            : widget.appState.centerChats;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             16,
@@ -1673,7 +1716,7 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: LiniyaColors.slate300,
+                      color: context.hairline,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1690,11 +1733,32 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                     'Муроҷиатҳоро маъмури марказ баррасӣ мекунад',
                     'Handled by center admin (teacher stays protected from DMs)',
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: LiniyaColors.slate500,
+                    color: context.inkSubtle,
                   ),
                 ),
+                if (showSelector) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: DropdownButton<String>(
+                      key: const Key('chatChildSelector'),
+                      value: widget.children.contains(_selectedChild)
+                          ? _selectedChild
+                          : widget.children.first,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final name in widget.children)
+                          DropdownMenuItem(value: name, child: Text(name)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _selectedChild = v);
+                      },
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Expanded(
                   child: ListView.builder(
@@ -1716,11 +1780,7 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                           ),
                           constraints: const BoxConstraints(maxWidth: 290),
                           decoration: BoxDecoration(
-                            color: isMine
-                                ? LiniyaColors.brand
-                                : (isDark
-                                    ? LiniyaColors.darkCanvas
-                                    : LiniyaColors.slate100),
+                            color: isMine ? cs.primary : context.altSurface,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Column(
@@ -1732,8 +1792,8 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
                                   color: isMine
-                                      ? Colors.white70
-                                      : LiniyaColors.slate500,
+                                      ? cs.onPrimary.withValues(alpha: 0.78)
+                                      : context.inkSubtle,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -1741,9 +1801,7 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                                 m.text,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: isMine
-                                      ? Colors.white
-                                      : Theme.of(context).colorScheme.onSurface,
+                                  color: isMine ? cs.onPrimary : cs.onSurface,
                                 ),
                               ),
                             ],
@@ -1756,8 +1814,7 @@ class _CenterChatSheetState extends State<_CenterChatSheet> {
                 if (_err != null) ...[
                   Text(
                     _err!,
-                    style: const TextStyle(
-                        fontSize: 12, color: LiniyaColors.red700),
+                    style: TextStyle(fontSize: 12, color: context.dangerFg),
                   ),
                   const SizedBox(height: 4),
                 ],
@@ -1821,11 +1878,25 @@ class _SubmitHomeworkDialogState extends State<_SubmitHomeworkDialog> {
   bool _saving = false;
   String? _err;
 
-  static const _demoAttachments = [
-    'Решение_задач.pdf',
-    'Код_проекта.py',
-    'Фото_тетради.jpg',
-  ];
+  Future<void> _pickAttachment({required bool image}) async {
+    final s = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final r = await FilePicker.pickFiles(
+        type: image ? FileType.image : FileType.any,
+        withData: false, // содержимое не читаем: запоминаем имя и размер.
+      );
+      if (r == null || r.files.isEmpty) return;
+      final f = r.files.first;
+      final size = f.size > 0 ? ' · ${s.fileSize(f.size)}' : '';
+      setState(() => _attachment = '${f.name}$size');
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(s.tr3('Не удалось выбрать файл', 'Файл интихоб нашуд',
+            'Could not pick a file')),
+      ));
+    }
+  }
 
   @override
   void initState() {
@@ -1881,15 +1952,13 @@ class _SubmitHomeworkDialogState extends State<_SubmitHomeworkDialog> {
             const SizedBox(height: 4),
             Text(
               widget.hw.description,
-              style:
-                  const TextStyle(fontSize: 12, color: LiniyaColors.slate500),
+              style: TextStyle(fontSize: 12, color: context.inkSubtle),
             ),
             if (_err != null) ...[
               const SizedBox(height: 8),
               Text(
                 _err!,
-                style:
-                    const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                style: TextStyle(fontSize: 12, color: context.dangerFg),
               ),
             ],
             const SizedBox(height: 12),
@@ -1906,24 +1975,56 @@ class _SubmitHomeworkDialogState extends State<_SubmitHomeworkDialog> {
             ),
             const SizedBox(height: 10),
             Text(
-              s.tr3('Прикрепить файл (демо)', 'Иловаи файл (демо)',
-                  'Attach file (demo)'),
+              s.tr3('Прикрепить решение', 'Иловаи ҳал', 'Attach solution'),
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
             Wrap(
-              spacing: 6,
+              spacing: 8,
               runSpacing: 6,
-              children: _demoAttachments.map((file) {
-                final selected = _attachment == file;
-                return ChoiceChip(
-                  label: Text(file, style: const TextStyle(fontSize: 11)),
-                  selected: selected,
-                  onSelected: (v) =>
-                      setState(() => _attachment = v ? file : ''),
-                );
-              }).toList(),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('hwAttachFile'),
+                  onPressed: _saving ? null : () => _pickAttachment(image: false),
+                  icon: const Icon(Icons.attach_file, size: 16),
+                  label: Text(s.tr3('Файл', 'Файл', 'File')),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('hwAttachPhoto'),
+                  onPressed: _saving ? null : () => _pickAttachment(image: true),
+                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                  label: Text(s.tr3('Фото', 'Акс', 'Photo')),
+                ),
+              ],
             ),
+            if (_attachment.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(Icons.description_outlined,
+                      size: 16, color: context.infoFg),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _attachment,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: s.tr3('Убрать', 'Тоза', 'Remove'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _attachment = ''),
+                    icon: const Icon(Icons.close, size: 16),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -1969,10 +2070,8 @@ class AnimatedProgressRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final clamped = progress.clamp(0.0, 1.0);
-    final effectiveTrack = trackColor ??
-        (isDark ? LiniyaColors.darkBorder : LiniyaColors.slate200);
+    final effectiveTrack = trackColor ?? context.hairline;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -2017,7 +2116,7 @@ class AnimatedProgressRing extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
+              color: context.inkSubtle,
             ),
           ),
         ],
@@ -2115,7 +2214,6 @@ class ActivityPulseStrip extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Card(
       child: Padding(
@@ -2145,9 +2243,7 @@ class ActivityPulseStrip extends StatelessWidget {
                   '${items.length} ${s.tr3('ур.', 'дарс', 'les.')}',
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark
-                        ? LiniyaColors.darkSubtext
-                        : LiniyaColors.slate500,
+                    color: context.inkSubtle,
                   ),
                 ),
               ],
@@ -2193,9 +2289,7 @@ class ActivityPulseStrip extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? LiniyaColors.darkSubtext
-                                  : LiniyaColors.slate500,
+                              color: context.inkSubtle,
                             ),
                           ),
                         ],
@@ -2210,14 +2304,14 @@ class ActivityPulseStrip extends StatelessWidget {
               spacing: 10,
               runSpacing: 4,
               children: [
-                _legendDot(
-                    LiniyaColors.success600, s.tr3('Был', 'Ҳозир', 'Present')),
-                _legendDot(LiniyaColors.amber700,
+                _legendDot(context, LiniyaColors.success600,
+                    s.tr3('Был', 'Ҳозир', 'Present')),
+                _legendDot(context, LiniyaColors.amber700,
                     s.tr3('Опоздал', 'Дер омад', 'Late')),
-                _legendDot(
-                    LiniyaColors.red600, s.tr3('Пропуск', 'Ғоиб', 'Absent')),
-                _legendDot(
-                    LiniyaColors.brand, s.tr3('Уважит.', 'Узрнок', 'Excused')),
+                _legendDot(context, LiniyaColors.red600,
+                    s.tr3('Пропуск', 'Ғоиб', 'Absent')),
+                _legendDot(context, LiniyaColors.brand,
+                    s.tr3('Уважит.', 'Узрнок', 'Excused')),
               ],
             ),
           ],
@@ -2226,7 +2320,7 @@ class ActivityPulseStrip extends StatelessWidget {
     );
   }
 
-  Widget _legendDot(Color color, String label) {
+  Widget _legendDot(BuildContext context, Color color, String label) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2238,7 +2332,7 @@ class ActivityPulseStrip extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: LiniyaColors.slate500),
+          style: TextStyle(fontSize: 10, color: context.inkSubtle),
         ),
       ],
     );
@@ -2250,17 +2344,15 @@ class LeaderboardEntry {
   const LeaderboardEntry({
     required this.name,
     required this.xp,
-    required this.streakDays,
     this.isSelf = false,
   });
 
   final String name;
   final int xp;
-  final int streakDays;
   final bool isSelf;
 }
 
-/// Карточка Топ-рейтинга группы по XP и стрикам.
+/// Карточка Топ-рейтинга группы по XP.
 class LeaderboardCard extends StatelessWidget {
   const LeaderboardCard({
     super.key,
@@ -2287,10 +2379,10 @@ class LeaderboardCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.emoji_events_outlined,
                   size: 18,
-                  color: LiniyaColors.amber700,
+                  color: context.warningFg,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -2310,30 +2402,20 @@ class LeaderboardCard extends StatelessWidget {
               final rank = item.key + 1;
               final e = item.value;
               final medalColor = switch (rank) {
-                1 => LiniyaColors.amber700,
-                2 => LiniyaColors.slate500,
-                3 => LiniyaColors.bronze,
-                _ => LiniyaColors.brandDark,
+                1 => context.warningFg,
+                2 => context.inkSubtle,
+                3 => isDark ? LiniyaColors.accent300 : LiniyaColors.bronze,
+                _ => context.infoFg,
               };
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 decoration: BoxDecoration(
-                  color: e.isSelf
-                      ? (isDark
-                          ? LiniyaColors.success800.withValues(alpha: 0.4)
-                          : LiniyaColors.success50)
-                      : (isDark
-                          ? LiniyaColors.darkCanvas
-                          : LiniyaColors.slate50),
-                  borderRadius: BorderRadius.circular(10),
+                  color: e.isSelf ? context.successBg : context.altSurface,
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: e.isSelf
-                        ? LiniyaColors.success600
-                        : (isDark
-                            ? LiniyaColors.darkBorder
-                            : LiniyaColors.slate200),
+                    color: e.isSelf ? context.accent : context.hairline,
                   ),
                 ),
                 child: Row(
@@ -2362,29 +2444,13 @@ class LeaderboardCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.local_fire_department,
-                      size: 13,
-                      color: LiniyaColors.amber700,
-                    ),
-                    Text(
-                      '${e.streakDays}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: isDark
-                            ? LiniyaColors.darkSubtext
-                            : LiniyaColors.slate500,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Text(
                       '${e.xp} XP',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
-                        color: LiniyaColors.success700,
+                        color: context.accent,
                       ),
                     ),
                   ],
@@ -2428,22 +2494,16 @@ Future<void> showBadgeCertificateSheet(
                   height: 74,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: badge.unlocked
-                        ? LiniyaColors.success50
-                        : LiniyaColors.slate100,
+                    color: badge.unlocked ? ctx.successBg : ctx.altSurface,
                     border: Border.all(
-                      color: badge.unlocked
-                          ? LiniyaColors.success600
-                          : LiniyaColors.slate300,
+                      color: badge.unlocked ? ctx.accent : ctx.hairline,
                       width: 2,
                     ),
                   ),
                   child: Icon(
                     icon,
                     size: 36,
-                    color: badge.unlocked
-                        ? LiniyaColors.success700
-                        : LiniyaColors.slate500,
+                    color: badge.unlocked ? ctx.successFg : ctx.inkSubtle,
                   ),
                 ),
               ),
@@ -2461,19 +2521,17 @@ Future<void> showBadgeCertificateSheet(
               Text(
                 badge.subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: LiniyaColors.slate500,
+                  color: ctx.inkSubtle,
                 ),
               ),
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: badge.unlocked
-                      ? LiniyaColors.success50
-                      : LiniyaColors.amber50,
-                  borderRadius: BorderRadius.circular(12),
+                  color: badge.unlocked ? ctx.successBg : ctx.warningBg,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Column(
                   children: [
@@ -2493,20 +2551,16 @@ Future<void> showBadgeCertificateSheet(
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: badge.unlocked
-                            ? LiniyaColors.success800
-                            : LiniyaColors.amber700,
+                        color: badge.unlocked ? ctx.successFg : ctx.warningFg,
                       ),
                     ),
                     const SizedBox(height: 8),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(LiniyaRadii.pill),
                       child: LinearProgressIndicator(
                         value: badge.progress.clamp(0.0, 1.0),
                         minHeight: 6,
-                        color: badge.unlocked
-                            ? LiniyaColors.success600
-                            : LiniyaColors.amber700,
+                        color: badge.unlocked ? ctx.accent : ctx.warningFg,
                       ),
                     ),
                   ],
@@ -2554,4 +2608,18 @@ Future<void> showBadgeCertificateSheet(
       );
     },
   );
+}
+
+/// Иконка достижения по имени (единый маппинг для ученика и родителя).
+IconData achievementIcon(String name) {
+  switch (name) {
+    case 'fire':
+      return Icons.local_fire_department_outlined;
+    case 'code':
+      return Icons.code_rounded;
+    case 'quiz':
+      return Icons.quiz_outlined;
+    default:
+      return Icons.emoji_events_outlined;
+  }
 }
