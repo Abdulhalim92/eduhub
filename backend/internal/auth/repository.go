@@ -31,6 +31,19 @@ func (r *Repository) FindByLogin(ctx context.Context, login string) (*User, erro
 	return &u, nil
 }
 
+// FindCenterAdmin возвращает владельца центра (role=center_admin, tenant_id=centerID) или (nil, nil).
+func (r *Repository) FindCenterAdmin(ctx context.Context, centerID int64) (*User, error) {
+	var u User
+	err := r.db.WithContext(ctx).Order("id").First(&u, "role = ? AND tenant_id = ?", RoleCenterAdmin, centerID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("auth: find center admin: %w", err)
+	}
+	return &u, nil
+}
+
 // SaveUser сохраняет изменения пользователя.
 func (r *Repository) SaveUser(ctx context.Context, u *User) error {
 	if err := r.db.WithContext(ctx).Save(u).Error; err != nil {

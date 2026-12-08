@@ -9,6 +9,9 @@ export type Cabinet = {
   centers: CabinetCenter[]
   /** Вход SuperAdmin из кабинета платформы (PLT-CTR-050): баннер и выход обратно. */
   support: boolean
+  /** Подписка истекла (read_only, suspended) или центр заблокирован (BR-034): кабинет открыт только в «Баланс и счета».
+      В режиме поддержки не действует — SuperAdmin сервер не ограничивает. */
+  locked: boolean
   /** «?center=…&support=1» — добавляется ко всем ссылкам внутри кабинета, чтобы не терять центр и режим. */
   search: string
   isPending: boolean

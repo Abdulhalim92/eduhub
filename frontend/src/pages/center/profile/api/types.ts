@@ -21,7 +21,7 @@ export interface ProfileUsage extends UsageItem {
 /** Операция по балансу на платформе в профиле: пополнение (topup) или списание (charge). */
 export interface ProfileLedgerItem {
   at: string
-  type: 'topup' | 'charge'
+  type: 'topup' | 'charge' | 'storno'
   /** > 0 — пополнение, < 0 — списание. */
   amount: number
   balanceAfter: number

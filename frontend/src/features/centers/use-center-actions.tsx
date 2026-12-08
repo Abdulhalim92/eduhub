@@ -24,7 +24,7 @@ export function useCenterActions() {
   const finance = useFinanceUi()
   const support = useEnterSupportNav()
   const [smsCenter, setSmsCenter] = useState<CenterDto | null>(null)
-  const [plan, setPlan] = useState<{ id: number; preset?: PlanChangePreset } | null>(null)
+  const [plan, setPlan] = useState<{ center: CenterDto; preset?: PlanChangePreset } | null>(null)
   const [modulesCenter, setModulesCenter] = useState<CenterDto | null>(null)
   const [accessCenter, setAccessCenter] = useState<CenterDto | null>(null)
   const [payInvoiceId, setPayInvoiceId] = useState<string | null>(null)
@@ -35,7 +35,7 @@ export function useCenterActions() {
   const item = {
     finance: (c: CenterDto): RowAction => ({
       label: t('finance.menu.finance'),
-      hint: t('finance.menu.financeHint', { balance: formatMoney(c.balance), limit: formatMoney(c.overdraftLimit) }),
+      hint: t('finance.menu.financeHint', { balance: formatMoney(c.balance) }),
       icon: Wallet,
       onSelect: () => finance.openFinance(c.id),
     }),
@@ -50,7 +50,7 @@ export function useCenterActions() {
             onSelect: () => setSmsCenter(c),
           },
     planChange: (c: CenterDto): RowAction | null =>
-      blocked(c) ? null : { label: t('planChange.menu'), hint: t('planChange.menuHint', { plan: c.plan }), icon: ArrowLeftRight, onSelect: () => setPlan({ id: c.id }) },
+      blocked(c) ? null : { label: t('planChange.menu'), hint: t('planChange.menuHint', { plan: c.plan }), icon: ArrowLeftRight, onSelect: () => setPlan({ center: c }) },
     modules: (c: CenterDto): RowAction => ({ label: t('modules.menu'), hint: t('modules.menuHint'), icon: SlidersHorizontal, onSelect: () => setModulesCenter(c) }),
     /** Состав центра: группы, ученики, сотрудники (PLT-CTR-060). */
     people: (c: CenterDto): RowAction => ({ label: t('people.menu'), hint: t('people.menuHint'), icon: Users, onSelect: () => navigate(`/platform/centers/${c.id}/people`) }),
@@ -76,7 +76,7 @@ export function useCenterActions() {
       {finance.ui}
       {support.ui}
       <SmsAccrueDialog center={smsCenter} onClose={() => setSmsCenter(null)} />
-      <PlanChangeDialog centerId={plan?.id ?? null} preset={plan?.preset} onClose={() => setPlan(null)} />
+      <PlanChangeDialog center={plan?.center ?? null} preset={plan?.preset} onClose={() => setPlan(null)} />
       <ModulesSheet
         center={modulesCenter}
         onClose={() => setModulesCenter(null)}
@@ -87,7 +87,7 @@ export function useCenterActions() {
         }}
         onChangePlan={c => {
           setModulesCenter(null)
-          setPlan({ id: c.id })
+          setPlan({ center: c })
         }}
       />
       <AdminAccessDialog center={accessCenter} onClose={() => setAccessCenter(null)} />
@@ -100,7 +100,7 @@ export function useCenterActions() {
     item,
     enterButton,
     confirmPayment: setPayInvoiceId,
-    openPlanChange: (centerId: number, preset?: PlanChangePreset) => setPlan({ id: centerId, preset }),
+    openPlanChange: (center: CenterDto, preset?: PlanChangePreset) => setPlan({ center, preset }),
     enter: (c: CenterDto) => support.enter(c),
     openModules: setModulesCenter,
     ui,

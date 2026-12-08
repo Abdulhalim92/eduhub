@@ -6,7 +6,7 @@ export interface LedgerEntry {
   id: number
   centerId: number
   at: string
-  type: 'topup' | 'charge'
+  type: 'topup' | 'charge' | 'storno'
   /** > 0 — пополнение, < 0 — списание. */
   amount: number
   balanceAfter: number
@@ -36,4 +36,16 @@ export interface TopUpPayload {
   receivedOn: string
   comment: string
   confirmed: boolean
+}
+
+/** Запрос центра на пополнение баланса на платформе (CTR-STL-010, Q-018). Пополняет платформа, затем закрывает запрос. */
+export interface TopUpRequestDto {
+  id: number
+  centerId: number
+  centerName: string
+  /** Целое число сомони. */
+  amount: number
+  note: string
+  status: 'pending' | 'resolved'
+  createdAt: string
 }

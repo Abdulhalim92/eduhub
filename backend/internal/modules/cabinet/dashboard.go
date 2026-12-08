@@ -29,7 +29,7 @@ type DashboardBranch struct {
 	StatusLabel string `json:"statusLabel"`
 }
 
-// WeekPoint — посещаемость по дню недели (демонстрационная).
+// WeekPoint — посещаемость по дню недели (доля present+late от всех отметок занятий центра).
 type WeekPoint struct {
 	Day     string `json:"day"`
 	Percent int    `json:"percent"`
@@ -114,11 +114,25 @@ func (s *Service) Dashboard(ctx context.Context, centerID int64) (DashboardRespo
 	}
 	kpi.Branches = len(branches)
 
+	now := time.Now().UTC()
+	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -6)
+	attRows, err := s.repo.WeeklyAttendance(ctx, centerID, from)
+	if err != nil {
+		return DashboardResponse{}, err
+	}
+	byDay := make(map[int]WeekdayAttendanceRow, len(attRows))
+	for _, a := range attRows {
+		byDay[a.ISODoW] = a
+	}
 	week := make([]WeekPoint, len(weekDays))
 	for i, d := range weekDays {
-		week[i] = WeekPoint{Day: d, Percent: 70 + int((centerID*53+int64(i)*17)%26)}
+		percent := 0                                // нет отметок за день — 0, а не выдуманное значение
+		if a, ok := byDay[i+1]; ok && a.Total > 0 { // weekDays[0]=Пн ↔ ISODOW 1
+			percent = int(float64(a.Present)/float64(a.Total)*100 + 0.5)
+		}
+		week[i] = WeekPoint{Day: d, Percent: percent}
 	}
-	upcomingLessons := upcoming(time.Now(), groups, names, 3)
+	upcomingLessons := upcoming(now, groups, names, 3)
 	return DashboardResponse{Center: centerDTO, KPIs: kpi, Branches: branches, LowFill: lowFill, Upcoming: upcomingLessons, Week: week}, nil
 }
 

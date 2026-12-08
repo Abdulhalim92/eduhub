@@ -44,13 +44,13 @@ export function Charges() {
       key: 'student',
       header: t('charges.columns.student'),
       card: 'title',
-      cell: c => <span className="font-semibold text-heading">{names.student(c.studentId)}</span>,
+      cell: c => <span className="font-semibold text-heading">{names.student(c.studentId, c.studentName)}</span>,
     },
     {
       key: 'group',
       header: t('charges.columns.group'),
       className: 'text-slate-600',
-      cell: c => names.group(c.groupId),
+      cell: c => names.group(c.groupId, c.groupName),
     },
     {
       key: 'total',
@@ -175,7 +175,7 @@ export function Charges() {
                 data={query.data ? page.items : undefined}
                 columns={columns}
                 rowKey={c => c.id}
-                rowLabel={c => `${names.student(c.studentId)} · ${periodLabel(c.period)}`}
+                rowLabel={c => `${names.student(c.studentId, c.studentName)} · ${periodLabel(c.period)}`}
                 error={query.error}
                 onRetry={query.refetch}
                 empty={{

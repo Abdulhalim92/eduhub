@@ -168,6 +168,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Кабинет центра: профиль, сотрудники, ученики, группы, расписание, дашборд, выдача доступа.
 	creds := credentials.New(cfg.BcryptCost)
 	cabinetSvc := cabinet.NewService(cabinet.NewRepository(db), centersSvc, creds, rec)
+	// Подключение центра создаёт пустой профиль через cabinet (инъекция вместо цикла centers↔cabinet).
+	centersSvc.SetProfileInitializer(cabinetSvc)
 	cabinet.NewHandler(cabinetSvc).Register(api)
 
 	// Электронный журнал: занятия, посещаемость, смены, баллы за успехи, тесты.

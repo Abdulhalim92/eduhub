@@ -14,7 +14,6 @@ import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCloseShiftMutation, useOpenShiftMutation } from '../api/cashApi'
 import type { Shift, ZReport } from '../api/types'
-import { rememberShift } from '../use-current-shift'
 
 export function OpenShiftDialog({ open, centerId, onClose }: { open: boolean; centerId: number; onClose: () => void }) {
   const { t } = useTranslation()
@@ -33,7 +32,6 @@ function OpenForm({ centerId, busy, openShift, onClose }: { centerId: number; bu
   const onSubmit = handleSubmit(async v => {
     const res = await submitForm(() => openShift({ centerId, cashierName: v.cashierName.trim() }).unwrap(), e => applyServerErrors(e, setError, ['cashierName']), t('common.saveError'))
     if (!res) return
-    rememberShift(centerId, res.id)
     toast.success(t('cash.shift.opened'))
     onClose()
   })
@@ -91,7 +89,6 @@ function CloseForm({
       t('common.saveError'),
     )
     if (!res) return
-    rememberShift(centerId, null)
     onClosed(res)
   })
   return (

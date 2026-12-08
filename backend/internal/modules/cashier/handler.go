@@ -27,6 +27,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.PUT("/centers/:id/cash/settings", both, h.updateSettings)
 
 	r.POST("/centers/:id/cash/shifts", both, h.openShift)
+	r.GET("/centers/:id/cash/shifts/current", both, h.currentShift)
 	r.POST("/centers/:id/cash/shifts/:sid/close", both, h.closeShift)
 	r.GET("/centers/:id/cash/shifts/:sid", both, h.getShift)
 
@@ -38,6 +39,10 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers/:id/salary/schemes", both, h.listSchemes)
 	r.PUT("/centers/:id/salary/schemes", both, h.upsertScheme)
 	r.GET("/centers/:id/salary/accruals", both, h.listAccruals)
+	r.POST("/centers/:id/salary/entries", both, h.createSalaryEntry)
+	r.GET("/centers/:id/salary/entries", both, h.listSalaryEntries)
+	r.POST("/centers/:id/salary/payouts", both, h.markSalaryPayout)
+	r.GET("/centers/:id/salary/payouts", both, h.listSalaryPayouts)
 
 	r.POST("/centers/:id/expenses", both, h.addExpense)
 	r.GET("/centers/:id/expenses", both, h.listExpenses)
@@ -66,6 +71,52 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/centers/:id/students/:sid/discounts", both, h.assignDiscount)
 	r.POST("/centers/:id/students/:sid/family-discounts", both, h.assignFamilyDiscount)
 	r.POST("/centers/:id/discount-assignments/:aid/revoke", both, h.revokeDiscount)
+}
+
+func (h *Handler) createSalaryEntry(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req CreateSalaryEntryRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.CreateSalaryEntry(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) listSalaryEntries(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	teacherID, _ := strconv.ParseInt(c.Query("teacherId"), 10, 64)
+	res, err := h.svc.ListSalaryEntries(c.Request.Context(), id, teacherID, c.Query("period"))
+	reply(c, res, err)
+}
+
+func (h *Handler) markSalaryPayout(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	var req PayoutRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.MarkSalaryPayout(c.Request.Context(), auth.ActorFrom(c), id, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) listSalaryPayouts(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	teacherID, _ := strconv.ParseInt(c.Query("teacherId"), 10, 64)
+	res, err := h.svc.ListSalaryPayouts(c.Request.Context(), id, teacherID, c.Query("period"))
+	reply(c, res, err)
 }
 
 func (h *Handler) listRules(c *gin.Context) {
@@ -203,6 +254,15 @@ func (h *Handler) getShift(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.GetShift(c.Request.Context(), id, sid)
+	reply(c, res, err)
+}
+
+func (h *Handler) currentShift(c *gin.Context) {
+	id, ok := centerCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.CurrentShift(c.Request.Context(), id)
 	reply(c, res, err)
 }
 

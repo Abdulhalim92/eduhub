@@ -1,5 +1,5 @@
-/* Открытые счета: назначение, номер, тип, срок, сумма и «Оплатить онлайн». Последствия оплаты показываются до подтверждения
-   (деньги и тариф — необратимо). */
+/* Открытые счета: назначение, номер, тип, срок, сумма; оплата онлайн картой или списанием с баланса на платформе (CTR-STL-010).
+   Сумма и последствие оплаты показываются до подтверждения (деньги и тариф — необратимо). Можно ли списать с баланса — из DTO (fromBalance). */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -18,24 +18,30 @@ import {
 import { Button } from '@/components/ui/button'
 import type { InvoiceDto } from '@/features/billing/api/types'
 import { formatDay, formatMoney } from '@/lib/format'
-import { usePayInvoiceOnlineMutation } from '../api/balanceApi'
+import { usePayInvoiceFromBalanceMutation, usePayInvoiceOnlineMutation } from '../api/balanceApi'
 
-export function Invoices({ centerId, items, canPay }: { centerId: number; items: InvoiceDto[]; canPay: boolean }) {
+type Via = 'online' | 'balance'
+
+export function Invoices({ centerId, items }: { centerId: number; items: InvoiceDto[] }) {
   const { t } = useTranslation()
-  const [paying, setPaying] = useState<InvoiceDto | null>(null)
-  const [pay, { isLoading }] = usePayInvoiceOnlineMutation()
+  const [paying, setPaying] = useState<{ inv: InvoiceDto; via: Via } | null>(null)
+  const [payOnline, online] = usePayInvoiceOnlineMutation()
+  const [payFromBalance, balance] = usePayInvoiceFromBalanceMutation()
+  const busy = online.isLoading || balance.isLoading
 
   const confirm = async () => {
     if (!paying) return
+    const { inv, via } = paying
     try {
-      await pay({ centerId, id: paying.id }).unwrap()
-      toast.success(t('balance.invoices.paid', { purpose: paying.purpose }))
+      await (via === 'online' ? payOnline : payFromBalance)({ centerId, id: inv.id }).unwrap()
+      toast.success(t('balance.invoices.paid', { purpose: inv.purpose }))
       setPaying(null)
     } catch (e) {
       toast.error(errorMessage(e, t('common.saveError')))
     }
   }
 
+  const fb = paying?.inv.fromBalance
   return (
     <Panel className="flex flex-col gap-1 p-5 sm:p-6" aria-labelledby="invoices-title">
       <div className="flex items-center justify-between">
@@ -55,6 +61,7 @@ export function Invoices({ centerId, items, canPay }: { centerId: number; items:
                 <div className="mt-0.5 text-[11px] text-slate-400">
                   {i.id} · {t(`invoices.kinds.${i.kind}`)} · {t('balance.invoices.issued', { date: formatDay(i.issuedAt) })}
                 </div>
+                {i.fromBalance && !i.fromBalance.possible && <div className="mt-0.5 text-[11px] text-slate-500">{t('balance.invoices.notEnough')}</div>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 {i.dueAt &&
@@ -64,31 +71,48 @@ export function Invoices({ centerId, items, canPay }: { centerId: number; items:
                     <StatusBadge tone="slate">{t('balance.invoices.due', { date: formatDay(i.dueAt) })}</StatusBadge>
                   ))}
                 <span className="text-sm font-extrabold text-heading tabular-nums">{formatMoney(i.amount)}</span>
-                {canPay && (
-                  <Button size="sm" onClick={() => setPaying(i)}>
-                    {t('balance.invoices.pay')}
-                  </Button>
-                )}
+                <Button size="sm" variant="outline" disabled={!i.fromBalance?.possible} onClick={() => setPaying({ inv: i, via: 'balance' })}>
+                  {t('balance.invoices.payBalance')}
+                </Button>
+                <Button size="sm" onClick={() => setPaying({ inv: i, via: 'online' })}>
+                  {t('balance.invoices.pay')}
+                </Button>
               </div>
             </li>
           ))}
         </ul>
       )}
       <p className="mt-2 text-[11px] text-slate-400">{t('balance.invoices.note')}</p>
-      <AlertDialog open={!!paying} onOpenChange={o => !o && !isLoading && setPaying(null)}>
+      <AlertDialog open={!!paying} onOpenChange={o => !o && !busy && setPaying(null)}>
         <AlertDialogContent className="[--dialog-p:--spacing(6)]">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('balance.invoices.confirmTitle', { id: paying?.id ?? '' })}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {paying && t('balance.invoices.confirmText', { purpose: paying.purpose, amount: formatMoney(paying.amount), effect: t(`balance.effect.${paying.kind}`, { defaultValue: '' }) })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLoading}>{t('common.cancel')}</AlertDialogCancel>
-            <Button onClick={confirm} disabled={isLoading}>
-              {isLoading ? t('balance.invoices.paying') : t('balance.invoices.payAmount', { amount: paying ? formatMoney(paying.amount) : '' })}
-            </Button>
-          </AlertDialogFooter>
+          {paying && (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('balance.invoices.confirmTitle', { id: paying.inv.id })}</AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="flex flex-col gap-2 text-xs">
+                    <p>
+                      {t(paying.via === 'online' ? 'balance.invoices.confirmOnline' : 'balance.invoices.confirmBalance', {
+                        purpose: paying.inv.purpose,
+                        amount: formatMoney(paying.inv.amount),
+                      })}
+                    </p>
+                    {paying.via === 'balance' && fb && <p>{t('finance.payConfirm.after', { before: formatMoney(fb.balance), after: formatMoney(fb.after) })}</p>}
+                    <p>
+                      {t(`balance.effect.${paying.inv.kind}`, { defaultValue: '' })} {t('balance.invoices.final')}
+                    </p>
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={busy}>{t('common.cancel')}</AlertDialogCancel>
+                {/* не AlertDialogAction: он закрывает диалог сразу, а нужно дождаться ответа сервера */}
+                <Button onClick={confirm} disabled={busy}>
+                  {busy ? t('balance.invoices.paying') : t('balance.invoices.payAmount', { amount: formatMoney(paying.inv.amount) })}
+                </Button>
+              </AlertDialogFooter>
+            </>
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </Panel>

@@ -13,4 +13,4 @@ export const centersApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useGetCentersQuery } = centersApi
+export const { useGetCentersQuery, useLazyGetCentersQuery } = centersApi

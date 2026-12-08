@@ -14,7 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { applyServerErrors } from '@/lib/server-errors'
 import { CredentialsView } from './CredentialsView'
 
-type Center = { id: number; name: string }
+/** owner — ФИО владельца центра: кому выданы данные для входа. */
+type Center = { id: number; name: string; owner?: string }
 
 export function AdminAccessDialog({ center, onClose }: { center: Center | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -37,7 +38,7 @@ export function AdminAccessDialog({ center, onClose }: { center: Center | null; 
           <>
             <DialogHeader>
               <DialogTitle className="text-base font-extrabold text-heading">{issued ? t('access.issuedTitle') : t('access.title')}</DialogTitle>
-              <DialogDescription>{issued ? `${issued.name} · ${center.name}` : center.name}</DialogDescription>
+              <DialogDescription>{issued && center.owner ? `${center.owner} · ${center.name}` : center.name}</DialogDescription>
             </DialogHeader>
             {issued ? (
               <CredentialsView creds={issued} onDone={close} />

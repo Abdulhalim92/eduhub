@@ -550,7 +550,7 @@ func seedCenters(ctx context.Context, db *gorm.DB, managerIDs map[string]int64) 
 			Phone:               s.phone,
 			PlanID:              planID[s.plan],
 			BalanceDiram:        som(s.balance),
-			OverdraftLimitDiram: som(s.overdraft),
+			OverdraftLimitDiram: 0, // овердрафт отключён в первой версии (спека 2.9, BR-005, Q-002)
 			StaffUsed:           s.staff,
 			StorageUsedGB:       s.storage,
 			BranchesUsed:        s.branches,

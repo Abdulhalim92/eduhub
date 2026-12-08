@@ -1,7 +1,7 @@
 /** GET /dashboard — показатели и очереди «Требует внимания» (backend/internal/modules/overview). */
 export interface DashboardResponse {
   kpi: { centers: number; activeSubs: number; overdraft: number; smsRemaining: number }
-  attention: { moderationPending: number; expiring: number; churn: number; nearLimit: number; total: number }
+  attention: { moderationPending: number; expiring: number; churn: number; nearLimit: number; blocked: number; total: number }
 }
 
 /** Счётчики очередей «Требует внимания» и быстрых фильтров реестра. */
@@ -16,6 +16,8 @@ export interface Attention {
   nearLimit: number
   /** Баланс на платформе ушёл в минус. */
   overdraft: number
+  /** Заблокированные центры. */
+  blocked: number
   /** Сумма очередей «Требует внимания» — считает сервер. */
   total: number
 }

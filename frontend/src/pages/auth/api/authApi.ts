@@ -56,7 +56,7 @@ export const authApi = baseApi.injectEndpoints({
       transformResponse: otpSignedIn,
     }),
     submitApplication: build.mutation<CenterApplication, CenterApplicationPayload>({
-      query: body => ({ url: '/applications', method: 'POST', body }),
+      query: body => ({ url: '/signup/connect-request', method: 'POST', body }),
     }),
   }),
 })
