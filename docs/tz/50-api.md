@@ -126,6 +126,19 @@
 | `settings` | `GET /settings`, `PUT /settings/{key}` (владелец, «было → стало» в аудите) |
 | `ownership` | `POST /centers/{id}/ownership-transfer {newOwnerPhone, reason}` (платформа, `BR-039`) |
 
+### Штат и приглашения
+
+| Метод | REST |
+|:--|:--|
+| `staff.list` | `GET /centers/{id}/staff` (`CTR-STF-010`) |
+| `staff.create` | `POST /centers/{id}/staff` — новый аккаунт: логин и временный пароль (`CTR-STF-010`, `BR-025`) |
+| `staff.invite` | `POST /centers/{id}/staff/invites {login, role, branchId}` — по существующему логину (`CTR-STF-010`, `BR-041`) |
+| `staff.revokeInvite` | `DELETE /centers/{id}/staff/invites/{inviteId}` (`BR-041`) |
+| `staff.fire` | `POST /centers/{id}/staff/{membershipId}/fire {reason}` (`CTR-STF-010`, `BR-011`) |
+| `invites.mine` | `GET /me/invites` (`SYS-ACC-040`) |
+| `invites.accept` | `POST /me/invites/{inviteId}/accept` (`SYS-ACC-040`, `BR-041`) |
+| `invites.decline` | `POST /me/invites/{inviteId}/decline` (`SYS-ACC-040`) |
+
 ### Родитель и ученик
 
 | Метод | REST |
