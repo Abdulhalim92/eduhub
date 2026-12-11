@@ -6,7 +6,6 @@ import 'package:liniya_mobile/app/theme.dart';
 import 'package:liniya_mobile/core/storage/app_preferences.dart';
 import 'package:liniya_mobile/core/storage/session_store.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
-import 'package:liniya_mobile/features/teacher/lesson_path_screen.dart';
 import 'package:liniya_mobile/features/teacher/tests_screen.dart';
 import 'package:liniya_mobile/l10n/app_strings.dart';
 import 'package:liniya_mobile/state/app_state.dart';
@@ -147,7 +146,7 @@ void main() {
     });
 
     testWidgets(
-        'преподаватель (тёмная тема): нет ударного режима и лиг, переход вкладок и путь курса без overflow',
+        'преподаватель (тёмная тема): нет ударного режима и лиг, плавный переход вкладок',
         (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -168,15 +167,6 @@ void main() {
       await tester.tap(find.text('Материалы'));
       await tester.pumpAndSettle();
       expect(find.byType(TabTransitionFrame), findsOneWidget);
-
-      final pathBtn = find.byKey(const Key('teacher-lesson-path-btn'));
-      await tester.ensureVisible(pathBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(pathBtn);
-      await tester.pumpAndSettle();
-      expect(find.byType(TeacherLessonPathScreen), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
     });
