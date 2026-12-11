@@ -15,7 +15,6 @@ import '../../state/app_state.dart';
 import 'assignment_detail_screen.dart';
 import 'assignment_editor_screen.dart';
 import 'center_switcher.dart';
-import 'lesson_path_screen.dart';
 import 'material_detail_screen.dart';
 import 'material_edit_screen.dart';
 import 'materials_dialogs.dart';
@@ -599,44 +598,13 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
             _workspaceSwitcher(s),
             if (!_showLibrary) ...[
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  Text(
-                    s.tr3('Рабочая группа', 'Гурӯҳи корӣ', 'Working group'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: context.inkSubtle,
-                    ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    key: const Key('teacher-lesson-path-btn'),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                    ),
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => TeacherLessonPathScreen(
-                            appState: _app,
-                            initialGroupId: _query.groupId,
-                          ),
-                        ),
-                      );
-                      if (mounted) _reload(keepPages: true);
-                    },
-                    icon: const Icon(Icons.route_rounded, size: 17),
-                    label: Text(
-                      s.teacherCoursePathBtn,
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
+              Text(
+                s.tr3('Рабочая группа', 'Гурӯҳи корӣ', 'Working group'),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: context.inkSubtle,
+                ),
               ),
               const SizedBox(height: 4),
               SingleChildScrollView(

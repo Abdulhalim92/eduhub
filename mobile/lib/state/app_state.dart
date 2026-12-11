@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../core/error/api_error.dart';
 import '../core/error/error_formatter.dart';
-import '../core/gamification/lesson_path_logic.dart';
 import '../core/net/network_error.dart';
 import '../core/outbox/outbox.dart';
 import '../core/grading/quiz_models.dart';
@@ -144,9 +143,7 @@ class AppState extends ChangeNotifier {
   List<AchievementBadge> _studentBadges = const [];
   Set<int> _doneHomeworkIds = {};
   Set<int> _readMaterialIds = {};
-  Set<int> _completedPathItemIds = {};
   final Map<int, TestAttemptResult> _completedTestResults = {};
-  final Map<int, QuizScore> _completedCourseQuizScores = {};
   int _studentBonusXp = 0;
   final Set<int> _rewardedHomeworkIds = {};
   final Set<int> _rewardedScheduleHwIds = {};
@@ -285,17 +282,7 @@ class AppState extends ChangeNotifier {
   List<AchievementBadge> get studentBadges => _studentBadges;
   Set<int> get doneHomeworkIds => Set<int>.unmodifiable(_doneHomeworkIds);
   Set<int> get readMaterialIds => Set<int>.unmodifiable(_readMaterialIds);
-  Set<int> get completedPathItemIds =>
-      Set<int>.unmodifiable(_completedPathItemIds);
-  CoursePathSummary studentLessonPath([DateTime? now]) =>
-      LessonPathEngine.buildStudentPath(
-        topics: _studentTopics,
-        completedItemIds: _completedPathItemIds,
-        now: now ?? DateTime.now(),
-      );
   TestAttemptResult? testResultFor(int testId) => _completedTestResults[testId];
-  QuizScore? courseQuizScoreFor(int quizId) =>
-      _completedCourseQuizScores[quizId];
 
   int get effectiveStudentXp =>
       (_studentDashboard?.xp ?? 0) + _studentBonusXp;
@@ -636,9 +623,7 @@ class AppState extends ChangeNotifier {
     _studentPointHistory = const [];
     _rewards = const [];
     _studentBadges = const [];
-    _completedPathItemIds = {};
     _completedTestResults.clear();
-    _completedCourseQuizScores.clear();
     _studentBonusXp = 0;
     _rewardedHomeworkIds.clear();
     _rewardedScheduleHwIds.clear();
@@ -672,11 +657,8 @@ class AppState extends ChangeNotifier {
         const TeacherPayoutMethod();
     if (sess.role == 'student') {
       _studentBonusXp = await _prefs.loadStudentBonusXp(sess.accountId);
-      _completedPathItemIds =
-          await _prefs.loadStudentPathCompletedIds(sess.accountId);
     } else {
       _studentBonusXp = 0;
-      _completedPathItemIds = {};
     }
     await _prefs.saveSession(sess);
     try {
@@ -1245,33 +1227,11 @@ class AppState extends ChangeNotifier {
       if (_mode != DataMode.mock) {
         _awardStudentXp(xp);
       }
-      _markQuizPathItemsCompleted(testId);
       await refreshStudentWorkspace();
     } else {
       notifyListeners();
     }
     return res;
-  }
-
-  void _markQuizPathItemsCompleted(int quizId) {
-    var changed = false;
-    for (final topic in _studentTopics) {
-      for (final item in topic.items) {
-        if (item.kind == ContentKind.quiz && item.quizId == quizId) {
-          if (_completedPathItemIds.add(item.id)) {
-            changed = true;
-          }
-        }
-      }
-    }
-    if (changed) {
-      final accountId = _session?.accountId ?? 0;
-      if (accountId > 0) {
-        unawaited(
-          _prefs.saveStudentPathCompletedIds(accountId, _completedPathItemIds),
-        );
-      }
-    }
   }
 
   // --- Уведомления (SYS-NTF-010) ---
@@ -1404,10 +1364,6 @@ class AppState extends ChangeNotifier {
           ? dash.copyWith(studentName: name)
           : dash;
       final accountId = _session?.accountId ?? 0;
-      if (accountId > 0 && _completedPathItemIds.isEmpty) {
-        _completedPathItemIds =
-            await _prefs.loadStudentPathCompletedIds(accountId);
-      }
       if (accountId > 0) {
         _studentBonusXp = await _prefs.loadStudentBonusXp(accountId);
       }
@@ -1429,9 +1385,6 @@ class AppState extends ChangeNotifier {
         );
       }
       _studentTopics = studentTopics;
-      for (final testId in _completedTestResults.keys) {
-        _markQuizPathItemsCompleted(testId);
-      }
       _studentMaterials = mats;
       _notifications = results[0] as List<AppNotification>;
       _studentSchedule = results[1] as List<ScheduleEventItem>;
@@ -1449,30 +1402,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Отмечает узел «Пути уроков» завершённым, сохраняет локально и начисляет XP за шаг.
-  Future<bool> completePathNode(ContentItem item, {int? xpOverride}) async {
-    final added = _completedPathItemIds.add(item.id);
-    if (!added) return false;
-    final accountId = _session?.accountId ?? 0;
-    if (accountId > 0) {
-      await _prefs.saveStudentPathCompletedIds(
-        accountId,
-        _completedPathItemIds,
-      );
-    }
-    if (_session?.role == 'student') {
-      final xp = xpOverride ??
-          switch (item.kind) {
-            ContentKind.material => 10,
-            ContentKind.assignment => 20,
-            ContentKind.quiz => 25,
-          };
-      _awardStudentXp(xp);
-    }
-    notifyListeners();
-    return true;
-  }
-
   Future<MaterialDetail?> loadStudentMaterialDetail(int itemId) async {
     try {
       return await materials.detail(itemId);
@@ -1480,28 +1409,6 @@ class AppState extends ChangeNotifier {
       if (e.isNotAvailable) return null;
       rethrow;
     }
-  }
-
-  Future<CourseTest?> findCourseTestForPathItem(int quizId) =>
-      _repo.findCourseTestById(testId: quizId, token: _token);
-
-  Future<QuizScore> submitPathCourseQuiz({
-    required ContentItem pathItem,
-    required CourseTest test,
-    required List<QuizAnswer> answers,
-  }) async {
-    final score = await _repo.submitQuizAttempt(
-      testId: test.id,
-      studentName: effectiveName.isNotEmpty
-          ? effectiveName
-          : (_studentDashboard?.studentName ?? 'Ученик'),
-      answers: answers,
-      token: _token,
-    );
-    _completedCourseQuizScores[test.id] = score;
-    final xp = score.percent >= 80 ? 25 : (score.percent >= 50 ? 15 : 10);
-    await completePathNode(pathItem, xpOverride: xp);
-    return score;
   }
 
   void toggleHomeworkDone(int scheduleId) {

@@ -35,7 +35,6 @@ class AppPreferences {
   static const _kProfilePrefix = 'liniya_profile_';
   static const _kPayoutPrefix = 'liniya_payout_method_';
   static const _kStudentBonusXpPrefix = 'liniya_student_bonus_xp_';
-  static const _kStudentPathDonePrefix = 'liniya_student_path_done_';
 
   Future<SharedPreferences?> _prefs() async {
     try {
@@ -220,7 +219,7 @@ class AppPreferences {
     return null;
   }
 
-  /// Локально начисленные XP ученика (шаги пути, квизы, материалы).
+  /// Локально начисленные XP ученика (квизы, материалы, домашние задания).
   Future<void> saveStudentBonusXp(int accountId, int xp) async {
     final p = await _prefs();
     await p?.setInt('$_kStudentBonusXpPrefix$accountId', xp);
@@ -229,21 +228,5 @@ class AppPreferences {
   Future<int> loadStudentBonusXp(int accountId) async {
     final p = await _prefs();
     return p?.getInt('$_kStudentBonusXpPrefix$accountId') ?? 0;
-  }
-
-  /// Пройденные узлы «Пути уроков» ученика (локально по аккаунту).
-  Future<void> saveStudentPathCompletedIds(int accountId, Set<int> ids) async {
-    final p = await _prefs();
-    await p?.setStringList(
-      '$_kStudentPathDonePrefix$accountId',
-      ids.map((e) => e.toString()).toList(),
-    );
-  }
-
-  Future<Set<int>> loadStudentPathCompletedIds(int accountId) async {
-    final p = await _prefs();
-    final list = p?.getStringList('$_kStudentPathDonePrefix$accountId');
-    if (list == null) return {};
-    return list.map(int.tryParse).whereType<int>().toSet();
   }
 }
