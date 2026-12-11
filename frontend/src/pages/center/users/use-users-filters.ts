@@ -1,11 +1,11 @@
-/* Фильтры списка пользователей в адресе: роль, филиал, поиск, страница. Страницы — на сервере. */
+/* Фильтры списка учеников в адресе: филиал, поиск, страница. Страницы — на сервере. */
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { PAGE_SIZE } from '@/lib/pager'
 import { useUrlFilters } from '@/lib/use-url-filters'
 import { useGetUsersQuery } from './api/usersApi'
 
 export function useUsersFilters() {
-  return useUrlFilters({ role: '', branch: '', q: '' })
+  return useUrlFilters({ branch: '', q: '' })
 }
 
 export type UsersFilters = ReturnType<typeof useUsersFilters>

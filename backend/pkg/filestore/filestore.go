@@ -3,10 +3,12 @@
 // пока — StubStorage с детерминированными URL для разработки и тестов.
 package filestore
 
-// Storage выдаёт предподписанные ссылки на загрузку и скачивание объекта по ключу.
+// Storage выдаёт предподписанные ссылки на загрузку и скачивание объекта по ключу
+// и удаляет объект.
 type Storage interface {
 	UploadURL(key string) (string, error)
 	DownloadURL(key string) (string, error)
+	Delete(key string) error
 }
 
 // StubStorage — заглушка: возвращает фиктивные URL (без реального хранилища).
@@ -17,3 +19,6 @@ func (StubStorage) UploadURL(key string) (string, error) { return "stub://upload
 
 // DownloadURL возвращает ссылку для скачивания объекта.
 func (StubStorage) DownloadURL(key string) (string, error) { return "stub://download/" + key, nil }
+
+// Delete — заглушка без реального хранилища: удалять нечего.
+func (StubStorage) Delete(key string) error { return nil }

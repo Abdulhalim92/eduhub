@@ -61,6 +61,7 @@
 | `audit`, `support` | `GET /audit`, `POST /support/sessions` |
 | `identity` | `POST /auth/login`, `POST /auth/password`, `POST /centers/{id}/admin-access`, `POST /centers/{id}/access` |
 | `people`, `learning`, `points` | `/centers/{id}/dashboard`, `/schedule`, `/users`, `/students`, `/students/{id}/status`, `/groups` и состав, `/points/rules` (автоправила), `/analytics`, `/students/{id}/points`, `/centers/{id}/staff` |
+| `files` (ADR 0019) | `POST /centers/{id}/files` (запрос загрузки), `POST /centers/{id}/files/{fid}/confirm` (подтверждение), `GET /centers/{id}/files/{fid}/download`, `GET /centers/{id}/files` (список с `usedBytes`/`limitGb`), `DELETE /centers/{id}/files/{fid}` (удаление: освобождает квоту, пишет аудит `file.deleted`) |
 
 Онлайн-оплата счетов закрывается вебхуками шлюза, а не вызовом клиента.
 

@@ -33,8 +33,18 @@ func (r *Repository) CenterStorageLimitGB(ctx context.Context, centerID int64) (
 
 // UsedBytes возвращает суммарный объём загруженных файлов центра.
 func (r *Repository) UsedBytes(ctx context.Context, centerID int64) (int64, error) {
+	return usedBytes(ctx, r.db, centerID)
+}
+
+// UsedBytesTx — как UsedBytes, но в рамках транзакции: видит незакоммиченные изменения,
+// поэтому пересчёт квоты после вставки или удаления файла в той же транзакции корректен.
+func (r *Repository) UsedBytesTx(ctx context.Context, tx *gorm.DB, centerID int64) (int64, error) {
+	return usedBytes(ctx, tx, centerID)
+}
+
+func usedBytes(ctx context.Context, db *gorm.DB, centerID int64) (int64, error) {
 	var used int64
-	err := r.db.WithContext(ctx).Table("files").
+	err := db.WithContext(ctx).Table("files").
 		Where("center_id = ? AND status = ?", centerID, StatusUploaded).
 		Select("COALESCE(SUM(size_bytes),0)").Scan(&used).Error
 	if err != nil {
@@ -71,6 +81,15 @@ func (r *Repository) FindFile(ctx context.Context, tx *gorm.DB, centerID, id int
 		return nil, fmt.Errorf("files: find: %w", err)
 	}
 	return &f, nil
+}
+
+// DeleteFile удаляет строку файла центра (чужой центр не затрагивается).
+func (r *Repository) DeleteFile(ctx context.Context, tx *gorm.DB, centerID, id int64) error {
+	res := tx.WithContext(ctx).Where("id = ? AND center_id = ?", id, centerID).Delete(&File{})
+	if res.Error != nil {
+		return fmt.Errorf("files: delete: %w", res.Error)
+	}
+	return nil
 }
 
 // SaveFile сохраняет изменения файла.

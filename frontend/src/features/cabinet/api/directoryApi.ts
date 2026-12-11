@@ -29,8 +29,8 @@ export const directoryApi = baseApi.injectEndpoints({
       providesTags: ['Groups', 'CenterPeople'],
     }),
     getStudentNames: build.query<Record<number, string>, number>({
-      query: centerId => ({ url: `/centers/${centerId}/users`, params: { role: 'student', page: 1, pageSize: 100 } }),
-      transformResponse: (r: { items: { kind: string; id: number; name: string }[] }) => Object.fromEntries(r.items.filter(u => u.kind === 'student').map(u => [u.id, u.name])),
+      query: centerId => ({ url: `/centers/${centerId}/users`, params: { page: 1, pageSize: 100 } }),
+      transformResponse: (r: { items: { id: number; name: string }[] }) => Object.fromEntries(r.items.map(u => [u.id, u.name])),
       providesTags: ['CenterPeople'],
     }),
     getStaffDirectory: build.query<DirectoryStudent[], number>({

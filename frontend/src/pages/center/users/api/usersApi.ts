@@ -1,4 +1,4 @@
-/* «Пользователи»: сотрудники и ученики одним списком; добавление ученика, блокировка и возврат доступа с причиной.
+/* «Ученики»: список учеников центра; добавление ученика, блокировка и возврат доступа с причиной.
    Число учеников видно в профиле и на дашборде — после изменений они перечитываются (тег Cabinet, CTR-USR-010, критерий 5). */
 import { baseApi } from '@/api/baseApi'
 import type { AddStudentPayload, AddStudentResult, UsersQuery, UsersResponse, UserStatus } from './types'
@@ -6,8 +6,8 @@ import type { AddStudentPayload, AddStudentResult, UsersQuery, UsersResponse, Us
 export const usersApi = baseApi.injectEndpoints({
   endpoints: build => ({
     getUsers: build.query<UsersResponse, UsersQuery>({
-      query: ({ centerId, role, branch, q, page, pageSize }) => ({ url: `/centers/${centerId}/users`, params: { role, branch, q, page, pageSize } }),
-      transformResponse: (r: UsersResponse): UsersResponse => ({ items: r.items, total: r.total, roles: r.roles, branches: r.branches ?? [], groups: r.groups ?? [] }),
+      query: ({ centerId, branch, q, page, pageSize }) => ({ url: `/centers/${centerId}/users`, params: { branch, q, page, pageSize } }),
+      transformResponse: (r: UsersResponse): UsersResponse => ({ items: r.items, total: r.total, branches: r.branches ?? [], groups: r.groups ?? [] }),
       providesTags: ['CenterPeople'],
     }),
     addStudent: build.mutation<AddStudentResult, { centerId: number } & AddStudentPayload>({

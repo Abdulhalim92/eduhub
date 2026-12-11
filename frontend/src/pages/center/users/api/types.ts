@@ -1,18 +1,15 @@
-/* «Пользователи» кабинета центра (CTR-USR-010). Ответы сервера — backend/internal/modules/cabinet (dto.go, students.go). */
+/* «Ученики» кабинета центра (CTR-USR-010). Ответы сервера — backend/internal/modules/cabinet (dto.go, students.go). */
 import type { IssuedCredentials } from '@/features/access/api/types'
 
 export type UserStatus = 'active' | 'blocked'
 
-/** Сотрудник или ученик в общем списке. Филиал ученика — по его группе; у сотрудника пусто. */
+/** Ученик центра. Филиал — по его группе (пусто, если группы нет). */
 export interface CenterUser {
-  /** Уникален в списке: «t10» — сотрудник, «s8» — ученик. */
+  /** Уникален в списке: «s8». */
   key: string
-  kind: 'staff' | 'student'
   id: number
   name: string
   phone: string
-  role: string
-  roleLabel: string
   branch: string
   status: UserStatus
   statusLabel: string
@@ -21,19 +18,16 @@ export interface CenterUser {
 
 export interface UsersQuery {
   centerId: number
-  role: string
   branch: string
   q: string
   page: number
   pageSize: number
 }
 
-/** GET /centers/{id}/users: страница списка и справочники для фильтров и добавления. */
+/** GET /centers/{id}/users: страница списка учеников и справочники для фильтров и добавления. */
 export interface UsersResponse {
   items: CenterUser[]
   total: number
-  /** Роль → подпись: { student: 'Студент', teacher: 'Преподаватель', … }. */
-  roles: Record<string, string>
   branches: string[]
   /** Действующие группы — для добавления ученика. */
   groups: { id: number; name: string }[]

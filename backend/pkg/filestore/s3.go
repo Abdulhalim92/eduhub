@@ -53,3 +53,13 @@ func (s *S3Storage) DownloadURL(key string) (string, error) {
 	}
 	return u.String(), nil
 }
+
+// Delete удаляет объект из хранилища.
+func (s *S3Storage) Delete(key string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{}); err != nil {
+		return fmt.Errorf("filestore: remove object: %w", err)
+	}
+	return nil
+}

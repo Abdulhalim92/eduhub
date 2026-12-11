@@ -19,25 +19,21 @@ type GroupRef struct {
 	Name string `json:"name"`
 }
 
-// UsersListResponse — ответ cabinet.users.list (сотрудники + ученики одним списком).
+// UsersListResponse — ответ cabinet.users.list (только ученики центра, CTR-USR-010).
 type UsersListResponse struct {
-	Center   centers.DTO       `json:"center"`
-	Items    []UserRow         `json:"items"`
-	Total    int               `json:"total"`
-	Page     int               `json:"page"`
-	PageSize int               `json:"pageSize"`
-	Roles    map[string]string `json:"roles"`
-	Branches []string          `json:"branches"`
-	Groups   []GroupRef        `json:"groups"`
+	Center   centers.DTO `json:"center"`
+	Items    []UserRow   `json:"items"`
+	Total    int         `json:"total"`
+	Page     int         `json:"page"`
+	PageSize int         `json:"pageSize"`
+	Branches []string    `json:"branches"`
+	Groups   []GroupRef  `json:"groups"`
 }
 
-// UsersList объединяет активных сотрудников и всех учеников центра (CTR-USR-010).
-func (s *Service) UsersList(ctx context.Context, centerID int64, role, branch, q string, page, pageSize int) (UsersListResponse, error) {
+// UsersList возвращает учеников центра с фильтром по филиалу и поиску (CTR-USR-010).
+// Сотрудники живут в отдельном разделе (cabinet.staff), в этот список не входят.
+func (s *Service) UsersList(ctx context.Context, centerID int64, branch, q string, page, pageSize int) (UsersListResponse, error) {
 	centerDTO, err := s.centers.DTOByID(ctx, centerID)
-	if err != nil {
-		return UsersListResponse{}, err
-	}
-	staff, err := s.repo.ActiveStaff(ctx, centerID)
 	if err != nil {
 		return UsersListResponse{}, err
 	}
@@ -53,30 +49,16 @@ func (s *Service) UsersList(ctx context.Context, centerID int64, role, branch, q
 	for _, g := range groups {
 		groupByID[g.ID] = g
 	}
-	staffIDs := make([]int64, 0, len(staff))
-	for _, st := range staff {
-		staffIDs = append(staffIDs, st.ID)
-	}
 	studentIDs := make([]int64, 0, len(students))
 	for _, st := range students {
 		studentIDs = append(studentIDs, st.ID)
-	}
-	staffAccess, err := s.creds.HasAccessMap(ctx, s.db, "staff", staffIDs)
-	if err != nil {
-		return UsersListResponse{}, err
 	}
 	studentAccess, err := s.creds.HasAccessMap(ctx, s.db, "student", studentIDs)
 	if err != nil {
 		return UsersListResponse{}, err
 	}
 
-	rows := make([]UserRow, 0, len(staff)+len(students))
-	for _, st := range staff {
-		rows = append(rows, UserRow{
-			Key: "t" + itoa(st.ID), Kind: "staff", ID: st.ID, Name: st.Name, Phone: st.Phone,
-			Role: st.Role, RoleLabel: staffRoleLabels[st.Role], Status: StaffActive, StatusLabel: "Активен", HasAccess: staffAccess[st.ID],
-		})
-	}
+	rows := make([]UserRow, 0, len(students))
 	for _, st := range students {
 		br := ""
 		if st.GroupID != nil {
@@ -85,8 +67,8 @@ func (s *Service) UsersList(ctx context.Context, centerID int64, role, branch, q
 			}
 		}
 		rows = append(rows, UserRow{
-			Key: "s" + itoa(st.ID), Kind: "student", ID: st.ID, Name: st.Name, Phone: st.Phone,
-			Role: "student", RoleLabel: "Студент", Branch: br, Status: st.Status, StatusLabel: studentStatusLabel(st.Status), HasAccess: studentAccess[st.ID],
+			Key: "s" + itoa(st.ID), ID: st.ID, Name: st.Name, Phone: st.Phone,
+			Branch: br, Status: st.Status, StatusLabel: studentStatusLabel(st.Status), HasAccess: studentAccess[st.ID],
 		})
 	}
 
@@ -94,9 +76,6 @@ func (s *Service) UsersList(ctx context.Context, centerID int64, role, branch, q
 	dq := digits(term)
 	var filtered []UserRow
 	for _, row := range rows {
-		if role != "" && row.Role != role {
-			continue
-		}
 		if branch != "" && row.Branch != branch {
 			continue
 		}
@@ -137,7 +116,6 @@ func (s *Service) UsersList(ctx context.Context, centerID int64, role, branch, q
 
 	return UsersListResponse{
 		Center: centerDTO, Items: append([]UserRow{}, filtered[start:end]...), Total: total, Page: page, PageSize: pageSize,
-		Roles:  map[string]string{"student": "Студент", RoleTeacher: "Преподаватель", RoleAdmin: "Администратор"},
 		Branches: branches, Groups: groupRefs,
 	}, nil
 }
