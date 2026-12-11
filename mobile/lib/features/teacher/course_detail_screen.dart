@@ -7,6 +7,7 @@ import '../../core/grading/quiz_models.dart';
 import '../../data/models/course_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'group_course_widgets.dart';
 import 'my_courses_screen.dart';
 import 'quiz_builder_screen.dart';
 
@@ -171,6 +172,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 label: Text(s.transferToCenter),
               ),
             ),
+          AnimatedBuilder(
+            animation: widget.appState,
+            builder: (_, __) =>
+                CourseGroupsSection(appState: widget.appState, course: c),
+          ),
           const SizedBox(height: 16),
           Row(
             children: [

@@ -7,6 +7,7 @@ import '../../core/error/api_error.dart';
 import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../shared/staff_invitations_screen.dart';
 
 /// Экран выбора учебного центра и роли после входа по телефону (BR-035, BR-040, NFR-CLI-020).
 class MembershipScreen extends StatefulWidget {
@@ -22,6 +23,13 @@ class _MembershipScreenState extends State<MembershipScreen> {
   bool _busy = false;
   String? _error;
 
+  @override
+  void initState() {
+    super.initState();
+    // Приглашения нужны и тем, у кого пока нет ни одной активной роли.
+    widget.appState.loadStaffInvitations().catchError((_) => <StaffInvitation>[]);
+  }
+
   Future<void> _pick(Membership m) async {
     setState(() {
       _busy = true;
@@ -36,6 +44,49 @@ class _MembershipScreenState extends State<MembershipScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Роль показана один раз; если у неё несколько центров, сначала выбираем центр.
+  Future<void> _onRoleTap(Membership m, List<Membership> centers) async {
+    if (centers.length <= 1) return _pick(m);
+    final chosen = await _chooseCenter(centers);
+    if (chosen != null && mounted) await _pick(chosen);
+  }
+
+  Future<Membership?> _chooseCenter(List<Membership> centers) {
+    final s = L10n.of(context);
+    final prev = widget.appState.previousSession;
+    return showModalBottomSheet<Membership>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                s.chooseCenterTitle,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final c in centers)
+              ListTile(
+                key: Key('center-${c.tenantId}'),
+                leading: const Icon(Icons.apartment_outlined),
+                title: Text(c.tenantName),
+                trailing: (prev != null &&
+                        prev.role == c.role &&
+                        prev.tenantId == c.tenantId)
+                    ? Icon(Icons.check_circle, color: ctx.successFg)
+                    : const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(ctx).pop(c),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   IconData _iconForRole(String role) {
@@ -54,7 +105,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
   String _roleHint(String role) {
     switch (role) {
       case 'teacher':
-        return 'Смена по GPS, электронный журнал, тесты и ведомость';
+        return 'Начало урока с таймером, электронный журнал, тесты и ведомость';
       case 'parent':
         return 'Посещаемость и оценки детей, баланс и оплата счетов';
       case 'student':
@@ -67,17 +118,34 @@ class _MembershipScreenState extends State<MembershipScreen> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    final list = widget.appState.pendingMemberships;
+    final app = widget.appState;
+    final list = app.uniquePendingRoleMemberships;
 
-    return Scaffold(
+    final switching = widget.appState.isSwitchingMembership;
+    return PopScope(
+      // Системная «Назад» при смене роли возвращает в кабинет, а не закрывает приложение.
+      canPop: !switching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) widget.appState.cancelMembershipSwitch();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(s.selectMembershipTitle),
+        leading: switching
+            ? IconButton(
+                onPressed: _busy ? null : widget.appState.cancelMembershipSwitch,
+                icon: const Icon(Icons.arrow_back),
+                tooltip: s.back,
+              )
+            : null,
         actions: [
-          IconButton(
-            onPressed: _busy ? null : widget.appState.cancelMembershipSelection,
-            icon: const Icon(Icons.logout),
-            tooltip: s.logout,
-          ),
+          if (!switching)
+            IconButton(
+              onPressed:
+                  _busy ? null : widget.appState.cancelMembershipSelection,
+              icon: const Icon(Icons.logout),
+              tooltip: s.logout,
+            ),
         ],
       ),
       body: SoftPageBackdrop(
@@ -114,6 +182,28 @@ class _MembershipScreenState extends State<MembershipScreen> {
                 ),
               ),
               const SizedBox(height: 16),
+              if (app.pendingStaffInvitationsCount > 0) ...[
+                Card(
+                  key: const Key('invitationBanner'),
+                  color: context.infoBg,
+                  child: ListTile(
+                    leading: Icon(Icons.mark_email_unread_outlined,
+                        color: context.infoFg),
+                    title: Text(
+                      s.newStaffInvitationBanner(app.pendingStaffInvitationsCount),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700, color: context.infoFg),
+                    ),
+                    trailing: Icon(Icons.chevron_right, color: context.infoFg),
+                    onTap: _busy
+                        ? null
+                        : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => StaffInvitationsScreen(appState: app),
+                            )),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (_error != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -139,6 +229,9 @@ class _MembershipScreenState extends State<MembershipScreen> {
               else
                 ...list.map((m) {
                   final isTeacher = m.role == 'teacher';
+                  final centers =
+                      app.centersForRole(m.role, source: app.pendingMemberships);
+                  final multi = centers.length > 1;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Card(
@@ -161,7 +254,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              m.tenantName,
+                              multi ? s.roleName(m.role) : m.tenantName,
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -173,7 +266,9 @@ class _MembershipScreenState extends State<MembershipScreen> {
                               status: isTeacher
                                   ? LiniyaStatus.success
                                   : LiniyaStatus.info,
-                              label: s.roleName(m.role),
+                              label: multi
+                                  ? s.roleCentersCount(centers.length)
+                                  : s.roleName(m.role),
                             ),
                           ],
                         ),
@@ -195,7 +290,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.chevron_right),
-                        onTap: _busy ? null : () => _pick(m),
+                        onTap: _busy ? null : () => _onRoleTap(m, centers),
                       ),
                     ),
                   );
@@ -204,6 +299,6 @@ class _MembershipScreenState extends State<MembershipScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 }

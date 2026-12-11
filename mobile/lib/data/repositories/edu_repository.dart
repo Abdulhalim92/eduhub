@@ -38,28 +38,31 @@ abstract class EduRepository {
   Future<List<UserDeviceSession>> listActiveSessions({required String token});
   Future<void> revokeOtherSessions({required String token});
 
-  // --- Смена и гео-чек-ин (LRN-TCH-010) ---
-  Future<List<BranchPoint>> listBranches(int centerId, {required String token});
-  Future<TeacherShift?> currentShift(int centerId, int teacherId,
-      {required String token});
-  Future<TeacherShift> startShift({
-    required int centerId,
-    required int teacherId,
-    required String branch,
-    required double lat,
-    required double lng,
-    required String token,
-    String locale = 'ru',
-  });
-  Future<TeacherShift> endShift({
-    required int centerId,
-    required int shiftId,
+  /// Приглашения пользователя в штат учебных центров (CTR-STF-010).
+  Future<List<StaffInvitation>> listStaffInvitations({required String token});
+
+  /// Принятие или отклонение приглашения в сотрудники центра.
+  Future<StaffInvitation> respondStaffInvitation({
+    required int invitationId,
+    required bool accept,
     required String token,
   });
 
+  // --- Филиалы центра (CTR-ORG-010) ---
+  Future<List<BranchPoint>> listBranches(int centerId, {required String token});
   // --- Группы, расписание и журнал (LRN-TCH-020, LRN-TCH-030, LRN-TCH-040) ---
   Future<List<TeacherGroup>> listTeacherGroups(int centerId, int teacherId,
       {required String token});
+
+  /// Прикрепляет курс каталога центра к группе или открепляет его ([courseId] == null).
+  /// BR-042: курс из каталога этого центра, действие пишется в аудит. Возвращает группу.
+  Future<TeacherGroup> setGroupCourse({
+    required int centerId,
+    required int groupId,
+    int? courseId,
+    bool copyHomework = false,
+    required String token,
+  });
   Future<List<LessonSlot>> listScheduleSlots({
     required int centerId,
     required int teacherId,
@@ -123,6 +126,17 @@ abstract class EduRepository {
     int? lessonId,
     required String token,
     String? idempotencyKey,
+  });
+
+  /// Атомарное начисление баллов группе или выбранным ученикам с проверкой общего лимита группы.
+  Future<int> grantPointsBatch({
+    required int centerId,
+    required int groupId,
+    required List<int> studentIds,
+    required int amountPerStudent,
+    required String reason,
+    int? lessonId,
+    required String token,
   });
   Future<List<PointTransaction>> listPointTransactions({
     required int centerId,

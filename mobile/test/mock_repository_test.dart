@@ -44,34 +44,6 @@ void main() {
     expect(session.tenantName, 'Сино Академия');
   });
 
-  test('LRN-TCH-010: гео-чек-ин проверяет радиус 100 м от филиала', () async {
-    final branches = await repo.listBranches(1, token: 't');
-    final b = branches.first;
-
-    await expectLater(
-      () => repo.startShift(
-        centerId: 1,
-        teacherId: 1,
-        branch: b.name,
-        lat: b.lat + 0.004,
-        lng: b.lng,
-        token: 't',
-      ),
-      throwsA(isA<ApiException>().having((e) => e.code, 'code', 'CONFLICT')),
-    );
-
-    final shift = await repo.startShift(
-      centerId: 1,
-      teacherId: 1,
-      branch: b.name,
-      lat: b.lat + 0.0002,
-      lng: b.lng,
-      token: 't',
-    );
-    expect(shift.isActive, isTrue);
-    expect(shift.geoChecked, isTrue);
-  });
-
   test('LRN-TCH-040 / BR-011: причина < 5 символов и превышение бюджета отклоняются',
       () async {
     await expectLater(

@@ -36,6 +36,11 @@ class UserProfile {
     this.city = '',
     this.birthDate,
     this.about = '',
+    this.specialization = '',
+    this.experienceYears,
+    this.education = '',
+    this.certificates = '',
+    this.telegram = '',
   });
 
   final String displayName;
@@ -52,6 +57,13 @@ class UserProfile {
   final DateTime? birthDate;
   final String about;
 
+  /// Профессиональные сведения сотрудника / преподавателя.
+  final String specialization;
+  final int? experienceYears;
+  final String education;
+  final String certificates;
+  final String telegram;
+
   static const UserProfile empty = UserProfile();
 
   /// Профиль без заполненных полей (используется как «ещё не задан»).
@@ -61,7 +73,12 @@ class UserProfile {
       email.isEmpty &&
       city.isEmpty &&
       birthDate == null &&
-      about.isEmpty;
+      about.isEmpty &&
+      specialization.isEmpty &&
+      experienceYears == null &&
+      education.isEmpty &&
+      certificates.isEmpty &&
+      telegram.isEmpty;
 
   UserProfile copyWith({
     String? displayName,
@@ -75,6 +92,12 @@ class UserProfile {
     DateTime? birthDate,
     bool clearBirthDate = false,
     String? about,
+    String? specialization,
+    int? experienceYears,
+    bool clearExperienceYears = false,
+    String? education,
+    String? certificates,
+    String? telegram,
   }) {
     return UserProfile(
       displayName: displayName ?? this.displayName,
@@ -87,6 +110,13 @@ class UserProfile {
       city: city ?? this.city,
       birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
       about: about ?? this.about,
+      specialization: specialization ?? this.specialization,
+      experienceYears: clearExperienceYears
+          ? null
+          : (experienceYears ?? this.experienceYears),
+      education: education ?? this.education,
+      certificates: certificates ?? this.certificates,
+      telegram: telegram ?? this.telegram,
     );
   }
 
@@ -100,6 +130,11 @@ class UserProfile {
         if (birthDate != null)
           'birthDate': birthDate!.toIso8601String(),
         'about': about,
+        if (specialization.isNotEmpty) 'specialization': specialization,
+        if (experienceYears != null) 'experienceYears': experienceYears,
+        if (education.isNotEmpty) 'education': education,
+        if (certificates.isNotEmpty) 'certificates': certificates,
+        if (telegram.isNotEmpty) 'telegram': telegram,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -114,6 +149,11 @@ class UserProfile {
       birthDate:
           (rawDate == null || rawDate.isEmpty) ? null : DateTime.tryParse(rawDate),
       about: (json['about'] ?? '').toString(),
+      specialization: (json['specialization'] ?? '').toString(),
+      experienceYears: (json['experienceYears'] as num?)?.toInt(),
+      education: (json['education'] ?? '').toString(),
+      certificates: (json['certificates'] ?? '').toString(),
+      telegram: (json['telegram'] ?? '').toString(),
     );
   }
 

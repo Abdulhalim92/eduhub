@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
-import '../../core/error/api_error.dart';
 import '../../core/error/error_formatter.dart';
 import '../../core/money/dirams.dart';
 import '../../data/models/salary_models.dart';
@@ -26,6 +25,20 @@ String channelLabel(AppStrings s, PayoutChannel c) {
   }
 }
 
+/// Лист выбора способа получения зарплаты; результат сохраняется в [AppState].
+/// Используется на вкладке «Зарплата» и в редактировании профиля.
+Future<void> showPayoutMethodSheet(BuildContext context, AppState app) async {
+  final method = await showModalBottomSheet<TeacherPayoutMethod>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (_) => _PayoutMethodSheet(initial: app.payoutMethod),
+  );
+  if (method != null) await app.setPayoutMethod(method);
+}
+
 /// Раздел «Выплаты» на экране зарплаты: способ получения (задаёт преподаватель),
 /// статус текущего месяца и история выплат. Способ хранится локально; история —
 /// из репозитория (в моках — сид + демо-выплата).
@@ -40,8 +53,6 @@ class SalaryPayoutSection extends StatefulWidget {
 
 class _SalaryPayoutSectionState extends State<SalaryPayoutSection> {
   List<SalaryPayout> _payouts = const [];
-  bool _loading = true;
-  bool _notAvailable = false;
   bool _busy = false;
 
   AppState get _app => widget.appState;
@@ -53,16 +64,11 @@ class _SalaryPayoutSectionState extends State<SalaryPayoutSection> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     try {
       final list = await _app.listTeacherPayouts();
       if (mounted) setState(() => _payouts = list);
-    } catch (e) {
-      if (mounted && e is ApiException && e.isNotAvailable) {
-        setState(() => _notAvailable = true);
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      // Выплаты недоступны (режим API): статус месяца остаётся «Ожидает выплаты».
     }
   }
 
@@ -82,17 +88,7 @@ class _SalaryPayoutSectionState extends State<SalaryPayoutSection> {
     return null;
   }
 
-  Future<void> _openMethodSheet() async {
-    final method = await showModalBottomSheet<TeacherPayoutMethod>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _PayoutMethodSheet(initial: _app.payoutMethod),
-    );
-    if (method != null) await _app.setPayoutMethod(method);
-  }
+  Future<void> _openMethodSheet() => showPayoutMethodSheet(context, _app);
 
   Future<void> _emulatePayout() async {
     final s = L10n.of(context);
@@ -218,70 +214,6 @@ class _SalaryPayoutSectionState extends State<SalaryPayoutSection> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              s.tr3('История выплат', 'Таърихи пардохтҳо', 'Payout history'),
-              style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.w700, color: cs.onSurface),
-            ),
-            const SizedBox(height: 8),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_notAvailable)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(
-                    s.tr3('История выплат недоступна в режиме API.',
-                        'Таърих дар ҳолати API дастрас нест.',
-                        'Payout history is not available in API mode.'),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-              )
-            else if (_payouts.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Text(s.tr3('Выплат пока не было.', 'Пардохтҳо ҳанӯз набуд.',
-                      'No payouts yet.')),
-                ),
-              )
-            else
-              Card(
-                child: Column(
-                  children: [
-                    for (var i = 0; i < _payouts.length; i++) ...[
-                      if (i > 0) const Divider(height: 1),
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: context.successBg,
-                          child: Icon(Icons.payments_outlined,
-                              color: context.successFg, size: 18),
-                        ),
-                        title: Text(_payouts[i].periodLabel,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.w700)),
-                        subtitle: Text(
-                          '${channelLabel(s, _payouts[i].channel)} · ${_dateShort(_payouts[i].paidAt)}'
-                          '${_payouts[i].requisites.isNotEmpty ? ' · ${_payouts[i].requisites}' : ''}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: Text(
-                          Dirams.format(_payouts[i].amountDirams,
-                              currencyLabel: s.somoniShort),
-                          style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: context.successFg),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
           ],
         );
       },

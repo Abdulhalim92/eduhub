@@ -21,7 +21,7 @@ class SeedLessons {
       final spec = SeedGroups.spec(g.id);
       final topics = seedCatalog[spec.subject]!;
       var n = 0;
-      for (var back = 42; back >= 3; back--) {
+      for (var back = 56; back >= 3; back--) {
         final day = today.subtract(Duration(days: back));
         if (!g.days.contains((day.weekday + 6) % 7)) continue;
         final date = seedYmd(day);

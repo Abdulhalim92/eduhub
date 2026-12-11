@@ -109,6 +109,10 @@ ContentPage queryContent(
     for (final i in t.items) {
       if (q.kind != null && i.kind != q.kind) continue;
       if (q.status != null && i.status != q.status) continue;
+      if (q.media != null &&
+          (i.kind != ContentKind.material || !q.media!.matches(i.format))) {
+        continue;
+      }
       if (needle.isNotEmpty &&
           !i.title.toLowerCase().contains(needle) &&
           !t.title.toLowerCase().contains(needle)) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design/design.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../l10n/app_strings.dart';
@@ -132,12 +133,12 @@ class _StudentChargesScreenState extends State<StudentChargesScreen> {
                       child: ChargeCard(
                         charge: c,
                         showChild: false,
-                        onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => ChargeDetailScreen(
-                                    appState: widget.appState,
-                                    chargeId: c.id,
-                                    pointsOnly: true))),
+                        onTap: () => pushFullScreen<void>(
+                            context,
+                            (_) => ChargeDetailScreen(
+                                appState: widget.appState,
+                                chargeId: c.id,
+                                pointsOnly: true)),
                       ),
                     ),
                   Paginator(

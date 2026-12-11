@@ -129,20 +129,7 @@ class AppStrings {
   String get tabSalary => tr3('Зарплата', 'Маош', 'Salary');
   String get tabProfile => tr3('Профиль', 'Профил', 'Profile');
 
-  // Сегодня и гео-чек-ин (LRN-TCH-010)
-  String get shiftTitle => tr3('Рабочая смена', 'Басти корӣ', 'Work shift');
-  String get shiftNotStarted =>
-      tr3('Смена не начата', 'Баст оғоз нашудааст', 'Shift not started');
-  String get shiftActive => tr3('Смена активна', 'Баст фаъол аст', 'Shift active');
-  String get startShift =>
-      tr3('Начать смену (Geo)', 'Оғози баст (Geo)', 'Start shift (Geo)');
-  String get endShift =>
-      tr3('Завершить смену', 'Анҷоми баст', 'End shift');
-  String get branchLabel => tr3('Филиал', 'Филиал', 'Branch');
-  String get geoRadiusNote => tr3(
-      'Требуется нахождение в радиусе 100 м от филиала',
-      'Дар доираи 100 м аз филиал будан лозим аст',
-      'Must be within 100 m of branch');
+  // Сегодня
   String get todayLessons => tr3('Занятия', 'Дарсҳо', 'Lessons');
   String get noLessonsToday => tr3('На выбранный период занятий нет',
       'Барои ин давра дарс нест', 'No lessons in selected range');
@@ -241,6 +228,9 @@ class AppStrings {
   String get profileTitle => tr3('Профиль', 'Профил', 'Profile');
   String get switchRole =>
       tr3('Сменить центр / роль', 'Иваз кардани марказ / нақш', 'Switch center / role');
+  String get switchTeacherCenter => tr3('Сменить центр (преподавание)',
+      'Иваз кардани марказ (таълим)', 'Switch teaching center');
+  String get back => tr3('Назад', 'Бозгашт', 'Back');
   String get languageLabel =>
       tr3('Язык интерфейса', 'Забони интерфейс', 'Language');
   String get themeLabel =>
@@ -310,6 +300,28 @@ class AppStrings {
       'Центров: $n', 'Шумораи марказҳо: $n', 'Centers: $n');
   String get workplaceCurrent =>
       tr3('Текущий центр', 'Маркази ҷорӣ', 'Current center');
+  /// «3 учебных центра» для карточки роли: роль показывается один раз, центры считаются.
+  String roleCentersCount(int n) {
+    final mod10 = n % 10;
+    final mod100 = n % 100;
+    final ru = (mod10 == 1 && mod100 != 11)
+        ? 'учебный центр'
+        : ((mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+            ? 'учебных центра'
+            : 'учебных центров');
+    return tr3(
+      '$n $ru',
+      '$n маркази таълимӣ',
+      n == 1 ? '1 learning center' : '$n learning centers',
+    );
+  }
+
+  String get chooseCenterTitle => tr3('Выберите учебный центр',
+      'Маркази таълимиро интихоб кунед', 'Choose a learning center');
+  String get switchToCenterAction => tr3('Переключиться на этот центр',
+      'Ба ин марказ гузаштан', 'Switch to this center');
+  String centerSwitchedTo(String name) => tr3('Активный центр: $name',
+      'Маркази фаъол: $name', 'Active center: $name');
   String get workplaceBranches => tr3('Филиалы', 'Филиалҳо', 'Branches');
   String get workplaceNoBranches => tr3('Филиалы не добавлены',
       'Филиалҳо илова нашудаанд', 'No branches added');
@@ -352,13 +364,14 @@ class AppStrings {
       'Начислено и оценка до конца месяца',
       'Ҳисобшуда ва ҳисоби тахминӣ то охири моҳ',
       'Accrued and estimate until month end');
-  String get salaryHistoryTitle => tr3('История', 'Таърих', 'History');
+  String get salaryHistoryTitle =>
+      tr3('История выплат', 'Таърихи пардохтҳо', 'Payout history');
   String get salaryHistorySubtitle => tr3(
-      '6 месяцев: центр → курс → филиал',
-      '6 моҳ: марказ → курс → филиал',
-      '6 months: center → course → branch');
+      'Начислено и выплачено по месяцам, расшифровка по урокам',
+      'Ҳисобшуда ва пардохтшуда аз рӯи моҳ, тафсил аз рӯи дарсҳо',
+      'Accrued and paid by month, lesson breakdown');
   String get salaryAgreementsTitle =>
-      tr3('Мои договорённости', 'Шартҳои ман', 'My agreements');
+      tr3('Схема выплат', 'Нақшаи пардохт', 'Pay scheme');
   String get salaryAgreementsSubtitle => tr3(
       'Ставки по центрам и курсам',
       'Меъёрҳо аз рӯи марказ ва курс',
@@ -367,12 +380,12 @@ class AppStrings {
       'Условия закреплены за курсом центра. Группа наследует их; для филиала или группы могут действовать свои условия.',
       'Шартҳо ба курси марказ вобастаанд. Гурӯҳ онҳоро мегирад; барои филиал ё гурӯҳ шартҳои алоҳида метавонанд бошанд.',
       'Terms are tied to the center course. Groups inherit them; a branch or a group may have its own terms.');
-  String get salaryNoAgreements => tr3('Договорённостей нет',
-      'Шартҳо нестанд', 'No agreements');
+  String get salaryNoAgreements => tr3('Схема выплат не назначена',
+      'Нақшаи пардохт таъин нашудааст', 'No pay scheme yet');
   String get salaryNoAgreementsHint => tr3(
-      'Центр ещё не задал вам ставки.',
-      'Марказ ҳоло меъёр муқаррар накардааст.',
-      'The center has not set your rates yet.');
+      'Учебный центр ещё не назначил схему выплат.',
+      'Маркази таълимӣ ҳоло нақшаи пардохтро таъин накардааст.',
+      'The learning center has not assigned a pay scheme yet.');
   String rateFixed(String amount) => tr3('Фикс за занятие · $amount',
       'Собит барои дарс · $amount', 'Fixed per lesson · $amount');
   String ratePerHead(String amount) => tr3('$amount за ученика',
@@ -635,6 +648,10 @@ class AppStrings {
         return tr3('Администратор центра', 'Маъмури марказ', 'Center Admin');
       case 'owner':
         return tr3('Владелец центра', 'Соҳиби марказ', 'Center Owner');
+      case 'cashier':
+        return tr3('Кассир', 'Хазинадор', 'Cashier');
+      case 'methodist':
+        return tr3('Методист', 'Методист', 'Methodist');
       default:
         return role;
     }
@@ -705,6 +722,10 @@ class AppStrings {
       'Ҷустуҷӯ аз рӯи ном ё мавзӯъ', 'Search by title or topic');
   String get kindMaterial => tr3('Материал', 'Мавод', 'Material');
   String get kindAssignment => tr3('Задание', 'Вазифа', 'Assignment');
+  String get mediaAll => tr3('Все форматы', 'Ҳама шакл', 'All formats');
+  String get mediaText =>
+      tr3('Текстовые', 'Матнӣ', 'Text');
+  String get mediaVideo => tr3('Видео', 'Видео', 'Video');
   String get kindQuiz => tr3('Тест', 'Санҷиш', 'Quiz');
   String kindLabel(ContentKind k) => switch (k) {
         ContentKind.material => kindMaterial,
@@ -1076,6 +1097,222 @@ class AppStrings {
       '+$coins монет',
       '+$coins танга',
       '+$coins coins');
+
+  // --- Кабинет преподавателя: Пакеты 1 и 2 (роли, приглашения, урок, календарь, лимиты) ---
+
+  String get switchRoleOnly =>
+      tr3('Сменить роль', 'Иваз кардани нақш', 'Switch role');
+  String get selectRoleTitle =>
+      tr3('Выберите роль', 'Нақшро интихоб кунед', 'Select role');
+  String get currentRoleBadge =>
+      tr3('Активная роль', 'Нақши фаъол', 'Active role');
+  String get staffInvitationsTitle => tr3(
+      'Приглашения в сотрудники',
+      'Даъватномаҳо ба ҳайат',
+      'Staff invitations');
+  String staffInvitationsPendingLabel(int n) => tr3(
+      'Новых заявок: $n',
+      'Дархостҳои нав: $n',
+      'Pending: $n');
+  String get staffInvitationsEmpty => tr3(
+      'Новых приглашений от учебных центров пока нет',
+      'Ҳоло даъватномаҳои нав аз марказҳо нест',
+      'No pending invitations from learning centers');
+  String newStaffInvitationBanner(int n) => tr3(
+      'Новое приглашение в штат ($n)',
+      'Даъватномаи нав ба ҳайат ($n)',
+      'New staff invitation ($n)');
+  String invitationExpiry(Duration left) {
+    if (left.isNegative) {
+      return tr3('Срок истёк', 'Мӯҳлат гузашт', 'Expired');
+    }
+    final days = left.inDays;
+    if (days <= 0) {
+      return tr3('Истекает сегодня', 'Имрӯз ба охир мерасад', 'Expires today');
+    }
+    return tr3('Истекает через $days дн.', 'Баъд аз $days рӯз ба охир мерасад',
+        'Expires in $days d');
+  }
+
+  String invitedByLabel(String name) =>
+      tr3('Пригласил: $name', 'Даъват кард: $name', 'Invited by: $name');
+  String get invitationHistoryTitle =>
+      tr3('Обработанные', 'Коркардшуда', 'Processed');
+  String get invitationAcceptedPill => tr3('Принято', 'Қабул шуд', 'Accepted');
+  String get invitationDeclinedPill => tr3('Отклонено', 'Рад шуд', 'Declined');
+  String get invitationRevokedPill =>
+      tr3('Отозвано центром', 'Аз тарафи марказ бозпас гирифта шуд', 'Revoked');
+  String get invitationExpiredPill =>
+      tr3('Срок истёк', 'Мӯҳлат гузашт', 'Expired');
+  String get invitationDeclineTitle =>
+      tr3('Отклонить приглашение?', 'Даъватнома рад карда шавад?',
+          'Decline the invitation?');
+  String invitationDeclineBody(String center) => tr3(
+      'Центр «$center» увидит отказ. Приглашение можно будет получить заново.',
+      'Маркази «$center» рад кардани шуморо мебинад. Даъватнома дубора фиристода мешавад.',
+      'The center “$center” will see the refusal. They can invite you again.');
+  String invitationAcceptedMsg(String center) => tr3(
+      'Вы добавлены в «$center»',
+      'Шумо ба «$center» илова шудед',
+      'You joined “$center”');
+  String get notificationTargetGone => tr3(
+      'Объект из уведомления больше недоступен',
+      'Объекти аз огоҳинома дигар дастрас нест',
+      'The item from this notification is no longer available');
+  String get notificationNoCenterAccess => tr3(
+      'У вас нет доступа к центру из этого уведомления',
+      'Шумо ба маркази ин огоҳинома дастрасӣ надоред',
+      'You have no access to the center from this notification');
+  String get batchGrantAction =>
+      tr3('Начислить группе', 'Ба гурӯҳ ҳол додан', 'Award the group');
+  String get batchGrantTitle =>
+      tr3('Баллы группе', 'Холҳо ба гурӯҳ', 'Group points');
+  String get selectAllStudents =>
+      tr3('Выбрать всех', 'Ҳамаро интихоб кардан', 'Select all');
+  String get clearSelection => tr3('Снять выбор', 'Интихобро бекор кардан', 'Clear');
+  String batchSummary(int n, int per, int total, int remaining) => tr3(
+      '$n × $per = $total б. · остаток лимита: $remaining',
+      '$n × $per = $total · бақияи лимит: $remaining',
+      '$n × $per = $total pts · limit left: $remaining');
+  String batchMaxHint(int max) => tr3(
+      'Максимум на ученика: $max б.',
+      'Ҳадди аксар барои хонанда: $max',
+      'Max per student: $max pts');
+  String get batchNoStudents => tr3('Выберите хотя бы одного ученика',
+      'Ақаллан як хонандаро интихоб кунед', 'Select at least one student');
+  String get batchBadAmount => tr3('От 1 до 10 000 баллов на ученика',
+      'Аз 1 то 10 000 хол барои хонанда', '1 to 10,000 points per student');
+  String batchOverLimit(int total, int remaining) => tr3(
+      'Не хватает лимита: нужно $total, доступно $remaining',
+      'Лимит намерасад: лозим $total, дастрас $remaining',
+      'Over the limit: need $total, available $remaining');
+  String get limitExhausted => tr3('Лимит баллов группы исчерпан',
+      'Лимити холҳои гурӯҳ тамом шуд', 'Group points limit is used up');
+  String batchGranted(int students, int total, int remaining) => tr3(
+      'Начислено $total б. ($students уч.). Остаток лимита: $remaining',
+      'Ҳол дода шуд: $total ($students хонанда). Бақия: $remaining',
+      'Awarded $total pts ($students students). Limit left: $remaining');
+  String amountOverRemaining(int remaining) => tr3(
+      'Больше остатка лимита группы: доступно $remaining',
+      'Аз бақияи лимити гурӯҳ зиёд: дастрас $remaining',
+      'Above the group limit: $remaining available');
+  String groupsLoadFailed(String centers) => tr3(
+      'Не удалось загрузить группы: $centers',
+      'Гурӯҳҳо бор нашуданд: $centers',
+      'Could not load groups: $centers');
+  String get groupCourseTitle => tr3('Курс группы', 'Курси гурӯҳ', 'Group course');
+  String get courseNotAttached =>
+      tr3('Курс не прикреплён', 'Курс пайваст нашудааст', 'No course attached');
+  String get attachCourseAction =>
+      tr3('Прикрепить курс', 'Курсро пайваст кардан', 'Attach course');
+  String get replaceCourseAction =>
+      tr3('Заменить курс', 'Курсро иваз кардан', 'Replace course');
+  String get detachCourseAction => tr3('Открепить', 'Људо кардан', 'Detach');
+  String get detachCourseTitle =>
+      tr3('Открепить курс?', 'Курс људо карда шавад?', 'Detach the course?');
+  String detachCourseBody(String course, String group) => tr3(
+      'Материалы курса «$course» перестанут быть видны группе «$group». Собственные материалы, ДЗ, тесты и оценки группы останутся.',
+      'Маводи курси «$course» барои гурӯҳи «$group» намоён нахоҳад буд. Маводи худии гурӯҳ, вазифаҳо, санҷишҳо ва баҳоҳо мемонанд.',
+      'Materials of “$course” will no longer be visible to “$group”. The group’s own materials, homework, tests and grades stay.');
+  String replaceCourseBody(String from, String to) => tr3(
+      'Курс «$from» будет заменён на «$to».',
+      'Курси «$from» ба «$to» иваз карда мешавад.',
+      'Course “$from” will be replaced by “$to”.');
+  String courseAttachedMsg(String course, String group) => tr3(
+      'Курс «$course» прикреплён к группе «$group»',
+      'Курси «$course» ба гурӯҳи «$group» пайваст шуд',
+      'Course “$course” attached to “$group”');
+  String courseDetachedMsg(String group) => tr3(
+      'Курс откреплён от группы «$group»',
+      'Курс аз гурӯҳи «$group» људо шуд',
+      'Course detached from “$group”');
+  String get pickCourseTitle =>
+      tr3('Курс центра', 'Курси марказ', 'Center course');
+  String get noCenterCourses => tr3(
+      'В каталоге центра нет курсов. Передайте личный курс в центр.',
+      'Дар феҳристи марказ курс нест. Курси шахсиро ба марказ диҳед.',
+      'The center catalog has no courses. Transfer a personal course first.');
+  String get attachNeedsTransfer => tr3(
+      'Чтобы прикрепить курс к группе, сначала передайте его в центр.',
+      'Барои пайваст кардан ба гурӯҳ аввал курсро ба марказ диҳед.',
+      'Transfer the course to the center before attaching it to a group.');
+  String get courseGroupsTitle =>
+      tr3('Группы этого центра', 'Гурӯҳҳои ин марказ', 'Groups of this center');
+  String get attachedBadge => tr3('Прикреплён', 'Пайваст', 'Attached');
+  String courseOtherCenterHint(String center) => tr3(
+      'Курс принадлежит центру «$center». Переключитесь на него, чтобы прикрепить курс к группе.',
+      'Курс ба маркази «$center» тааллуқ дорад. Барои пайваст кардан ба он гузаред.',
+      'The course belongs to “$center”. Switch to it to attach the course.');
+  String get noGroupsInCenter => tr3('У вас нет групп в этом центре',
+      'Шумо дар ин марказ гурӯҳ надоред', 'You have no groups in this center');
+  String get openGroupMaterialsAction => tr3('Открыть материалы группы',
+      'Маводи гурӯҳро кушодан', 'Open group materials');
+  String get groupMaterialsHint => tr3(
+      'Материалы, ДЗ и тесты группы и материалы её курса собраны во вкладке «Материалы».',
+      'Мавод, вазифа ва санҷишҳои гурӯҳ дар ҷадвали «Мавод» ҷамъ шудаанд.',
+      'Group materials, homework, tests and its course materials are in the Materials tab.');
+  String get calendarTitle => tr3('Расписание', 'Ҷадвал', 'Schedule');
+  String get calendarOpenAction =>
+      tr3('Всё расписание', 'Ҷадвали пурра', 'Full schedule');
+  String get periodWeek => tr3('Неделя', 'Ҳафта', 'Week');
+  String get periodMonth => tr3('Месяц', 'Моҳ', 'Month');
+  String get allMyCenters =>
+      tr3('Все мои центры', 'Ҳамаи марказҳои ман', 'All my centers');
+  String get calendarEmpty => tr3(
+      'В выбранном периоде занятий нет',
+      'Дар давраи интихобшуда дарс нест',
+      'No lessons in the selected period');
+  String nextLessonButton(String group, String time) => tr3(
+      'Ближайший урок: $group ($time)',
+      'Дарси наздиктарин: $group ($time)',
+      'Next lesson: $group ($time)');
+  String lessonInProgressButton(String group, String time) => tr3(
+      'Урок идёт: $group ($time)',
+      'Дарс идашистааст: $group ($time)',
+      'Lesson in progress: $group ($time)');
+  String get openCabinetAction =>
+      tr3('Открыть кабинет', 'Кабинетро кушодан', 'Open cabinet');
+  String get acceptInvitation =>
+      tr3('Принять заявку', 'Қабул кардан', 'Accept');
+  String get declineInvitation =>
+      tr3('Отклонить', 'Рад кардан', 'Decline');
+  String get makeActiveCenter => tr3(
+      'Выбрать активным центром',
+      'Маркази фаъол интихоб кардан',
+      'Set as active center');
+  String get startLessonAction =>
+      tr3('Начать урок', 'Оғози дарс', 'Start lesson');
+  String get finishLessonAction =>
+      tr3('Закончить урок', 'Анҷоми дарс', 'Finish lesson');
+  String get lessonInProgressBadge =>
+      tr3('Идёт урок', 'Дарс идома дорад', 'Lesson in progress');
+  String get lessonOvertimeLabel =>
+      tr3('Сверх плана', 'Зиёда аз нақша', 'Over plan');
+  String get lessonEndingSoonLabel =>
+      tr3('Скоро конец занятия', 'Ба охир расидани дарс наздик аст',
+          'Lesson ends soon');
+  String finishSummary(int present, int absent) => tr3(
+        'Присутствуют: $present · Отсутствуют: $absent',
+        'Ҳозиранд: $present · Ғоибанд: $absent',
+        'Present: $present · Absent: $absent',
+      );
+  String get scheduleCalendarTitle => tr3(
+      'Календарь и расписание',
+      'Тақвим ва ҷадвали дарсҳо',
+      'Calendar & Schedule');
+  String get scheduleWeekTab => tr3('Неделя', 'Ҳафта', 'Week');
+  String get scheduleMonthTab => tr3('Месяц', 'Моҳ', 'Month');
+  String get schedulePeriodTab => tr3('Период', 'Давра', 'Range');
+  String get awardGroupPointsAction => tr3(
+      'Начислить группе',
+      'Хол ба гурӯҳ',
+      'Award group');
+  String groupPointsLimitLabel(int remaining, int total, String period) => tr3(
+      'Лимит баллов группы: осталось $remaining из $total ($period)',
+      'Лимити холҳои гурӯҳ: монд $remaining аз $total ($period)',
+      'Group points limit: $remaining of $total left ($period)');
+  String get openNotificationTarget =>
+      tr3('Перейти', 'Гузаштан', 'Open');
 }
 
 /// Провайдер строк локализации через дерево виджетов.

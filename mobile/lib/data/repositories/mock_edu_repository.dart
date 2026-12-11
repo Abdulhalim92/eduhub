@@ -1,5 +1,4 @@
 import '../../core/error/api_error.dart';
-import '../../core/geo/haversine.dart';
 import '../../core/grading/quiz_models.dart';
 import '../../core/money/dirams.dart';
 import '../../core/salary/accrual_query.dart';
@@ -131,6 +130,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
           sink, at, _groupsByCenter, extended),
     );
     _materialContent = MockMaterialContentStore(_materials);
+    _seedInvitationCenterData(now);
   }
 
   /// Расширенные демо-данные трёх центров (группы, история занятий, начисления, дети,
@@ -206,8 +206,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   int _otpAttempts = 0;
   DateTime? _otpLockedUntil;
 
-  int _nextLessonId = 200;
-  int _nextShiftId = 50;
+  int _nextLessonId = 220;
   int _nextTestId = 30;
   int _nextMaterialId = 70;
   int _nextAccrualId = 500;
@@ -223,44 +222,46 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   int _studentRedeemedCoins = 0;
   String _demoPassword = 'Pass1234';
 
-  final List<Membership> _memberships = const [
-    Membership(
+  final List<Membership> _memberships = [
+    const Membership(
       tenantId: 1,
       tenantName: 'Сино Академия',
       role: 'teacher',
       branchId: 11,
     ),
-    Membership(
+    const Membership(
       tenantId: 1,
       tenantName: 'Сино Академия',
       role: 'center_admin',
       branchId: 11,
     ),
-    Membership(
+    const Membership(
       tenantId: 2,
       tenantName: 'Умед Плюс',
       role: 'teacher',
       branchId: 21,
     ),
-    Membership(
+    const Membership(
       tenantId: 3,
       tenantName: 'Ориён Лингва',
       role: 'teacher',
       branchId: 31,
     ),
-    Membership(
+    const Membership(
       tenantId: 2,
       tenantName: 'Умед Плюс',
       role: 'parent',
       branchId: 21,
     ),
-    Membership(
+    const Membership(
       tenantId: 3,
       tenantName: 'Ориён Лингва',
       role: 'student',
       branchId: 31,
     ),
   ];
+
+  final List<StaffInvitation> _staffInvitations = [];
 
   final Map<int, List<BranchPoint>> _branchesByCenter = {
     1: const [
@@ -279,7 +280,6 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     ],
   };
 
-  final Map<int, TeacherShift> _activeShifts = {};
   final Map<int, List<TeacherGroup>> _groupsByCenter = {};
   final Map<int, LessonDto> _lessonsById = {};
   final Map<String, int> _lessonKeyToId = {}; // '$groupId|$date'
@@ -375,6 +375,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         capacity: 10,
         gradeScale: 100,
         students: studentsG2,
+        courseId: 3, // математический курс центра (копия переданного)
       ),
       const TeacherGroup(
         id: 12,
@@ -467,7 +468,48 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       ),
     ];
 
-    // Сегодняшний открытый урок (плановый)
+    // Утреннее уже проведённое сегодня занятие (для реалистичной сводки «Сегодня / Проведено»)
+    final morningConductedLesson = LessonDto(
+      id: 201,
+      groupId: 11,
+      teacherId: 1,
+      date: today,
+      startTime: '09:30',
+      durationMin: 90,
+      status: 'conducted',
+      adHoc: true,
+      openedAt: DateTime(now.year, now.month, now.day, 9, 30),
+      conductedAt: DateTime(now.year, now.month, now.day, 11, 0),
+      topic: 'Системы квадратных уравнений и метод подстановки',
+      homework: 'Сборник НЦТ, вариант №5 (задачи 1–10)',
+    );
+    _lessonsById[201] = morningConductedLesson;
+    _lessonKeyToId['11|$today'] = 201;
+    _attendanceByLesson[201] = const [
+      AttendanceEntry(
+        studentId: 106,
+        name: 'Мадина Рахимова',
+        status: AttendanceStatus.present,
+        grade: 94,
+        tags: 'Отличная работа',
+      ),
+      AttendanceEntry(
+        studentId: 107,
+        name: 'Бехруз Шарипов',
+        status: AttendanceStatus.present,
+        grade: 98,
+        tags: 'Сдал ДЗ',
+      ),
+      AttendanceEntry(
+        studentId: 108,
+        name: 'Самина Мирзоева',
+        status: AttendanceStatus.late,
+        lateMin: 5,
+        grade: 86,
+      ),
+    ];
+
+    // Сегодняшний открытый урок (плановый, ближайший)
     final todayLesson = LessonDto(
       id: 200,
       groupId: 10,
@@ -488,22 +530,22 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         name: 'Алишер Рахимов',
         status: AttendanceStatus.present,
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 102,
         name: 'Мадина Сафарова',
         status: AttendanceStatus.present,
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 103,
         name: 'Фаррух Каримов',
         status: AttendanceStatus.absent,
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 104,
         name: 'Зарина Назарова',
         status: AttendanceStatus.present,
       ),
-      AttendanceEntry(
+      const AttendanceEntry(
         studentId: 105,
         name: 'Сиёвуш Давлатов',
         status: AttendanceStatus.absent,
@@ -770,13 +812,184 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       ),
     ];
 
+    _staffInvitations.addAll([
+      StaffInvitation(
+        id: 501,
+        tenantId: 4,
+        tenantName: 'Лицей Инновация',
+        branchId: 41,
+        branchName: 'Кампус Исмоили Сомони',
+        role: 'teacher',
+        invitedBy: 'Фируз Холиков (Директор центра)',
+        comment:
+            'Приглашаем вести олимпиадную информатику (Python / C++) и проектный курс Data Science.',
+        createdAt: now.subtract(const Duration(hours: 2)),
+        expiresAt: now.add(const Duration(days: 6)),
+      ),
+      StaffInvitation(
+        id: 502,
+        tenantId: 3,
+        tenantName: 'Ориён Лингва',
+        branchId: 31,
+        branchName: 'Главный корпус (Садбарг)',
+        role: 'center_admin',
+        invitedBy: 'Нигина Сафарова (Управляющий)',
+        comment:
+            'Доступ координатора академического расписания и контроля замен по вечерним потокам.',
+        createdAt: now.subtract(const Duration(hours: 14)),
+        expiresAt: now.add(const Duration(days: 5)),
+      ),
+      StaffInvitation(
+        id: 503,
+        tenantId: 2,
+        tenantName: 'Умед Плюс',
+        branchId: 21,
+        branchName: 'Умед Плюс · Фирдавси',
+        role: 'cashier',
+        invitedBy: 'Джамшед Рахмонов (Финансовый отдел)',
+        comment:
+            'Роль кассира дежурной субботней смены для приёма оплат и сверки квитанций.',
+        createdAt: now.subtract(const Duration(days: 1)),
+        expiresAt: now.add(const Duration(days: 4)),
+      ),
+      StaffInvitation(
+        id: 500,
+        tenantId: 1,
+        tenantName: 'Сино Академия',
+        branchId: 11,
+        branchName: 'Филиал Центр (Рудаки)',
+        role: 'teacher',
+        invitedBy: 'Шахноза Каримова',
+        comment: 'Основной преподаватель направления IT и математики.',
+        createdAt: now.subtract(const Duration(days: 45)),
+        expiresAt: now.subtract(const Duration(days: 38)),
+        status: 'accepted',
+      ),
+      // Ожидают ответа, срок разный: сегодня, завтра, через двое суток.
+      StaffInvitation(
+        id: 504,
+        tenantId: 4,
+        tenantName: 'Лицей Инновация',
+        branchId: 41,
+        branchName: 'IT-Лаборатория Сино',
+        role: 'cashier',
+        invitedBy: 'Фируз Холиков (Директор центра)',
+        comment: 'Приём оплат на вечерних потоках, пятница и суббота.',
+        createdAt: now.subtract(const Duration(days: 6, hours: 19)),
+        expiresAt: now.add(const Duration(hours: 5)),
+      ),
+      StaffInvitation(
+        id: 505,
+        tenantId: 1,
+        tenantName: 'Сино Академия',
+        branchId: 11,
+        branchName: 'Филиал Центр (Рудаки)',
+        role: 'center_admin',
+        invitedBy: 'Шахноза Каримова',
+        comment: 'Администратор филиала на время отпуска действующего.',
+        createdAt: now.subtract(const Duration(days: 5, hours: 12)),
+        expiresAt: now.add(const Duration(hours: 36)),
+      ),
+      StaffInvitation(
+        id: 506,
+        tenantId: 4,
+        tenantName: 'Лицей Инновация',
+        branchId: 41,
+        branchName: 'Кампус Исмоили Сомони',
+        role: 'center_admin',
+        invitedBy: 'Фируз Холиков (Директор центра)',
+        createdAt: now.subtract(const Duration(days: 5)),
+        expiresAt: now.add(const Duration(days: 2)),
+      ),
+      // Срок вышел, ответа не было: приглашение «Истекло».
+      StaffInvitation(
+        id: 507,
+        tenantId: 2,
+        tenantName: 'Умед Плюс',
+        branchId: 21,
+        branchName: 'Умед Плюс · Фирдавси',
+        role: 'center_admin',
+        invitedBy: 'Джамшед Рахмонов (Финансовый отдел)',
+        comment: 'Координатор расписания на осенний набор.',
+        createdAt: now.subtract(const Duration(days: 9)),
+        expiresAt: now.subtract(const Duration(days: 2)),
+      ),
+      StaffInvitation(
+        id: 508,
+        tenantId: 1,
+        tenantName: 'Сино Академия',
+        branchId: 11,
+        branchName: 'Филиал Центр (Рудаки)',
+        role: 'cashier',
+        invitedBy: 'Шахноза Каримова',
+        createdAt: now.subtract(const Duration(days: 7, hours: 1)),
+        expiresAt: now.subtract(const Duration(hours: 1)),
+      ),
+      // Центр отозвал приглашение до ответа.
+      StaffInvitation(
+        id: 509,
+        tenantId: 3,
+        tenantName: 'Ориён Лингва',
+        branchId: 31,
+        branchName: 'Главный корпус (Садбарг)',
+        role: 'cashier',
+        invitedBy: 'Нигина Сафарова (Управляющий)',
+        comment: 'Приглашение отозвано: должность закрыта.',
+        createdAt: now.subtract(const Duration(days: 4)),
+        expiresAt: now.add(const Duration(days: 3)),
+        status: 'revoked',
+      ),
+      // Ранее обработанные: отказ и принятие.
+      StaffInvitation(
+        id: 510,
+        tenantId: 2,
+        tenantName: 'Умед Плюс',
+        branchId: 21,
+        branchName: 'Умед Плюс · Фирдавси',
+        role: 'cashier',
+        invitedBy: 'Джамшед Рахмонов (Финансовый отдел)',
+        createdAt: now.subtract(const Duration(days: 12)),
+        expiresAt: now.subtract(const Duration(days: 5)),
+        status: 'declined',
+      ),
+      StaffInvitation(
+        id: 511,
+        tenantId: 3,
+        tenantName: 'Ориён Лингва',
+        branchId: 31,
+        branchName: 'Главный корпус (Садбарг)',
+        role: 'teacher',
+        invitedBy: 'Нигина Сафарова (Управляющий)',
+        comment: 'Преподаватель английского для подростков.',
+        createdAt: now.subtract(const Duration(days: 60)),
+        expiresAt: now.subtract(const Duration(days: 53)),
+        status: 'accepted',
+      ),
+    ]);
+
     _notificationsByRole['teacher'] = [
       AppNotification(
         id: 1,
         title: 'Сегодняшнее занятие в 14:00',
-        body: 'Python Junior A2 · Филиал Центр (Рудаки). Не забудьте гео-чек-ин смены.',
+        body:
+            'Python Junior A2 · Филиал Центр (Рудаки). Откройте журнал, чтобы начать урок.',
         kind: 'lesson',
         createdAt: now.subtract(const Duration(minutes: 25)),
+        targetKind: 'lesson',
+        targetId: 200,
+        targetDate: today,
+        centerId: 1,
+      ),
+      AppNotification(
+        id: 4,
+        title: 'Приглашение в штат: Лицей Инновация',
+        body:
+            'Вас пригласили на роль «Преподаватель» (Кампус Исмоили Сомони). Заявка активна 6 дней.',
+        kind: 'invite',
+        createdAt: now.subtract(const Duration(hours: 2)),
+        targetKind: 'invitation',
+        targetId: 501,
+        centerId: 4,
       ),
       AppNotification(
         id: 2,
@@ -784,6 +997,20 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         body: 'Web Frontend Start (Замена) · Филиал Сино (82 мкр), 18:30.',
         kind: 'shift',
         createdAt: now.subtract(const Duration(hours: 3)),
+        targetKind: 'group',
+        targetId: 12,
+        centerId: 1,
+      ),
+      AppNotification(
+        id: 5,
+        title: 'Лимит баллов группы обновлён',
+        body:
+            'Python Junior A2: доступно 380 из 500 баллов на неделю для поощрения учеников.',
+        kind: 'points',
+        createdAt: now.subtract(const Duration(hours: 5)),
+        targetKind: 'group',
+        targetId: 10,
+        centerId: 1,
       ),
       AppNotification(
         id: 3,
@@ -792,6 +1019,8 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         kind: 'salary',
         createdAt: now.subtract(const Duration(days: 1)),
         read: true,
+        targetKind: 'salary',
+        centerId: 1,
       ),
     ];
 
@@ -1678,76 +1907,194 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   }
 
   @override
-  Future<List<BranchPoint>> listBranches(int centerId,
+  Future<List<StaffInvitation>> listStaffInvitations(
       {required String token}) async {
-    return _branchesByCenter[centerId] ?? const [];
+    return List<StaffInvitation>.from(_staffInvitations);
   }
 
   @override
-  Future<TeacherShift?> currentShift(int centerId, int teacherId,
-      {required String token}) async {
-    return _activeShifts[centerId];
-  }
-
-  @override
-  Future<TeacherShift> startShift({
-    required int centerId,
-    required int teacherId,
-    required String branch,
-    required double lat,
-    required double lng,
+  Future<StaffInvitation> respondStaffInvitation({
+    required int invitationId,
+    required bool accept,
     required String token,
-    String locale = 'ru',
   }) async {
-    final branches = _branchesByCenter[centerId] ?? const [];
-    final match = branches.where((b) => b.name == branch);
-    var geoChecked = false;
-    if (match.isNotEmpty) {
-      geoChecked = true;
-      final b = match.first;
-      final dist = distanceMeters(lat, lng, b.lat, b.lng);
-      if (dist > kShiftRadiusMeters) {
-        throw ApiException(
-          code: 'CONFLICT',
-          message: locale == 'tg'
-              ? 'Шумо берун аз доираи филиал (${dist.round()} м > 100 м)'
-              : 'Вы вне радиуса филиала (${dist.round()} м > 100 м): начать смену можно рядом с местом работы',
+    final idx = _staffInvitations.indexWhere((i) => i.id == invitationId);
+    if (idx < 0) {
+      throw const ApiException(
+        code: 'NOT_FOUND',
+        message: 'Приглашение не найдено',
+      );
+    }
+    final current = _staffInvitations[idx];
+    // Правила сервера (BR-041): отозванное и просроченное принять или отклонить нельзя.
+    if (current.isRevoked) {
+      throw const ApiException(
+        code: 'CONFLICT',
+        message: 'Приглашение отозвано центром',
+      );
+    }
+    if (current.isExpiredAt(DateTime.now())) {
+      throw const ApiException(
+        code: 'CONFLICT',
+        message: 'Срок приглашения истёк',
+      );
+    }
+    if (!current.isPending) return current; // Повторный ответ идемпотентен.
+
+    final updated = current.copyWith(status: accept ? 'accepted' : 'declined');
+    _staffInvitations[idx] = updated;
+
+    if (accept) {
+      final exists = _memberships.any(
+        (m) => m.tenantId == current.tenantId && m.role == current.role,
+      );
+      if (!exists) {
+        _memberships.add(
+          Membership(
+            tenantId: current.tenantId,
+            tenantName: current.tenantName,
+            role: current.role,
+            branchId: current.branchId,
+          ),
         );
       }
     }
+    return updated;
+  }
 
-    _nextShiftId++;
-    final shift = TeacherShift(
-      id: _nextShiftId,
-      teacherId: teacherId,
-      branch: branch,
-      startedAt: DateTime.now(),
-      geoChecked: geoChecked,
+  void _seedInvitationCenterData(DateTime now) {
+    _branchesByCenter[4] = const [
+      BranchPoint(
+        name: 'Кампус Исмоили Сомони',
+        address: 'пр. Рудаки, 112, Душанбе',
+        lat: 38.5815,
+        lng: 68.7860,
+      ),
+      BranchPoint(
+        name: 'IT-Лаборатория Сино',
+        address: 'ул. Исмоили Сомони, 44, Душанбе',
+        lat: 38.5740,
+        lng: 68.7580,
+      ),
+    ];
+    const students401 = [
+      GroupStudent(id: 4001, name: 'Фирдавс Назиров', coin: 210),
+      GroupStudent(id: 4002, name: 'Малика Шарипова', coin: 290),
+      GroupStudent(id: 4003, name: 'Тимур Рахмонов', coin: 165),
+      GroupStudent(id: 4004, name: 'Амина Касымова', coin: 320),
+      GroupStudent(id: 4005, name: 'Сомон Бобоев', coin: 140),
+      GroupStudent(id: 4006, name: 'Нилуфар Усмонова', coin: 255),
+    ];
+    const students402 = [
+      GroupStudent(id: 4007, name: 'Далер Иброхимов', coin: 180),
+      GroupStudent(id: 4008, name: 'Сабрина Хакимова', coin: 230),
+      GroupStudent(id: 4009, name: 'Комрон Саидов', coin: 195),
+      GroupStudent(id: 4010, name: 'Ясмина Джураева', coin: 275),
+    ];
+    for (final st in [...students401, ...students402]) {
+      _studentCoins.putIfAbsent(st.id, () => st.coin);
+    }
+    _groupsByCenter[4] = const [
+      TeacherGroup(
+        id: 401,
+        name: 'Олимпиадная информатика C++/Python',
+        course: 'Олимпиадное программирование',
+        branch: 'Кампус Исмоили Сомони',
+        days: [1, 3, 5],
+        startTime: '15:30',
+        durationMin: 90,
+        endTime: '17:00',
+        scheduleLabel: 'Вт, Чт, Сб',
+        membersCount: 6,
+        capacity: 12,
+        gradeScale: 100,
+        students: students401,
+      ),
+      TeacherGroup(
+        id: 402,
+        name: 'Data Science & AI Teens',
+        course: 'Анализ данных на Python',
+        branch: 'IT-Лаборатория Сино',
+        days: [0, 2, 4],
+        startTime: '17:30',
+        durationMin: 90,
+        endTime: '19:00',
+        scheduleLabel: 'Пн, Ср, Пт',
+        membersCount: 4,
+        capacity: 10,
+        gradeScale: 5,
+        students: students402,
+      ),
+    ];
+    _budgetsByGroup[401] = const PointBudget(
+      groupId: 401,
+      period: 'week',
+      amount: 600,
+      spent: 150,
+      remaining: 450,
     );
-    _activeShifts[centerId] = shift;
-    return shift;
+    _budgetsByGroup[402] = const PointBudget(
+      groupId: 402,
+      period: 'month',
+      amount: 1000,
+      spent: 200,
+      remaining: 800,
+    );
+    _schemesByCenter[4] = const [
+      SalaryScheme(
+        id: 41,
+        teacherId: 1,
+        groupId: 401,
+        groupName: 'Олимпиадная информатика C++/Python',
+        type: 'fixed',
+        rateDirams: 11000,
+        percent: 0,
+        lessonPriceDirams: 0,
+      ),
+      SalaryScheme(
+        id: 42,
+        teacherId: 1,
+        groupId: 402,
+        groupName: 'Data Science & AI Teens',
+        type: 'perhead',
+        rateDirams: 2800,
+        percent: 0,
+        lessonPriceDirams: 0,
+      ),
+    ];
+    _teachingSeed.rateCards[4] = const [
+      RateCard(
+        id: 41,
+        centerId: 4,
+        course: 'Олимпиадное программирование',
+        terms: RateTerms(type: 'fixed', rateDirams: 11000),
+      ),
+      RateCard(
+        id: 42,
+        centerId: 4,
+        course: 'Анализ данных на Python',
+        terms: RateTerms(type: 'perhead', rateDirams: 2800),
+      ),
+    ];
+    _accrualsByCenter[4] = [
+      SalaryAccrual(
+        id: 496,
+        teacherId: 1,
+        lessonId: 201,
+        amountDirams: 11000,
+        schemeType: 'fixed',
+        detail: 'Олимпиадная информатика C++/Python · вводный практикум',
+        at: now.subtract(const Duration(days: 2)),
+        course: 'Олимпиадное программирование',
+        branch: 'Кампус Исмоили Сомони',
+      ),
+    ];
   }
 
   @override
-  Future<TeacherShift> endShift({
-    required int centerId,
-    required int shiftId,
-    required String token,
-  }) async {
-    final current = _activeShifts[centerId];
-    if (current == null || current.id != shiftId) {
-      throw const ApiException(code: 'NOT_FOUND', message: 'Смена не найдена');
-    }
-    final closed = TeacherShift(
-      id: current.id,
-      teacherId: current.teacherId,
-      branch: current.branch,
-      startedAt: current.startedAt,
-      endedAt: DateTime.now(),
-      geoChecked: current.geoChecked,
-    );
-    _activeShifts.remove(centerId);
-    return closed;
+  Future<List<BranchPoint>> listBranches(int centerId,
+      {required String token}) async {
+    return _branchesByCenter[centerId] ?? const [];
   }
 
   @override
@@ -1777,8 +2124,46 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         isSubstitution: g.isSubstitution,
         gradeScale: g.gradeScale,
         students: updatedStudents,
+        courseId: g.courseId,
       );
     }).toList();
+  }
+
+  @override
+  Future<TeacherGroup> setGroupCourse({
+    required int centerId,
+    required int groupId,
+    int? courseId,
+    bool copyHomework = false,
+    required String token,
+  }) async {
+    final groups = _groupsByCenter[centerId];
+    final idx = groups?.indexWhere((g) => g.id == groupId) ?? -1;
+    if (groups == null || idx < 0) {
+      throw const ApiException(code: 'NOT_FOUND', message: 'Группа не найдена');
+    }
+    final group = groups[idx];
+    if (courseId == null) {
+      final updated = group.withCourse(clearCourse: true);
+      groups[idx] = updated;
+      return updated;
+    }
+    // BR-042: курс обязан быть в каталоге этого центра. Личный курс и курс чужого центра отклоняются.
+    final inCatalog = _courses.centerCourses(centerId).where((c) => c.id == courseId);
+    if (inCatalog.isEmpty) {
+      throw const ApiException(
+        code: 'VALIDATION',
+        message: 'Курс должен быть из каталога этого центра',
+        fields: {
+          'courseId':
+              'Выберите курс центра. Личный курс сначала передайте в центр',
+        },
+      );
+    }
+    final updated = group.withCourse(
+        courseId: courseId, courseTitle: inCatalog.first.title);
+    groups[idx] = updated;
+    return updated;
   }
 
   @override
@@ -1819,6 +2204,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
           adHoc: storedLesson?.adHoc ?? false,
           stored: storedLesson != null,
           isSubstitution: g.isSubstitution,
+          openedAt: storedLesson?.openedAt,
         ));
       }
     }
@@ -2416,6 +2802,68 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   }
 
   @override
+  Future<int> grantPointsBatch({
+    required int centerId,
+    required int groupId,
+    required List<int> studentIds,
+    required int amountPerStudent,
+    required String reason,
+    int? lessonId,
+    required String token,
+  }) async {
+    final uniqueIds = studentIds.toSet().toList();
+    final trimmedReason = reason.trim();
+    final fields = <String, String>{};
+    if (uniqueIds.isEmpty) {
+      fields['students'] = 'Выберите хотя бы одного ученика';
+    }
+    if (amountPerStudent < 1 || amountPerStudent > 10000) {
+      fields['amount'] = 'Количество — целое число от 1 до 10 000';
+    }
+    if (trimmedReason.runes.length < 5) {
+      fields['reason'] = 'Минимум 5 символов';
+    }
+    if (fields.isNotEmpty) {
+      throw ApiException(
+        code: 'VALIDATION',
+        message: 'Проверьте данные начисления',
+        fields: fields,
+      );
+    }
+
+    final budget = _budgetsByGroup[groupId];
+    if (budget == null) {
+      throw const ApiException(
+        code: 'CONFLICT',
+        message: 'Сначала администратор должен задать бюджет баллов группы',
+      );
+    }
+    final totalNeeded = uniqueIds.length * amountPerStudent;
+    if (totalNeeded > budget.remaining) {
+      throw ApiException(
+        code: 'VALIDATION',
+        message:
+            'Превышен лимит баллов группы: нужно $totalNeeded, доступно ${budget.remaining}',
+        fields: {'amount': 'Недостаточно лимита группы'},
+      );
+    }
+
+    var remaining = budget.remaining;
+    for (final studentId in uniqueIds) {
+      remaining = await grantPoints(
+        centerId: centerId,
+        groupId: groupId,
+        studentId: studentId,
+        amount: amountPerStudent,
+        reason: trimmedReason,
+        lessonId: lessonId,
+        token: token,
+      );
+    }
+    return remaining;
+  }
+
+  @override
   Future<List<PointTransaction>> listPointTransactions({
     required int centerId,
     required int groupId,
@@ -2637,7 +3085,11 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     int pageSize = 15,
     required String token,
   }) async {
-    final ids = centerId != null ? [centerId] : _accrualsByCenter.keys.toList();
+    // Без явного центра — только центры, где аккаунт состоит (непринятое приглашение данных не открывает).
+    final memberCenters = _memberships.map((m) => m.tenantId).toSet();
+    final ids = centerId != null
+        ? [centerId]
+        : _accrualsByCenter.keys.where(memberCenters.contains).toList();
     final rows = <CenterAccrual>[
       for (final id in ids)
         for (final a in _accrualsByCenter[id] ?? const <SalaryAccrual>[])
@@ -2675,6 +3127,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       final month = DateTime(now.year, now.month - i, 1);
       _payouts.add(SalaryPayout(
         id: _nextPayoutId++,
+        centerId: 1,
         periodLabel: _periodLabel(month),
         amountDirams: 240000 + (2 - i) * 15000,
         channel: PayoutChannel.cashCenter,
@@ -2682,6 +3135,17 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         paidAt: DateTime(month.year, month.month + 1, 5),
       ));
     }
+    // Второй центр преподавателя: выплата картой за прошлый месяц.
+    final last = DateTime(now.year, now.month - 1, 1);
+    _payouts.add(SalaryPayout(
+      id: _nextPayoutId++,
+      centerId: 2,
+      periodLabel: _periodLabel(last),
+      amountDirams: 90000,
+      channel: PayoutChannel.card,
+      requisites: '•••• 4821',
+      paidAt: DateTime(last.year, last.month + 1, 7),
+    ));
   }
 
   @override
@@ -2691,7 +3155,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     required String token,
   }) async {
     _seedPayoutsIfNeeded(teacherId);
-    final list = List<SalaryPayout>.from(_payouts)
+    final list = _payouts.where((p) => p.centerId == centerId).toList()
       ..sort((a, b) => b.paidAt.compareTo(a.paidAt));
     return list;
   }
@@ -2708,10 +3172,12 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
   }) async {
     _seedPayoutsIfNeeded(teacherId);
     // Идемпотентность по периоду: повторная выплата за тот же месяц не дублируется.
-    final existing = _payouts.where((p) => p.periodLabel == periodLabel);
+    final existing = _payouts.where(
+        (p) => p.centerId == centerId && p.periodLabel == periodLabel);
     if (existing.isNotEmpty) return existing.first;
     final payout = SalaryPayout(
       id: _nextPayoutId++,
+      centerId: centerId,
       periodLabel: periodLabel,
       amountDirams: amountDirams,
       channel: channel,

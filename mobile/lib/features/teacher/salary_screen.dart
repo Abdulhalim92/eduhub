@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../app/design/paginator.dart';
+import '../../app/design/components.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/money/dirams.dart';
-import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import 'salary_insights_links.dart';
@@ -23,196 +22,6 @@ class SalaryScreen extends StatefulWidget {
 
 class _SalaryScreenState extends State<SalaryScreen> {
   String _periodFilter = 'all'; // all | 7d | 30d | this_month | prev_month
-  int _page = 1;
-
-  String _schemeTitle(SalaryScheme sc, String somoni) {
-    switch (sc.type) {
-      case 'fixed':
-        return 'Фикс за урок · ${Dirams.format(sc.rateDirams, currencyLabel: somoni)}';
-      case 'perhead':
-        return 'Подушевая · ${Dirams.format(sc.rateDirams, currencyLabel: somoni)} / ученик';
-      case 'revshare':
-        return 'Процент (${sc.percent}%) от ${Dirams.format(sc.lessonPriceDirams, currencyLabel: somoni)}';
-      default:
-        return sc.type;
-    }
-  }
-
-  String _schemeLabel(String type) {
-    switch (type) {
-      case 'fixed':
-        return 'Фиксированная ставка';
-      case 'perhead':
-        return 'Подушевая оплата';
-      case 'revshare':
-        return 'Процент от выручки';
-      default:
-        return type;
-    }
-  }
-
-  void _openPayslipSheet(
-    BuildContext context,
-    SalaryAccrual accrual,
-    AppStrings s,
-  ) {
-    final dt = s.formatDateTime(accrual.at);
-    final totalFormatted =
-        Dirams.format(accrual.amountDirams, currencyLabel: s.somoniShort);
-    final messenger = ScaffoldMessenger.of(context);
-
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        final cs = Theme.of(ctx).colorScheme;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: ctx.successBg,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.receipt_long_outlined,
-                      color: ctx.successFg,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Расчётный лист',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: cs.onSurface,
-                          ),
-                        ),
-                        Text(
-                          'Подтверждённое начисление',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: ctx.successFg,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _payslipRow(ctx, 'Занятие', '#${accrual.lessonId}'),
-              const Divider(height: 16),
-              _payslipRow(ctx, 'Дата начисления', dt),
-              const Divider(height: 16),
-              _payslipRow(ctx, 'Схема расчёта', _schemeLabel(accrual.schemeType)),
-              const Divider(height: 16),
-              _payslipRow(
-                ctx,
-                'Формула / детали',
-                accrual.detail.isNotEmpty
-                    ? accrual.detail
-                    : 'Стандартный расчёт',
-              ),
-              const Divider(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Итого к выплате',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  Text(
-                    totalFormatted,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: ctx.successFg,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                onPressed: () {
-                  final text = 'Расчётный лист «Линия»\n'
-                      'Занятие: #${accrual.lessonId}\n'
-                      'Дата: $dt\n'
-                      'Схема: ${_schemeLabel(accrual.schemeType)}\n'
-                      'Детали: ${accrual.detail.isNotEmpty ? accrual.detail : 'Стандартный расчёт'}\n'
-                      'Итого: $totalFormatted';
-                  Clipboard.setData(ClipboardData(text: text)).then<void>(
-                    (_) {},
-                    onError: (_, __) {},
-                  );
-                  Navigator.pop(ctx);
-                  messenger.showSnackBar(
-                    const SnackBar(
-                      content: Text('Расчётный лист скопирован в буфер обмена'),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.copy_outlined, size: 18),
-                label: const Text('Скопировать расчётный лист'),
-              ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(s.close),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _payslipRow(BuildContext context, String label, String value) {
-    final cs = Theme.of(context).colorScheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 130,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: context.inkSubtle,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurface,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -240,13 +49,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
       return true;
     }).toList();
 
-    // Страница списка начислений; итоги и график считаются по всему отфильтрованному набору.
-    final page = clampPage(_page, pageCount(filtered.length, kPageSize));
-    final span = pageSpan(page, filtered.length, kPageSize);
-    final pageRows = filtered.isEmpty
-        ? const <SalaryAccrual>[]
-        : filtered.sublist(span.from - 1, span.to);
-
+    // Итоги и график считаются по всему отфильтрованному набору.
     final totalDirams = filtered.fold<int>(0, (sum, a) => sum + a.amountDirams);
     final avgPerLesson =
         filtered.isEmpty ? 0 : (totalDirams ~/ filtered.length);
@@ -268,12 +71,40 @@ class _SalaryScreenState extends State<SalaryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  s.totalEarned,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.inkSubtle,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.totalEarned,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.inkSubtle,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: context.infoBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        switch (_periodFilter) {
+                          '7d' => '7 дней',
+                          '30d' => '30 дней',
+                          'this_month' => 'Этот месяц',
+                          'prev_month' => 'Прошлый месяц',
+                          _ => 'За всё время',
+                        },
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: context.infoFg,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -282,29 +113,22 @@ class _SalaryScreenState extends State<SalaryScreen> {
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
                     color: context.ink,
+                    fontFeatures: LiniyaType.tabular,
                   ),
                 ),
                 const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatKpiTile(
-                        icon: Icons.event_available_outlined,
-                        value: '${filtered.length}',
-                        label: 'Проведено уроков',
-                      ),
+                LiniyaKpiStrip(
+                  cells: [
+                    LiniyaKpiCell(
+                      value: '${filtered.length}',
+                      label: 'Проведено уроков',
                     ),
-                    const SizedBox.shrink(),
-                    Expanded(
-
-                      child: StatKpiTile(
-                        icon: Icons.trending_up,
-                        value: Dirams.format(
-                          avgPerLesson,
-                          currencyLabel: s.somoniShort,
-                        ),
-                        label: 'Среднее за урок',
+                    LiniyaKpiCell(
+                      value: Dirams.format(
+                        avgPerLesson,
+                        currencyLabel: s.somoniShort,
                       ),
+                      label: 'Среднее за урок',
                     ),
                   ],
                 ),
@@ -432,128 +256,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 18),
-          Text(
-            s.salarySchemes,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (schemes.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Индивидуальные схемы расчёта ещё не настроены',
-                  style: TextStyle(color: context.inkSubtle),
-                ),
-              ),
-            )
-          else
-            Card(
-              child: Column(
-                children: schemes.asMap().entries.map((entry) {
-                  final sc = entry.value;
-                  return Column(
-                    children: [
-                      if (entry.key > 0) const Divider(height: 1),
-                      ListTile(
-                        leading: Icon(
-                          Icons.calculate_outlined,
-                          color: cs.primary,
-                        ),
-                        title: Text(
-                          sc.groupName ??
-                              (sc.groupId != null
-                                  ? 'Группа #${sc.groupId}'
-                                  : 'По умолчанию'),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(_schemeTitle(sc, s.somoniShort)),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          const SizedBox(height: 18),
-          Text(
-            s.salaryAccruals,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: cs.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (filtered.isEmpty)
-            const EmptyStateIllustration(
-              title: 'Начислений за период нет',
-              subtitle:
-                  'Проведите занятие в журнале или расширьте выбранный период.',
-            )
-          else
-            ...pageRows.map(
-              (a) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ListTile(
-                    onTap: () => _openPayslipSheet(context, a, s),
-                    leading: CircleAvatar(
-                      backgroundColor: context.successBg,
-                      child: Icon(
-                        Icons.receipt_long_outlined,
-                        color: context.successFg,
-                      ),
-                    ),
-                    title: Text(
-                      a.detail.isNotEmpty ? a.detail : 'Занятие #${a.lessonId}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: Text(
-                      '${s.formatDate(a.at)} · ${_schemeLabel(a.schemeType)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.inkSubtle,
-                      ),
-                    ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '+${Dirams.format(a.amountDirams, currencyLabel: s.somoniShort)}',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: context.successFg,
-                          ),
-                        ),
-                        Text(
-                          'Лист ›',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: cs.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          Paginator(
-            page: page,
-            total: filtered.length,
-            pageSize: kPageSize,
-            onPageChanged: (p) => setState(() => _page = p),
-          ),
         ],
       ),
     );
@@ -577,7 +279,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
       showCheckmark: false,
       onSelected: (_) => setState(() {
         _periodFilter = value;
-        _page = 1;
       }),
     );
   }

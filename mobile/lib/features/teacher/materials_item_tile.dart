@@ -32,16 +32,19 @@ IconData contentIcon(ContentItem i) => switch (i.kind) {
         },
     };
 
-/// Счётчики «открыли / сдали / проверено / не сдали». Для материалов — только «открыли».
+/// Счётчики прогресса. В компактном режиме (`compact: true`) для списка тем —
+/// одна лаконичная строка «X/Y открыли» или «X/Y сдано · N на проверке».
 class ProgressSummary extends StatelessWidget {
   const ProgressSummary({
     super.key,
     required this.progress,
     this.showSubmission = true,
+    this.compact = false,
   });
 
   final ItemProgress progress;
   final bool showSubmission;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +52,56 @@ class ProgressSummary extends StatelessWidget {
     final p = progress;
     if (p.total == 0) return const SizedBox.shrink();
     final value = showSubmission ? p.submitted / p.total : p.opened / p.total;
+    if (compact) {
+      final base = showSubmission
+          ? s.tr3(
+              '${p.submitted}/${p.total} сдали',
+              '${p.submitted}/${p.total} супориданд',
+              '${p.submitted}/${p.total} submitted',
+            )
+          : s.tr3(
+              '${p.opened}/${p.total} открыли',
+              '${p.opened}/${p.total} кушоданд',
+              '${p.opened}/${p.total} opened',
+            );
+      final toReview = showSubmission && p.toReview > 0
+          ? s.tr3(
+              ' · ${p.toReview} на проверке',
+              ' · ${p.toReview} барои санҷиш',
+              ' · ${p.toReview} to review',
+            )
+          : null;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LiniyaProgressBar(value: value, height: 5),
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(
+              text: base,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: context.inkSubtle,
+              ),
+              children: [
+                if (toReview != null)
+                  TextSpan(
+                    text: toReview,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: context.warningFg,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -74,6 +127,7 @@ class ProgressSummary extends StatelessWidget {
 }
 
 /// Строка элемента в списке «Материалов».
+/// При [embeddedInTopic] рендерится как строка внутри карточки-аккордеона темы.
 class ContentItemTile extends StatelessWidget {
   const ContentItemTile({
     super.key,
@@ -81,12 +135,16 @@ class ContentItemTile extends StatelessWidget {
     required this.progress,
     required this.onAction,
     this.showTopic = false,
+    this.hideGroupBadge = false,
+    this.embeddedInTopic = false,
   });
 
   final ContentEntry entry;
   final ItemProgress? progress;
   final void Function(ItemAction action) onAction;
   final bool showTopic;
+  final bool hideGroupBadge;
+  final bool embeddedInTopic;
 
   @override
   Widget build(BuildContext context) {
@@ -108,163 +166,178 @@ class ContentItemTile extends StatelessWidget {
       if (i.dueAt != null) s.dueOn(s.formatDate(i.dueAt!)),
     ];
     final archived = i.status == PublishStatus.archived;
-    return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(LiniyaRadii.card),
-            onTap: () => onAction(ItemAction.open),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-              child: Row(
+    final isAssignmentOrQuiz =
+        i.kind == ContentKind.assignment || i.kind == ContentKind.quiz;
+
+    final inner = InkWell(
+      borderRadius: embeddedInTopic
+          ? BorderRadius.circular(12)
+          : BorderRadius.circular(LiniyaRadii.card),
+      onTap: () => onAction(ItemAction.open),
+      child: Padding(
+        padding: embeddedInTopic
+            ? const EdgeInsets.fromLTRB(12, 10, 4, 10)
+            : const EdgeInsets.fromLTRB(12, 10, 4, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2, right: 12),
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: archived
+                      ? context.hairline
+                      : isAssignmentOrQuiz
+                          ? context.warningBg
+                          : context.infoBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  contentIcon(i),
+                  size: 20,
+                  color: archived
+                      ? context.inkSubtle
+                      : isAssignmentOrQuiz
+                          ? context.warningFg
+                          : context.accent,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2, right: 12),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: archived ? context.hairline : context.infoBg,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(contentIcon(i),
-                          size: 22,
-                          color: archived
-                              ? context.inkSubtle
-                              : context.accent),
+                  Text(
+                    i.title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      decoration: archived ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(i.title,
-                            style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                decoration: archived
-                                    ? TextDecoration.lineThrough
-                                    : null)),
-                        Text(
-                          showTopic
-                              ? '$kindLine · ${entry.topic.title} · ${entry.topic.groupName}'
-                              : kindLine,
-                          style: TextStyle(
-                              fontSize: 12, color: context.inkSubtle),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            StatusPill(
-                              status: switch (i.status) {
-                                PublishStatus.published =>
-                                  LiniyaStatus.published,
-                                PublishStatus.archived => LiniyaStatus.archived,
-                                _ => LiniyaStatus.draft,
-                              },
-                              label: chips.first,
-                            ),
-                            if (i.kind == ContentKind.assignment ||
-                                i.kind == ContentKind.quiz)
-                              Container(
-                                key: ValueKey('group-badge-${i.id}'),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: context.infoBg,
-                                  borderRadius:
-                                      BorderRadius.circular(LiniyaRadii.chip),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.groups_outlined,
-                                      size: 13,
-                                      color: context.infoFg,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 180),
-                                      child: Text(
-                                        entry.topic.groupName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: context.infoFg,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                  const SizedBox(height: 1),
+                  Text(
+                    showTopic
+                        ? '$kindLine · ${entry.topic.title} · ${entry.topic.groupName}'
+                        : kindLine,
+                    style: TextStyle(fontSize: 12, color: context.inkSubtle),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      StatusPill(
+                        status: switch (i.status) {
+                          PublishStatus.published => LiniyaStatus.published,
+                          PublishStatus.archived => LiniyaStatus.archived,
+                          _ => LiniyaStatus.draft,
+                        },
+                        label: chips.first,
+                      ),
+                      if (!hideGroupBadge && isAssignmentOrQuiz)
+                        Container(
+                          key: ValueKey('group-badge-${i.id}'),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: context.infoBg,
+                            borderRadius:
+                                BorderRadius.circular(LiniyaRadii.chip),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.groups_outlined,
+                                  size: 12, color: context.infoFg),
+                              const SizedBox(width: 4),
+                              ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 160),
+                                child: Text(
+                                  entry.topic.groupName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.infoFg,
+                                  ),
                                 ),
                               ),
-                            if (chips.length > 1)
-                              Text(chips.skip(1).join(' · '),
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: context.inkSubtle)),
-                          ],
-                        ),
-                        if (progress != null &&
-                            progress!.total > 0 &&
-                            i.status == PublishStatus.published &&
-                            !scheduled) ...[
-                          const SizedBox(height: 6),
-                          ProgressSummary(
-                            progress: progress!,
-                            showSubmission: i.kind != ContentKind.material,
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<ItemAction>(
-                    key: ValueKey('item-menu-${i.id}'),
-                    onSelected: onAction,
-                    itemBuilder: (_) => [
-                      if (i.kind == ContentKind.assignment)
-                        PopupMenuItem(
-                            value: ItemAction.open,
-                            child: Text(s.actionProgress)),
-                      if (i.kind != ContentKind.quiz)
-                        PopupMenuItem(
-                            value: ItemAction.edit, child: Text(s.actionEdit)),
-                      PopupMenuItem(
-                          value: ItemAction.duplicate,
-                          child: Text(s.actionDuplicate)),
-                      PopupMenuItem(
-                          value: ItemAction.copyTopic,
-                          child: Text(s.actionCopyTopic)),
-                      PopupMenuItem(
-                          value: ItemAction.preview,
-                          child: Text(s.actionPreview)),
-                      if (i.status != PublishStatus.published)
-                        PopupMenuItem(
-                            value: ItemAction.publish,
-                            child: Text(s.actionPublish)),
-                      if (i.status == PublishStatus.published)
-                        PopupMenuItem(
-                            value: ItemAction.toDraft,
-                            child: Text(s.actionToDraft)),
-                      PopupMenuItem(
-                          value: ItemAction.scheduleOpen,
-                          child: Text(s.actionScheduleOpen)),
-                      if (i.status != PublishStatus.archived)
-                        PopupMenuItem(
-                            value: ItemAction.archive,
-                            child: Text(s.actionArchive)),
+                        ),
+                      if (chips.length > 1)
+                        Text(
+                          chips.skip(1).join(' · '),
+                          style:
+                              TextStyle(fontSize: 11.5, color: context.inkSubtle),
+                        ),
                     ],
                   ),
+                  if (progress != null &&
+                      progress!.total > 0 &&
+                      i.status == PublishStatus.published &&
+                      !scheduled) ...[
+                    const SizedBox(height: 7),
+                    ProgressSummary(
+                      progress: progress!,
+                      showSubmission: i.kind != ContentKind.material,
+                      compact: true,
+                    ),
+                  ],
                 ],
               ),
             ),
-          ),
-        ));
+            PopupMenuButton<ItemAction>(
+              key: ValueKey('item-menu-${i.id}'),
+              onSelected: onAction,
+              icon: Icon(Icons.more_vert, size: 19, color: context.inkSubtle),
+              itemBuilder: (_) => [
+                if (i.kind == ContentKind.assignment)
+                  PopupMenuItem(
+                      value: ItemAction.open, child: Text(s.actionProgress)),
+                if (i.kind != ContentKind.quiz)
+                  PopupMenuItem(
+                      value: ItemAction.edit, child: Text(s.actionEdit)),
+                PopupMenuItem(
+                    value: ItemAction.duplicate,
+                    child: Text(s.actionDuplicate)),
+                if (i.status != PublishStatus.published)
+                  PopupMenuItem(
+                      value: ItemAction.publish, child: Text(s.actionPublish)),
+                if (i.status == PublishStatus.published)
+                  PopupMenuItem(
+                      value: ItemAction.toDraft, child: Text(s.actionToDraft)),
+                PopupMenuItem(
+                    value: ItemAction.scheduleOpen,
+                    child: Text(s.actionScheduleOpen)),
+                if (i.status != PublishStatus.archived)
+                  PopupMenuItem(
+                      value: ItemAction.archive, child: Text(s.actionArchive)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (embeddedInTopic) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.hairline)),
+        ),
+        child: inner,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(child: inner),
+    );
   }
 }

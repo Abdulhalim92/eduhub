@@ -161,5 +161,120 @@ void main() {
       // Вернулись на домашний экран.
       expect(find.text('open'), findsOneWidget);
     });
+
+    Future<void> open(WidgetTester tester, AppState state) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        builder: (_, w) => L10n(strings: AppStrings(AppLocale.ru), child: w!),
+        home: Builder(
+          builder: (ctx) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(ctx).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProfileEditScreen(appState: state),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    ElevatedButton saveButton(WidgetTester tester) =>
+        tester.widget<ElevatedButton>(find.byKey(const Key('saveProfile')));
+
+    testWidgets('«Сохранить» активна только при правках; телефон подтверждён',
+        (tester) async {
+      await open(tester, _newState());
+      expect(saveButton(tester).onPressed, isNull);
+      expect(find.byKey(const Key('phoneVerified')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('aboutField')), 'Привет');
+      await tester.pump();
+      expect(saveButton(tester).onPressed, isNotNull);
+
+      await tester.enterText(find.byKey(const Key('aboutField')), '');
+      await tester.pump();
+      expect(saveButton(tester).onPressed, isNull,
+          reason: 'вернули прежнее значение — правок нет');
+    });
+
+    testWidgets('назад с правками: подтверждение; «Продолжить» остаётся, «Отменить» выходит',
+        (tester) async {
+      await open(tester, _newState());
+      await tester.enterText(find.byKey(const Key('aboutField')), 'Черновик');
+      await tester.pump();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Отменить изменения?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('keepEditing')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('aboutField')), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('discardChanges')));
+      await tester.pumpAndSettle();
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('назад без правок выходит сразу', (tester) async {
+      await open(tester, _newState());
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Отменить изменения?'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('преподаватель: профессиональные поля сохраняются, опыт валидируется',
+        (tester) async {
+      final state = _newState();
+      await open(tester, state);
+      expect(find.byKey(const Key('specField')), findsOneWidget);
+      expect(find.byKey(const Key('payoutMethodTile')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('expField')), '99');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('saveProfile')));
+      await tester.pump();
+      expect(find.text('От 0 до 60'), findsOneWidget);
+      expect(state.profile.experienceYears, isNull);
+
+      await tester.enterText(find.byKey(const Key('specField')), 'Математика');
+      await tester.enterText(find.byKey(const Key('expField')), '7');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('saveProfile')));
+      await tester.pumpAndSettle();
+      expect(state.profile.specialization, 'Математика');
+      expect(state.profile.experienceYears, 7);
+    });
+
+    testWidgets('не преподаватель: профессиональных полей и выплат нет',
+        (tester) async {
+      final state = AppState(
+        preferences: AppPreferences(sessionStore: MemorySessionStore()),
+        outbox: Outbox(store: MemoryOutboxStore()),
+      )..debugSetSession(const MobileSession(
+          accountId: 8,
+          phone: '+992 90 111 22 33',
+          name: 'Родитель',
+          tenantId: 3,
+          tenantName: 'Центр',
+          role: 'parent',
+          token: 'tok',
+          refreshToken: '',
+        ));
+      await open(tester, state);
+      expect(find.byKey(const Key('specField')), findsNothing);
+      expect(find.byKey(const Key('payoutMethodTile')), findsNothing);
+    });
   });
 }

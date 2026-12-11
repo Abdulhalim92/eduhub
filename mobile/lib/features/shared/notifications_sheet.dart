@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'notification_router.dart';
 
 /// Открывает модальный Центр уведомлений для текущей роли.
 Future<void> showNotificationsSheet(
   BuildContext context,
-  AppState appState,
-) {
+  AppState appState, {
+  TabbedShellController? shell,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -17,14 +20,15 @@ Future<void> showNotificationsSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => _NotificationsSheet(appState: appState),
+    builder: (ctx) => _NotificationsSheet(appState: appState, shell: shell),
   );
 }
 
 class _NotificationsSheet extends StatefulWidget {
-  const _NotificationsSheet({required this.appState});
+  const _NotificationsSheet({required this.appState, this.shell});
 
   final AppState appState;
+  final TabbedShellController? shell;
 
   @override
   State<_NotificationsSheet> createState() => _NotificationsSheetState();
@@ -163,10 +167,27 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: n.read
-                                ? null
-                                : () =>
-                                    widget.appState.markNotificationRead(n.id),
+                            onTap: () {
+                              if (!n.hasTarget) {
+                                if (!n.read) {
+                                  widget.appState.markNotificationRead(n.id);
+                                }
+                                return;
+                              }
+                              // Навигатор и мессенджер берём до закрытия шторки.
+                              final nav =
+                                  Navigator.of(context, rootNavigator: true);
+                              final messenger = ScaffoldMessenger.of(context);
+                              Navigator.of(context).pop();
+                              openNotificationTarget(
+                                app: widget.appState,
+                                notification: n,
+                                navigator: nav,
+                                messenger: messenger,
+                                strings: s,
+                                shell: widget.shell,
+                              );
+                            },
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
@@ -212,6 +233,10 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                                 ),
                                               ),
                                             ),
+                                            if (n.hasTarget)
+                                              Icon(Icons.chevron_right,
+                                                  size: 18,
+                                                  color: context.inkSubtle),
                                             if (!n.read)
                                               Container(
                                                 width: 8,
