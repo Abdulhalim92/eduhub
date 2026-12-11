@@ -58,15 +58,15 @@
 |:--|:--|
 | `students` | `tenant_id`, `id`, `account_id` null (теневой профиль), `full_name`, `birth_date`, `status`, `blocked_reason` |
 | `staff` | `tenant_id`, `id`, `membership_id`, `hired_at`, `fired_at`, `fire_reason` |
-| `groups` | `tenant_id`, `id`, курс, филиал, `teacher_id`, `capacity`, период, `price_dirams`, `status`, `scale` (шкала оценок) |
+| `groups` | `tenant_id`, `id`, курс (название для показа), `course_id` (необязательный внешний ключ на курс каталога центра, `BR-042`), филиал, `teacher_id`, `capacity`, период, `price_dirams`, `status`, `scale` (шкала оценок) |
 | `group_members` | `tenant_id`, `group_id`, `student_id`, `joined_at`, `left_at`, `status`; ученик в любом числе групп |
 | `rooms` | `tenant_id`, `branch_id`, название, вместимость |
 | `lessons_schedule` | правило: группа, день недели, время, длительность, аудитория; `schedule_exceptions` — перенос, замена, каникулы (`CTR-SCH-010`, `CTR-SCH-020`) |
-| `sessions_held` | конкретное занятие: дата, группа, `status` (`planned`, `held`, `cancelled`), преподаватель факта |
+| `sessions_held` | конкретное занятие: дата, группа, `status` (`planned`, `held`, `cancelled`), преподаватель факта, `started_at` и `finished_at` (`LRN-TCH-010`); занятие идёт, пока `started_at` задан, а `finished_at` пуст; фактическая длительность — разность меток |
 | `attendance` | `session_id`, `student_id`, `status` (`present`, `late`, `absent`, `excused`), минуты, оценка, тег |
 | `homework`, `tests`, `test_attempts` | ДЗ с файлом и сроком, тест с автопроверкой выбора ответа (`LRN-TCH-030`) |
 | `leads` | заявка и пробный урок без аккаунтов: имя ребёнка, телефон родителя, группа, дата пробного, статус (`new`, `trial_done`, `enrolled`, `declined`) (`CTR-CRM-010`) |
-| `courses_center`, `materials`, `tests` | курсы, материалы и тесты центра принадлежат центру, `author_id` указывает автора и не даёт права владения |
+| `courses_center`, `materials`, `tests` | курсы, материалы и тесты центра принадлежат центру, `author_id` указывает автора и не даёт права владения; `groups.course_id` ссылается на курс того же `tenant_id`, проверка в сервисе (`BR-042`); при откреплении строки курса и материалов не удаляются |
 
 Ограничение расписания `BR-024` проверяется в сервисе в транзакции с блокировкой преподавателя; дополнительно `EXCLUDE USING gist` по `tstzrange` как защита от гонок, если расписание хранится в виде конкретных интервалов.
 
