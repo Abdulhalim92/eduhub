@@ -112,13 +112,15 @@
 | `reports.profit` | `GET /reports/profit?from=&to=` |
 | `reports.payments` | `GET /reports/payments?from=&to=` (отчёт владельцу) |
 | `salary` (`CTR-PAY-030`) | `GET/PUT /salary/schemes` · `GET /salary/accruals` · `POST /salary/entries {teacherId, kind, amount, period, reason}` (аванс/штраф/премия, причина обязательна) · `GET /salary/entries` · `POST /salary/payouts {teacherId, period}` (отметка выплаты, итог в расходы) · `GET /salary/payouts` |
+| `salary.payouts.teacher` (`CTR-PAY-030`, мобильное приложение) | Допущение для «Истории выплат» преподавателя: `GET /salary/payouts?teacherId=` отдаёт только его выплаты (`BR-022`) и сверх текущих полей (`id`, `teacherId`, `period`, `amount`, `paidAt`) несёт `centerId` (центр, выплативший зарплату), `channel` (`card` / `cash_center` / `bank_transfer`) и `requisites` (маска, последние 4 цифры, без полного номера). Центр в пути берётся из токена (см. «Центр»), поэтому преподаватель нескольких центров получает выплаты по каждому центру отдельным запросом; клиент объединяет их и фильтрует по `centerId`. Статус месяца клиент считает сам: начислено по `GET /salary/accruals` против суммы выплат за период (ожидает / частично / выплачено). Эндпоинт в текущем бэкенде отдаёт только поля без `centerId`, `channel`, `requisites`; до доработки приложение в режиме API показывает «Выплаты недоступны» и историю начислений. Решение владельца по составу полей не принято, вопрос открыт: `Q-044` |
 
 ### Обучение
 
 | Метод | REST |
 |:--|:--|
-| `learning.sessions.list/mark` | `GET /sessions` · `PUT /sessions/{id}/attendance` · `POST /sessions/{id}/held` |
+| `learning.sessions.list/mark` | `GET /sessions` · `POST /sessions/{id}/start` · `PUT /sessions/{id}/attendance` · `POST /sessions/{id}/held` |
 | `learning.schedule.exception` | `POST /schedule/exceptions` (перенос, замена, каникулы) |
+| `learning.groups.course` | `PUT /centers/{id}/groups/{groupId}/course {courseId, copyHomework}` — прикрепить или заменить курс; `DELETE /centers/{id}/groups/{groupId}/course` — открепить. Курс обязан быть из каталога этого центра; личный курс и курс чужого центра дают `422` с полем `courseId`. Права: преподаватель группы, администратор филиала группы, владелец. Каждое действие пишет запись аудита «было → стало». `GET /centers/{id}/groups` и `GET /centers/{id}/groups/{groupId}` возвращают `courseId` (`LRN-TCH-030`, `CTR-GRP-010`, `BR-042`) |
 | `learning.rooms` | `GET/POST /rooms` |
 | `learning.homework`, `tests` | `/homework`, `/tests`, `/tests/{id}/attempts` |
 | `leads` | `GET/POST /leads`, `POST /leads/{id}/trial` (запись на пробный), `POST /leads/{id}/enroll`, `POST /leads/{id}/decline` |
