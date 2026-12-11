@@ -303,6 +303,61 @@ class TeachingOverviewService {
     return forecastMonth(accrued: accrued, slots: slots, centerNames: names);
   }
 
+  /// Расписание преподавателя за произвольный период [from..to] по одному или всем его центрам.
+  /// Загружает центры параллельно и кеширует слоты на 2 минуты.
+  Future<List<CenterLessonSlot>> scheduleAcrossCenters({
+    required DateTime from,
+    required DateTime to,
+    int? centerId,
+    bool force = false,
+  }) async {
+    final f = _fmt(from);
+    final t = _fmt(to);
+    final centers = [
+      for (final m in teacherMemberships())
+        if (centerId == null || m.tenantId == centerId) m,
+    ];
+    final combined = <CenterLessonSlot>[];
+    Object? firstError;
+    await Future.wait([
+      for (final m in centers)
+        () async {
+          try {
+            final list = await _slots.get(
+              '${m.tenantId}|$f|$t',
+              () => _repo().listScheduleSlots(
+                centerId: m.tenantId,
+                teacherId: _teacherId(),
+                fromDate: f,
+                toDate: t,
+                token: _token(),
+              ),
+              force: force,
+            );
+            for (final slot in list) {
+              combined.add(CenterLessonSlot(
+                centerId: m.tenantId,
+                centerName: m.tenantName,
+                slot: slot,
+              ));
+            }
+          } catch (e) {
+            firstError ??= e;
+          }
+        }(),
+    ]);
+    if (firstError != null && combined.isEmpty && centers.isNotEmpty) {
+      throw firstError!;
+    }
+    combined.sort((a, b) {
+      final d = a.slot.date.compareTo(b.slot.date);
+      if (d != 0) return d;
+      final st = a.slot.startTime.compareTo(b.slot.startTime);
+      return st != 0 ? st : a.centerName.compareTo(b.centerName);
+    });
+    return combined;
+  }
+
   void clear() {
     _branches.clear();
     _groups.clear();
@@ -314,3 +369,4 @@ class TeachingOverviewService {
   String _fmt(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
+

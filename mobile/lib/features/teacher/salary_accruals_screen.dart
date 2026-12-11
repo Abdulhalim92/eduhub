@@ -9,6 +9,7 @@ import '../../core/salary/accrual_query.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import 'salary_accrual_filters_sheet.dart';
+import 'salary_payslip_sheet.dart';
 
 /// «Начисления за уроки»: фильтры, постраничная навигация (по 10, [Paginator]), итоги по всему
 /// набору в закреплённой шапке, чипы активных фильтров, pull-to-refresh, пустое и ошибочное состояния.
@@ -369,6 +370,7 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
               '${s.accStatusLabel(a.status)} · ${s.accSchemeLabel(a.schemeType)}',
             ),
             isThreeLine: true,
+            onTap: () => showPayslipSheet(context, a, s),
             trailing: Text(money(a.amountDirams),
                 style: TextStyle(
                     fontWeight: FontWeight.w800,

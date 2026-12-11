@@ -32,6 +32,9 @@ class TabbedShellController {
 
   /// Переключает активную вкладку. До монтирования [TabbedShell] — no-op.
   void goTo(int index) => _state?._select(index);
+
+  /// Активная вкладка или null, пока [TabbedShell] не смонтирован.
+  int? get index => _state?._index;
 }
 
 /// Нижнее меню с отдельным вложенным Navigator у каждой вкладки.
@@ -54,6 +57,7 @@ class TabbedShell extends StatefulWidget {
     this.onExit,
     this.overlay,
     this.controller,
+    this.initialIndex = 0,
   });
 
   final List<TabbedShellTab> tabs;
@@ -63,6 +67,9 @@ class TabbedShell extends StatefulWidget {
 
   /// Необязательный контроллер для переключения вкладок изнутри.
   final TabbedShellController? controller;
+
+  /// Вкладка при первом показе (например, сохранённая при пересборке после смены центра).
+  final int initialIndex;
 
   /// Что делать на «Назад» с корня первой вкладки (по умолчанию закрыть приложение).
   final VoidCallback? onExit;
@@ -105,6 +112,7 @@ class _TabbedShellState extends State<TabbedShell> {
     final n = widget.tabs.length;
     _keys =
         List.generate(n, (i) => GlobalKey<NavigatorState>(debugLabel: 'tab$i'));
+    _index = widget.initialIndex.clamp(0, n - 1);
     _depth = List.filled(n, 0);
     _observers = List.generate(n, (i) => _DepthObserver((d) => _bump(i, d)));
     widget.controller?._state = this;

@@ -285,6 +285,16 @@ class AssignmentReviewItem {
 enum ContentView { byGroup, byLesson, all }
 
 /// Запрос страницы содержимого: режим, поиск и фильтры.
+/// Подвид материала для фильтра: видео или всё остальное (PDF, слайды, конспекты, ссылки).
+enum MaterialMedia {
+  text,
+  video;
+
+  /// Подходит ли формат [f]. Материал без формата считается текстовым.
+  bool matches(MaterialFormat? f) =>
+      this == MaterialMedia.video ? f == MaterialFormat.video : f != MaterialFormat.video;
+}
+
 class ContentQuery {
   const ContentQuery({
     this.view = ContentView.byGroup,
@@ -292,6 +302,7 @@ class ContentQuery {
     this.kind,
     this.status,
     this.groupId,
+    this.media,
   });
 
   final ContentView view;
@@ -300,11 +311,15 @@ class ContentQuery {
   final PublishStatus? status;
   final int? groupId;
 
+  /// Только для материалов: «Текстовые» или «Видео». У ДЗ и тестов не действует.
+  final MaterialMedia? media;
+
   bool get hasFilters =>
       search.trim().isNotEmpty ||
       kind != null ||
       status != null ||
-      groupId != null;
+      groupId != null ||
+      media != null;
 
   ContentQuery copyWith({
     ContentView? view,
@@ -315,6 +330,8 @@ class ContentQuery {
     bool clearStatus = false,
     int? groupId,
     bool clearGroup = false,
+    MaterialMedia? media,
+    bool clearMedia = false,
   }) =>
       ContentQuery(
         view: view ?? this.view,
@@ -322,10 +339,16 @@ class ContentQuery {
         kind: clearKind ? null : (kind ?? this.kind),
         status: clearStatus ? null : (status ?? this.status),
         groupId: clearGroup ? null : (groupId ?? this.groupId),
+        // Подвид имеет смысл только у материалов: при смене раздела сбрасываем.
+        media: clearMedia ||
+                clearKind ||
+                (kind != null && kind != ContentKind.material)
+            ? null
+            : (media ?? this.media),
       );
 
   String get key =>
-      '${view.name}|${search.trim().toLowerCase()}|$kind|$status|$groupId';
+      '${view.name}|${search.trim().toLowerCase()}|$kind|$status|$groupId|$media';
 }
 
 /// Строка списка: элемент и тема (без вложенных элементов).

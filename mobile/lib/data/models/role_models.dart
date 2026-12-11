@@ -6,15 +6,19 @@ const int kUnknownPct = -1;
 /// Подпись процента с учётом неизвестного значения.
 String pctLabel(int value) => value < 0 ? '—' : '$value%';
 
-/// Модель уведомления для всех ролей (SYS-NTF-010).
+/// Модель уведомления для всех ролей (SYS-NTF-010) с поддержкой deep-link навигации.
 class AppNotification {
   const AppNotification({
     required this.id,
     required this.title,
     required this.body,
-    required this.kind, // shift | lesson | salary | points | payment | test | nps | lead
+    required this.kind, // shift | lesson | salary | points | payment | test | nps | lead | invite | homework
     required this.createdAt,
     this.read = false,
+    this.targetKind, // lesson | group | review_queue | homework | salary | schedule | invitation
+    this.targetId,
+    this.targetDate,
+    this.centerId,
   });
 
   final int id;
@@ -24,6 +28,20 @@ class AppNotification {
   final DateTime createdAt;
   final bool read;
 
+  /// Тип целевого экрана для перехода по нажатию на уведомление.
+  final String? targetKind;
+
+  /// Идентификатор целевой сущности (lessonId, groupId, invitationId и т.д.).
+  final int? targetId;
+
+  /// Дата целевого занятия (YYYY-MM-DD), если переход ведёт к слоту расписания.
+  final String? targetDate;
+
+  /// Учебный центр, к которому относится уведомление.
+  final int? centerId;
+
+  bool get hasTarget => targetKind != null && targetKind!.isNotEmpty;
+
   AppNotification copyWith({bool? read}) {
     return AppNotification(
       id: id,
@@ -32,6 +50,10 @@ class AppNotification {
       kind: kind,
       createdAt: createdAt,
       read: read ?? this.read,
+      targetKind: targetKind,
+      targetId: targetId,
+      targetDate: targetDate,
+      centerId: centerId,
     );
   }
 }

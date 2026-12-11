@@ -14,6 +14,8 @@ import '../../data/models/journal_models.dart';
 import '../../data/repositories/mock_edu_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'group_points_batch_sheet.dart';
+import 'lesson_control_panel.dart';
 
 /// Экран ведения электронного журнала конкретного занятия (LRN-TCH-020, LRN-TCH-040).
 /// Важно: телефоны родителей и долги учеников не запрашиваются и не отображаются (01-roles.md).
@@ -173,56 +175,6 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(_lockReason(L10n.of(context)))),
-    );
-  }
-
-  Widget _lockBanner(BuildContext context, AppStrings s) {
-    final notStarted = _editState == LessonEditState.notStarted;
-    final conducted = _editState == LessonEditState.conducted;
-    final bg = conducted ? context.successBg : context.warningBg;
-    final fg = conducted ? context.successFg : context.warningFg;
-    return Container(
-      width: double.infinity,
-      color: bg,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      child: Row(
-        children: [
-          Icon(
-            conducted ? Icons.lock_outline : Icons.schedule_outlined,
-            size: 18,
-            color: fg,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _lockReason(s),
-              style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w600, color: fg),
-            ),
-          ),
-          if (notStarted) ...[
-            const SizedBox(width: 10),
-            ElevatedButton.icon(
-              key: const Key('startLesson'),
-              onPressed: _starting ? null : _startLesson,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: LiniyaColors.success600,
-                foregroundColor: Colors.white,
-                visualDensity: VisualDensity.compact,
-              ),
-              icon: _starting
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.play_arrow_rounded, size: 18),
-              label: Text(s.tr3('Начать урок', 'Оғози дарс', 'Start lesson')),
-            ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -391,6 +343,14 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(s.conductConfirmText),
+            const SizedBox(height: 8),
+            Text(
+              s.finishSummary(
+                presentAndLateCount,
+                _entries.length - presentAndLateCount,
+              ),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
             if (estDirams != null) ...[
               const SizedBox(height: 12),
               Container(
@@ -437,7 +397,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
               backgroundColor: LiniyaColors.success600,
               foregroundColor: Colors.white,
             ),
-            child: Text(s.conductLesson),
+            child: Text(s.finishLessonAction),
           ),
         ],
       ),
@@ -948,6 +908,45 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
     }
   }
 
+  Future<void> _openGroupPointsBatchSheet() async {
+    if (!_editable) {
+      _hintLocked();
+      return;
+    }
+    final budget = _budget;
+    if (budget == null) return;
+    final s = L10n.of(context);
+    final students = [
+      for (final e in _entries)
+        GroupStudent(id: e.studentId, name: e.name, coin: 0),
+    ];
+    final result = await showGroupPointsBatchSheet(
+      context,
+      appState: widget.appState,
+      groupId: _lesson.groupId,
+      students: students,
+      budget: budget,
+    );
+    if (result != null) {
+      await _loadBudget();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.queued
+                  ? s.queuedPointsOffline
+                  : s.batchGranted(
+                      students.length,
+                      budget.remaining - (result.remaining ?? budget.remaining),
+                      result.remaining ?? budget.remaining,
+                    ),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1047,7 +1046,46 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
         ),
         body: Column(
           children: [
-            if (!_editable) _lockBanner(context, s),
+            LessonControlPanel(
+              lesson: _lesson,
+              editState: _editState,
+              lockReason: _lockReason(s),
+              starting: _starting,
+              finishing: _conducting,
+              onStart: _startLesson,
+              onFinish: _conductLesson,
+            ),
+            if (_editState == LessonEditState.notStarted)
+              Container(
+                key: const Key('journalStartHint'),
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: context.infoBg,
+                  border: Border(bottom: BorderSide(color: context.hairline)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.info_outline, size: 16, color: context.infoFg),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        s.tr3(
+                          'Нажмите «Начать урок», чтобы открылись отметки, оценки и баллы.',
+                          'Барои қайди ҳозиршавӣ ва баҳо «Оғози дарс»-ро пахш кунед.',
+                          'Tap “Start lesson” to unlock attendance, grades, and points.',
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: context.infoFg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               width: double.infinity,
               color: cs.surface,
@@ -1161,6 +1199,18 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                           onPressed: _openTeamMakerSheet,
                         ),
                         const SizedBox(width: 6),
+                        if (_budget != null) ...[
+                          ActionChip(
+                            key: const Key('journalBatchPoints'),
+                            avatar: const Icon(Icons.stars_outlined, size: 16),
+                            label: Text(
+                              s.batchGrantTitle,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            onPressed: _openGroupPointsBatchSheet,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         ActionChip(
                           avatar: const Icon(Icons.menu_book_outlined, size: 16),
                           label: Text(
@@ -1365,31 +1415,6 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
                             : Text(s.saveAttendance),
                       ),
                     ),
-                    if (!conducted) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed:
-                              (_saving || _conducting || !_editable)
-                                  ? null
-                                  : _conductLesson,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: LiniyaColors.success600,
-                            foregroundColor: Colors.white,
-                          ),
-                          child: _conducting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(s.conductLesson),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -1413,6 +1438,7 @@ class _LessonJournalScreenState extends State<LessonJournalScreen> {
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: fg,
+          fontFeatures: LiniyaType.tabular,
         ),
       ),
     );

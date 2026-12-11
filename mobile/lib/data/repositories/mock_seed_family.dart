@@ -164,8 +164,18 @@ class SeedFamily {
 
   void _notifications(DateTime now, Map<int, List<TeacherGroup>> groups) {
     var id = 100;
-    AppNotification n(String role, String kind, String title, String body,
-        Duration ago, {bool read = true}) {
+    AppNotification n(
+      String role,
+      String kind,
+      String title,
+      String body,
+      Duration ago, {
+      bool read = true,
+      String? targetKind,
+      int? targetId,
+      String? targetDate,
+      int? centerId,
+    }) {
       final item = AppNotification(
         id: ++id,
         title: title,
@@ -173,24 +183,28 @@ class SeedFamily {
         kind: kind,
         createdAt: now.subtract(ago),
         read: read,
+        targetKind: targetKind,
+        targetId: targetId,
+        targetDate: targetDate,
+        centerId: centerId,
       );
       notifications.putIfAbsent(role, () => []).add(item);
       return item;
     }
 
-    // Преподаватель: занятия, оценки, выплаты, объявления.
-    n('teacher', 'lesson', 'Завтра занятие в 15:30', 'Шахматы: начальный уровень · Филиал Сино (82 мкр).', const Duration(hours: 6), read: false);
-    n('teacher', 'lesson', 'Занятие в Худжанде', 'Подготовка к поступлению: физмат · Сино Академия · Худжанд, 17:00.', const Duration(hours: 9), read: false);
-    n('teacher', 'grade', 'Сданы новые работы', 'Python Junior A2: 6 заданий ждут проверки.', const Duration(hours: 12), read: false);
-    n('teacher', 'grade', 'Работа сдана после срока', 'Математика 8 класс (Куляб): 3 работы сданы с опозданием.', const Duration(days: 1));
-    n('teacher', 'salary', 'Выплата за прошлый месяц', 'Проведено 38 занятий в 3 центрах: выплата сформирована.', const Duration(days: 3));
-    n('teacher', 'payment', 'Оплата за месяц', 'В группе English Kids A1 оплатили месяц 14 из 18 учеников.', const Duration(days: 2));
-    n('teacher', 'announcement', 'Собрание преподавателей', 'Пятница, 18:00, Сино Академия: итоги месяца и план на декабрь.', const Duration(days: 4));
-    n('teacher', 'announcement', 'Новые методические материалы', 'В каталоге центра появились конспекты по подготовке к НЦТ.', const Duration(days: 6));
-    n('teacher', 'lesson', 'Замена преподавателя', 'Русский язык: подготовка к тесту (Худжанд) — замена в четверг, 16:00.', const Duration(days: 5));
-    n('teacher', 'points', 'Бюджет баллов почти исчерпан', 'Робототехника Arduino: осталось менее 20% недельного бюджета.', const Duration(days: 7));
-    n('teacher', 'test', 'Тест ждёт ручной проверки', 'Python: 4 ответа с эссе требуют вашей оценки.', const Duration(days: 8));
-    n('teacher', 'grade', 'Оценки выставлены', 'Подготовка к поступлению: физмат — пробный тест № 1 проверен.', const Duration(days: 10));
+    // Преподаватель: занятия, оценки, выплаты, объявления с прямыми переходами.
+    n('teacher', 'lesson', 'Завтра занятие в 15:30', 'Шахматы: начальный уровень · Филиал Сино (82 мкр).', const Duration(hours: 6), read: false, targetKind: 'schedule', centerId: 1);
+    n('teacher', 'lesson', 'Занятие в Худжанде', 'Подготовка к поступлению: физмат · Сино Академия · Худжанд, 17:00.', const Duration(hours: 9), read: false, targetKind: 'schedule', centerId: 1);
+    n('teacher', 'grade', 'Сданы новые работы', 'Python Junior A2: 6 заданий ждут проверки.', const Duration(hours: 12), read: false, targetKind: 'review_queue', targetId: 10, centerId: 1);
+    n('teacher', 'grade', 'Работа сдана после срока', 'Математика 8 класс (Куляб): 3 работы сданы с опозданием.', const Duration(days: 1), targetKind: 'review_queue', centerId: 2);
+    n('teacher', 'salary', 'Выплата за прошлый месяц', 'Проведено 38 занятий в 3 центрах: выплата сформирована.', const Duration(days: 3), targetKind: 'salary', centerId: 1);
+    n('teacher', 'payment', 'Оплата за месяц', 'В группе English Kids A1 оплатили месяц 14 из 18 учеников.', const Duration(days: 2), targetKind: 'group', targetId: 20, centerId: 2);
+    n('teacher', 'announcement', 'Собрание преподавателей', 'Пятница, 18:00, Сино Академия: итоги месяца и план на декабрь.', const Duration(days: 4), targetKind: 'schedule', centerId: 1);
+    n('teacher', 'announcement', 'Новые методические материалы', 'В каталоге центра появились конспекты по подготовке к НЦТ.', const Duration(days: 6), targetKind: 'materials', centerId: 1);
+    n('teacher', 'lesson', 'Замена преподавателя', 'Русский язык: подготовка к тесту (Худжанд) — замена в четверг, 16:00.', const Duration(days: 5), targetKind: 'schedule', centerId: 1);
+    n('teacher', 'points', 'Бюджет баллов почти исчерпан', 'Python Junior A2: проверьте остаток недельного лимита группы.', const Duration(days: 7), targetKind: 'group', targetId: 10, centerId: 1);
+    n('teacher', 'test', 'Тест ждёт ручной проверки', 'Python: 4 ответа с эссе требуют вашей оценки.', const Duration(days: 8), targetKind: 'review_queue', centerId: 1);
+    n('teacher', 'grade', 'Оценки выставлены', 'Алгебра 9-класс Профи — пробный тест № 1 проверен.', const Duration(days: 10), targetKind: 'group', targetId: 11, centerId: 1);
 
     // Ученик: занятия, оценки, баллы, объявления.
     n('student', 'grade', 'Оценка за домашнее: 5', 'Python Junior A2 · «Циклы for и while». Хорошая работа!', const Duration(hours: 5), read: false);

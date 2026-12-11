@@ -44,7 +44,8 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     expect(payouts, findsOneWidget);
     expect(find.text('Куда начисляют'), findsOneWidget);
-    // История выплат засеяна — хотя бы одна строка-сумма (сомони).
-    expect(find.textContaining('История выплат'), findsOneWidget);
+    // История выплат перенесена в отдельный экран «История выплат».
+    expect(find.text('Выплат пока не было.'), findsNothing);
+    expect(find.text('Имитировать выплату центром'), findsWidgets);
   });
 }

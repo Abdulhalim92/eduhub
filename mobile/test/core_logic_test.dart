@@ -17,6 +17,14 @@ import 'package:liniya_mobile/l10n/app_strings.dart';
 import 'package:liniya_mobile/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Пока урок идёт, таймер каждую секунду просит новый кадр, поэтому pumpAndSettle
+/// не завершится: качаем кадры вручную, этого хватает для анимаций листов и диалогов.
+Future<void> settleLive(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -32,19 +40,14 @@ void main() {
     });
   });
 
-  group('Haversine geo-check-in (LRN-TCH-010)', () {
-    test('точка рядом с филиалом попадает в радиус 100 м, дальняя отклоняется',
-        () {
-      const branchLat = 38.5762;
-      const branchLng = 68.7864;
-
-      final nearDist =
-          distanceMeters(branchLat + 0.0002, branchLng, branchLat, branchLng);
-      expect(nearDist, lessThanOrEqualTo(kShiftRadiusMeters));
-
-      final farDist =
-          distanceMeters(branchLat + 0.004, branchLng, branchLat, branchLng);
-      expect(farDist, greaterThan(kShiftRadiusMeters));
+  group('Haversine (карта каталога)', () {
+    test('расстояние между близкими и дальними точками считается в метрах', () {
+      const lat = 38.5762;
+      const lng = 68.7864;
+      // 0.0002° широты ≈ 22 м, 0.004° ≈ 445 м.
+      expect(distanceMeters(lat + 0.0002, lng, lat, lng), closeTo(22, 2));
+      expect(distanceMeters(lat + 0.004, lng, lat, lng), closeTo(445, 5));
+      expect(distanceMeters(lat, lng, lat, lng), 0);
     });
   });
 
@@ -297,6 +300,9 @@ void main() {
     await tester.tap(find.text('Профиль'));
     await tester.pumpAndSettle();
 
+    // Баннер приглашений сверху сдвигает переключатель темы: подтягиваем во вьюпорт.
+    await tester.ensureVisible(find.text('Тёмная'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Тёмная'));
     await tester.pumpAndSettle();
     expect(state.themeMode, ThemeMode.dark);
@@ -545,19 +551,19 @@ void main() {
 
     // Отметки доступны только после начала урока (req: преподаватель #1, #7).
     await tester.tap(find.byKey(const Key('startLesson')));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
 
     expect(find.text('Таймер'), findsOneWidget);
     expect(find.text('Рандом'), findsOneWidget);
     await tester.tap(find.text('Таймер'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.textContaining('Таймер'), findsWidgets);
     await tester.tap(find.widgetWithText(TextButton, 'Закрыть').last);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
 
     // Нажатие на иконку деталей открывает расширенную карточку (ДЗ, теги поведения, сигнал центру)
     await tester.tap(find.byTooltip('Оценка / Тег / комментарий').first);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.text('Мешал на уроке'), findsOneWidget);
     final reportSwitch = find.text('Сообщить администрации центра');
     await tester.ensureVisible(reportSwitch);
@@ -734,33 +740,33 @@ void main() {
 
     // Отметки доступны только после начала урока (req: преподаватель #1, #7).
     await tester.tap(find.byKey(const Key('startLesson')));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
 
     expect(find.text('Команды'), findsOneWidget);
     await tester.tap(find.text('Команды'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.text('Деление на команды'), findsOneWidget);
     expect(find.textContaining('Команда 1'), findsOneWidget);
     await tester.tap(find.text('3 команды'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.textContaining('Команда 3'), findsOneWidget);
     // Лист команд скроллится — кнопки внизу нужно подтянуть во вьюпорт.
     final shuffle = find.text('Перемешать заново');
     await tester.ensureVisible(shuffle);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     await tester.tap(shuffle);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     final closeTeam = find.widgetWithText(TextButton, 'Закрыть').last;
     await tester.ensureVisible(closeTeam);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     await tester.tap(closeTeam);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
 
     // Выход из журнала и проверка прогноза зарплаты
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     await tester.tap(find.text('Зарплата'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.text('Прогноз на конец периода', skipOffstage: false), findsOneWidget);
   });
 

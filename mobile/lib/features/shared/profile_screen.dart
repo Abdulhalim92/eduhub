@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
@@ -10,12 +11,16 @@ import '../teacher/workplaces_screen.dart';
 import 'notifications_sheet.dart';
 import 'profile_avatar.dart';
 import 'profile_edit_screen.dart';
+import 'staff_invitations_screen.dart';
 
 /// Вкладка «Профиль»: данные аккаунта, тема оформления, безопасность (пароль и сеансы), переключение роли/центра (NFR-CLI-020), язык RU/TJ, режим API.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.appState});
+  const ProfileScreen({super.key, required this.appState, this.shell});
 
   final AppState appState;
+
+  /// Контроллер вкладок оболочки: нужен, чтобы уведомление могло переключить вкладку.
+  final TabbedShellController? shell;
 
   Future<void> _openChangePasswordDialog(BuildContext context) async {
     final s = L10n.of(context);
@@ -130,6 +135,8 @@ class ProfileScreen extends StatelessWidget {
     final rows = <({IconData icon, String label, String value})>[
       if (p.email.isNotEmpty)
         (icon: Icons.alternate_email, label: 'Email', value: p.email),
+      if (p.telegram.isNotEmpty)
+        (icon: Icons.send_outlined, label: 'Telegram', value: p.telegram),
       if (p.city.isNotEmpty)
         (
           icon: Icons.location_city_outlined,
@@ -141,6 +148,34 @@ class ProfileScreen extends StatelessWidget {
           icon: Icons.cake_outlined,
           label: s.tr3('Дата рождения', 'Санаи таваллуд', 'Date of birth'),
           value: s.formatDate(p.birthDate!)
+        ),
+      if (p.specialization.isNotEmpty)
+        (
+          icon: Icons.school_outlined,
+          label: s.tr3('Специализация', 'Ихтисос', 'Specialization'),
+          value: p.specialization
+        ),
+      if (p.experienceYears != null)
+        (
+          icon: Icons.workspace_premium_outlined,
+          label: s.tr3('Стаж', 'Собиқа', 'Experience'),
+          value: s.tr3(
+            '${p.experienceYears} л.',
+            '${p.experienceYears} сол',
+            '${p.experienceYears} yr',
+          )
+        ),
+      if (p.education.isNotEmpty)
+        (
+          icon: Icons.account_balance_outlined,
+          label: s.tr3('Образование', 'Маълумот', 'Education'),
+          value: p.education
+        ),
+      if (p.certificates.isNotEmpty)
+        (
+          icon: Icons.verified_outlined,
+          label: s.tr3('Сертификаты', 'Сертификатҳо', 'Certificates'),
+          value: p.certificates
         ),
       if (p.about.isNotEmpty)
         (
@@ -154,6 +189,7 @@ class ProfileScreen extends StatelessWidget {
     return [
       const SizedBox(height: 12),
       Card(
+        key: const Key('profileInfoCard'),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Column(
@@ -165,8 +201,16 @@ class ProfileScreen extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(rows[i].icon, size: 20, color: cs.primary),
-                      const SizedBox(width: 14),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: context.infoBg,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(rows[i].icon, size: 18, color: cs.primary),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,9 +339,30 @@ class ProfileScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final displayName = appState.effectiveName;
 
+    final invites = appState.pendingStaffInvitationsCount;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (invites > 0) ...[
+          Card(
+            key: const Key('invitationBanner'),
+            color: context.infoBg,
+            child: ListTile(
+              leading: Icon(Icons.mark_email_unread_outlined,
+                  color: context.infoFg),
+              title: Text(
+                s.newStaffInvitationBanner(invites),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, color: context.infoFg),
+              ),
+              trailing: Icon(Icons.chevron_right, color: context.infoFg),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => StaffInvitationsScreen(appState: appState),
+              )),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         SummaryPanel(
           padding: const EdgeInsets.all(18),
           child: Row(
@@ -403,10 +468,23 @@ class ProfileScreen extends StatelessWidget {
                   title: Text(s.switchRole),
                   subtitle: Text('${sess.memberships.length} ролей / центров'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: appState.beginMembershipSwitch,
+                  onTap: () => appState.beginMembershipSwitch(),
                 ),
                 const Divider(height: 1),
               ],
+              ListTile(
+                key: const Key('invitationsTile'),
+                leading: Icon(Icons.mail_outline, color: cs.primary),
+                title: Text(s.staffInvitationsTitle),
+                subtitle: Text(invites > 0
+                    ? s.staffInvitationsPendingLabel(invites)
+                    : s.staffInvitationsEmpty),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => StaffInvitationsScreen(appState: appState),
+                )),
+              ),
+              const Divider(height: 1),
               if (sess.role == 'teacher') ...[
                 WorkplacesEntryTile(appState: appState),
                 const Divider(height: 1),
@@ -418,7 +496,7 @@ class ProfileScreen extends StatelessWidget {
                   unread > 0 ? 'Непрочитанных: $unread' : 'Все прочитаны',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => showNotificationsSheet(context, appState),
+                onTap: () => showNotificationsSheet(context, appState, shell: shell),
               ),
               const Divider(height: 1),
               ListTile(

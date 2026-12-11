@@ -287,6 +287,22 @@ class HttpEduRepository implements EduRepository {
     await _request('POST', '/auth/sessions/revoke-others', token: token);
   }
 
+  @override
+  Future<List<StaffInvitation>> listStaffInvitations(
+      {required String token}) async {
+    // Серверный эндпоинт приглашений сотрудников пока не выделен в mobile REST.
+    return const [];
+  }
+
+  @override
+  Future<StaffInvitation> respondStaffInvitation({
+    required int invitationId,
+    required bool accept,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('Приглашения в сотрудники');
+  }
+
   // --- Смена, группы, журнал (преподаватель) ---
 
   @override
@@ -305,44 +321,15 @@ class HttpEduRepository implements EduRepository {
   }
 
   @override
-  Future<TeacherShift?> currentShift(int centerId, int teacherId,
-      {required String token}) async {
-    // Сервер не хранит отдельный GET current shift в v1; активная смена ведётся в сессии/после startShift.
-    return null;
-  }
-
-  @override
-  Future<TeacherShift> startShift({
+  Future<TeacherGroup> setGroupCourse({
     required int centerId,
-    required int teacherId,
-    required String branch,
-    required double lat,
-    required double lng,
-    required String token,
-    String locale = 'ru',
-  }) async {
-    final data = await _request('POST', '/centers/$centerId/shifts/start',
-        token: token,
-        locale: locale,
-        body: {
-          'teacherId': teacherId,
-          'branch': branch,
-          'lat': lat,
-          'lng': lng,
-        });
-    return TeacherShift.fromJson(data as Map<String, dynamic>);
-  }
-
-  @override
-  Future<TeacherShift> endShift({
-    required int centerId,
-    required int shiftId,
+    required int groupId,
+    int? courseId,
+    bool copyHomework = false,
     required String token,
   }) async {
-    final data = await _request(
-        'POST', '/centers/$centerId/shifts/$shiftId/end',
-        token: token);
-    return TeacherShift.fromJson(data as Map<String, dynamic>);
+    // Контракт описан в docs/tz/50-api.md (learning.groups.course); на сервере метода пока нет.
+    throw ApiException.notAvailable('Курс группы');
   }
 
   @override
@@ -497,6 +484,31 @@ class HttpEduRepository implements EduRepository {
       },
     ) as Map<String, dynamic>;
     return (data['remaining'] as num? ?? 0).toInt();
+  }
+
+  @override
+  Future<int> grantPointsBatch({
+    required int centerId,
+    required int groupId,
+    required List<int> studentIds,
+    required int amountPerStudent,
+    required String reason,
+    int? lessonId,
+    required String token,
+  }) async {
+    var remaining = 0;
+    for (final studentId in studentIds) {
+      remaining = await grantPoints(
+        centerId: centerId,
+        groupId: groupId,
+        studentId: studentId,
+        amount: amountPerStudent,
+        reason: reason,
+        lessonId: lessonId,
+        token: token,
+      );
+    }
+    return remaining;
   }
 
   @override

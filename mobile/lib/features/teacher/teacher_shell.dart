@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
+import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import '../shared/notifications_sheet.dart';
 import '../shared/profile_screen.dart';
+import 'center_switcher.dart';
 import 'groups_screen.dart';
 import 'salary_screen.dart';
 import 'materials_screen.dart';
@@ -24,6 +26,15 @@ class TeacherShell extends StatefulWidget {
 
 class _TeacherShellState extends State<TeacherShell> {
   AppState get _app => widget.appState;
+
+  /// Один контроллер на всё время жизни оболочки: после смены центра новая
+  /// `TabbedShell` подключается к нему же, и уведомление может сменить вкладку.
+  final TabbedShellController _shell = TabbedShellController();
+
+  /// Вкладка, которую нужно открыть в оболочке нового центра: после смены центра
+  /// преподаватель остаётся там, где был (например, в «Материалах»).
+  int _resumeTab = 0;
+  int? _shellTenant;
 
   /// Корень вкладки пересобирается при изменении AppState: вложенный Navigator
   /// не перестраивает корневой маршрут при пересборке родителя.
@@ -48,14 +59,7 @@ class _TeacherShellState extends State<TeacherShell> {
             titles[index],
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
-          Text(
-            '${sess.tenantName} · ${s.roleName(sess.role)}',
-            style: TextStyle(
-              fontSize: 12,
-              color: context.onHeaderMuted,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
+          _centerLine(context, s, sess),
         ],
       ),
       actions: [
@@ -77,7 +81,7 @@ class _TeacherShellState extends State<TeacherShell> {
           ),
         NotificationsBellButton(
           appState: _app,
-          onOpen: () => showNotificationsSheet(context, _app),
+          onOpen: () => showNotificationsSheet(context, _app, shell: _shell),
         ),
         if (_app.isLoadingTeacherData)
           Padding(
@@ -121,6 +125,38 @@ class _TeacherShellState extends State<TeacherShell> {
     );
   }
 
+  /// Подзаголовок шапки. Если центров несколько, название центра — кнопка выбора центра.
+  Widget _centerLine(BuildContext context, AppStrings s, MobileSession sess) {
+    final style = TextStyle(
+      fontSize: 12,
+      color: context.onHeaderMuted,
+      fontWeight: FontWeight.w400,
+    );
+    final multi = _app.centersForRole('teacher').length > 1;
+    if (!multi) {
+      return Text('${sess.tenantName} · ${s.roleName(sess.role)}', style: style);
+    }
+    return InkWell(
+      key: const Key('centerSwitcher'),
+      onTap: () => showCenterSwitcherSheet(context, _app),
+      borderRadius: BorderRadius.circular(6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              '${sess.tenantName} · ${s.roleName(sess.role)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          Icon(Icons.arrow_drop_down, size: 18, color: context.onHeaderMuted),
+        ],
+      ),
+    );
+  }
+
   Widget? _errorOverlay(AppStrings s) {
     if (_app.teacherDataError == null || _app.groups.isNotEmpty) return null;
     return Center(
@@ -148,10 +184,18 @@ class _TeacherShellState extends State<TeacherShell> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
+    final tenant = _app.session!.tenantId;
+    if (_shellTenant != null && _shellTenant != tenant) {
+      // Прежняя оболочка ещё подключена к контроллеру: читаем её вкладку до замены.
+      _resumeTab = _shell.index ?? _resumeTab;
+    }
+    _shellTenant = tenant;
     return TabbedShell(
       // Другой центр или роль = другая оболочка: внутренняя история не переносится.
-      key: ValueKey('teacher-${_app.session!.tenantId}'),
+      key: ValueKey('teacher-$tenant'),
+      initialIndex: _resumeTab,
       rootAppBarBuilder: _appBar,
+      controller: _shell,
       overlay: _errorOverlay(s),
       tabs: [
         TabbedShellTab(
@@ -168,7 +212,7 @@ class _TeacherShellState extends State<TeacherShell> {
             selectedIcon: const Icon(Icons.groups),
             label: s.tabGroups,
           ),
-          rootBuilder: _root(() => GroupsScreen(appState: _app)),
+          rootBuilder: _root(() => GroupsScreen(appState: _app, shell: _shell)),
         ),
         TabbedShellTab(
           destination: NavigationDestination(
@@ -192,7 +236,7 @@ class _TeacherShellState extends State<TeacherShell> {
             selectedIcon: const Icon(Icons.person),
             label: s.tabProfile,
           ),
-          rootBuilder: _root(() => ProfileScreen(appState: _app)),
+          rootBuilder: _root(() => ProfileScreen(appState: _app, shell: _shell)),
         ),
       ],
     );

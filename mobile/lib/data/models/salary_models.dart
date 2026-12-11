@@ -145,9 +145,13 @@ class SalaryPayout {
     required this.channel,
     required this.requisites,
     required this.paidAt,
+    this.centerId = 0,
   });
 
   final int id;
+
+  /// Центр, который выплатил зарплату; 0 — неизвестен (старые данные).
+  final int centerId;
   final String periodLabel;
   final int amountDirams;
   final PayoutChannel channel;
@@ -161,5 +165,6 @@ class SalaryPayout {
         channel: PayoutChannel.fromApi((json['channel'] ?? '').toString()),
         requisites: (json['requisites'] ?? '').toString(),
         paidAt: DateTime.parse(json['paidAt'].toString()),
+        centerId: (json['centerId'] as num? ?? 0).toInt(),
       );
 }

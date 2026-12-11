@@ -80,6 +80,10 @@ class MobileSession {
   final bool mustChangePassword;
 
   MobileSession copyWith({
+    int? tenantId,
+    String? tenantName,
+    String? role,
+    String? token,
     List<Membership>? memberships,
     int? teacherId,
     bool? mustChangePassword,
@@ -88,12 +92,12 @@ class MobileSession {
       accountId: accountId,
       phone: phone,
       name: name,
-      tenantId: tenantId,
-      tenantName: tenantName,
-      role: role,
+      tenantId: tenantId ?? this.tenantId,
+      tenantName: tenantName ?? this.tenantName,
+      role: role ?? this.role,
       studentId: studentId,
       teacherId: teacherId ?? this.teacherId,
-      token: token,
+      token: token ?? this.token,
       refreshToken: refreshToken,
       memberships: memberships ?? this.memberships,
       mustChangePassword: mustChangePassword ?? this.mustChangePassword,
@@ -165,3 +169,63 @@ class OtpVerifyResult {
     );
   }
 }
+
+/// Входящее приглашение пользователя в штат учебного центра (CTR-STF-010 / BR-040).
+/// Позволяет принять или отклонить заявку на роль преподавателя, администратора, кассира и т.д.
+class StaffInvitation {
+  const StaffInvitation({
+    required this.id,
+    required this.tenantId,
+    required this.tenantName,
+    required this.branchName,
+    required this.role,
+    required this.invitedBy,
+    required this.createdAt,
+    required this.expiresAt,
+    this.branchId,
+    this.comment = '',
+    this.status = 'pending', // pending | accepted | declined | revoked
+  });
+
+  final int id;
+  final int tenantId;
+  final String tenantName;
+  final int? branchId;
+  final String branchName;
+  final String role; // teacher | center_admin | cashier | methodist
+  final String invitedBy;
+  final String comment;
+  final DateTime createdAt;
+  final DateTime expiresAt;
+  /// pending | accepted | declined | revoked. «Истекло» — не статус, а вывод по сроку:
+  /// ожидающее приглашение с прошедшим [expiresAt] (BR-041).
+  final String status;
+
+  bool get isPending => status == 'pending';
+  bool get isAccepted => status == 'accepted';
+  bool get isDeclined => status == 'declined';
+  bool get isRevoked => status == 'revoked';
+
+  /// Ждёт ответа, но срок вышел.
+  bool isExpiredAt(DateTime now) => isPending && expiresAt.isBefore(now);
+
+  /// Можно принять или отклонить: ждёт ответа и срок не вышел.
+  bool isActionableAt(DateTime now) => isPending && !expiresAt.isBefore(now);
+
+  StaffInvitation copyWith({String? status}) {
+    return StaffInvitation(
+      id: id,
+      tenantId: tenantId,
+      tenantName: tenantName,
+      branchId: branchId,
+      branchName: branchName,
+      role: role,
+      invitedBy: invitedBy,
+      comment: comment,
+      createdAt: createdAt,
+      expiresAt: expiresAt,
+      status: status ?? this.status,
+    );
+  }
+}
+
