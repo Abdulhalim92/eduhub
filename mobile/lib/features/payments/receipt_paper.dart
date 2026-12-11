@@ -14,8 +14,6 @@ class ReceiptPaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    final paper = dark ? LiniyaColors.darkSurface : LiniyaColors.surface;
     final status = switch (doc.status) {
       PaymentStatus.reconciled => LiniyaStatus.success,
       PaymentStatus.reversed => LiniyaStatus.archived,
@@ -26,9 +24,9 @@ class ReceiptPaper extends StatelessWidget {
       key: const Key('receiptPaper'),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: paper,
+        color: context.headerBg,
         borderRadius: BorderRadius.circular(LiniyaRadii.card),
-        border: Border.all(color: dark ? LiniyaColors.darkBorder : LiniyaColors.slate200),
+        border: Border.all(color: context.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,9 +112,9 @@ class ReceiptPaper extends StatelessWidget {
                   children: [
                     Text(doc.notice,
                         key: const Key('receiptNotice'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: LiniyaColors.amber700)),
+                            color: context.warningFg)),
                     const SizedBox(height: 2),
                     Text('${doc.referenceLabel}: ${doc.reference}',
                         style: TextStyle(

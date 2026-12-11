@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../data/models/role_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'notification_router.dart';
 
 /// Открывает модальный Центр уведомлений для текущей роли.
 Future<void> showNotificationsSheet(
   BuildContext context,
-  AppState appState,
-) {
+  AppState appState, {
+  TabbedShellController? shell,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -17,14 +20,15 @@ Future<void> showNotificationsSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => _NotificationsSheet(appState: appState),
+    builder: (ctx) => _NotificationsSheet(appState: appState, shell: shell),
   );
 }
 
 class _NotificationsSheet extends StatefulWidget {
-  const _NotificationsSheet({required this.appState});
+  const _NotificationsSheet({required this.appState, this.shell});
 
   final AppState appState;
+  final TabbedShellController? shell;
 
   @override
   State<_NotificationsSheet> createState() => _NotificationsSheetState();
@@ -72,7 +76,6 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AnimatedBuilder(
       animation: widget.appState,
@@ -94,7 +97,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: LiniyaColors.slate300,
+                  color: context.hairline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -148,11 +151,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                           _onlyUnread
                               ? 'Непрочитанных уведомлений нет'
                               : 'Новых уведомлений пока нет',
-                          style: TextStyle(
-                            color: isDark
-                                ? LiniyaColors.darkSubtext
-                                : LiniyaColors.slate500,
-                          ),
+                          style: TextStyle(color: context.inkSubtle),
                         ),
                       )
                     : ListView.separated(
@@ -162,31 +161,42 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (_, i) {
                           final AppNotification n = items[i];
-                          final unreadBg = isDark
-                              ? LiniyaColors.success800.withValues(alpha: 0.35)
-                              : LiniyaColors.success50;
-                          final readBg = isDark
-                              ? LiniyaColors.darkCanvas
-                              : LiniyaColors.slate50;
+                          final unreadBg = context.successBg.withValues(
+                            alpha: context.isDark ? 0.35 : 0.65,
+                          );
 
                           return InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: n.read
-                                ? null
-                                : () =>
-                                    widget.appState.markNotificationRead(n.id),
+                            onTap: () {
+                              if (!n.hasTarget) {
+                                if (!n.read) {
+                                  widget.appState.markNotificationRead(n.id);
+                                }
+                                return;
+                              }
+                              // Навигатор и мессенджер берём до закрытия шторки.
+                              final nav =
+                                  Navigator.of(context, rootNavigator: true);
+                              final messenger = ScaffoldMessenger.of(context);
+                              Navigator.of(context).pop();
+                              openNotificationTarget(
+                                app: widget.appState,
+                                notification: n,
+                                navigator: nav,
+                                messenger: messenger,
+                                strings: s,
+                                shell: widget.shell,
+                              );
+                            },
                             child: Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: n.read ? readBg : unreadBg,
+                                color: n.read ? context.altSurface : unreadBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: n.read
-                                      ? (isDark
-                                          ? LiniyaColors.darkBorder
-                                          : LiniyaColors.slate200)
-                                      : LiniyaColors.success600
-                                          .withValues(alpha: 0.45),
+                                      ? context.hairline
+                                      : context.accent.withValues(alpha: 0.45),
                                 ),
                               ),
                               child: Row(
@@ -195,16 +205,14 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                   CircleAvatar(
                                     radius: 18,
                                     backgroundColor: n.read
-                                        ? (isDark
-                                            ? LiniyaColors.darkBorder
-                                            : LiniyaColors.slate200)
-                                        : LiniyaColors.success600,
+                                        ? context.hairline
+                                        : context.accent,
                                     child: Icon(
                                       _iconForKind(n.kind),
                                       size: 18,
                                       color: n.read
                                           ? cs.onSurface
-                                          : Colors.white,
+                                          : cs.onPrimary,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -225,13 +233,16 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                                 ),
                                               ),
                                             ),
+                                            if (n.hasTarget)
+                                              Icon(Icons.chevron_right,
+                                                  size: 18,
+                                                  color: context.inkSubtle),
                                             if (!n.read)
                                               Container(
                                                 width: 8,
                                                 height: 8,
-                                                decoration: const BoxDecoration(
-                                                  color:
-                                                      LiniyaColors.success600,
+                                                decoration: BoxDecoration(
+                                                  color: context.accent,
                                                   shape: BoxShape.circle,
                                                 ),
                                               ),
@@ -242,9 +253,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                           n.body,
                                           style: TextStyle(
                                             fontSize: 13,
-                                            color: isDark
-                                                ? LiniyaColors.darkText
-                                                : LiniyaColors.slate700,
+                                            color: context.ink,
                                           ),
                                         ),
                                         const SizedBox(height: 4),
@@ -252,9 +261,7 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                                           _timeAgo(n.createdAt),
                                           style: TextStyle(
                                             fontSize: 11,
-                                            color: isDark
-                                                ? LiniyaColors.darkSubtext
-                                                : LiniyaColors.slate500,
+                                            color: context.inkSubtle,
                                           ),
                                         ),
                                       ],

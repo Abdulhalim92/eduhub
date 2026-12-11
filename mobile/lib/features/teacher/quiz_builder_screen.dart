@@ -213,7 +213,7 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
           const SizedBox(height: 6),
           Text(s.gradingModeHint(_mode),
               style:
-                  const TextStyle(fontSize: 12, color: LiniyaColors.slate500)),
+                  TextStyle(fontSize: 12, color: context.inkSubtle)),
           const SizedBox(height: 12),
           for (var i = 0; i < _drafts.length; i++) _questionCard(s, i),
           OutlinedButton.icon(
@@ -223,7 +223,7 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 10),
-            Text(_error!, style: const TextStyle(color: LiniyaColors.red700)),
+            Text(_error!, style: TextStyle(color: context.dangerFg)),
           ],
           const SizedBox(height: 14),
           FilledButton(
@@ -342,7 +342,7 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
           ),
           Text(multi ? s.multipleHint : s.singleHint,
               style:
-                  const TextStyle(fontSize: 12, color: LiniyaColors.slate500)),
+                  TextStyle(fontSize: 12, color: context.inkSubtle)),
         ];
       case QuizQuestionType.trueFalse:
         return [
@@ -417,7 +417,7 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
         return [
           Text(s.essayHint,
               style:
-                  const TextStyle(fontSize: 12, color: LiniyaColors.slate500)),
+                  TextStyle(fontSize: 12, color: context.inkSubtle)),
         ];
     }
   }

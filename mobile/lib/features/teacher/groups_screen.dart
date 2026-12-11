@@ -1,20 +1,28 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design/design.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/journal_models.dart';
 import '../../data/models/role_models.dart';
+import '../../data/models/teaching_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
-import 'all_groups_screen.dart';
+import 'center_switcher.dart';
+import 'group_course_widgets.dart';
+import 'group_points_batch_sheet.dart';
+import 'teacher_tabs.dart';
 
 /// Вкладка «Группы»: назначенные группы и замены, поиск, ростер (без телефонов/долгов), бюджет баллов и материалы (LRN-TCH-030, LRN-TCH-040).
 class GroupsScreen extends StatefulWidget {
-  const GroupsScreen({super.key, required this.appState});
+  const GroupsScreen({super.key, required this.appState, this.shell});
 
   final AppState appState;
+
+  /// Контроллер вкладок: нужен, чтобы из карточки группы перейти в «Материалы».
+  final TabbedShellController? shell;
 
   @override
   State<GroupsScreen> createState() => _GroupsScreenState();
@@ -24,10 +32,84 @@ class _GroupsScreenState extends State<GroupsScreen> {
   String _query = '';
   String _filter = 'all'; // all | own | sub
 
+  /// null = все мои центры; по умолчанию — текущий центр.
+  late int? _centerId = widget.appState.session?.tenantId;
+  List<CenterGroups>? _across;
+  bool _loading = false;
+  int _request = 0;
+
+  int get _currentId => widget.appState.session?.tenantId ?? 0;
+  bool get _isCurrent => _centerId == _currentId;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_isCurrent) _loadAcross();
+  }
+
+  Future<void> _loadAcross({bool force = false}) async {
+    final ticket = ++_request;
+    setState(() => _loading = true);
+    final data =
+        await widget.appState.teaching.groupsAcrossCenters(force: force);
+    if (!mounted || ticket != _request) return;
+    setState(() {
+      _across = data;
+      _loading = false;
+    });
+  }
+
+  void _pickCenter(int? id) {
+    setState(() {
+      _centerId = id;
+      _filter = 'all';
+    });
+    if (!_isCurrent) _loadAcross();
+  }
+
+  /// Строки списка: группа вместе с центром, которому она принадлежит.
+  List<({int centerId, String centerName, TeacherGroup group})> _rows() {
+    if (_isCurrent) {
+      final name = widget.appState.session?.tenantName ?? '';
+      return [
+        for (final g in widget.appState.groups)
+          (centerId: _currentId, centerName: name, group: g),
+      ];
+    }
+    return [
+      for (final c in _across ?? const <CenterGroups>[])
+        if (_centerId == null || c.centerId == _centerId)
+          for (final g in c.groups)
+            (centerId: c.centerId, centerName: c.centerName, group: g),
+    ];
+  }
+
+  Future<void> _open(int centerId, TeacherGroup g) async {
+    final app = widget.appState;
+    if (centerId == _currentId) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => GroupDetailScreen(appState: app, group: g, shell: widget.shell),
+        ),
+      );
+      return;
+    }
+    // Смена центра пересобирает оболочку и этот экран: навигатор берём заранее.
+    final nav = Navigator.of(context, rootNavigator: true);
+    await switchCenterWithFeedback(context, app, centerId);
+    if (app.session?.tenantId != centerId) return;
+    await nav.push(MaterialPageRoute<void>(
+      builder: (_) => GroupDetailScreen(appState: app, group: g, shell: widget.shell),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final allGroups = widget.appState.groups;
-    final filtered = allGroups.where((g) {
+    final s = L10n.of(context);
+    final centers = widget.appState.centersForRole('teacher');
+    final rows = _rows();
+    final filtered = rows.where((r) {
+      final g = r.group;
       if (_filter == 'own' && g.isSubstitution) return false;
       if (_filter == 'sub' && !g.isSubstitution) return false;
       if (_query.trim().isEmpty) return true;
@@ -36,13 +118,44 @@ class _GroupsScreenState extends State<GroupsScreen> {
           g.course.toLowerCase().contains(q) ||
           g.branch.toLowerCase().contains(q);
     }).toList();
+    final failed = [
+      for (final c in _across ?? const <CenterGroups>[])
+        if (!_isCurrent &&
+            c.error != null &&
+            (_centerId == null || c.centerId == _centerId))
+          c.centerName,
+    ];
 
     return RefreshIndicator(
-      onRefresh: widget.appState.refreshTeacherWorkspace,
+      onRefresh: () async {
+        await widget.appState.refreshTeacherWorkspace();
+        if (!_isCurrent) await _loadAcross(force: true);
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          AllGroupsEntryCard(appState: widget.appState),
+          if (centers.length > 1) ...[
+            DropdownButtonFormField<int?>(
+              key: const Key('groupsCenterFilter'),
+              initialValue: _centerId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.apartment_outlined),
+                isDense: true,
+              ),
+              items: [
+                DropdownMenuItem<int?>(
+                    value: null, child: Text(s.allMyCenters)),
+                for (final c in centers)
+                  DropdownMenuItem<int?>(
+                    value: c.tenantId,
+                    child: Text(c.tenantName, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _pickCenter,
+            ),
+            const SizedBox(height: 10),
+          ],
           TextField(
             onChanged: (v) => setState(() => _query = v),
             decoration: const InputDecoration(
@@ -55,42 +168,119 @@ class _GroupsScreenState extends State<GroupsScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _filterChip('Все (${allGroups.length})', 'all'),
+                _filterChip('Все (${rows.length})', 'all'),
                 const SizedBox(width: 8),
                 _filterChip(
-                  'Основные (${allGroups.where((g) => !g.isSubstitution).length})',
+                  'Основные (${rows.where((r) => !r.group.isSubstitution).length})',
                   'own',
                 ),
                 const SizedBox(width: 8),
                 _filterChip(
-                  'Замены (${allGroups.where((g) => g.isSubstitution).length})',
+                  'Замены (${rows.where((r) => r.group.isSubstitution).length})',
                   'sub',
                 ),
               ],
             ),
           ),
           const SizedBox(height: 12),
-          if (filtered.isEmpty)
+          if (failed.isNotEmpty) ...[
+            Text(
+              s.groupsLoadFailed(failed.join(', ')),
+              key: const Key('groupsLoadFailed'),
+              style: TextStyle(color: context.dangerFg, fontSize: 13),
+            ),
+            TextButton(
+              onPressed: () => _loadAcross(force: true),
+              child: Text(s.retry),
+            ),
+          ],
+          if (_loading && !_isCurrent && _across == null)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (filtered.isEmpty)
             EmptyStateIllustration(
               title: 'Группы не найдены',
-              subtitle: allGroups.isEmpty
+              subtitle: rows.isEmpty
                   ? 'Учебный центр ещё не назначил вам группы.'
                   : 'Попробуйте сбросить фильтр или изменить запрос.',
             )
-          else
-            ...filtered.map(
-              (g) => Padding(
+          else ...[
+            () {
+              final totalStudents = filtered.fold<int>(
+                  0, (sum, r) => sum + r.group.membersCount);
+              final subCount =
+                  filtered.where((r) => r.group.isSubstitution).length;
+              return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _buildGroupCard(context, g),
+                child: Container(
+                  key: const Key('groupsSummaryBar'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: context.altSurface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: context.hairline),
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      Text(
+                        '${filtered.length} ${s.tr3('групп', 'гурӯҳ', 'groups')}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: context.ink,
+                          fontFeatures: LiniyaType.tabular,
+                        ),
+                      ),
+                      Text(
+                        '$totalStudents ${s.tr3('учеников', 'донишҷӯ', 'students')}',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.inkSubtle,
+                          fontFeatures: LiniyaType.tabular,
+                        ),
+                      ),
+                      if (subCount > 0)
+                        Text(
+                          '$subCount ${s.tr3('замен', 'иваз', 'subs')}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: context.warningFg,
+                            fontFeatures: LiniyaType.tabular,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }(),
+            PaginatedSection<({int centerId, String centerName, TeacherGroup group})>(
+              items: filtered,
+              resetKey: '$_filter|${_query.trim()}|$_centerId',
+              itemBuilder: (context, r, _) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildGroupCard(
+                  context,
+                  r.group,
+                  centerId: r.centerId,
+                  centerName: _centerId == null ? r.centerName : null,
+                ),
               ),
             ),
+          ],
         ],
       ),
     );
   }
 
   Widget _filterChip(String label, String value) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final selected = _filter == value;
     return ChoiceChip(
       label: Text(
@@ -98,36 +288,27 @@ class _GroupsScreenState extends State<GroupsScreen> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected
-              ? Colors.white
-              : (isDark ? LiniyaColors.darkText : LiniyaColors.slate700),
+          color: selected ? cs.onPrimary : cs.onSurface,
         ),
       ),
       selected: selected,
-      selectedColor: LiniyaColors.brand,
-      backgroundColor: isDark ? LiniyaColors.darkSurface : Colors.white,
+      selectedColor: cs.primary,
+      backgroundColor: cs.surface,
       showCheckmark: false,
       onSelected: (_) => setState(() => _filter = value),
     );
   }
 
-  Widget _buildGroupCard(BuildContext context, TeacherGroup g) {
+  Widget _buildGroupCard(BuildContext context, TeacherGroup g,
+      {required int centerId, String? centerName}) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final occupancy =
         g.capacity > 0 ? (g.membersCount / g.capacity).clamp(0.0, 1.0) : 0.0;
 
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(LiniyaRadii.card),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => GroupDetailScreen(
-              appState: widget.appState,
-              group: g,
-            ),
-          ),
-        ),
+        onTap: () => _open(centerId, g),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
@@ -158,15 +339,15 @@ class _GroupsScreenState extends State<GroupsScreen> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: LiniyaColors.amber50,
+                              color: context.warningBg,
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Замена',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: LiniyaColors.amber700,
+                                color: context.warningFg,
                               ),
                             ),
                           ),
@@ -174,12 +355,12 @@ class _GroupsScreenState extends State<GroupsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${g.course} · ${g.branch}',
+                      centerName == null
+                          ? '${g.course} · ${g.branch}'
+                          : '$centerName · ${g.course} · ${g.branch}',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark
-                            ? LiniyaColors.darkSubtext
-                            : LiniyaColors.slate500,
+                        color: context.inkSubtle,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -197,6 +378,11 @@ class _GroupsScreenState extends State<GroupsScreen> {
                           Icons.people_outline,
                           '${g.membersCount}/${g.capacity}',
                         ),
+                        _pill(
+                          context,
+                          Icons.grade_outlined,
+                          '${g.gradeScale}-бал.',
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -207,8 +393,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
               const SizedBox(width: 4),
               Icon(
                 Icons.chevron_right,
-                color:
-                    isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
+                color: context.inkSubtle,
               ),
             ],
           ),
@@ -218,14 +403,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
   }
 
   Widget _pill(BuildContext context, IconData icon, String text) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? LiniyaColors.darkCanvas : LiniyaColors.slate50,
+        color: context.altSurface,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: isDark ? LiniyaColors.darkBorder : LiniyaColors.slate200,
+          color: context.hairline,
         ),
       ),
       child: Row(
@@ -234,7 +418,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
           Icon(
             icon,
             size: 14,
-            color: isDark ? LiniyaColors.darkInfoFg : LiniyaColors.brandDark,
+            color: context.infoFg,
           ),
           const SizedBox(width: 4),
           Text(
@@ -242,7 +426,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: isDark ? LiniyaColors.darkText : LiniyaColors.slate700,
+              color: context.ink,
             ),
           ),
         ],
@@ -257,10 +441,12 @@ class GroupDetailScreen extends StatefulWidget {
     super.key,
     required this.appState,
     required this.group,
+    this.shell,
   });
 
   final AppState appState;
   final TeacherGroup group;
+  final TabbedShellController? shell;
 
   @override
   State<GroupDetailScreen> createState() => _GroupDetailScreenState();
@@ -268,9 +454,8 @@ class GroupDetailScreen extends StatefulWidget {
 
 class _GroupDetailScreenState extends State<GroupDetailScreen> {
   PointBudget? _budget;
-  List<LessonMaterial> _materials = const [];
   List<PointTransaction> _transactions = const [];
-  String _materialKindFilter = 'all';
+  int _section = 0; // 0 = Ученики, 1 = Уроки и ДЗ, 2 = Лента
   bool _loading = true;
   String? _loadError;
 
@@ -292,15 +477,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       } catch (_) {
         // Бюджет может быть ещё не настроен администратором центра
       }
-      final results = await Future.wait([
-        widget.appState.listMaterials(widget.group.id),
-        widget.appState.listPointTransactions(widget.group.id),
-      ]);
+      final transactions =
+          await widget.appState.listPointTransactions(widget.group.id);
       if (mounted) {
         setState(() {
           _budget = budget;
-          _materials = results[0] as List<LessonMaterial>;
-          _transactions = results[1] as List<PointTransaction>;
+          _transactions = transactions;
         });
       }
     } catch (e) {
@@ -314,15 +496,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
-  Future<void> _addMaterialDialog() async {
-    final added = await showAddMaterialSheet(
-      context,
-      widget.appState,
-      groupId: widget.group.id,
-    );
-    if (added != null) {
-      await _load();
+  /// Материалы группы живут во вкладке «Материалы»: открываем её с фильтром по этой группе.
+  void _openGroupMaterials(TeacherGroup g) {
+    widget.appState.focusMaterialsOnGroup(g.id);
+    final root = Navigator.of(context, rootNavigator: true);
+    // Карточка группы открыта поверх оболочки (уведомление, другой центр): закрываем её.
+    if (identical(Navigator.of(context), root)) {
+      root.popUntil((r) => r.isFirst);
     }
+    widget.shell?.goTo(kTeacherTabMaterials);
   }
 
   Future<void> _openPublishStoryDialog() async {
@@ -344,8 +526,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 if (err != null) ...[
                   Text(
                     err!,
-                    style: const TextStyle(
-                        color: LiniyaColors.red700, fontSize: 12),
+                    style: TextStyle(color: ctx.dangerFg, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -441,7 +622,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: LiniyaColors.slate100,
+                      color: ctx.altSurface,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(hw.answerText,
@@ -460,8 +641,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 if (err != null) ...[
                   const SizedBox(height: 6),
                   Text(err!,
-                      style: const TextStyle(
-                          color: LiniyaColors.red700, fontSize: 12)),
+                      style: TextStyle(color: ctx.dangerFg, fontSize: 12)),
                 ],
                 const SizedBox(height: 10),
                 TextField(
@@ -544,6 +724,31 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
+  Future<void> _grantBatchSheet() async {
+    final s = L10n.of(context);
+    final budget = _budget;
+    if (budget == null) return;
+    final students = widget.group.students;
+    final result = await showGroupPointsBatchSheet(
+      context,
+      appState: widget.appState,
+      groupId: widget.group.id,
+      students: students,
+      budget: budget,
+    );
+    if (result == null) return;
+    await _load();
+    if (!mounted) return;
+    final after = _budget?.remaining ?? result.remaining ?? budget.remaining;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.queued
+            ? s.queuedPointsOffline
+            : s.batchGranted(students.length, budget.remaining - after, after)),
+      ),
+    );
+  }
+
   Future<void> _grantPointsSheet(GroupStudent student) async {
     final s = L10n.of(context);
     final result = await showModalBottomSheet<GrantPointsResult>(
@@ -573,34 +778,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
-  IconData _materialIcon(String kind) {
-    switch (kind) {
-      case 'video':
-        return Icons.play_circle_outline;
-      case 'slides':
-        return Icons.slideshow_outlined;
-      case 'plan':
-        return Icons.fact_check_outlined;
-      case 'text':
-        return Icons.article_outlined;
-      default:
-        return Icons.picture_as_pdf_outlined;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final currentGroups = widget.appState.groups
         .where((item) => item.id == widget.group.id)
         .toList();
     final g = currentGroups.isNotEmpty ? currentGroups.first : widget.group;
-
-    final filteredMaterials = _materialKindFilter == 'all'
-        ? _materials
-        : _materials.where((m) => m.kind == _materialKindFilter).toList();
 
     final budgetRatio = (_budget != null && _budget!.amount > 0)
         ? (_budget!.remaining / _budget!.amount).clamp(0.0, 1.0)
@@ -673,7 +858,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                             ),
                             const SizedBox.shrink(),
                             Expanded(
-
                               child: StatKpiTile(
                                 icon: Icons.stars_outlined,
                                 value: _budget != null
@@ -692,22 +876,24 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: LiniyaColors.red50,
+                        color: context.dangerBg,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: LiniyaColors.red200),
+                        border: Border.all(
+                          color: context.dangerFg.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline,
-                            color: LiniyaColors.red700,
+                            color: context.dangerFg,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               _loadError!,
-                              style: const TextStyle(
-                                color: LiniyaColors.red700,
+                              style: TextStyle(
+                                color: context.dangerFg,
                                 fontSize: 13,
                               ),
                             ),
@@ -720,450 +906,411 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       ),
                     ),
                   ],
-                  if (_budget != null) ...[
-                    const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '${s.budgetLabel} (${_budget!.period == 'week' ? 'неделя' : 'месяц'})',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: cs.onSurface,
-                                  ),
-                                ),
-                                Text(
-                                  '${_budget!.remaining} / ${_budget!.amount}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: LiniyaColors.success700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(5),
-                              child: LinearProgressIndicator(
-                                value: budgetRatio,
-                                minHeight: 8,
-                                backgroundColor: isDark
-                                    ? LiniyaColors.darkCanvas
-                                    : LiniyaColors.slate100,
-                                color: LiniyaColors.success600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Потрачено: ${_budget!.spent} б. · Остаток: ${_budget!.remaining} б.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
-                              ),
-                            ),
-                          ],
+                  const SizedBox(height: 14),
+                  GroupCourseCard(appState: widget.appState, group: g),
+                  const SizedBox(height: 14),
+                  SegmentedButton<int>(
+                    segments: [
+                      ButtonSegment<int>(
+                        value: 0,
+                        icon: const Icon(Icons.people_outline, size: 17),
+                        label: Text(
+                          s.tr3('Ученики', 'Донишҷӯён', 'Students'),
+                          key: const Key('group-segment-roster'),
                         ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        s.materialsTitle,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: cs.onSurface,
+                      ButtonSegment<int>(
+                        value: 1,
+                        icon: const Icon(Icons.menu_book_outlined, size: 17),
+                        label: Text(
+                          s.tr3('Уроки и ДЗ', 'Мавод ва ДЗ', 'Materials & HW'),
+                          key: const Key('group-segment-work'),
                         ),
                       ),
-                      TextButton.icon(
-                        onPressed: _addMaterialDialog,
-                        icon: const Icon(Icons.add, size: 18),
-                        label: Text(s.attachMaterial),
+                      ButtonSegment<int>(
+                        value: 2,
+                        icon: const Icon(Icons.dynamic_feed_outlined, size: 17),
+                        label: Text(
+                          s.tr3('Лента', 'Лента', 'Stories'),
+                          key: const Key('group-segment-stories'),
+                        ),
                       ),
                     ],
+                    selected: {_section},
+                    onSelectionChanged: (sel) =>
+                        setState(() => _section = sel.first),
                   ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final entry in const [
-                          ('all', 'Все'),
-                          ('pdf', 'PDF'),
-                          ('text', 'Текст'),
-                          ('slides', 'Слайды'),
-                          ('video', 'Видео'),
-                          ('plan', 'План'),
-                        ])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(
-                                entry.$2,
+                  if (_section == 0) ...[
+                    if (_budget != null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${s.budgetLabel} (${_budget!.period == 'week' ? 'неделя' : 'месяц'})',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_budget!.remaining} / ${_budget!.amount}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: context.successFg,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(5),
+                                child: LinearProgressIndicator(
+                                  value: budgetRatio,
+                                  minHeight: 8,
+                                  backgroundColor: context.hairline,
+                                  color: context.accent,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Потрачено: ${_budget!.spent} б. · Остаток: ${_budget!.remaining} б.',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: _materialKindFilter == entry.$1
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
+                                  color: context.inkSubtle,
                                 ),
                               ),
-                              selected: _materialKindFilter == entry.$1,
-                              showCheckmark: false,
-                              onSelected: (_) => setState(
-                                  () => _materialKindFilter = entry.$1),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Card(
-                    child: filteredMaterials.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              'Материалы выбранного типа пока не прикреплены',
-                              style: TextStyle(
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  key: const Key('batchGrantButton'),
+                                  onPressed: g.students.isEmpty ||
+                                          _budget!.remaining <= 0
+                                      ? null
+                                      : _grantBatchSheet,
+                                  icon: const Icon(Icons.groups_2_outlined,
+                                      size: 18),
+                                  label: Text(s.batchGrantAction),
+                                ),
                               ),
-                            ),
-                          )
-                        : Column(
-                            children: filteredMaterials
-                                .asMap()
-                                .entries
-                                .map((e) => Column(
-                                      children: [
-                                        if (e.key > 0) const Divider(height: 1),
-                                        ListTile(
-                                          onTap: () => showMaterialPreviewSheet(
-                                            context,
-                                            e.value,
-                                          ),
-                                          leading: Icon(
-                                            _materialIcon(e.value.kind),
-                                            color: cs.primary,
-                                          ),
-                                          title: Text(e.value.title),
-                                          subtitle: Text(e.value.urlOrSize),
-                                          trailing: const Icon(
-                                            Icons.open_in_new,
-                                            size: 16,
-                                          ),
-                                        ),
-                                      ],
-                                    ))
-                                .toList(),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '${s.groupStudents} (${g.students.length})',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    s.privacyHint,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? LiniyaColors.darkSubtext
-                          : LiniyaColors.slate500,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Card(
-                    child: Column(
-                      children: g.students
-                          .asMap()
-                          .entries
-                          .map((entry) => Column(
-                                children: [
-                                  if (entry.key > 0) const Divider(height: 1),
-                                  ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor: LiniyaColors.brandSubtle,
-                                      child: Text(
-                                        entry.value.name.isNotEmpty
-                                            ? entry.value.name[0]
-                                            : '?',
-                                        style: const TextStyle(
-                                          color: LiniyaColors.brandDark,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    title: Text(
-                                      entry.value.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      'Баланс: ${entry.value.coin} б.',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: LiniyaColors.success700,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    trailing: IconButton(
-                                      onPressed: () =>
-                                          _grantPointsSheet(entry.value),
-                                      tooltip: s.grantPoints,
-                                      icon: const Icon(
-                                        Icons.stars_rounded,
-                                        color: LiniyaColors.success600,
-                                      ),
-                                    ),
+                              if (_budget!.remaining <= 0)
+                                Text(
+                                  s.limitExhausted,
+                                  key: const Key('limitExhausted'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: context.dangerFg,
                                   ),
-                                ],
-                              ))
-                          .toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'История начисления баллов',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Card(
-                    child: _transactions.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              'Начислений баллов по этой группе пока не было',
-                              style: TextStyle(
-                                color: isDark
-                                    ? LiniyaColors.darkSubtext
-                                    : LiniyaColors.slate500,
-                              ),
-                            ),
-                          )
-                        : Column(
-                            children: _transactions.asMap().entries.map((e) {
-                              final tx = e.value;
-                              return Column(
-                                children: [
-                                  if (e.key > 0) const Divider(height: 1),
-                                  ListTile(
-                                    leading: const CircleAvatar(
-                                      backgroundColor: LiniyaColors.success50,
-                                      child: Icon(
-                                        Icons.add_task,
-                                        color: LiniyaColors.success700,
-                                        size: 18,
-                                      ),
-                                    ),
-                                    title: Text(
-                                      tx.studentName,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      tx.reason,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    trailing: Text(
-                                      '+${tx.amount} б.',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: LiniyaColors.success700,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }).toList(),
+                                ),
+                            ],
                           ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        s.classStoryTitle,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: cs.onSurface,
                         ),
                       ),
-                      TextButton.icon(
-                        onPressed: _openPublishStoryDialog,
-                        icon: const Icon(Icons.add_comment_outlined, size: 18),
-                        label: const Text('Опубликовать'),
-                      ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Builder(
-                    builder: (_) {
-                      final stories = widget.appState.classStories
-                          .where((p) => p.groupId == g.id)
-                          .toList();
-                      if (stories.isEmpty) {
-                        return const Card(
-                          child: Padding(
-                            padding: EdgeInsets.all(14),
-                            child:
-                                Text('Историй урока по этой группе пока нет.'),
-                          ),
-                        );
-                      }
-                      return Column(
-                        children: stories
-                            .map(
-                              (p) => Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: ClassStoryCard(
-                                  post: p,
-                                  onToggleLike: () async {
-                                    await widget.appState
-                                        .toggleStoryReaction(p.id);
-                                    if (mounted) setState(() {});
-                                  },
+                    const SizedBox(height: 16),
+                    Text(
+                      '${s.groupStudents} (${g.students.length})',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      s.privacyHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.inkSubtle,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: PaginatedSection(
+                          items: g.students,
+                          resetKey: g.id,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, student, _) => ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: context.infoBg,
+                              child: Text(
+                                student.name.isNotEmpty ? student.name[0] : '?',
+                                style: TextStyle(
+                                  color: context.infoFg,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            )
-                            .toList(),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    s.homeworkCheckTitle,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Builder(
-                    builder: (_) {
-                      final hws = widget.appState.homeworks
-                          .where((h) => h.groupId == g.id)
-                          .toList();
-                      if (hws.isEmpty) {
-                        return const Card(
-                          child: Padding(
-                            padding: EdgeInsets.all(14),
-                            child: Text('Сданных домашних заданий пока нет.'),
+                            ),
+                            title: Text(
+                              student.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              'Баланс: ${student.coin} б.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.successFg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              onPressed: () => _grantPointsSheet(student),
+                              tooltip: s.grantPoints,
+                              icon: Icon(
+                                Icons.stars_rounded,
+                                color: context.accent,
+                              ),
+                            ),
                           ),
-                        );
-                      }
-                      return Column(
-                        children: hws.map((hw) {
-                          final statusLabel = switch (hw.status) {
-                            'submitted' => 'Сдано на проверку',
-                            'graded' => 'Оценка: ${hw.grade ?? '-'}',
-                            'needs_revision' => 'На доработке',
-                            _ => 'Назначено',
-                          };
-                          final badgeBg = switch (hw.status) {
-                            'submitted' => LiniyaColors.amber50,
-                            'graded' => LiniyaColors.success50,
-                            'needs_revision' => LiniyaColors.red50,
-                            _ => LiniyaColors.slate100,
-                          };
-                          final badgeFg = switch (hw.status) {
-                            'submitted' => LiniyaColors.amber700,
-                            'graded' => LiniyaColors.success800,
-                            'needs_revision' => LiniyaColors.red700,
-                            _ => LiniyaColors.slate700,
-                          };
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Card(
-                              child: ListTile(
-                                title: Text(
-                                  '${hw.studentName} · ${hw.topic}',
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const SizedBox(height: 3),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: badgeBg,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        statusLabel,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: badgeFg,
-                                        ),
-                                      ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'История начисления баллов',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: _transactions.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Text(
+                                'Начислений баллов по этой группе пока не было',
+                                style: TextStyle(color: context.inkSubtle),
+                              ),
+                            )
+                          : Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              child: PaginatedSection(
+                                items: _transactions,
+                                resetKey: g.id,
+                                separatorBuilder: (_, __) =>
+                                    const Divider(height: 1),
+                                itemBuilder: (context, tx, _) => ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor: context.successBg,
+                                    child: Icon(
+                                      Icons.add_task,
+                                      color: context.successFg,
+                                      size: 18,
                                     ),
-                                    if (hw.answerText.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        hw.answerText,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                trailing: OutlinedButton(
-                                  onPressed: () =>
-                                      _openReviewHomeworkDialog(hw),
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(0, 34),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10),
                                   ),
-                                  child: Text(
-                                    hw.status == 'graded'
-                                        ? 'Изменить'
-                                        : 'Проверить',
+                                  title: Text(
+                                    tx.studentName,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    tx.reason,
                                     style: const TextStyle(fontSize: 12),
+                                  ),
+                                  trailing: Text(
+                                    '+${tx.amount} б.',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: context.successFg,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
+                    ),
+                  ] else if (_section == 1) ...[
+                    const SizedBox(height: 12),
+                    GroupMaterialsLink(
+                      groupName: g.name,
+                      course: g.course,
+                      hasCourse: g.hasCourse,
+                      onOpen: widget.shell == null ? null : () => _openGroupMaterials(g),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      s.homeworkCheckTitle,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Builder(
+                      builder: (_) {
+                        final hws = widget.appState.homeworks
+                            .where((h) => h.groupId == g.id)
+                            .toList();
+                        if (hws.isEmpty) {
+                          return const Card(
+                            child: Padding(
+                              padding: EdgeInsets.all(14),
+                              child: Text('Сданных домашних заданий пока нет.'),
+                            ),
                           );
-                        }).toList(),
-                      );
-                    },
-                  ),
+                        }
+                        return Column(
+                          children: hws.map((hw) {
+                            final statusLabel = switch (hw.status) {
+                              'submitted' => 'Сдано на проверку',
+                              'graded' => 'Оценка: ${hw.grade ?? '-'}',
+                              'needs_revision' => 'На доработке',
+                              _ => 'Назначено',
+                            };
+                            final badgeBg = switch (hw.status) {
+                              'submitted' => context.warningBg,
+                              'graded' => context.successBg,
+                              'needs_revision' => context.dangerBg,
+                              _ => context.altSurface,
+                            };
+                            final badgeFg = switch (hw.status) {
+                              'submitted' => context.warningFg,
+                              'graded' => context.successFg,
+                              'needs_revision' => context.dangerFg,
+                              _ => context.inkSubtle,
+                            };
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Card(
+                                child: ListTile(
+                                  title: Text(
+                                    '${hw.studentName} · ${hw.topic}',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const SizedBox(height: 3),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: badgeBg,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          statusLabel,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: badgeFg,
+                                          ),
+                                        ),
+                                      ),
+                                      if (hw.answerText.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          hw.answerText,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  trailing: OutlinedButton(
+                                    onPressed: () =>
+                                        _openReviewHomeworkDialog(hw),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 34),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10),
+                                    ),
+                                    child: Text(
+                                      hw.status == 'graded'
+                                          ? 'Изменить'
+                                          : 'Проверить',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          s.classStoryTitle,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _openPublishStoryDialog,
+                          icon:
+                              const Icon(Icons.add_comment_outlined, size: 18),
+                          label: const Text('Опубликовать'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Builder(
+                      builder: (_) {
+                        final stories = widget.appState.classStories
+                            .where((p) => p.groupId == g.id)
+                            .toList();
+                        if (stories.isEmpty) {
+                          return const Card(
+                            child: Padding(
+                              padding: EdgeInsets.all(14),
+                              child:
+                                  Text('Историй урока по этой группе пока нет.'),
+                            ),
+                          );
+                        }
+                        return Column(
+                          children: stories
+                              .map(
+                                (p) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: ClassStoryCard(
+                                    post: p,
+                                    onToggleLike: () async {
+                                      await widget.appState
+                                          .toggleStoryReaction(p.id);
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1237,10 +1384,10 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
             const SizedBox(height: 4),
             Text(
               'Остаток бюджета: ${widget.budget!.remaining} / ${widget.budget!.amount}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: LiniyaColors.success700,
+                color: context.successFg,
               ),
             ),
           ],
@@ -1248,9 +1395,9 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
             const SizedBox(height: 8),
             Text(
               _localErr!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: LiniyaColors.red700,
+                color: context.dangerFg,
               ),
             ),
           ],
@@ -1286,6 +1433,12 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
                       );
                       return;
                     }
+                    final b = widget.budget;
+                    if (b != null && amount > b.remaining) {
+                      setState(() =>
+                          _localErr = s.amountOverRemaining(b.remaining));
+                      return;
+                    }
                     setState(() {
                       _submitting = true;
                       _localErr = null;
@@ -1308,12 +1461,12 @@ class _GroupGrantPointsSheetState extends State<_GroupGrantPointsSheet> {
                     }
                   },
             child: _submitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: cs.onPrimary,
                     ),
                   )
                 : Text(s.grantPoints),

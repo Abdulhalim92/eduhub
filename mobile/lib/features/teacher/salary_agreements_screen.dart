@@ -35,8 +35,9 @@ class _CenterCards {
   final Object? error;
 }
 
-/// «Мои договорённости»: ставки по паре «центр + курс» с переопределениями по филиалу и группе.
-/// Данные: договорённости (кеш 5 мин) + группы (общий кеш) на центр, центры параллельно.
+/// «Схема выплат»: ставки по паре «центр + курс» с переопределениями по филиалу и группе.
+/// Центр выбирается выпадающим списком (по умолчанию текущий). Данные: схема (кеш 5 мин)
+/// + группы (общий кеш) на центр, центры загружаются параллельно.
 class SalaryAgreementsScreen extends StatefulWidget {
   const SalaryAgreementsScreen({super.key, required this.appState});
 
@@ -49,6 +50,9 @@ class SalaryAgreementsScreen extends StatefulWidget {
 class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
   List<_CenterCards>? _data;
   bool _loading = true;
+
+  /// null — все мои центры; по умолчанию текущий.
+  late int? _centerId = widget.appState.session?.tenantId;
 
   @override
   void initState() {
@@ -84,7 +88,11 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    final data = _data;
+    final centers = widget.appState.centersForRole('teacher');
+    final data = [
+      for (final c in _data ?? const <_CenterCards>[])
+        if (_centerId == null || c.centerId == _centerId) c,
+    ];
     return Scaffold(
       appBar: AppBar(title: Text(s.salaryAgreementsTitle)),
       body: RefreshIndicator(
@@ -92,16 +100,38 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (centers.length > 1) ...[
+              DropdownButtonFormField<int?>(
+                key: const Key('payCenterFilter'),
+                initialValue: _centerId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.apartment_outlined),
+                  isDense: true,
+                ),
+                items: [
+                  DropdownMenuItem<int?>(
+                      value: null, child: Text(s.allMyCenters)),
+                  for (final c in centers)
+                    DropdownMenuItem<int?>(
+                      value: c.tenantId,
+                      child: Text(c.tenantName, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _centerId = v),
+              ),
+              const SizedBox(height: 12),
+            ],
             Text(s.salaryAgreementsHint,
-                style: const TextStyle(color: LiniyaColors.slate500)),
+                style: TextStyle(color: context.inkSubtle)),
             const SizedBox(height: 12),
-            if (_loading && data == null)
+            if (_loading && _data == null)
               const Padding(
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               )
             else
-              for (final c in data ?? const <_CenterCards>[]) ..._section(s, c),
+              for (final c in data) ..._section(s, c),
           ],
         ),
       ),
@@ -125,7 +155,7 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
         Card(
           child: ListTile(
             leading:
-                const Icon(Icons.error_outline, color: LiniyaColors.red700),
+                Icon(Icons.error_outline, color: context.dangerFg),
             title: Text(formatUserError(c.error!, s)),
             trailing: TextButton(
                 onPressed: () => _load(force: true), child: Text(s.retry)),
@@ -172,7 +202,7 @@ class _SalaryAgreementsScreenState extends State<SalaryAgreementsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 16, color: LiniyaColors.slate500),
+            Icon(icon, size: 16, color: context.inkSubtle),
             const SizedBox(width: 6),
             Expanded(child: Text('$title: $terms')),
           ],

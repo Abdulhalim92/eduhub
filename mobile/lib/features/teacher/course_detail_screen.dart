@@ -7,6 +7,7 @@ import '../../core/grading/quiz_models.dart';
 import '../../data/models/course_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'group_course_widgets.dart';
 import 'my_courses_screen.dart';
 import 'quiz_builder_screen.dart';
 
@@ -96,7 +97,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(s.transferExplain,
-                  style: const TextStyle(color: LiniyaColors.slate500)),
+                  style: TextStyle(color: ctx.inkSubtle)),
             ),
             for (final m in options)
               ListTile(
@@ -144,7 +145,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                   ],
                   const SizedBox(height: 6),
                   Text(s.courseAuthor(c.authorName),
-                      style: const TextStyle(color: LiniyaColors.slate500)),
+                      style: TextStyle(color: context.inkSubtle)),
                   if (c.transfers.isNotEmpty ||
                       c.transferStatus != null ||
                       c.centerName.isNotEmpty) ...[
@@ -171,6 +172,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 label: Text(s.transferToCenter),
               ),
             ),
+          AnimatedBuilder(
+            animation: widget.appState,
+            builder: (_, __) =>
+                CourseGroupsSection(appState: widget.appState, course: c),
+          ),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -189,7 +195,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           ),
           if (c.materials.isEmpty)
             Text(s.courseNoMaterials,
-                style: const TextStyle(color: LiniyaColors.slate500))
+                style: TextStyle(color: context.inkSubtle))
           else
             for (final m in c.materials)
               Card(
@@ -217,7 +223,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           ),
           if (c.tests.isEmpty)
             Text(s.courseNoTests,
-                style: const TextStyle(color: LiniyaColors.slate500))
+                style: TextStyle(color: context.inkSubtle))
           else
             for (final t in c.tests)
               Card(
@@ -323,7 +329,7 @@ class _AddCourseMaterialSheetState extends State<_AddCourseMaterialSheet> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: LiniyaColors.red700)),
+              Text(_error!, style: TextStyle(color: context.dangerFg)),
             ],
             const SizedBox(height: 14),
             FilledButton(

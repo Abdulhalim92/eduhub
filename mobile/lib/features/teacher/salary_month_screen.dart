@@ -65,7 +65,7 @@ class _SalaryMonthScreenState extends State<SalaryMonthScreen> {
               Column(
                 children: [
                   Text(formatUserError(_error!, s),
-                      style: const TextStyle(color: LiniyaColors.red700)),
+                      style: TextStyle(color: context.dangerFg)),
                   TextButton(onPressed: _load, child: Text(s.retry)),
                 ],
               )
@@ -74,28 +74,28 @@ class _SalaryMonthScreenState extends State<SalaryMonthScreen> {
                 title: s.monthAccrued,
                 subtitle: s.monthConductedLessons(data.conductedLessons),
                 value: money(data.accruedDirams),
-                color: LiniyaColors.success700,
+                color: context.successFg,
                 icon: Icons.check_circle_outline,
               ),
               _block(
                 title: s.monthPlannedEstimate,
                 subtitle: s.monthPlannedLessons(data.plannedLessons),
                 value: '≈ ${money(data.plannedDirams)}',
-                color: LiniyaColors.amber700,
+                color: context.warningFg,
                 icon: Icons.schedule,
               ),
               _block(
                 title: s.monthTotalEstimate,
                 subtitle: s.estimateDisclaimer,
                 value: '≈ ${money(data.estimatedTotalDirams)}',
-                color: LiniyaColors.brand,
+                color: context.accent,
                 icon: Icons.insights_outlined,
               ),
               if (data.unpricedLessons > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(s.monthUnpriced(data.unpricedLessons),
-                      style: const TextStyle(color: LiniyaColors.amber700)),
+                      style: TextStyle(color: context.warningFg)),
                 ),
               Text(s.monthPerCenter,
                   style: const TextStyle(
@@ -117,8 +117,8 @@ class _SalaryMonthScreenState extends State<SalaryMonthScreen> {
                 ),
               const SizedBox(height: 8),
               Text(s.estimateAssumption,
-                  style: const TextStyle(
-                      fontSize: 12, color: LiniyaColors.slate500)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.inkSubtle)),
             ],
           ],
         ),

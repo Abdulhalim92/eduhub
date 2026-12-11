@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 
+import '../core/error/api_error.dart';
 import '../core/error/error_formatter.dart';
+import '../core/gamification/lesson_path_logic.dart';
 import '../core/net/network_error.dart';
 import '../core/outbox/outbox.dart';
 import '../core/grading/quiz_models.dart';
@@ -11,6 +12,9 @@ import '../core/storage/app_preferences.dart';
 import '../data/models/auth_models.dart';
 import '../data/models/course_models.dart';
 import '../data/models/journal_models.dart';
+import '../data/models/material_content_models.dart';
+import '../data/models/material_models.dart';
+import '../data/models/profile_models.dart';
 import '../data/models/role_models.dart';
 import '../data/models/salary_models.dart';
 import '../data/repositories/edu_repository.dart';
@@ -105,30 +109,48 @@ class AppState extends ChangeNotifier {
   String? _pendingSelectToken;
   List<Membership> _pendingMemberships = const [];
 
+  // Переключение роли/центра из уже открытой сессии: прежняя сессия для возврата
+  // по «Назад» и фильтр показываемых членств (например, только teacher).
+  MobileSession? _previousSession;
+  String? _switchRoleFilter;
+
+  // Локальный редактируемый профиль (аватар, контактная информация).
+  UserProfile _profile = UserProfile.empty;
+
+  // Способ получения зарплаты преподавателем (локально, задаёт сам преподаватель).
+  TeacherPayoutMethod _payoutMethod = const TeacherPayoutMethod();
+
   // Рабочее состояние преподавателя
   bool _isLoadingTeacherData = false;
   String? _teacherDataError;
   List<BranchPoint> _branches = const [];
-  TeacherShift? _activeShift;
   List<TeacherGroup> _groups = const [];
   List<LessonSlot> _slots = const [];
   List<TeacherTest> _tests = const [];
   List<SalaryScheme> _schemes = const [];
   List<SalaryAccrual> _accruals = const [];
 
-  // Уведомления, каталог, NPS и контуры Ученик / Родитель
+  // Уведомления, приглашения, каталог, NPS и контуры Ученик / Родитель
   List<AppNotification> _notifications = const [];
+  List<StaffInvitation> _staffInvitations = const [];
   bool _isLoadingRoleData = false;
   String? _roleDataError;
   StudentDashboard? _studentDashboard;
   List<LessonMaterial> _studentMaterials = const [];
+  List<Topic> _studentTopics = const [];
   List<ScheduleEventItem> _studentSchedule = const [];
   List<PointHistoryItem> _studentPointHistory = const [];
   List<RewardItem> _rewards = const [];
   List<AchievementBadge> _studentBadges = const [];
   Set<int> _doneHomeworkIds = {};
   Set<int> _readMaterialIds = {};
+  Set<int> _completedPathItemIds = {};
   final Map<int, TestAttemptResult> _completedTestResults = {};
+  final Map<int, QuizScore> _completedCourseQuizScores = {};
+  int _studentBonusXp = 0;
+  final Set<int> _rewardedHomeworkIds = {};
+  final Set<int> _rewardedScheduleHwIds = {};
+  final Set<int> _rewardedTestIds = {};
 
   List<ParentChildSummary> _parentChildren = const [];
   List<ParentInvoice> _parentInvoices = const [];
@@ -155,15 +177,88 @@ class AppState extends ChangeNotifier {
 
   MobileSession? get session => _session;
   String? get pendingSelectToken => _pendingSelectToken;
-  List<Membership> get pendingMemberships => _pendingMemberships;
+
+  /// Членства для экрана выбора. При переключении роли из кабинета применяется
+  /// фильтр (`_switchRoleFilter`), чтобы препод видел только teacher-членства (#1).
+  List<Membership> get pendingMemberships {
+    final filter = _switchRoleFilter;
+    if (filter == null) return _pendingMemberships;
+    return _pendingMemberships.where((m) => m.role == filter).toList();
+  }
+
+  /// Группирует переданный список членств так, чтобы каждая роль (`teacher`, `center_admin`,
+  /// `parent`, `student`, `cashier` и т.д.) встречалась ровно один раз.
+  /// Для текущей роли предпочитается активный центр сессии.
+  List<Membership> deduplicateMembershipsByRole(
+    List<Membership> source, {
+    int? preferredTenantId,
+  }) {
+    final byRole = <String, Membership>{};
+    final activeTenant =
+        preferredTenantId ?? _session?.tenantId ?? _previousSession?.tenantId;
+    for (final m in source) {
+      final existing = byRole[m.role];
+      if (existing == null) {
+        byRole[m.role] = m;
+      } else if (activeTenant != null &&
+          m.tenantId == activeTenant &&
+          existing.tenantId != activeTenant) {
+        byRole[m.role] = m;
+      }
+    }
+    return byRole.values.toList();
+  }
+
+  /// Уникальные роли текущей сессии (ровно одна запись «Преподаватель», даже если центров несколько).
+  List<Membership> get uniqueRoleMemberships =>
+      deduplicateMembershipsByRole(_session?.memberships ?? const []);
+
+  /// Уникальные роли для корневого экрана выбора роли после входа / при переключении.
+  List<Membership> get uniquePendingRoleMemberships =>
+      deduplicateMembershipsByRole(pendingMemberships);
+
+  /// Все учебные центры пользователя для указанной роли (например, все центры где он `teacher`).
+  List<Membership> centersForRole(String role, {List<Membership>? source}) {
+    final list = source ??
+        (_session?.memberships.isNotEmpty == true
+            ? _session!.memberships
+            : _pendingMemberships);
+    final seen = <int>{};
+    return [
+      for (final m in list)
+        if (m.role == role && seen.add(m.tenantId)) m,
+    ];
+  }
+
   bool get isAuthenticated => _session != null;
+
+  /// Идёт переключение из открытой сессии (есть куда вернуться по «Назад»),
+  /// в отличие от первичного выбора членства после входа.
+  bool get isSwitchingMembership => _previousSession != null;
+
+  /// Сессия, из которой начато переключение (центр и роль для пометки «текущий»).
+  MobileSession? get previousSession => _previousSession;
+
+  /// Локальный профиль текущего аккаунта (пустой, пока не задан).
+  UserProfile get profile => _profile;
+
+  /// Имя для отображения: заданное в профиле переопределяет имя из сессии.
+  String get effectiveName {
+    if (_profile.displayName.trim().isNotEmpty) return _profile.displayName.trim();
+    return _session?.name ?? '';
+  }
+
+  /// Можно ли редактировать профиль: только в mock-режиме (серверного эндпоинта нет).
+  bool get canEditProfile => _mode == DataMode.mock;
+
+  /// Способ получения зарплаты (куда центр начисляет).
+  TeacherPayoutMethod get payoutMethod => _payoutMethod;
   bool get needsMembershipSelection =>
       _session == null && _pendingSelectToken != null;
 
   bool get isLoadingTeacherData => _isLoadingTeacherData;
   String? get teacherDataError => _teacherDataError;
   List<BranchPoint> get branches => _branches;
-  TeacherShift? get activeShift => _activeShift;
   List<TeacherGroup> get groups => _groups;
   List<LessonSlot> get slots => _slots;
   List<TeacherTest> get tests => _tests;
@@ -173,17 +268,37 @@ class AppState extends ChangeNotifier {
   List<AppNotification> get notifications => _notifications;
   int get unreadNotificationsCount =>
       _notifications.where((n) => !n.read).length;
+  List<StaffInvitation> get staffInvitations => _staffInvitations;
+  /// Приглашения, на которые ещё можно ответить (срок не вышел, не отозваны).
+  int get pendingStaffInvitationsCount {
+    final now = DateTime.now();
+    return _staffInvitations.where((i) => i.isActionableAt(now)).length;
+  }
   bool get isLoadingRoleData => _isLoadingRoleData;
   String? get roleDataError => _roleDataError;
   StudentDashboard? get studentDashboard => _studentDashboard;
   List<LessonMaterial> get studentMaterials => _studentMaterials;
+  List<Topic> get studentTopics => _studentTopics;
   List<ScheduleEventItem> get studentSchedule => _studentSchedule;
   List<PointHistoryItem> get studentPointHistory => _studentPointHistory;
   List<RewardItem> get rewards => _rewards;
   List<AchievementBadge> get studentBadges => _studentBadges;
   Set<int> get doneHomeworkIds => Set<int>.unmodifiable(_doneHomeworkIds);
   Set<int> get readMaterialIds => Set<int>.unmodifiable(_readMaterialIds);
+  Set<int> get completedPathItemIds =>
+      Set<int>.unmodifiable(_completedPathItemIds);
+  CoursePathSummary studentLessonPath([DateTime? now]) =>
+      LessonPathEngine.buildStudentPath(
+        topics: _studentTopics,
+        completedItemIds: _completedPathItemIds,
+        now: now ?? DateTime.now(),
+      );
   TestAttemptResult? testResultFor(int testId) => _completedTestResults[testId];
+  QuizScore? courseQuizScoreFor(int quizId) =>
+      _completedCourseQuizScores[quizId];
+
+  int get effectiveStudentXp =>
+      (_studentDashboard?.xp ?? 0) + _studentBonusXp;
 
   List<ParentChildSummary> get parentChildren => _parentChildren;
   List<ParentInvoice> get parentInvoices => _parentInvoices;
@@ -343,6 +458,49 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Сохраняет локальный профиль текущего аккаунта. Доступно только в mock-режиме:
+  /// серверного эндпоинта профиля нет.
+  Future<void> updateProfile(UserProfile next) async {
+    final sess = _session;
+    if (sess == null) return;
+    _profile = next;
+    await _prefs.saveProfile(sess.accountId, next);
+    notifyListeners();
+  }
+
+  /// Сохраняет способ выплаты зарплаты (локально, по аккаунту).
+  Future<void> setPayoutMethod(TeacherPayoutMethod method) async {
+    final sess = _session;
+    if (sess == null) return;
+    _payoutMethod = method;
+    await _prefs.savePayoutMethod(sess.accountId, method);
+    notifyListeners();
+  }
+
+  Future<List<SalaryPayout>> listTeacherPayouts({int? centerId}) {
+    return _repo.listTeacherPayouts(
+      centerId: centerId ?? _centerId,
+      teacherId: _teacherId,
+      token: _token,
+    );
+  }
+
+  /// Демо-выплата центром за период текущим способом преподавателя.
+  Future<SalaryPayout> emulateTeacherPayout({
+    required String periodLabel,
+    required int amountDirams,
+  }) {
+    return _repo.emulateTeacherPayout(
+      centerId: _centerId,
+      teacherId: _teacherId,
+      periodLabel: periodLabel,
+      amountDirams: amountDirams,
+      channel: _payoutMethod.channel,
+      requisites: _payoutMethod.requisites,
+      token: _token,
+    );
+  }
+
   Future<List<UserDeviceSession>> listActiveSessions() {
     return _repo.listActiveSessions(token: _token);
   }
@@ -351,17 +509,104 @@ class AppState extends ChangeNotifier {
     return _repo.revokeOtherSessions(token: _token);
   }
 
+  /// Загружает список приглашений пользователя в сотрудники центров.
+  Future<List<StaffInvitation>> loadStaffInvitations() async {
+    final token = _pendingSelectToken ?? _session?.token ?? '';
+    final list = await _repo.listStaffInvitations(token: token);
+    _staffInvitations = list;
+    notifyListeners();
+    return list;
+  }
+
+  /// Принимает или отклоняет заявку на добавление в сотрудники центра.
+  /// При принятии синхронизирует список членств текущей сессии.
+  Future<StaffInvitation> respondStaffInvitation(
+    int invitationId, {
+    required bool accept,
+  }) async {
+    final token = _pendingSelectToken ?? _session?.token ?? '';
+    final updated = await _repo.respondStaffInvitation(
+      invitationId: invitationId,
+      accept: accept,
+      token: token,
+    );
+    _staffInvitations = [
+      for (final item in _staffInvitations)
+        if (item.id == invitationId) updated else item,
+    ];
+    if (accept) {
+      final latestMemberships = await _repo.loadMyMemberships(
+        token: token,
+        locale: _locale.code,
+      );
+      if (_session != null) {
+        _session = _session!.copyWith(memberships: latestMemberships);
+        await _prefs.saveSession(_session);
+      }
+      if (_pendingMemberships.isNotEmpty) {
+        _pendingMemberships = latestMemberships;
+      }
+      teaching.clear();
+    }
+    notifyListeners();
+    return updated;
+  }
+
+  /// Переключает активный учебный центр преподавателя на лету без сброса навигации вкладок.
+  Future<void> switchTeacherCenter(int tenantId) async {
+    final sess = _session;
+    if (sess == null || sess.role != 'teacher' || sess.tenantId == tenantId) {
+      return;
+    }
+    final target = sess.memberships.where(
+      (m) => m.role == 'teacher' && m.tenantId == tenantId,
+    );
+    if (target.isEmpty) return;
+    final m = target.first;
+    final next = await _repo.selectMembership(
+      selectToken: sess.token,
+      tenantId: m.tenantId,
+      role: 'teacher',
+      locale: _locale.code,
+    );
+    _session = next.memberships.isEmpty
+        ? next.copyWith(memberships: sess.memberships)
+        : next;
+    await _prefs.saveSession(_session);
+    await refreshTeacherWorkspace();
+  }
+
   /// Открывает экран переключения центра/роли без повторного ввода телефона (NFR-CLI-020).
-  void beginMembershipSwitch() {
+  /// [roleFilter] — показывать только членства этой роли (например, `teacher`, #1).
+  void beginMembershipSwitch({String? roleFilter}) {
     final current = _session;
     if (current == null) return;
+    _previousSession = current;
+    _switchRoleFilter = roleFilter;
     _pendingSelectToken = current.token;
     _pendingMemberships = current.memberships;
     _session = null;
     notifyListeners();
   }
 
+  /// Отмена переключения: возврат в прежнюю сессию без повторного входа (#12).
+  void cancelMembershipSwitch() {
+    final prev = _previousSession;
+    if (prev == null) {
+      cancelMembershipSelection();
+      return;
+    }
+    _session = prev;
+    _previousSession = null;
+    _switchRoleFilter = null;
+    _pendingSelectToken = null;
+    _pendingMemberships = const [];
+    notifyListeners();
+  }
+
   void cancelMembershipSelection() {
+    _previousSession = null;
+    _switchRoleFilter = null;
     _pendingSelectToken = null;
     _pendingMemberships = const [];
     notifyListeners();
@@ -370,23 +615,34 @@ class AppState extends ChangeNotifier {
   void logout() {
     teaching.clear();
     _session = null;
+    _previousSession = null;
+    _switchRoleFilter = null;
     _pendingSelectToken = null;
     _pendingMemberships = const [];
+    _profile = UserProfile.empty;
+    _payoutMethod = const TeacherPayoutMethod();
     _branches = const [];
-    _activeShift = null;
     _groups = const [];
     _slots = const [];
     _tests = const [];
     _schemes = const [];
     _accruals = const [];
     _notifications = const [];
+    _staffInvitations = const [];
     _studentDashboard = null;
     _studentMaterials = const [];
+    _studentTopics = const [];
     _studentSchedule = const [];
     _studentPointHistory = const [];
     _rewards = const [];
     _studentBadges = const [];
+    _completedPathItemIds = {};
     _completedTestResults.clear();
+    _completedCourseQuizScores.clear();
+    _studentBonusXp = 0;
+    _rewardedHomeworkIds.clear();
+    _rewardedScheduleHwIds.clear();
+    _rewardedTestIds.clear();
     _parentChildren = const [];
     _parentInvoices = const [];
     _parentReceipts = const [];
@@ -407,9 +663,27 @@ class AppState extends ChangeNotifier {
   Future<void> _activateSession(MobileSession sess) async {
     teaching.clear();
     _session = sess;
+    _previousSession = null;
+    _switchRoleFilter = null;
     _pendingSelectToken = null;
     _pendingMemberships = const [];
+    _profile = await _prefs.loadProfile(sess.accountId) ?? UserProfile.empty;
+    _payoutMethod = await _prefs.loadPayoutMethod(sess.accountId) ??
+        const TeacherPayoutMethod();
+    if (sess.role == 'student') {
+      _studentBonusXp = await _prefs.loadStudentBonusXp(sess.accountId);
+      _completedPathItemIds =
+          await _prefs.loadStudentPathCompletedIds(sess.accountId);
+    } else {
+      _studentBonusXp = 0;
+      _completedPathItemIds = {};
+    }
     await _prefs.saveSession(sess);
+    try {
+      _staffInvitations = await _repo.listStaffInvitations(token: sess.token);
+    } catch (_) {
+      _staffInvitations = const [];
+    }
     notifyListeners();
     unawaited(_flushOutboxAfterLogin());
 
@@ -447,7 +721,6 @@ class AppState extends ChangeNotifier {
 
       final results = await Future.wait([
         _repo.listBranches(_centerId, token: _token),
-        _repo.currentShift(_centerId, _teacherId, token: _token),
         _repo.listTeacherGroups(_centerId, _teacherId, token: _token),
         _repo.listScheduleSlots(
           centerId: _centerId,
@@ -474,84 +747,25 @@ class AppState extends ChangeNotifier {
         ),
         _repo.listClassStories(centerId: _centerId, token: _token),
         _repo.listHomeworks(centerId: _centerId, token: _token),
+        _repo.listStaffInvitations(token: _token),
       ]);
 
       _branches = results[0] as List<BranchPoint>;
-      _activeShift = results[1] as TeacherShift?;
-      _groups = results[2] as List<TeacherGroup>;
-      _slots = results[3] as List<LessonSlot>;
-      _tests = results[4] as List<TeacherTest>;
-      _schemes = results[5] as List<SalaryScheme>;
-      _accruals = results[6] as List<SalaryAccrual>;
-      _notifications = results[7] as List<AppNotification>;
-      _classStories = results[8] as List<ClassStoryPost>;
-      _homeworks = results[9] as List<HomeworkItem>;
+      _groups = results[1] as List<TeacherGroup>;
+      _slots = results[2] as List<LessonSlot>;
+      _tests = results[3] as List<TeacherTest>;
+      _schemes = results[4] as List<SalaryScheme>;
+      _accruals = results[5] as List<SalaryAccrual>;
+      _notifications = results[6] as List<AppNotification>;
+      _classStories = results[7] as List<ClassStoryPost>;
+      _homeworks = results[8] as List<HomeworkItem>;
+      _staffInvitations = results[9] as List<StaffInvitation>;
     } catch (e) {
       _teacherDataError = formatUserError(e, strings);
     } finally {
       _isLoadingTeacherData = false;
       notifyListeners();
     }
-  }
-
-  /// Определяет текущие GPS-координаты устройства через Geolocator.
-  Future<({double lat, double lng})> resolveDeviceLocation() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      throw Exception(strings.tr(
-        'Служба геолокации отключена на устройстве',
-        'Хизматрасонии геомакон дар дастгоҳ хомӯш аст',
-      ));
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      throw Exception(strings.tr(
-        'Нет разрешения на доступ к геолокации',
-        'Иҷозати дастрасӣ ба геомакон нест',
-      ));
-    }
-    final pos = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 8),
-      ),
-    );
-    return (lat: pos.latitude, lng: pos.longitude);
-  }
-
-  Future<TeacherShift> startShift({
-    required String branch,
-    required double lat,
-    required double lng,
-  }) async {
-    final shift = await _repo.startShift(
-      centerId: _centerId,
-      teacherId: _teacherId,
-      branch: branch,
-      lat: lat,
-      lng: lng,
-      token: _token,
-      locale: _locale.code,
-    );
-    _activeShift = shift;
-    notifyListeners();
-    return shift;
-  }
-
-  Future<void> endShift() async {
-    final shift = _activeShift;
-    if (shift == null) return;
-    await _repo.endShift(
-      centerId: _centerId,
-      shiftId: shift.id,
-      token: _token,
-    );
-    _activeShift = null;
-    notifyListeners();
   }
 
   Future<LessonDetail> openOrLoadLesson(LessonSlot slot) async {
@@ -573,6 +787,50 @@ class AppState extends ChangeNotifier {
     );
     await _reloadScheduleOnly();
     return detail;
+  }
+
+  /// Группа, на которой нужно открыть вкладку «Материалы» (переход из карточки группы).
+  /// Экран «Материалов» забирает значение один раз и сбрасывает его.
+  int? _materialsFocusGroupId;
+
+  void focusMaterialsOnGroup(int groupId) {
+    _materialsFocusGroupId = groupId;
+    notifyListeners();
+  }
+
+  int? takeMaterialsFocusGroup() {
+    final id = _materialsFocusGroupId;
+    _materialsFocusGroupId = null;
+    return id;
+  }
+
+  /// Прикрепляет ([courseId] задан) или открепляет курс группы (BR-042) и обновляет список групп.
+  Future<TeacherGroup> setGroupCourse({
+    required int groupId,
+    int? courseId,
+    bool copyHomework = false,
+  }) async {
+    final updated = await _repo.setGroupCourse(
+      centerId: _centerId,
+      groupId: groupId,
+      courseId: courseId,
+      copyHomework: copyHomework,
+      token: _token,
+    );
+    _groups =
+        await _repo.listTeacherGroups(_centerId, _teacherId, token: _token);
+    teaching.invalidateGroups(_centerId);
+    notifyListeners();
+    return updated;
+  }
+
+  /// Загружает занятие по идентификатору (переход из уведомления).
+  Future<LessonDetail> loadLessonDetail(int lessonId) {
+    return _repo.getLesson(
+      centerId: _centerId,
+      lessonId: lessonId,
+      token: _token,
+    );
   }
 
   Future<LessonDetail> openAdHocLesson(int groupId, String date) async {
@@ -662,6 +920,20 @@ class AppState extends ChangeNotifier {
     return res;
   }
 
+  /// Начинает урок (фиксирует время старта). Отметки открываются только после.
+  Future<LessonDto> startLesson(int lessonId) async {
+    final res = await _repo.startLesson(
+      centerId: _centerId,
+      lessonId: lessonId,
+      token: _token,
+    );
+    // Вкладка «Сегодня» показывает «Урок идёт»: расписание берём заново.
+    try {
+      await _reloadScheduleOnly();
+    } catch (_) {}
+    return res;
+  }
+
   Future<PointBudget> getPointBudget(int groupId) {
     return _repo.getPointBudget(
       centerId: _centerId,
@@ -709,6 +981,30 @@ class AppState extends ChangeNotifier {
       if (queued) return const GrantPointsResult(queued: true);
       rethrow;
     }
+  }
+
+  /// Начисляет баллы сразу группе или выбранным ученикам с проверкой общего лимита группы (`N × X <= remaining`).
+  Future<GrantPointsResult> grantPointsBatch({
+    required int groupId,
+    required List<int> studentIds,
+    required int amountPerStudent,
+    required String reason,
+    int? lessonId,
+  }) async {
+    final remaining = await _repo.grantPointsBatch(
+      centerId: _centerId,
+      groupId: groupId,
+      studentIds: studentIds,
+      amountPerStudent: amountPerStudent,
+      reason: reason,
+      lessonId: lessonId,
+      token: _token,
+    );
+    _groups =
+        await _repo.listTeacherGroups(_centerId, _teacherId, token: _token);
+    teaching.invalidateGroups(_centerId);
+    notifyListeners();
+    return GrantPointsResult(remaining: remaining);
   }
 
   // --- Курсы преподавателя, тесты с автопроверкой, ручная проверка ---
@@ -776,13 +1072,15 @@ class AppState extends ChangeNotifier {
     required int submissionId,
     required int questionIndex,
     required int points,
-  }) =>
-      _repo.gradeManualAnswer(
-        submissionId: submissionId,
-        questionIndex: questionIndex,
-        points: points,
-        token: _token,
-      );
+  }) async {
+    final res = await _repo.gradeManualAnswer(
+      submissionId: submissionId,
+      questionIndex: questionIndex,
+      points: points,
+      token: _token,
+    );
+    return res;
+  }
 
   // --- Очередь записей преподавателя (офлайн) ---
 
@@ -940,11 +1238,40 @@ class AppState extends ChangeNotifier {
     );
     _completedTestResults[testId] = res;
     if (_session?.role == 'student') {
+      final firstAttempt = _rewardedTestIds.add(testId);
+      final xp = firstAttempt
+          ? (res.scorePct >= 80 ? 25 : (res.scorePct >= 50 ? 15 : 10))
+          : 5;
+      if (_mode != DataMode.mock) {
+        _awardStudentXp(xp);
+      }
+      _markQuizPathItemsCompleted(testId);
       await refreshStudentWorkspace();
     } else {
       notifyListeners();
     }
     return res;
+  }
+
+  void _markQuizPathItemsCompleted(int quizId) {
+    var changed = false;
+    for (final topic in _studentTopics) {
+      for (final item in topic.items) {
+        if (item.kind == ContentKind.quiz && item.quizId == quizId) {
+          if (_completedPathItemIds.add(item.id)) {
+            changed = true;
+          }
+        }
+      }
+    }
+    if (changed) {
+      final accountId = _session?.accountId ?? 0;
+      if (accountId > 0) {
+        unawaited(
+          _prefs.saveStudentPathCompletedIds(accountId, _completedPathItemIds),
+        );
+      }
+    }
   }
 
   // --- Уведомления (SYS-NTF-010) ---
@@ -1038,6 +1365,13 @@ class AppState extends ChangeNotifier {
       final tests = await _repo.listMyTests(centerId: _centerId, token: _token);
       final mats =
           await _repo.listMyMaterials(centerId: _centerId, token: _token);
+      List<Topic> studentTopics = const [];
+      try {
+        studentTopics =
+            await _repo.listMyTopics(centerId: _centerId, token: _token);
+      } on ApiException catch (e) {
+        if (!e.isNotAvailable) rethrow;
+      }
       final results = await Future.wait([
         _repo.listNotifications(
           centerId: _centerId,
@@ -1069,10 +1403,19 @@ class AppState extends ChangeNotifier {
       _studentDashboard = dash.studentName.isEmpty && name.isNotEmpty
           ? dash.copyWith(studentName: name)
           : dash;
+      final accountId = _session?.accountId ?? 0;
+      if (accountId > 0 && _completedPathItemIds.isEmpty) {
+        _completedPathItemIds =
+            await _prefs.loadStudentPathCompletedIds(accountId);
+      }
+      if (accountId > 0) {
+        _studentBonusXp = await _prefs.loadStudentBonusXp(accountId);
+      }
       _tests = tests;
       for (final t in tests) {
         final pct = t.myScorePct;
         if (pct == null) continue;
+        _rewardedTestIds.add(t.id);
         _completedTestResults.putIfAbsent(
           t.id,
           () => TestAttemptResult(
@@ -1084,6 +1427,10 @@ class AppState extends ChangeNotifier {
             submittedAt: t.mySubmittedAt ?? DateTime.now(),
           ),
         );
+      }
+      _studentTopics = studentTopics;
+      for (final testId in _completedTestResults.keys) {
+        _markQuizPathItemsCompleted(testId);
       }
       _studentMaterials = mats;
       _notifications = results[0] as List<AppNotification>;
@@ -1102,11 +1449,70 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Отмечает узел «Пути уроков» завершённым, сохраняет локально и начисляет XP за шаг.
+  Future<bool> completePathNode(ContentItem item, {int? xpOverride}) async {
+    final added = _completedPathItemIds.add(item.id);
+    if (!added) return false;
+    final accountId = _session?.accountId ?? 0;
+    if (accountId > 0) {
+      await _prefs.saveStudentPathCompletedIds(
+        accountId,
+        _completedPathItemIds,
+      );
+    }
+    if (_session?.role == 'student') {
+      final xp = xpOverride ??
+          switch (item.kind) {
+            ContentKind.material => 10,
+            ContentKind.assignment => 20,
+            ContentKind.quiz => 25,
+          };
+      _awardStudentXp(xp);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  Future<MaterialDetail?> loadStudentMaterialDetail(int itemId) async {
+    try {
+      return await materials.detail(itemId);
+    } on ApiException catch (e) {
+      if (e.isNotAvailable) return null;
+      rethrow;
+    }
+  }
+
+  Future<CourseTest?> findCourseTestForPathItem(int quizId) =>
+      _repo.findCourseTestById(testId: quizId, token: _token);
+
+  Future<QuizScore> submitPathCourseQuiz({
+    required ContentItem pathItem,
+    required CourseTest test,
+    required List<QuizAnswer> answers,
+  }) async {
+    final score = await _repo.submitQuizAttempt(
+      testId: test.id,
+      studentName: effectiveName.isNotEmpty
+          ? effectiveName
+          : (_studentDashboard?.studentName ?? 'Ученик'),
+      answers: answers,
+      token: _token,
+    );
+    _completedCourseQuizScores[test.id] = score;
+    final xp = score.percent >= 80 ? 25 : (score.percent >= 50 ? 15 : 10);
+    await completePathNode(pathItem, xpOverride: xp);
+    return score;
+  }
+
   void toggleHomeworkDone(int scheduleId) {
     if (_doneHomeworkIds.contains(scheduleId)) {
       _doneHomeworkIds.remove(scheduleId);
     } else {
       _doneHomeworkIds.add(scheduleId);
+      if (_session?.role == 'student' &&
+          _rewardedScheduleHwIds.add(scheduleId)) {
+        _awardStudentXp(5);
+      }
     }
     _prefs.saveDoneHomeworkIds(_doneHomeworkIds);
     notifyListeners();
@@ -1114,8 +1520,20 @@ class AppState extends ChangeNotifier {
 
   void markMaterialRead(int materialId) {
     if (_readMaterialIds.add(materialId)) {
+      if (_session?.role == 'student') {
+        _awardStudentXp(10);
+      }
       _prefs.saveReadMaterialIds(_readMaterialIds);
       notifyListeners();
+    }
+  }
+
+  void _awardStudentXp(int xp) {
+    if (xp <= 0) return;
+    _studentBonusXp += xp;
+    final sess = _session;
+    if (sess != null && sess.role == 'student' && sess.accountId > 0) {
+      unawaited(_prefs.saveStudentBonusXp(sess.accountId, _studentBonusXp));
     }
   }
 
@@ -1307,6 +1725,9 @@ class AppState extends ChangeNotifier {
     _homeworks = _homeworks
         .map((h) => h.id == homeworkId ? updated : h)
         .toList();
+    if (_session?.role == 'student' && _rewardedHomeworkIds.add(homeworkId)) {
+      _awardStudentXp(20);
+    }
     notifyListeners();
     return updated;
   }
@@ -1404,6 +1825,23 @@ class AppState extends ChangeNotifier {
     return msg;
   }
 
+  // --- Разделы администратора центра (ученики, группы, штат, NPS) ---
+
+  Future<List<CenterStudentRow>> listCenterStudents() =>
+      _repo.listCenterStudents(centerId: _centerId, token: _token);
+
+  Future<List<CenterGroupHealth>> listCenterGroups() =>
+      _repo.listCenterGroups(centerId: _centerId, token: _token);
+
+  Future<List<CenterStaffRow>> listCenterStaff() =>
+      _repo.listCenterStaff(centerId: _centerId, token: _token);
+
+  Future<CenterNpsSummary> loadCenterNps() =>
+      _repo.loadCenterNps(centerId: _centerId, token: _token);
+
+  Future<List<CenterChargeRow>> listCenterCharges() =>
+      _repo.listCenterCharges(centerId: _centerId, token: _token);
+
   // --- Оценка качества уроков NPS (LRN-PRN-040) ---
 
   Future<void> submitLessonNps({
@@ -1447,6 +1885,33 @@ class AppState extends ChangeNotifier {
       comment: comment,
       childId: childId,
       role: _session?.role ?? 'student',
+      token: _token,
+    );
+  }
+
+  Future<List<ParentRating>> listParentRatings() {
+    return _repo.listParentRatings(centerId: _centerId, token: _token);
+  }
+
+  Future<List<AchievementBadge>> listChildBadges(int childId) {
+    return _repo.listChildBadges(
+        centerId: _centerId, childId: childId, token: _token);
+  }
+
+  Future<ParentRating> submitParentRating({
+    required String targetKind,
+    required String targetRef,
+    required String targetLabel,
+    required int stars,
+    String comment = '',
+  }) {
+    return _repo.submitParentRating(
+      centerId: _centerId,
+      targetKind: targetKind,
+      targetRef: targetRef,
+      targetLabel: targetLabel,
+      stars: stars,
+      comment: comment,
       token: _token,
     );
   }

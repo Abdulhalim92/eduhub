@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/motion.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/material_models.dart';
@@ -155,8 +156,23 @@ class _AssignmentReviewSectionState extends State<AssignmentReviewSection> {
     final g = await showAssignmentGradeDialog(context, widget.appState,
         submission: it.submission, maxPoints: it.item.maxPoints);
     if (g != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(L10n.of(context).gradeSaved)));
+      final s = L10n.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              CheckPop(
+                size: 20,
+                color: context.isDark
+                    ? LiniyaColors.success700
+                    : LiniyaColors.darkSuccessFg,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(s.gradeSaved)),
+            ],
+          ),
+        ),
+      );
       _load();
     }
   }
@@ -189,7 +205,7 @@ class _AssignmentReviewSectionState extends State<AssignmentReviewSection> {
               subtitle: Text(
                 '${it.groupName} · ${it.item.title}\n'
                 '${s.formatDateTime(it.submission.submittedAt)}',
-                style: const TextStyle(color: LiniyaColors.slate500),
+                style: TextStyle(color: context.inkSubtle),
               ),
               isThreeLine: true,
               trailing: FilledButton.tonal(

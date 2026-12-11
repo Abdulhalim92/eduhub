@@ -56,16 +56,30 @@ Future<TeacherGroup?> pickGroup(
 }
 
 /// Выбор темы для нового элемента; «Новая тема» создаёт тему на месте.
-Future<Topic?> pickTopic(BuildContext context, AppState app) async {
+/// При переданном [groupId] показываются только темы выбранной группы.
+Future<Topic?> pickTopic(
+  BuildContext context,
+  AppState app, {
+  int? groupId,
+}) async {
   final s = L10n.of(context);
   List<Topic> topics;
   try {
-    topics = await app.materials.topics();
+    topics = await app.materials.topics(groupId: groupId);
   } catch (e) {
     if (context.mounted) _snack(context, formatUserError(e, s));
     return null;
   }
   if (!context.mounted) return null;
+  String? groupName;
+  if (groupId != null) {
+    for (final g in app.groups) {
+      if (g.id == groupId) {
+        groupName = g.name;
+        break;
+      }
+    }
+  }
   final picked = await showModalBottomSheet<Object>(
     context: context,
     isScrollControlled: true,
@@ -77,16 +91,50 @@ Future<Topic?> pickTopic(BuildContext context, AppState app) async {
           shrinkWrap: true,
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(s.topicLabel,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w800)),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    groupName == null
+                        ? s.topicLabel
+                        : '${s.topicLabel} · $groupName',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  if (groupName != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      s.tr3(
+                        'Показаны только темы группы «$groupName»',
+                        'Танҳо мавзӯъҳои гурӯҳи «$groupName» нишон дода мешаванд',
+                        'Showing topics only for "$groupName"',
+                      ),
+                      style: TextStyle(
+                          fontSize: 12, color: ctx.inkSubtle),
+                    ),
+                  ],
+                ],
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.add_circle_outline),
               title: Text(s.addTopic),
               onTap: () => Navigator.pop(ctx, true),
             ),
+            if (topics.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Text(
+                  s.tr3(
+                    'В этой группе пока нет тем — создайте первую',
+                    'Дар ин гурӯҳ мавзӯъ нест — аввалинро созед',
+                    'No topics in this group yet — create one',
+                  ),
+                  style: TextStyle(
+                      fontSize: 13, color: ctx.inkSubtle),
+                ),
+              ),
             for (final t in topics)
               ListTile(
                 leading: const Icon(Icons.topic_outlined),
@@ -100,7 +148,14 @@ Future<Topic?> pickTopic(BuildContext context, AppState app) async {
     ),
   );
   if (picked is Topic) return picked;
-  if (picked == true && context.mounted) return showTopicEditor(context, app);
+  if (picked == true && context.mounted) {
+    return showTopicEditor(
+      context,
+      app,
+      presetGroupId: groupId,
+      lockGroup: groupId != null,
+    );
+  }
   return null;
 }
 
@@ -126,19 +181,29 @@ Future<Topic?> showTopicEditor(
   BuildContext context,
   AppState app, {
   int? presetGroupId,
+  bool lockGroup = false,
 }) {
   return showModalBottomSheet<Topic>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _TopicEditor(app: app, presetGroupId: presetGroupId),
+    builder: (_) => _TopicEditor(
+      app: app,
+      presetGroupId: presetGroupId,
+      lockGroup: lockGroup,
+    ),
   );
 }
 
 class _TopicEditor extends StatefulWidget {
-  const _TopicEditor({required this.app, this.presetGroupId});
+  const _TopicEditor({
+    required this.app,
+    this.presetGroupId,
+    this.lockGroup = false,
+  });
   final AppState app;
   final int? presetGroupId;
+  final bool lockGroup;
 
   @override
   State<_TopicEditor> createState() => _TopicEditorState();
@@ -227,11 +292,13 @@ class _TopicEditorState extends State<_TopicEditor> {
                 for (final g in groups)
                   DropdownMenuItem(value: g.id, child: Text(g.name)),
               ],
-              onChanged: (v) => setState(() {
-                _groupId = v;
-                _lessonDate = null;
-                _lessonId = null;
-              }),
+              onChanged: widget.lockGroup
+                  ? null
+                  : (v) => setState(() {
+                        _groupId = v;
+                        _lessonDate = null;
+                        _lessonId = null;
+                      }),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
@@ -365,8 +432,8 @@ class _MaterialEditorState extends State<_MaterialEditor> {
                 style:
                     const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text('${s.topicLabel}: ${widget.topic.title} · ${widget.topic.groupName}',
-                style: const TextStyle(
-                    fontSize: 12, color: LiniyaColors.slate500)),
+                style: TextStyle(
+                    fontSize: 12, color: context.inkSubtle)),
             const SizedBox(height: 12),
             TextField(
               controller: _title,
@@ -449,10 +516,25 @@ Future<ContentItem?> addQuizToTopic(
             shrinkWrap: true,
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(s.pickQuizTitle,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${s.pickQuizTitle} · ${topic.groupName}',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(
+                      s.tr3(
+                        'Тест будет привязан к группе «${topic.groupName}» и недоступен другим группам.',
+                        'Санҷиш ба гурӯҳи «${topic.groupName}» вобаста мешавад.',
+                        'Quiz will be bound to "${topic.groupName}" only.',
+                      ),
+                      style: TextStyle(
+                          fontSize: 12, color: ctx.inkSubtle),
+                    ),
+                  ],
+                ),
               ),
               if (courses.isNotEmpty)
                 ListTile(

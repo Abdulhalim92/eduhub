@@ -287,6 +287,22 @@ class HttpEduRepository implements EduRepository {
     await _request('POST', '/auth/sessions/revoke-others', token: token);
   }
 
+  @override
+  Future<List<StaffInvitation>> listStaffInvitations(
+      {required String token}) async {
+    // Серверный эндпоинт приглашений сотрудников пока не выделен в mobile REST.
+    return const [];
+  }
+
+  @override
+  Future<StaffInvitation> respondStaffInvitation({
+    required int invitationId,
+    required bool accept,
+    required String token,
+  }) async {
+    throw ApiException.notAvailable('Приглашения в сотрудники');
+  }
+
   // --- Смена, группы, журнал (преподаватель) ---
 
   @override
@@ -305,44 +321,15 @@ class HttpEduRepository implements EduRepository {
   }
 
   @override
-  Future<TeacherShift?> currentShift(int centerId, int teacherId,
-      {required String token}) async {
-    // Сервер не хранит отдельный GET current shift в v1; активная смена ведётся в сессии/после startShift.
-    return null;
-  }
-
-  @override
-  Future<TeacherShift> startShift({
+  Future<TeacherGroup> setGroupCourse({
     required int centerId,
-    required int teacherId,
-    required String branch,
-    required double lat,
-    required double lng,
-    required String token,
-    String locale = 'ru',
-  }) async {
-    final data = await _request('POST', '/centers/$centerId/shifts/start',
-        token: token,
-        locale: locale,
-        body: {
-          'teacherId': teacherId,
-          'branch': branch,
-          'lat': lat,
-          'lng': lng,
-        });
-    return TeacherShift.fromJson(data as Map<String, dynamic>);
-  }
-
-  @override
-  Future<TeacherShift> endShift({
-    required int centerId,
-    required int shiftId,
+    required int groupId,
+    int? courseId,
+    bool copyHomework = false,
     required String token,
   }) async {
-    final data = await _request(
-        'POST', '/centers/$centerId/shifts/$shiftId/end',
-        token: token);
-    return TeacherShift.fromJson(data as Map<String, dynamic>);
+    // Контракт описан в docs/tz/50-api.md (learning.groups.course); на сервере метода пока нет.
+    throw ApiException.notAvailable('Курс группы');
   }
 
   @override
@@ -451,6 +438,16 @@ class HttpEduRepository implements EduRepository {
   }
 
   @override
+  Future<LessonDto> startLesson({
+    required int centerId,
+    required int lessonId,
+    required String token,
+  }) async {
+    // Старт урока с фиксацией времени в бэкенде пока не реализован.
+    throw ApiException.notAvailable('Старт урока');
+  }
+
+  @override
   Future<PointBudget> getPointBudget({
     required int centerId,
     required int groupId,
@@ -487,6 +484,31 @@ class HttpEduRepository implements EduRepository {
       },
     ) as Map<String, dynamic>;
     return (data['remaining'] as num? ?? 0).toInt();
+  }
+
+  @override
+  Future<int> grantPointsBatch({
+    required int centerId,
+    required int groupId,
+    required List<int> studentIds,
+    required int amountPerStudent,
+    required String reason,
+    int? lessonId,
+    required String token,
+  }) async {
+    var remaining = 0;
+    for (final studentId in studentIds) {
+      remaining = await grantPoints(
+        centerId: centerId,
+        groupId: groupId,
+        studentId: studentId,
+        amount: amountPerStudent,
+        reason: reason,
+        lessonId: lessonId,
+        token: token,
+      );
+    }
+    return remaining;
   }
 
   @override
@@ -620,6 +642,21 @@ class HttpEduRepository implements EduRepository {
     required String token,
   }) async =>
       throw ApiException.notAvailable('материалы');
+
+  /// REST (предлагается): GET /centers/:id/me/topics. Сервер пока не реализован.
+  @override
+  Future<List<Topic>> listMyTopics({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('материалы');
+
+  @override
+  Future<CourseTest?> findCourseTestById({
+    required int testId,
+    required String token,
+  }) async =>
+      null;
 
   /// REST (предлагается): POST /centers/:id/topics. Сервер пока не реализован.
   @override
@@ -842,6 +879,26 @@ class HttpEduRepository implements EduRepository {
     ];
   }
 
+  @override
+  Future<List<SalaryPayout>> listTeacherPayouts({
+    required int centerId,
+    required int teacherId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('история выплат зарплаты');
+
+  @override
+  Future<SalaryPayout> emulateTeacherPayout({
+    required int centerId,
+    required int teacherId,
+    required String periodLabel,
+    required int amountDirams,
+    required PayoutChannel channel,
+    required String requisites,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('выплата зарплаты');
+
   // --- Курсы преподавателя: эндпоинтов в backend/ пока нет (ТЗ: Q по каталогу курсов) ---
 
   @override
@@ -1026,6 +1083,10 @@ class HttpEduRepository implements EduRepository {
               reviewsCount: (b['reviewsCount'] as num? ?? 0).toInt(),
               scheduleSummary: (b['scheduleSummary'] ?? '').toString(),
               description: (b['description'] ?? '').toString(),
+              offersTrial: b['offersTrial'] != false,
+              nextIntakeDate: b['nextIntakeDate'] != null
+                  ? DateTime.tryParse(b['nextIntakeDate'].toString())
+                  : null,
             ))
         .toList();
   }
@@ -1215,6 +1276,14 @@ class HttpEduRepository implements EduRepository {
   }) async {
     return const [];
   }
+
+  @override
+  Future<List<AchievementBadge>> listChildBadges({
+    required int centerId,
+    required int childId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('достижения ребёнка');
 
   @override
   Future<List<ScheduleEventItem>> listChildSchedule({
@@ -1664,6 +1733,25 @@ class HttpEduRepository implements EduRepository {
         token: token, idempotent: true, body: body);
   }
 
+  @override
+  Future<List<ParentRating>> listParentRatings({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('оценки центра и курса');
+
+  @override
+  Future<ParentRating> submitParentRating({
+    required int centerId,
+    required String targetKind,
+    required String targetRef,
+    required String targetLabel,
+    required int stars,
+    String comment = '',
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('оценка центра и курса');
+
   // --- Функции без эндпоинтов на сервере (NOT_AVAILABLE) ---
 
   @override
@@ -1749,6 +1837,41 @@ class HttpEduRepository implements EduRepository {
       lowOccupancyGroups: [],
     );
   }
+
+  @override
+  Future<List<CenterStudentRow>> listCenterStudents({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('ученики центра');
+
+  @override
+  Future<List<CenterGroupHealth>> listCenterGroups({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('группы центра');
+
+  @override
+  Future<List<CenterStaffRow>> listCenterStaff({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('штат центра');
+
+  @override
+  Future<CenterNpsSummary> loadCenterNps({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('NPS центра');
+
+  @override
+  Future<List<CenterChargeRow>> listCenterCharges({
+    required int centerId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('начисления центра');
 
   @override
   Future<List<CenterIncident>> listCenterIncidents({

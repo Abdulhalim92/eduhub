@@ -123,6 +123,7 @@ class SeedGroups {
         isSubstitution: old?.isSubstitution ?? false,
         gradeScale: old?.gradeScale ?? spec.gradeScale,
         students: students,
+        courseId: old?.courseId,
       );
       byCenter.putIfAbsent(spec.centerId, () => []).add(group);
     }

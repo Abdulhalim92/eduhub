@@ -26,7 +26,7 @@
 | `credentials` | `account_id`, `login` (уникален без учёта регистра), `password_hash` (argon2id), `must_change`, `failed_attempts`, `locked_until` (`BR-025`) |
 | `otp_codes` | `phone`, `code_hash`, `expires_at`, `attempts`, `used_at`, `ip` |
 | `sessions` | `id`, `account_id`, `refresh_hash`, `device`, `ip`, `expires_at`, `revoked_at` |
-| `memberships` | `account_id`, `tenant_id`, `role`, `status`, `branch_id` (обязательно для `admin` и `cashier`, `BR-038`), `created_by`; уникальна пара (`account_id`, `tenant_id`, `role`); у человека может быть несколько строк, по одной на роль (`BR-040`) |
+| `memberships` | `account_id`, `tenant_id`, `role`, `status` (`invited`, `active`, `declined`, `expired`, `revoked`), `branch_id` (обязательно для `admin` и `cashier`, `BR-038`), `created_by`, `invited_at`, `expires_at` (для `invited`, +7 дней); уникальна пара (`account_id`, `tenant_id`, `role`); у человека может быть несколько строк, по одной на роль (`BR-040`); к лимиту сотрудников тарифа считаются `invited` и `active` (`BR-041`, `BR-023`) |
 | `guardians` | `tenant_id`, `student_id`, `parent_account_id`, `relation` (`BR-036`) |
 | `platform_staff` | `account_id`, `role` (`owner`, `manager`, `finance`, `moderator`, `support`) |
 
@@ -58,15 +58,15 @@
 |:--|:--|
 | `students` | `tenant_id`, `id`, `account_id` null (теневой профиль), `full_name`, `birth_date`, `status`, `blocked_reason` |
 | `staff` | `tenant_id`, `id`, `membership_id`, `hired_at`, `fired_at`, `fire_reason` |
-| `groups` | `tenant_id`, `id`, курс, филиал, `teacher_id`, `capacity`, период, `price_dirams`, `status`, `scale` (шкала оценок) |
+| `groups` | `tenant_id`, `id`, курс (название для показа), `course_id` (необязательный внешний ключ на курс каталога центра, `BR-042`), филиал, `teacher_id`, `capacity`, период, `price_dirams`, `status`, `scale` (шкала оценок) |
 | `group_members` | `tenant_id`, `group_id`, `student_id`, `joined_at`, `left_at`, `status`; ученик в любом числе групп |
 | `rooms` | `tenant_id`, `branch_id`, название, вместимость |
 | `lessons_schedule` | правило: группа, день недели, время, длительность, аудитория; `schedule_exceptions` — перенос, замена, каникулы (`CTR-SCH-010`, `CTR-SCH-020`) |
-| `sessions_held` | конкретное занятие: дата, группа, `status` (`planned`, `held`, `cancelled`), преподаватель факта |
+| `sessions_held` | конкретное занятие: дата, группа, `status` (`planned`, `held`, `cancelled`), преподаватель факта, `started_at` и `finished_at` (`LRN-TCH-010`); занятие идёт, пока `started_at` задан, а `finished_at` пуст; фактическая длительность — разность меток |
 | `attendance` | `session_id`, `student_id`, `status` (`present`, `late`, `absent`, `excused`), минуты, оценка, тег |
 | `homework`, `tests`, `test_attempts` | ДЗ с файлом и сроком, тест с автопроверкой выбора ответа (`LRN-TCH-030`) |
 | `leads` | заявка и пробный урок без аккаунтов: имя ребёнка, телефон родителя, группа, дата пробного, статус (`new`, `trial_done`, `enrolled`, `declined`) (`CTR-CRM-010`) |
-| `courses_center`, `materials`, `tests` | курсы, материалы и тесты центра принадлежат центру, `author_id` указывает автора и не даёт права владения |
+| `courses_center`, `materials`, `tests` | курсы, материалы и тесты центра принадлежат центру, `author_id` указывает автора и не даёт права владения; `groups.course_id` ссылается на курс того же `tenant_id`, проверка в сервисе (`BR-042`); при откреплении строки курса и материалов не удаляются |
 
 Ограничение расписания `BR-024` проверяется в сервисе в транзакции с блокировкой преподавателя; дополнительно `EXCLUDE USING gist` по `tstzrange` как защита от гонок, если расписание хранится в виде конкретных интервалов.
 

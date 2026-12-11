@@ -28,3 +28,17 @@ class CenterGroups {
   final List<TeacherGroup> groups;
   final Object? error;
 }
+
+/// Занятие преподавателя с привязкой к учебному центру для единого календаря расписания.
+class CenterLessonSlot {
+  const CenterLessonSlot({
+    required this.centerId,
+    required this.centerName,
+    required this.slot,
+  });
+
+  final int centerId;
+  final String centerName;
+  final LessonSlot slot;
+}
+

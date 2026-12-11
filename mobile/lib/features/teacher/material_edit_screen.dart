@@ -246,8 +246,8 @@ class _MaterialEditScreenState extends State<MaterialEditScreen> {
               ),
               if (_fileSize != null)
                 Text(s.fileSize(_fileSize!),
-                    style: const TextStyle(
-                        fontSize: 12, color: LiniyaColors.slate500)),
+                    style: TextStyle(
+                        fontSize: 12, color: context.inkSubtle)),
             ],
             const SizedBox(height: 12),
             TextField(
@@ -346,10 +346,14 @@ class _MaterialEditScreenState extends State<MaterialEditScreen> {
               key: const Key('material-edit-save-bottom'),
               onPressed: (_saving || !dirty) ? null : _save,
               child: _saving
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 18,
                       width: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    )
                   : Text(s.save),
             ),
           ],

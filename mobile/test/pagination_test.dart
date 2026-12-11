@@ -377,8 +377,10 @@ void main() {
         await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
         await tester.pumpAndSettle();
         if (view != ContentView.byGroup) {
-          await tester.tap(
-              find.text(view == ContentView.byLesson ? 'По урокам' : 'Все'));
+          await tester.tap(find.byKey(const Key('materials-filters-btn')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(Key(
+              view == ContentView.byLesson ? 'view-byLesson' : 'view-all')));
           await tester.pumpAndSettle();
         }
         expect(find.text('1–10 из $total'), findsOneWidget);
@@ -403,7 +405,9 @@ void main() {
       final pages = pageCount(total, 10);
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Все'));
+      await tester.tap(find.byKey(const Key('materials-filters-btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('view-all')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('page-$pages')));
       await tester.pumpAndSettle();
@@ -427,12 +431,14 @@ void main() {
       }
 
       await toPage3();
-      await tester.tap(find.text('Все'));
+      await tester.tap(find.byKey(const Key('materials-filters-btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('view-all')));
       await tester.pumpAndSettle();
       expect(find.textContaining('1–10 из'), findsOneWidget, reason: 'режим');
 
       await toPage3();
-      await tester.tap(find.byKey(const ValueKey('kind-material')));
+      await tester.tap(find.byKey(const ValueKey('section-material')));
       await tester.pumpAndSettle();
       expect(find.textContaining('21–'), findsNothing,
           reason: 'фильтр по типу');
@@ -440,7 +446,7 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('paginatorCaption'))).data,
           startsWith('1–'));
 
-      await tester.tap(find.byKey(const ValueKey('kind-material')));
+      await tester.tap(find.byKey(const ValueKey('section-material')));
       await tester.pumpAndSettle();
       await toPage3();
       await tester.enterText(find.byType(TextField), 'Python');
