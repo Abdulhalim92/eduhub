@@ -17,6 +17,14 @@ import 'package:liniya_mobile/l10n/app_strings.dart';
 import 'package:liniya_mobile/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Пока урок идёт, таймер каждую секунду просит новый кадр, поэтому pumpAndSettle
+/// не завершится: качаем кадры вручную, этого хватает для анимаций листов и диалогов.
+Future<void> settleLive(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -32,19 +40,14 @@ void main() {
     });
   });
 
-  group('Haversine geo-check-in (LRN-TCH-010)', () {
-    test('точка рядом с филиалом попадает в радиус 100 м, дальняя отклоняется',
-        () {
-      const branchLat = 38.5762;
-      const branchLng = 68.7864;
-
-      final nearDist =
-          distanceMeters(branchLat + 0.0002, branchLng, branchLat, branchLng);
-      expect(nearDist, lessThanOrEqualTo(kShiftRadiusMeters));
-
-      final farDist =
-          distanceMeters(branchLat + 0.004, branchLng, branchLat, branchLng);
-      expect(farDist, greaterThan(kShiftRadiusMeters));
+  group('Haversine (карта каталога)', () {
+    test('расстояние между близкими и дальними точками считается в метрах', () {
+      const lat = 38.5762;
+      const lng = 68.7864;
+      // 0.0002° широты ≈ 22 м, 0.004° ≈ 445 м.
+      expect(distanceMeters(lat + 0.0002, lng, lat, lng), closeTo(22, 2));
+      expect(distanceMeters(lat + 0.004, lng, lat, lng), closeTo(445, 5));
+      expect(distanceMeters(lat, lng, lat, lng), 0);
     });
   });
 
@@ -265,12 +268,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.textContaining('Тимур'),
-      250,
+      find.text('Мои заявки на пробный урок'),
+      -250,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Мои заявки на пробный урок'), findsOneWidget);
     expect(find.textContaining('Тимур'), findsWidgets);
+    await tester.tap(find.text('Мои заявки на пробный урок'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Отправлена'), findsWidgets);
   });
 
   testWidgets('ProfileScreen переключает тему, меняет пароль и управляет сеансами',
@@ -294,6 +300,9 @@ void main() {
     await tester.tap(find.text('Профиль'));
     await tester.pumpAndSettle();
 
+    // Баннер приглашений сверху сдвигает переключатель темы: подтягиваем во вьюпорт.
+    await tester.ensureVisible(find.text('Тёмная'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Тёмная'));
     await tester.pumpAndSettle();
     expect(state.themeMode, ThemeMode.dark);
@@ -352,7 +361,9 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    expect(find.text('Уровень 4 · Исследователь'), findsOneWidget);
+    expect(find.textContaining('Уровень'), findsNothing);
+    expect(find.textContaining('Исследователь'), findsNothing);
+    expect(find.text('Мои монеты'), findsOneWidget);
     // Шапка стала выше (плитки KPI): карточка оценки строится лениво, сначала прокручиваем.
     await tester.scrollUntilVisible(find.byTooltip('5'), 200,
         scrollable: find.byType(Scrollable).first);
@@ -395,8 +406,17 @@ void main() {
 
     expect(state.studentDashboard?.coins, 100);
     expect(find.text('Получено'), findsOneWidget);
-    await tester.drag(find.text('Получено'), const Offset(0, 350));
-    await tester.pumpAndSettle();
+    final activeRewardsScroll = find
+        .ancestor(
+          of: find.text('Получено'),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('100 б.'),
+      -250,
+      scrollable: activeRewardsScroll,
+    );
     expect(find.text('100 б.'), findsOneWidget);
   });
 
@@ -529,17 +549,21 @@ void main() {
     await tester.tap(openJournal);
     await tester.pumpAndSettle();
 
+    // Отметки доступны только после начала урока (req: преподаватель #1, #7).
+    await tester.tap(find.byKey(const Key('startLesson')));
+    await settleLive(tester);
+
     expect(find.text('Таймер'), findsOneWidget);
     expect(find.text('Рандом'), findsOneWidget);
     await tester.tap(find.text('Таймер'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.textContaining('Таймер'), findsWidgets);
     await tester.tap(find.widgetWithText(TextButton, 'Закрыть').last);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
 
     // Нажатие на иконку деталей открывает расширенную карточку (ДЗ, теги поведения, сигнал центру)
     await tester.tap(find.byTooltip('Оценка / Тег / комментарий').first);
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.text('Мешал на уроке'), findsOneWidget);
     final reportSwitch = find.text('Сообщить администрации центра');
     await tester.ensureVisible(reportSwitch);
@@ -632,6 +656,8 @@ void main() {
 
     await tester.tap(find.text('Учёба'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('study-segment-hw')));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Сдать ДЗ'),
       250,
@@ -663,6 +689,8 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: parentState));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('parent-segment-progress')));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Баланс поведения (ClassDojo)'),
       250,
@@ -710,24 +738,35 @@ void main() {
     await tester.tap(openJournal);
     await tester.pumpAndSettle();
 
+    // Отметки доступны только после начала урока (req: преподаватель #1, #7).
+    await tester.tap(find.byKey(const Key('startLesson')));
+    await settleLive(tester);
+
     expect(find.text('Команды'), findsOneWidget);
     await tester.tap(find.text('Команды'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.text('Деление на команды'), findsOneWidget);
     expect(find.textContaining('Команда 1'), findsOneWidget);
     await tester.tap(find.text('3 команды'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.textContaining('Команда 3'), findsOneWidget);
-    await tester.tap(find.text('Перемешать заново'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Закрыть').last);
-    await tester.pumpAndSettle();
+    // Лист команд скроллится — кнопки внизу нужно подтянуть во вьюпорт.
+    final shuffle = find.text('Перемешать заново');
+    await tester.ensureVisible(shuffle);
+    await settleLive(tester);
+    await tester.tap(shuffle);
+    await settleLive(tester);
+    final closeTeam = find.widgetWithText(TextButton, 'Закрыть').last;
+    await tester.ensureVisible(closeTeam);
+    await settleLive(tester);
+    await tester.tap(closeTeam);
+    await settleLive(tester);
 
     // Выход из журнала и проверка прогноза зарплаты
     await tester.pageBack();
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     await tester.tap(find.text('Зарплата'));
-    await tester.pumpAndSettle();
+    await settleLive(tester);
     expect(find.text('Прогноз на конец периода', skipOffstage: false), findsOneWidget);
   });
 
@@ -756,16 +795,10 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    // Рейтинг группы (LeaderboardCard)
-    await tester.scrollUntilVisible(
-      find.textContaining('Рейтинг группы'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.textContaining('Рейтинг группы'), findsOneWidget);
-
     // Фильтр ДЗ во вкладке Учёба
     await tester.tap(find.text('Учёба'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('study-segment-hw')));
     await tester.pumpAndSettle();
     final studyScroll = find
         .ancestor(
@@ -784,10 +817,10 @@ void main() {
     await tester.tap(verifiedChip);
     await tester.pumpAndSettle();
 
-    // Вкладка Награды: интерактивный сертификат достижения + QR-ваучер после обмена
+    // Вкладка Награды: интерактивный сертификат достижения + QR-ваучер после обмена + Рейтинг группы
     await tester.tap(find.text('Награды'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Неделя в ритме'));
+    await tester.tap(find.text('Стабильная посещаемость'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Сертификат подтверждён'), findsOneWidget);
     expect(find.text('Поделиться достижением'), findsOneWidget);
@@ -812,11 +845,31 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Обменять').first);
     await tester.pumpAndSettle();
 
+    ScaffoldMessenger.of(
+      tester.element(find.text('Получено')),
+    ).clearSnackBars();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Получено'));
     await tester.pumpAndSettle();
     expect(find.text('LINIYA-PRIZE-1-101'), findsOneWidget);
     await tester.tap(find.widgetWithText(ElevatedButton, 'Закрыть'));
     await tester.pumpAndSettle();
+
+    // Рейтинг группы (LeaderboardCard) в сегменте «Рейтинг и история»
+    final activeRewardsScroll = find
+        .ancestor(
+          of: find.text('Получено'),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('rewards-segment-rating')),
+      -250,
+      scrollable: activeRewardsScroll,
+    );
+    await tester.tap(find.byKey(const Key('rewards-segment-rating')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Рейтинг группы'), findsOneWidget);
   });
 
   testWidgets('Parent & Admin upgrades: пульс явки, копирование квитанции, чат из инцидента и CRM воронка',
@@ -846,17 +899,25 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('Пульс посещаемости'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Пульс посещаемости'), findsOneWidget);
-    await tester.scrollUntilVisible(
       find.text('Средний балл'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Средний балл'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('parent-segment-progress')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('parent-segment-progress')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Пульс посещаемости'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Пульс посещаемости'), findsOneWidget);
 
     await tester.tap(find.text('Оплаты'));
     await tester.pumpAndSettle();
@@ -909,17 +970,8 @@ void main() {
 
     await tester.tap(find.text('Чаты'));
     await tester.pumpAndSettle();
-    final chatsScroll = find
-        .ancestor(
-          of: find.text('Чат с родителями'),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-    await tester.scrollUntilVisible(
-      find.text('Заявки на пробный урок'),
-      250,
-      scrollable: chatsScroll,
-    );
+    await tester.tap(find.byKey(const Key('admin-chats-segment-leads')));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byTooltip('Изменить статус заявки').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Изменить статус заявки').first);

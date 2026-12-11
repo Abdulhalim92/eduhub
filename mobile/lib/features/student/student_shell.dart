@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design/design.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
@@ -16,7 +17,7 @@ import '../shared/profile_screen.dart';
 import 'student_charges_screen.dart';
 import '../teacher/tests_screen.dart';
 
-/// Контур Ученика (LRN-PRN-030, BR-036): прогресс и XP/уровни, расписание и ДЗ,
+/// Контур Ученика (LRN-PRN-030, BR-036): прогресс, расписание и ДЗ,
 /// тесты с фиксацией попытки, материалы, магазин наград, оценка уроков (NPS) и профиль.
 class StudentShell extends StatefulWidget {
   const StudentShell({super.key, required this.appState});
@@ -28,101 +29,117 @@ class StudentShell extends StatefulWidget {
 }
 
 class _StudentShellState extends State<StudentShell> {
-  int _index = 0;
+  AppState get _app => widget.appState;
+
+  /// Корень вкладки пересобирается при изменении AppState (вложенный Navigator
+  /// сам по себе не перестраивает корневой маршрут).
+  WidgetBuilder _root(Widget Function() screen) =>
+      (_) => AnimatedBuilder(animation: _app, builder: (_, __) => screen());
+
+  PreferredSizeWidget _appBar(BuildContext context) {
+    final s = L10n.of(context);
+    final sess = _app.session!;
+    return AppBar(
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            sess.tenantName,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          Text(
+            s.roleName('student'),
+            style: TextStyle(
+              fontSize: 12,
+              color: context.onHeaderMuted,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: s.qrPassTitle,
+          onPressed: () {
+            final dash = _app.studentDashboard;
+            final sid = _app.session?.studentId ?? 101;
+            showQrPassSheet(
+              context,
+              studentName: dash?.studentName ?? 'Алишер Рахимов',
+              groupName: dash?.groupName ?? '',
+              qrToken: 'LINIYA-STU-$sid',
+            );
+          },
+          icon: const Icon(Icons.qr_code_2),
+        ),
+        IconButton(
+          tooltip: s.catalogTitle,
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CatalogMapScreen(appState: _app),
+            ),
+          ),
+          icon: const Icon(Icons.map_outlined),
+        ),
+        NotificationsBellButton(
+          appState: _app,
+          onOpen: () => showNotificationsSheet(context, _app),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    final sess = widget.appState.session!;
-
-    final tabs = [
-      _StudentHomeTab(appState: widget.appState),
-      _StudentStudyTab(appState: widget.appState),
-      _StudentTestsTab(appState: widget.appState),
-      _StudentRewardsTab(appState: widget.appState),
-      ProfileScreen(appState: widget.appState),
-    ];
-
-    return AdaptiveScaffoldShell(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              sess.tenantName,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            Text(
-              s.roleName('student'),
-              style: TextStyle(
-                fontSize: 12,
-                color: context.onHeaderMuted,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: s.qrPassTitle,
-            onPressed: () {
-              final dash = widget.appState.studentDashboard;
-              final sid = widget.appState.session?.studentId ?? 101;
-              showQrPassSheet(
-                context,
-                studentName: dash?.studentName ?? 'Алишер Рахимов',
-                groupName: dash?.groupName ?? '',
-                qrToken: 'LINIYA-STU-$sid',
-              );
-            },
-            icon: const Icon(Icons.qr_code_2),
-          ),
-          IconButton(
-            tooltip: s.catalogTitle,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => CatalogMapScreen(appState: widget.appState),
-              ),
-            ),
-            icon: const Icon(Icons.map_outlined),
-          ),
-          NotificationsBellButton(
-            appState: widget.appState,
-            onOpen: () => showNotificationsSheet(context, widget.appState),
-          ),
-        ],
-      ),
-      body: widget.appState.isLoadingRoleData &&
-              widget.appState.studentDashboard == null
+    final loading = _app.isLoadingRoleData && _app.studentDashboard == null;
+    return TabbedShell(
+      // Другой центр/роль = другая оболочка: внутренняя история не переносится.
+      key: ValueKey('student-${_app.session!.tenantId}'),
+      rootAppBarBuilder: (context, _) => _appBar(context),
+      overlay: loading
           ? const Center(child: CircularProgressIndicator())
-          : IndexedStack(index: _index, children: tabs),
-      selectedIndex: _index,
-      onDestinationSelected: (i) => setState(() => _index = i),
-      destinations: [
-        NavigationDestination(
-          icon: const Icon(Icons.home_outlined),
-          selectedIcon: const Icon(Icons.home),
-          label: s.tabHome,
+          : null,
+      tabs: [
+        TabbedShellTab(
+          destination: NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: s.tabHome,
+          ),
+          rootBuilder: _root(() => _StudentHomeTab(appState: _app)),
         ),
-        NavigationDestination(
-          icon: const Icon(Icons.school_outlined),
-          selectedIcon: const Icon(Icons.school),
-          label: s.tr3('Учёба', 'Таҳсил', 'Study'),
+        TabbedShellTab(
+          destination: NavigationDestination(
+            icon: const Icon(Icons.school_outlined),
+            selectedIcon: const Icon(Icons.school),
+            label: s.tr3('Учёба', 'Таҳсил', 'Study'),
+          ),
+          rootBuilder: _root(() => _StudentStudyTab(appState: _app)),
         ),
-        NavigationDestination(
-          icon: const Icon(Icons.quiz_outlined),
-          selectedIcon: const Icon(Icons.quiz),
-          label: s.tabTests,
+        TabbedShellTab(
+          destination: NavigationDestination(
+            icon: const Icon(Icons.quiz_outlined),
+            selectedIcon: const Icon(Icons.quiz),
+            label: s.tabTests,
+          ),
+          rootBuilder: _root(() => _StudentTestsTab(appState: _app)),
         ),
-        NavigationDestination(
-          icon: const Icon(Icons.card_giftcard_outlined),
-          selectedIcon: const Icon(Icons.card_giftcard),
-          label: s.tabRewards,
+        TabbedShellTab(
+          destination: NavigationDestination(
+            icon: const Icon(Icons.card_giftcard_outlined),
+            selectedIcon: const Icon(Icons.card_giftcard),
+            label: s.tabRewards,
+          ),
+          rootBuilder: _root(() => _StudentRewardsTab(appState: _app)),
         ),
-        NavigationDestination(
-          icon: const Icon(Icons.person_outline),
-          selectedIcon: const Icon(Icons.person),
-          label: s.tabProfile,
+        TabbedShellTab(
+          destination: NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: s.tabProfile,
+          ),
+          rootBuilder: _root(() => ProfileScreen(appState: _app)),
         ),
       ],
     );
@@ -138,7 +155,6 @@ class _StudentHomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final dash = appState.studentDashboard;
     final err = appState.roleDataError;
 
@@ -162,9 +178,6 @@ class _StudentHomeTab extends StatelessWidget {
       );
     }
 
-    final levelProgress = ((dash.xp % 200) / 200).clamp(0.08, 1.0);
-    final xpToNext = 200 - (dash.xp % 200);
-
     return RefreshIndicator(
       onRefresh: appState.refreshStudentWorkspace,
       child: ListView(
@@ -176,19 +189,21 @@ class _StudentHomeTab extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: LiniyaColors.red50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: LiniyaColors.red200),
+                color: context.dangerBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: context.dangerFg.withValues(alpha: 0.35),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, color: LiniyaColors.red700),
+                  Icon(Icons.error_outline, color: context.dangerFg),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       err,
-                      style: const TextStyle(
-                        color: LiniyaColors.red700,
+                      style: TextStyle(
+                        color: context.dangerFg,
                         fontSize: 13,
                       ),
                     ),
@@ -205,21 +220,43 @@ class _StudentHomeTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  dash.studentName,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: context.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${dash.groupName} · ${dash.courseName}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: context.inkSubtle,
-                  ),
+                Row(
+                  children: [
+                    SubjectBadge(
+                      subject: dash.courseName.isNotEmpty
+                          ? dash.courseName
+                          : dash.groupName,
+                      size: 46,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            dash.studentName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                              color: context.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${dash.groupName} · ${dash.courseName}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: context.inkSubtle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -231,18 +268,8 @@ class _StudentHomeTab extends StatelessWidget {
                         label: 'Мои монеты',
                       ),
                     ),
-                    const SizedBox.shrink(),
+                    const SizedBox(width: 12),
                     Expanded(
-
-                      child: StatKpiTile(
-                        icon: Icons.local_fire_department_outlined,
-                        value: '${dash.streakDays} дн.',
-                        label: 'Стрик',
-                      ),
-                    ),
-                    const SizedBox.shrink(),
-                    Expanded(
-
                       child: StatKpiTile(
                         icon: Icons.check_circle_outline,
                         value: pctLabel(dash.attendancePct),
@@ -253,104 +280,6 @@ class _StudentHomeTab extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  AnimatedProgressRing(
-                    progress: levelProgress,
-                    centerText: 'Ур.${dash.level}',
-                    size: 62,
-                    strokeWidth: 6,
-                    color: LiniyaColors.success600,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Уровень ${dash.level} · ${dash.levelTitle}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: cs.onSurface,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            StreakChip(
-                              label: '${dash.xp} XP',
-                              icon: Icons.bolt_rounded,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        LiniyaProgressBar(
-                          value: levelProgress,
-                          height: 10,
-                          color: LiniyaColors.accent500,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'До следующего уровня: $xpToNext XP',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDark
-                                ? LiniyaColors.darkSubtext
-                                : LiniyaColors.slate500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          LeaderboardCard(
-            title: s.tr3(
-              'Рейтинг группы · ${dash.groupName}',
-              'Рейтинги гурӯҳ · ${dash.groupName}',
-              'Group Leaderboard · ${dash.groupName}',
-            ),
-            entries: [
-              const LeaderboardEntry(
-                name: 'Зарина Н.',
-                xp: 560,
-                streakDays: 9,
-              ),
-              const LeaderboardEntry(
-                name: 'Мадина С.',
-                xp: 480,
-                streakDays: 7,
-              ),
-              LeaderboardEntry(
-                name: '${dash.studentName} (${s.tr3('Вы', 'Шумо', 'You')})',
-                xp: dash.xp,
-                streakDays: dash.streakDays,
-                isSelf: true,
-              ),
-              const LeaderboardEntry(
-                name: 'Фаррух К.',
-                xp: 310,
-                streakDays: 4,
-              ),
-              const LeaderboardEntry(
-                name: 'Сиёвуш Д.',
-                xp: 240,
-                streakDays: 2,
-              ),
-            ],
           ),
           ...appState.pendingNps.map(
             (p) => Padding(
@@ -370,12 +299,12 @@ class _StudentHomeTab extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Ближайшее занятие',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: LiniyaColors.success700,
+                            color: context.accent,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -392,9 +321,7 @@ class _StudentHomeTab extends StatelessWidget {
                           dash.branchName,
                           style: TextStyle(
                             fontSize: 12,
-                            color: isDark
-                                ? LiniyaColors.darkSubtext
-                                : LiniyaColors.slate500,
+                            color: context.inkSubtle,
                           ),
                         ),
                       ],
@@ -410,15 +337,15 @@ class _StudentHomeTab extends StatelessWidget {
               child: ListTile(
                 leading: CircleAvatar(
                   backgroundColor: dash.monthlyDebtDirams > 0
-                      ? LiniyaColors.amber50
-                      : LiniyaColors.success50,
+                      ? context.warningBg
+                      : context.successBg,
                   child: Icon(
                     dash.monthlyDebtDirams > 0
                         ? Icons.account_balance_wallet_outlined
                         : Icons.verified_outlined,
                     color: dash.monthlyDebtDirams > 0
-                        ? LiniyaColors.amber700
-                        : LiniyaColors.success700,
+                        ? context.warningFg
+                        : context.successFg,
                   ),
                 ),
                 title: Text(
@@ -439,28 +366,12 @@ class _StudentHomeTab extends StatelessWidget {
                   s.studentIsPaidByParent,
                   style: TextStyle(
                     fontSize: 12,
-                    color: isDark
-                        ? LiniyaColors.darkSubtext
-                        : LiniyaColors.slate500,
+                    color: context.inkSubtle,
                   ),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () {
-              final sid = appState.session?.studentId ?? 101;
-              showQrPassSheet(
-                context,
-                studentName: dash.studentName,
-                groupName: dash.groupName,
-                qrToken: 'LINIYA-STU-$sid',
-              );
-            },
-            icon: const Icon(Icons.qr_code_2, size: 18),
-            label: Text(s.qrPassTitle),
-          ),
           const SizedBox(height: 16),
           Text(
             'Последние оценки и отзывы',
@@ -471,28 +382,10 @@ class _StudentHomeTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          ...dash.recentGrades.map((g) => _gradeCard(context, g)),
-          if (appState.classStories.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              s.classStoryTitle,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: cs.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...appState.classStories.map(
-              (post) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: ClassStoryCard(
-                  post: post,
-                  onToggleLike: () => appState.toggleStoryReaction(post.id),
-                ),
-              ),
-            ),
-          ],
+          PaginatedSection<StudentGradeItem>(
+            items: dash.recentGrades,
+            itemBuilder: (context, g, _) => _gradeCard(context, g),
+          ),
         ],
       ),
     );
@@ -510,7 +403,6 @@ class _StudentHomeTab extends StatelessWidget {
   }
 
   Widget _gradeCard(BuildContext context, StudentGradeItem g) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final pct = g.maxGrade > 0 ? g.grade / g.maxGrade : 0.0;
     final good = pct >= 0.8;
     return Padding(
@@ -518,13 +410,12 @@ class _StudentHomeTab extends StatelessWidget {
       child: Card(
         child: ListTile(
           leading: CircleAvatar(
-            backgroundColor:
-                good ? LiniyaColors.success50 : LiniyaColors.amber50,
+            backgroundColor: good ? context.successBg : context.warningBg,
             child: Text(
               '${g.grade}',
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                color: good ? LiniyaColors.success800 : LiniyaColors.amber700,
+                color: good ? context.successFg : context.warningFg,
               ),
             ),
           ),
@@ -547,9 +438,7 @@ class _StudentHomeTab extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
-                      color: isDark
-                          ? LiniyaColors.darkSubtext
-                          : LiniyaColors.slate500,
+                      color: context.inkSubtle,
                     ),
                   ),
                 ),
@@ -559,7 +448,7 @@ class _StudentHomeTab extends StatelessWidget {
             'из ${g.maxGrade}',
             style: TextStyle(
               fontSize: 12,
-              color: isDark ? LiniyaColors.darkSubtext : LiniyaColors.slate500,
+              color: context.inkSubtle,
             ),
           ),
         ),
@@ -578,7 +467,7 @@ class _StudentStudyTab extends StatefulWidget {
 }
 
 class _StudentStudyTabState extends State<_StudentStudyTab> {
-  int _segment = 0; // 0 = schedule & hw, 1 = materials
+  int _segment = 0; // 0 = schedule, 1 = homework, 2 = materials
   String _kind = 'all';
   String _hwFilter = 'all'; // all | assigned | submitted | graded
 
@@ -597,32 +486,107 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
     }
   }
 
+  void _openClassStorySheet(BuildContext context, AppStrings s) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          minChildSize: 0.45,
+          maxChildSize: 0.92,
+          builder: (_, scrollCtrl) => AnimatedBuilder(
+            animation: widget.appState,
+            builder: (sheetCtx, __) {
+              final stories = widget.appState.classStories;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.classStoryTitle,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: sheetCtx.ink,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: s.close,
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: stories.isEmpty
+                          ? const Center(
+                              child: EmptyStateIllustration(
+                                title: 'Лента группы пока пуста',
+                                subtitle:
+                                    'Фото и новости с уроков появятся здесь.',
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: scrollCtrl,
+                              itemCount: stories.length,
+                              itemBuilder: (_, index) {
+                                final post = stories[index];
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: ClassStoryCard(
+                                    post: post,
+                                    onToggleLike: () => widget.appState
+                                        .toggleStoryReaction(post.id),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   (String label, Color bg, Color fg) _hwStatusStyle(
       String status, AppStrings s) {
     switch (status) {
       case 'submitted':
         return (
           s.tr3('На проверке', 'Дар санҷиш', 'Submitted'),
-          LiniyaColors.brandSubtle,
-          LiniyaColors.brandDark,
+          context.infoBg,
+          context.infoFg,
         );
       case 'graded':
         return (
           s.tr3('Проверено', 'Санҷида шуд', 'Graded'),
-          LiniyaColors.success50,
-          LiniyaColors.success800,
+          context.successBg,
+          context.successFg,
         );
       case 'needs_revision':
         return (
           s.tr3('На доработку', 'Бозсозӣ', 'Needs revision'),
-          LiniyaColors.amber50,
-          LiniyaColors.amber700,
+          context.warningBg,
+          context.warningFg,
         );
       default:
         return (
           s.tr3('Назначено', 'Таъин шуд', 'Assigned'),
-          LiniyaColors.slate100,
-          LiniyaColors.slate700,
+          context.altSurface,
+          context.inkSubtle,
         );
     }
   }
@@ -631,12 +595,12 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final schedule = widget.appState.studentSchedule;
     final homeworks = widget.appState.homeworks;
     final doneHw = widget.appState.doneHomeworkIds;
     final mats = widget.appState.studentMaterials;
     final readIds = widget.appState.readMaterialIds;
+    final stories = widget.appState.classStories;
     final filteredMats =
         _kind == 'all' ? mats : mats.where((m) => m.kind == _kind).toList();
 
@@ -660,7 +624,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${schedule.length} занятий на неделе · ${mats.length} учебных материалов',
+                  '${schedule.length} занятий · ${homeworks.length} ДЗ · ${mats.length} материалов',
                   style: TextStyle(
                     fontSize: 12,
                     color: context.inkSubtle,
@@ -671,16 +635,41 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
           ),
           const SizedBox(height: 12),
           SegmentedButton<int>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: VisualDensity.compact,
+            ),
             segments: [
               ButtonSegment(
                 value: 0,
-                icon: const Icon(Icons.calendar_today_outlined, size: 17),
-                label: Text(s.tr('Расписание и ДЗ', 'Ҷадвал ва вазифа')),
+                label: Text(
+                  s.tr('Уроки', 'Дарсҳо'),
+                  key: const Key('study-segment-schedule'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
               ButtonSegment(
                 value: 1,
-                icon: const Icon(Icons.menu_book_outlined, size: 17),
-                label: Text(s.tabMaterials),
+                label: Text(
+                  s.tr('ДЗ', 'Вазифа'),
+                  key: const Key('study-segment-hw'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              ButtonSegment(
+                value: 2,
+                label: Text(
+                  s.tabMaterials,
+                  key: const Key('study-segment-materials'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ],
             selected: {_segment},
@@ -713,8 +702,8 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: ev.isToday
-                                      ? LiniyaColors.success600
-                                      : LiniyaColors.brandSubtle,
+                                      ? context.successBg
+                                      : context.infoBg,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -723,8 +712,8 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: ev.isToday
-                                        ? Colors.white
-                                        : LiniyaColors.brandDark,
+                                        ? context.successFg
+                                        : context.infoFg,
                                   ),
                                 ),
                               ),
@@ -737,9 +726,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? LiniyaColors.darkSubtext
-                                        : LiniyaColors.slate700,
+                                    color: context.inkSubtle,
                                   ),
                                 ),
                               ),
@@ -759,9 +746,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                             '${ev.groupName} · ${ev.teacherName}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: isDark
-                                  ? LiniyaColors.darkSubtext
-                                  : LiniyaColors.slate500,
+                              color: context.inkSubtle,
                             ),
                           ),
                           if (ev.topic.isNotEmpty) ...[
@@ -783,24 +768,20 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                               ),
                               decoration: BoxDecoration(
                                 color: isDone
-                                    ? LiniyaColors.success50
-                                    : (isDark
-                                        ? LiniyaColors.darkCanvas
-                                        : LiniyaColors.slate50),
-                                borderRadius: BorderRadius.circular(10),
+                                    ? context.successBg
+                                    : context.altSurface,
+                                borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isDone
-                                      ? LiniyaColors.success600
-                                      : (isDark
-                                          ? LiniyaColors.darkBorder
-                                          : LiniyaColors.slate200),
+                                      ? context.accent
+                                      : context.hairline,
                                 ),
                               ),
                               child: Row(
                                 children: [
                                   Checkbox(
                                     value: isDone,
-                                    activeColor: LiniyaColors.success600,
+                                    activeColor: context.accent,
                                     visualDensity: VisualDensity.compact,
                                     onChanged: (_) => widget.appState
                                         .toggleHomeworkDone(ev.id),
@@ -814,7 +795,7 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                                             ? TextDecoration.lineThrough
                                             : null,
                                         color: isDone
-                                            ? LiniyaColors.success800
+                                            ? context.successFg
                                             : cs.onSurface,
                                       ),
                                     ),
@@ -829,8 +810,44 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                   ),
                 );
               }),
-            if (homeworks.isNotEmpty) ...[
-              const SizedBox(height: 10),
+            if (stories.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Card(
+                child: ListTile(
+                  key: const Key('study-class-story-btn'),
+                  onTap: () => _openClassStorySheet(context, s),
+                  leading: CircleAvatar(
+                    backgroundColor: context.infoBg,
+                    child: Icon(
+                      Icons.photo_library_outlined,
+                      color: context.infoFg,
+                    ),
+                  ),
+                  title: Text(
+                    s.classStoryTitle,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Заметки и фото с уроков (${stories.length})',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.inkSubtle,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+              ),
+            ],
+          ] else if (_segment == 1) ...[
+            if (homeworks.isEmpty)
+              const EmptyStateIllustration(
+                title: 'Домашних заданий пока нет',
+                subtitle: 'Новые задания от преподавателя появятся здесь.',
+              )
+            else
               Builder(builder: (_) {
                 final doneCnt = homeworks
                     .where(
@@ -861,21 +878,21 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                         const SizedBox(width: 8),
                         Text(
                           '$doneCnt/${homeworks.length}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: LiniyaColors.success700,
+                            color: context.accent,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(LiniyaRadii.pill),
                       child: LinearProgressIndicator(
                         value: (doneCnt / homeworks.length).clamp(0.0, 1.0),
-                        minHeight: 5,
-                        color: LiniyaColors.success600,
+                        minHeight: 6,
+                        color: context.accent,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -926,170 +943,171 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                         ),
                       )
                     else
-                      ...filteredHw.map((hw) {
-                        final st = _hwStatusStyle(hw.status, s);
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${hw.subject} · ${hw.topic}',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: cs.onSurface,
+                      PaginatedSection(
+                        items: filteredHw,
+                        resetKey: _hwFilter,
+                        itemBuilder: (context, hw, _) {
+                          final st = _hwStatusStyle(hw.status, s);
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${hw.subject} · ${hw.topic}',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.onSurface,
+                                            ),
                                           ),
                                         ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: st.$2,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            st.$1,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: st.$3,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${hw.description} · ${hw.dueLabel}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: context.inkSubtle,
                                       ),
+                                    ),
+                                    if (hw.answerText.isNotEmpty ||
+                                        hw.attachmentLabel.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: st.$2,
+                                          color: context.altSurface,
                                           borderRadius:
-                                              BorderRadius.circular(8),
+                                              BorderRadius.circular(10),
                                         ),
-                                        child: Text(
-                                          st.$1,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: st.$3,
-                                          ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            if (hw.answerText.isNotEmpty)
+                                              Text(
+                                                hw.answerText,
+                                                style: const TextStyle(
+                                                    fontSize: 12),
+                                              ),
+                                            if (hw.attachmentLabel.isNotEmpty)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                    top: 4),
+                                                child: Row(
+                                                  children: [
+                                                    const Icon(
+                                                        Icons.attach_file,
+                                                        size: 14),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      hw.attachmentLabel,
+                                                      style: const TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${hw.description} · ${hw.dueLabel}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isDark
-                                          ? LiniyaColors.darkSubtext
-                                          : LiniyaColors.slate500,
-                                    ),
-                                  ),
-                                  if (hw.answerText.isNotEmpty ||
-                                      hw.attachmentLabel.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? LiniyaColors.darkCanvas
-                                            : LiniyaColors.slate50,
-                                        borderRadius: BorderRadius.circular(10),
+                                    if (hw.grade != null ||
+                                        hw.teacherFeedback.isNotEmpty) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        '${hw.grade != null ? '${s.gradeLabel}: ${hw.grade}/${hw.maxGrade}' : ''}'
+                                        '${hw.grade != null && hw.teacherFeedback.isNotEmpty ? ' · ' : ''}'
+                                        '${hw.teacherFeedback}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: context.successFg,
+                                        ),
                                       ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          if (hw.answerText.isNotEmpty)
-                                            Text(
-                                              hw.answerText,
-                                              style:
-                                                  const TextStyle(fontSize: 12),
-                                            ),
-                                          if (hw.attachmentLabel.isNotEmpty)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.only(top: 4),
-                                              child: Row(
-                                                children: [
-                                                  const Icon(Icons.attach_file,
-                                                      size: 14),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    hw.attachmentLabel,
-                                                    style: const TextStyle(
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  if (hw.grade != null ||
-                                      hw.teacherFeedback.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '${hw.grade != null ? '${s.gradeLabel}: ${hw.grade}/${hw.maxGrade}' : ''}'
-                                      '${hw.grade != null && hw.teacherFeedback.isNotEmpty ? ' · ' : ''}'
-                                      '${hw.teacherFeedback}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: LiniyaColors.success700,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 10),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: OutlinedButton.icon(
-                                      onPressed: () async {
-                                        final messenger =
-                                            ScaffoldMessenger.of(context);
-                                        final ok =
-                                            await showSubmitHomeworkDialog(
-                                          context,
-                                          widget.appState,
-                                          hw,
-                                        );
-                                        if (ok == true && mounted) {
-                                          messenger.showSnackBar(
-                                            SnackBar(
-                                              content: Text(s.tr3(
-                                                  'Домашнее задание отправлено',
-                                                  'Вазифа фиристода шуд',
-                                                  'Homework submitted')),
-                                            ),
+                                    ],
+                                    const SizedBox(height: 10),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () async {
+                                          final messenger =
+                                              ScaffoldMessenger.of(context);
+                                          final ok =
+                                              await showSubmitHomeworkDialog(
+                                            context,
+                                            widget.appState,
+                                            hw,
                                           );
-                                        }
-                                      },
-                                      icon: const Icon(
-                                          Icons.upload_file_outlined,
-                                          size: 16),
-                                      label: Text(
-                                        hw.status == 'assigned' ||
-                                                hw.status == 'needs_revision'
-                                            ? s.tr3(
-                                                'Сдать ДЗ',
-                                                'Супоридани вазифа',
-                                                'Submit HW')
-                                            : s.tr3(
-                                                'Обновить ответ',
-                                                'Навсозии ҷавоб',
-                                                'Update answer'),
+                                          if (ok == true && mounted) {
+                                            messenger.showSnackBar(
+                                              SnackBar(
+                                                content: Text(s.tr3(
+                                                    'Домашнее задание отправлено',
+                                                    'Вазифа фиристода шуд',
+                                                    'Homework submitted')),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(
+                                            Icons.upload_file_outlined,
+                                            size: 16),
+                                        label: Text(
+                                          hw.status == 'assigned' ||
+                                                  hw.status == 'needs_revision'
+                                              ? s.tr3(
+                                                  'Сдать ДЗ',
+                                                  'Супоридани вазифа',
+                                                  'Submit HW')
+                                              : s.tr3(
+                                                  'Обновить ответ',
+                                                  'Навсозии ҷавоб',
+                                                  'Update answer'),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      }),
+                          );
+                        },
+                      ),
                   ],
                 );
               }),
-            ],
           ] else ...[
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -1123,55 +1141,56 @@ class _StudentStudyTabState extends State<_StudentStudyTab> {
                     'Преподаватель ещё не загрузил файлы в эту категорию.',
               )
             else
-              ...filteredMats.map((m) {
-                final isRead = readIds.contains(m.id);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      onTap: () => showMaterialPreviewSheet(
-                        context,
-                        m,
-                        onOpened: () => widget.appState.markMaterialRead(m.id),
-                      ),
-                      leading: CircleAvatar(
-                        backgroundColor: isRead
-                            ? LiniyaColors.success50
-                            : LiniyaColors.brandSubtle,
-                        child: Icon(
-                          _iconForKind(m.kind),
-                          color: isRead
-                              ? LiniyaColors.success700
-                              : LiniyaColors.brandDark,
+              PaginatedSection(
+                items: filteredMats,
+                resetKey: _kind,
+                itemBuilder: (context, m, _) {
+                  final isRead = readIds.contains(m.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Card(
+                      child: ListTile(
+                        onTap: () => showMaterialPreviewSheet(
+                          context,
+                          m,
+                          onOpened: () => widget.appState.markMaterialRead(m.id),
                         ),
-                      ),
-                      title: Text(
-                        m.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(m.urlOrSize),
-                          if (isRead)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 3),
-                              child: Text(
-                                'Изучено ✓',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: LiniyaColors.success700,
+                        leading: CircleAvatar(
+                          backgroundColor:
+                              isRead ? context.successBg : context.infoBg,
+                          child: Icon(
+                            _iconForKind(m.kind),
+                            color: isRead ? context.successFg : context.infoFg,
+                          ),
+                        ),
+                        title: Text(
+                          m.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.urlOrSize),
+                            if (isRead)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Text(
+                                  'Изучено ✓',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.successFg,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
+                        trailing: const Icon(Icons.open_in_new, size: 18),
                       ),
-                      trailing: const Icon(Icons.open_in_new, size: 18),
                     ),
-                  ),
-                );
-              }),
+                  );
+                },
+              ),
           ],
         ],
       ),
@@ -1223,7 +1242,9 @@ class _StudentTestsTab extends StatelessWidget {
                   'Как только преподаватель опубликует тест, он появится здесь.',
             )
           else
-            ...tests.map((t) {
+            PaginatedSection(
+              items: tests,
+              itemBuilder: (context, t, _) {
               final res = appState.testResultFor(t.id);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -1231,15 +1252,15 @@ class _StudentTestsTab extends StatelessWidget {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: res != null
-                          ? LiniyaColors.success50
-                          : LiniyaColors.brandSubtle,
+                          ? context.successBg
+                          : context.infoBg,
                       child: Icon(
                         res != null
                             ? Icons.verified_outlined
                             : Icons.quiz_outlined,
                         color: res != null
-                            ? LiniyaColors.success700
-                            : LiniyaColors.brandDark,
+                            ? context.successFg
+                            : context.infoFg,
                       ),
                     ),
                     title: Text(
@@ -1254,7 +1275,7 @@ class _StudentTestsTab extends StatelessWidget {
                           ? 'Пройден: ${res.scorePct}% (+${res.earnedCoins} б.)'
                           : '${t.questions.length} вопросов · ${t.timeLimitMin} мин',
                       style: TextStyle(
-                        color: res != null ? LiniyaColors.success700 : null,
+                        color: res != null ? context.successFg : null,
                         fontWeight:
                             res != null ? FontWeight.w600 : FontWeight.w400,
                       ),
@@ -1297,7 +1318,8 @@ class _StudentTestsTab extends StatelessWidget {
                   ),
                 ),
               );
-            }),
+            },
+            ),
         ],
       ),
     );
@@ -1315,6 +1337,7 @@ class _StudentRewardsTab extends StatefulWidget {
 
 class _StudentRewardsTabState extends State<_StudentRewardsTab> {
   int? _redeemingId;
+  int _section = 0; // 0 = Витрина и бейджи, 1 = Рейтинг и история
 
   IconData _badgeIcon(String name) {
     switch (name) {
@@ -1348,7 +1371,10 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(formatUserError(e, s)),
+            content: Text(
+              formatUserError(e, s),
+              style: const TextStyle(color: Colors.white),
+            ),
             backgroundColor: LiniyaColors.red700,
           ),
         );
@@ -1360,9 +1386,11 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final coins = widget.appState.studentDashboard?.coins ?? 0;
+    final dash = widget.appState.studentDashboard;
+    final coins = dash?.coins ?? 0;
+    final effectiveXp = widget.appState.effectiveStudentXp;
     final badges = widget.appState.studentBadges;
     final rewards = widget.appState.rewards;
     final history = widget.appState.studentPointHistory;
@@ -1410,18 +1438,42 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: LiniyaColors.accent100,
+                    color: context.warningBg,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.stars_rounded,
-                    color: LiniyaColors.accent600,
+                    color: context.warningFg,
                     size: 30,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(
+                value: 0,
+                label: Text(
+                  s.tr3('Витрина', 'Намоишгоҳ', 'Shop'),
+                  key: const Key('rewards-segment-shop'),
+                ),
+                icon: const Icon(Icons.card_giftcard_outlined, size: 17),
+              ),
+              ButtonSegment(
+                value: 1,
+                label: Text(
+                  s.tr3('Рейтинг и история', 'Рейтинг ва таърих', 'Leaderboard'),
+                  key: const Key('rewards-segment-rating'),
+                ),
+                icon: const Icon(Icons.leaderboard_outlined, size: 17),
+              ),
+            ],
+            selected: {_section},
+            onSelectionChanged: (sel) => setState(() => _section = sel.first),
+          ),
+          if (_section == 0) ...[
           if (badges.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
@@ -1467,15 +1519,15 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                   Icon(
                                     _badgeIcon(b.iconName),
                                     color: b.unlocked
-                                        ? LiniyaColors.success600
-                                        : LiniyaColors.slate500,
+                                        ? context.accent
+                                        : context.inkSubtle,
                                     size: 20,
                                   ),
                                   const Spacer(),
                                   if (b.unlocked)
-                                    const Icon(
+                                    Icon(
                                       Icons.verified,
-                                      color: LiniyaColors.success600,
+                                      color: context.accent,
                                       size: 16,
                                     ),
                                 ],
@@ -1497,21 +1549,18 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: isDark
-                                      ? LiniyaColors.darkSubtext
-                                      : LiniyaColors.slate500,
+                                  color: context.inkSubtle,
                                 ),
                               ),
                               const Spacer(),
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius:
+                                    BorderRadius.circular(LiniyaRadii.pill),
                                 child: LinearProgressIndicator(
                                   value: b.progress,
                                   minHeight: 4,
-                                  backgroundColor: isDark
-                                      ? LiniyaColors.darkCanvas
-                                      : LiniyaColors.slate100,
-                                  color: LiniyaColors.success600,
+                                  backgroundColor: context.altSurface,
+                                  color: context.accent,
                                 ),
                               ),
                             ],
@@ -1540,7 +1589,9 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
               subtitle: 'Учебный центр скоро добавит награды за баллы.',
             )
           else
-            ...rewards.map((r) {
+            PaginatedSection(
+              items: rewards,
+              itemBuilder: (context, r, _) {
               final canAfford = coins >= r.costCoins;
               final available = !r.redeemed && r.stock > 0 && canAfford;
               return Padding(
@@ -1550,16 +1601,20 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          backgroundColor: r.redeemed
-                              ? LiniyaColors.success50
-                              : LiniyaColors.accent100,
+                        Container(
+                          width: 52,
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: r.redeemed
+                                ? context.successBg
+                                : context.warningBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: context.hairline),
+                          ),
                           child: r.redeemed
-                              ? const CheckPop(size: 24)
-                              : const Icon(
-                                  Icons.card_giftcard_outlined,
-                                  color: LiniyaColors.accent700,
-                                ),
+                              ? const CheckPop(size: 26)
+                              : _rewardImage(context, r.category),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1579,18 +1634,16 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                 r.description,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark
-                                      ? LiniyaColors.darkSubtext
-                                      : LiniyaColors.slate500,
+                                  color: context.inkSubtle,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '${r.costCoins} б. · Остаток: ${r.stock} шт.',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: LiniyaColors.success700,
+                                  color: context.accent,
                                 ),
                               ),
                             ],
@@ -1636,19 +1689,18 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                     ),
-                                    backgroundColor: LiniyaColors.success600,
                                     textStyle: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   child: _redeemingId == r.id
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 16,
                                           height: 16,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: Colors.white,
+                                            color: cs.onPrimary,
                                           ),
                                         )
                                       : const Text('Обменять'),
@@ -1659,7 +1711,42 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
                   ),
                 ),
               );
-            }),
+            },
+            ),
+          ] else ...[
+          if (dash != null) ...[
+            const SizedBox(height: 14),
+            LeaderboardCard(
+              title: s.tr3(
+                'Рейтинг группы · ${dash.groupName}',
+                'Рейтинги гурӯҳ · ${dash.groupName}',
+                'Group Leaderboard · ${dash.groupName}',
+              ),
+              entries: [
+                const LeaderboardEntry(
+                  name: 'Зарина Н.',
+                  xp: 560,
+                ),
+                const LeaderboardEntry(
+                  name: 'Мадина С.',
+                  xp: 480,
+                ),
+                LeaderboardEntry(
+                  name: '${dash.studentName} (${s.tr3('Вы', 'Шумо', 'You')})',
+                  xp: effectiveXp,
+                  isSelf: true,
+                ),
+                const LeaderboardEntry(
+                  name: 'Фаррух К.',
+                  xp: 310,
+                ),
+                const LeaderboardEntry(
+                  name: 'Сиёвуш Д.',
+                  xp: 240,
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
           Text(
             'История начислений и списаний',
@@ -1679,54 +1766,80 @@ class _StudentRewardsTabState extends State<_StudentRewardsTab> {
             )
           else
             Card(
-              child: Column(
-                children: history.asMap().entries.map((entry) {
-                  final h = entry.value;
-                  final positive = h.delta >= 0;
-                  return Column(
-                    children: [
-                      if (entry.key > 0) const Divider(height: 1),
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: positive
-                              ? LiniyaColors.success50
-                              : LiniyaColors.amber50,
-                          child: Icon(
-                            positive ? Icons.add : Icons.remove,
-                            color: positive
-                                ? LiniyaColors.success700
-                                : LiniyaColors.amber700,
-                            size: 18,
-                          ),
-                        ),
-                        title: Text(
-                          h.title,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${h.reason} · ${h.dateLabel}${h.expiresLabel != null ? ' · ${h.expiresLabel}' : ''}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: Text(
-                          '${positive ? '+' : ''}${h.delta} б.',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: positive
-                                ? LiniyaColors.success700
-                                : LiniyaColors.amber700,
-                          ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: PaginatedSection(
+                  items: history,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, h, _) {
+                    final positive = h.delta >= 0;
+                    return ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: positive
+                            ? context.successBg
+                            : context.warningBg,
+                        child: Icon(
+                          positive ? Icons.add : Icons.remove,
+                          color: positive
+                              ? context.successFg
+                              : context.warningFg,
+                          size: 18,
                         ),
                       ),
-                    ],
-                  );
-                }).toList(),
+                      title: Text(
+                        h.title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${h.reason} · ${h.dateLabel}${h.expiresLabel != null ? ' · ${h.expiresLabel}' : ''}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: Text(
+                        '${positive ? '+' : ''}${h.delta} б.',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: positive
+                              ? context.successFg
+                              : context.warningFg,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
+          ],
         ],
       ),
     );
   }
 }
+
+/// Картинки витрины наград по категории (Noto Emoji, Apache 2.0; см. assets/images/LICENSES.md).
+const Map<String, String> _kRewardImages = {
+  'merch': 'assets/images/reward_merch.png',
+  'discount': 'assets/images/reward_discount.png',
+  'privilege': 'assets/images/reward_privilege.png',
+};
+
+/// Иллюстрация награды; при неизвестной категории или отсутствии файла — иконка.
+Widget _rewardImage(BuildContext context, String category) {
+  final path = _kRewardImages[category];
+  if (path == null) {
+    return Icon(Icons.card_giftcard_outlined, color: context.warningFg);
+  }
+  return Image.asset(
+    path,
+    width: 40,
+    height: 40,
+    filterQuality: FilterQuality.medium,
+    errorBuilder: (_, __, ___) => Icon(
+      Icons.card_giftcard_outlined,
+      color: context.warningFg,
+    ),
+  );
+}
+

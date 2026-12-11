@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/auth_models.dart';
+import '../../data/models/profile_models.dart';
+import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import 'session_store.dart';
@@ -30,6 +32,10 @@ class AppPreferences {
   static const _kDoneHwIds = 'liniya_done_hw_ids';
   static const _kReadMaterialIds = 'liniya_read_material_ids';
   static const _kLessonDraftPrefix = 'liniya_journal_draft_';
+  static const _kProfilePrefix = 'liniya_profile_';
+  static const _kPayoutPrefix = 'liniya_payout_method_';
+  static const _kStudentBonusXpPrefix = 'liniya_student_bonus_xp_';
+  static const _kStudentPathDonePrefix = 'liniya_student_path_done_';
 
   Future<SharedPreferences?> _prefs() async {
     try {
@@ -178,5 +184,66 @@ class AppPreferences {
   Future<void> clearJournalDraft(int lessonId) async {
     final p = await _prefs();
     await p?.remove('$_kLessonDraftPrefix$lessonId');
+  }
+
+  /// Локальный профиль хранится по аккаунту: у разных аккаунтов на одном
+  /// устройстве профили не пересекаются.
+  Future<void> saveProfile(int accountId, UserProfile profile) async {
+    final p = await _prefs();
+    await p?.setString('$_kProfilePrefix$accountId', profile.encode());
+  }
+
+  Future<UserProfile?> loadProfile(int accountId) async {
+    final p = await _prefs();
+    final raw = p?.getString('$_kProfilePrefix$accountId');
+    if (raw == null || raw.isEmpty) return null;
+    return UserProfile.decode(raw);
+  }
+
+  /// Способ выплаты зарплаты преподавателя — локально по аккаунту.
+  Future<void> savePayoutMethod(int accountId, TeacherPayoutMethod method) async {
+    final p = await _prefs();
+    await p?.setString(
+        '$_kPayoutPrefix$accountId', jsonEncode(method.toJson()));
+  }
+
+  Future<TeacherPayoutMethod?> loadPayoutMethod(int accountId) async {
+    final p = await _prefs();
+    final raw = p?.getString('$_kPayoutPrefix$accountId');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) return TeacherPayoutMethod.fromJson(map);
+    } catch (_) {
+      // Повреждённое значение — вернём null (способ по умолчанию).
+    }
+    return null;
+  }
+
+  /// Локально начисленные XP ученика (шаги пути, квизы, материалы).
+  Future<void> saveStudentBonusXp(int accountId, int xp) async {
+    final p = await _prefs();
+    await p?.setInt('$_kStudentBonusXpPrefix$accountId', xp);
+  }
+
+  Future<int> loadStudentBonusXp(int accountId) async {
+    final p = await _prefs();
+    return p?.getInt('$_kStudentBonusXpPrefix$accountId') ?? 0;
+  }
+
+  /// Пройденные узлы «Пути уроков» ученика (локально по аккаунту).
+  Future<void> saveStudentPathCompletedIds(int accountId, Set<int> ids) async {
+    final p = await _prefs();
+    await p?.setStringList(
+      '$_kStudentPathDonePrefix$accountId',
+      ids.map((e) => e.toString()).toList(),
+    );
+  }
+
+  Future<Set<int>> loadStudentPathCompletedIds(int accountId) async {
+    final p = await _prefs();
+    final list = p?.getStringList('$_kStudentPathDonePrefix$accountId');
+    if (list == null) return {};
+    return list.map(int.tryParse).whereType<int>().toSet();
   }
 }

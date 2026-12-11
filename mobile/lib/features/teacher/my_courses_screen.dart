@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/paginated_list.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/api_error.dart';
@@ -29,14 +30,275 @@ class TransferBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: LiniyaColors.success50,
+        color: context.successBg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(text,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: LiniyaColors.success700)),
+              color: context.successFg)),
+    );
+  }
+}
+
+/// Открывает форму создания личного курса; возвращает созданный курс или null.
+Future<Course?> showCreateCourseSheet(
+  BuildContext context,
+  AppState appState,
+) {
+  return showModalBottomSheet<Course>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    builder: (_) => _CreateCourseSheet(appState: appState),
+  );
+}
+
+/// Единый экран библиотеки курсов без вложенных вкладок:
+/// вертикальные секции «Мои курсы» и «Каталог центра».
+class CourseLibraryView extends StatefulWidget {
+  const CourseLibraryView({
+    super.key,
+    required this.appState,
+    this.embedded = true,
+    this.onReloadSignal,
+  });
+
+  final AppState appState;
+  final bool embedded;
+  final ValueNotifier<int>? onReloadSignal;
+
+  @override
+  State<CourseLibraryView> createState() => _CourseLibraryViewState();
+}
+
+class _CourseLibraryViewState extends State<CourseLibraryView> {
+  List<Course> _mine = const [];
+  List<Course> _centerList = const [];
+  bool _loading = true;
+  bool _notAvailable = false;
+  Object? _error;
+  int? _centerId;
+
+  @override
+  void initState() {
+    super.initState();
+    final centers = widget.appState.teaching.teacherMemberships();
+    _centerId = widget.appState.session?.tenantId ??
+        (centers.isEmpty ? null : centers.first.tenantId);
+    widget.onReloadSignal?.addListener(_onSignal);
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant CourseLibraryView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.onReloadSignal, widget.onReloadSignal)) {
+      oldWidget.onReloadSignal?.removeListener(_onSignal);
+      widget.onReloadSignal?.addListener(_onSignal);
+    }
+    final activeCenter = widget.appState.session?.tenantId;
+    if (activeCenter != null && activeCenter != _centerId) {
+      _centerId = activeCenter;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.onReloadSignal?.removeListener(_onSignal);
+    super.dispose();
+  }
+
+  void _onSignal() => _load();
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _notAvailable = false;
+    });
+    try {
+      final app = widget.appState;
+      final res = await Future.wait<Object>([
+        app.listMyCourses(),
+        if (_centerId != null) app.listCenterCourses(_centerId!),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _mine = res[0] as List<Course>;
+        _centerList = res.length > 1 ? res[1] as List<Course> : const [];
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (e is ApiException && e.isNotAvailable) {
+          _notAvailable = true;
+        } else {
+          _error = e;
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _create() async {
+    final created = await showCreateCourseSheet(context, widget.appState);
+    if (created != null) {
+      await _load();
+      if (mounted) _openCourse(created);
+    }
+  }
+
+  Future<void> _openCourse(Course c) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CourseDetailScreen(appState: widget.appState, course: c),
+      ),
+    );
+    if (mounted) _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = L10n.of(context);
+    final cs = Theme.of(context).colorScheme;
+    final centers = widget.appState.teaching.teacherMemberships();
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+        children: [
+          if (_loading && _mine.isEmpty && !_notAvailable)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_notAvailable)
+            EmptyStateIllustration(
+              title: s.myCoursesTitle,
+              subtitle: s.featureNotAvailable,
+            )
+          else if (_error != null)
+            Column(
+              children: [
+                Text(formatUserError(_error!, s),
+                    style: TextStyle(color: context.dangerFg)),
+                TextButton(onPressed: _load, child: Text(s.retry)),
+              ],
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.tr3('Мои курсы', 'Курсҳои ман', 'My courses'),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      Text(
+                        s.tr3(
+                          'Личные программы и тесты',
+                          'Барномаҳо ва санҷишҳои шахсӣ',
+                          'Personal courses and quizzes',
+                        ),
+                        style: TextStyle(fontSize: 12, color: context.inkSubtle),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('library-create-course'),
+                  onPressed: _create,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(s.createCourse),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_mine.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: EmptyStateIllustration(
+                  title: s.coursesEmpty,
+                  subtitle: s.coursesEmptyHint,
+                ),
+              )
+            else
+              PaginatedSection<Course>(
+                items: _mine,
+                resetKey: 'mine|${_mine.length}',
+                itemBuilder: (context, c, _) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _CourseCard(course: c, onTap: () => _openCourse(c)),
+                ),
+              ),
+            const SizedBox(height: 16),
+            Text(
+              s.tr3('Каталог центра', 'Феҳристи марказ', 'Center catalog'),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: cs.onSurface,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              s.tr3(
+                'Методические курсы и переданные копии',
+                'Курсҳои методӣ ва нусхаҳои интиқолшуда',
+                'Methodology courses and shared copies',
+              ),
+              style: TextStyle(fontSize: 12, color: context.inkSubtle),
+            ),
+            if (centers.length > 1) ...[
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final m in centers) ...[
+                      ChoiceChip(
+                        label: Text(m.tenantName),
+                        selected: _centerId == m.tenantId,
+                        onSelected: (_) {
+                          setState(() => _centerId = m.tenantId);
+                          _load();
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            if (_centerList.isEmpty)
+              EmptyStateIllustration(
+                title: s.coursesEmpty,
+                subtitle: s.coursesEmptyCenterHint,
+              )
+            else
+              PaginatedSection<Course>(
+                items: _centerList,
+                resetKey: 'center|$_centerId|${_centerList.length}',
+                itemBuilder: (context, c, _) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _CourseCard(course: c, onTap: () => _openCourse(c)),
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -106,11 +368,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
   }
 
   Future<void> _create() async {
-    final created = await showModalBottomSheet<Course>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _CreateCourseSheet(appState: widget.appState),
-    );
+    final created = await showCreateCourseSheet(context, widget.appState);
     if (created != null) {
       await _load();
       if (mounted) _openCourse(created);
@@ -154,8 +412,6 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: _create,
-              backgroundColor: LiniyaColors.brand,
-              foregroundColor: Colors.white,
               icon: const Icon(Icons.add),
               label: Text(s.createCourse),
             ),
@@ -178,7 +434,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
               Column(
                 children: [
                   Text(formatUserError(_error!, s),
-                      style: const TextStyle(color: LiniyaColors.red700)),
+                      style: TextStyle(color: context.dangerFg)),
                   TextButton(onPressed: _load, child: Text(s.retry)),
                 ],
               )
@@ -222,12 +478,15 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                       : s.coursesEmptyHint,
                 )
               else
-                for (final c in list)
-                  Padding(
+                PaginatedSection<Course>(
+                  items: list,
+                  resetKey: '$_showCenter|$_centerId',
+                  itemBuilder: (context, c, _) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _CourseCard(
                         course: c, onTap: () => _openCourse(c)),
                   ),
+                ),
             ],
           ],
         ),
@@ -260,11 +519,11 @@ class _CourseCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 '${course.subject} · ${courseLevelLabel(s, course.level)}',
-                style: const TextStyle(color: LiniyaColors.slate500),
+                style: TextStyle(color: context.inkSubtle),
               ),
               Text(s.courseAuthor(course.authorName),
-                  style: const TextStyle(
-                      fontSize: 12, color: LiniyaColors.slate500)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.inkSubtle)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -276,8 +535,8 @@ class _CourseCard extends StatelessWidget {
                     TransferBadge(text: s.transferredFromTeacher),
                   Text(
                     '${s.materialsCount(course.materials.length)} · ${s.testsCount(course.tests.length)}',
-                    style: const TextStyle(
-                        fontSize: 12, color: LiniyaColors.slate500),
+                    style: TextStyle(
+                        fontSize: 12, color: context.inkSubtle),
                   ),
                 ],
               ),
@@ -381,7 +640,7 @@ class _CreateCourseSheetState extends State<_CreateCourseSheet> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: LiniyaColors.red700)),
+              Text(_error!, style: TextStyle(color: context.dangerFg)),
             ],
             const SizedBox(height: 14),
             FilledButton(
@@ -395,7 +654,7 @@ class _CreateCourseSheetState extends State<_CreateCourseSheet> {
   }
 }
 
-/// Карточка входа в «Мои курсы» для вкладки «Тесты».
+/// Карточка входа в «Мои курсы» во вкладке «Материалы».
 class MyCoursesEntryCard extends StatelessWidget {
   const MyCoursesEntryCard({super.key, required this.appState});
 
@@ -404,17 +663,69 @@ class MyCoursesEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        child: ListTile(
-          leading: const Icon(Icons.menu_book_outlined),
-          title: Text(s.myCoursesTitle),
-          subtitle: Text(s.myCoursesSubtitle),
-          trailing: const Icon(Icons.chevron_right),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => MyCoursesScreen(appState: appState),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: context.hairline),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: context.infoBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.menu_book_outlined,
+                    size: 20,
+                    color: cs.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.myCoursesTitle,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        s.myCoursesSubtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.inkSubtle,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right, color: context.inkSubtle),
+              ],
             ),
           ),
         ),

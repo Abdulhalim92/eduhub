@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'design/motion.dart';
 import 'widgets.dart';
 
 /// Вкладка [TabbedShell]: пункт нижнего меню и корневой экран вкладки.
@@ -24,6 +25,18 @@ Future<T?> pushFullScreen<T>(BuildContext context, WidgetBuilder builder) {
       .push<T>(MaterialPageRoute<T>(builder: builder));
 }
 
+/// Императивное переключение вкладок [TabbedShell] изнутри вкладки
+/// (например, кнопка «К оплатам» на экране ребёнка у родителя).
+class TabbedShellController {
+  _TabbedShellState? _state;
+
+  /// Переключает активную вкладку. До монтирования [TabbedShell] — no-op.
+  void goTo(int index) => _state?._select(index);
+
+  /// Активная вкладка или null, пока [TabbedShell] не смонтирован.
+  int? get index => _state?._index;
+}
+
 /// Нижнее меню с отдельным вложенным Navigator у каждой вкладки.
 ///
 /// * меню видно на всех внутренних экранах вкладки;
@@ -43,12 +56,20 @@ class TabbedShell extends StatefulWidget {
     this.floatingActionButton,
     this.onExit,
     this.overlay,
+    this.controller,
+    this.initialIndex = 0,
   });
 
   final List<TabbedShellTab> tabs;
   final PreferredSizeWidget? Function(BuildContext context, int index)
       rootAppBarBuilder;
   final Widget? floatingActionButton;
+
+  /// Необязательный контроллер для переключения вкладок изнутри.
+  final TabbedShellController? controller;
+
+  /// Вкладка при первом показе (например, сохранённая при пересборке после смены центра).
+  final int initialIndex;
 
   /// Что делать на «Назад» с корня первой вкладки (по умолчанию закрыть приложение).
   final VoidCallback? onExit;
@@ -91,8 +112,27 @@ class _TabbedShellState extends State<TabbedShell> {
     final n = widget.tabs.length;
     _keys =
         List.generate(n, (i) => GlobalKey<NavigatorState>(debugLabel: 'tab$i'));
+    _index = widget.initialIndex.clamp(0, n - 1);
     _depth = List.filled(n, 0);
     _observers = List.generate(n, (i) => _DepthObserver((d) => _bump(i, d)));
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(covariant TabbedShell old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.controller, widget.controller)) {
+      if (identical(old.controller?._state, this)) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(widget.controller?._state, this)) {
+      widget.controller?._state = null;
+    }
+    super.dispose();
   }
 
   void _bump(int tab, int delta) {
@@ -147,19 +187,22 @@ class _TabbedShellState extends State<TabbedShell> {
         body: Stack(
           children: [
             Positioned.fill(
-              child: IndexedStack(
-                index: _index,
-                children: [
-                  for (var i = 0; i < widget.tabs.length; i++)
-                    Navigator(
-                      key: _keys[i],
-                      observers: [_observers[i]],
-                      onGenerateRoute: (_) => MaterialPageRoute<void>(
-                        settings: const RouteSettings(name: '/'),
-                        builder: widget.tabs[i].rootBuilder,
+              child: TabTransitionFrame(
+                tabIndex: _index,
+                child: IndexedStack(
+                  index: _index,
+                  children: [
+                    for (var i = 0; i < widget.tabs.length; i++)
+                      Navigator(
+                        key: _keys[i],
+                        observers: [_observers[i]],
+                        onGenerateRoute: (_) => MaterialPageRoute<void>(
+                          settings: const RouteSettings(name: '/'),
+                          builder: widget.tabs[i].rootBuilder,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             if (widget.overlay != null)

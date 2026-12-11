@@ -1,4 +1,4 @@
-/// Филиал с GPS-координатами для гео-чек-ина смены (LRN-TCH-010, CTR-ORG-010).
+/// Филиал центра с координатами (CTR-ORG-010).
 class BranchPoint {
   const BranchPoint({
     required this.name,
@@ -11,40 +11,6 @@ class BranchPoint {
   final String address;
   final double lat;
   final double lng;
-}
-
-/// Смена преподавателя (ShiftDTO в backend/internal/modules/journal/shifts.go).
-class TeacherShift {
-  const TeacherShift({
-    required this.id,
-    required this.teacherId,
-    required this.branch,
-    required this.startedAt,
-    this.endedAt,
-    required this.geoChecked,
-  });
-
-  final int id;
-  final int teacherId;
-  final String branch;
-  final DateTime startedAt;
-  final DateTime? endedAt;
-  final bool geoChecked;
-
-  bool get isActive => endedAt == null;
-
-  factory TeacherShift.fromJson(Map<String, dynamic> json) {
-    return TeacherShift(
-      id: (json['id'] as num).toInt(),
-      teacherId: (json['teacherId'] as num).toInt(),
-      branch: (json['branch'] ?? '').toString(),
-      startedAt: DateTime.parse(json['startedAt'].toString()),
-      endedAt: json['endedAt'] != null
-          ? DateTime.parse(json['endedAt'].toString())
-          : null,
-      geoChecked: json['geoChecked'] == true,
-    );
-  }
 }
 
 /// Краткая карточка ученика в группе (без телефона родителя и долга — LRN-TCH-040 / BR-022).
@@ -106,11 +72,17 @@ class TeacherGroup {
     this.isSubstitution = false,
     this.gradeScale = 5, // 5 или 100-балльная шкала центра (LRN-TCH-020)
     this.students = const [],
+    this.courseId,
   });
 
   final int id;
   final String name;
+
+  /// Название курса для показа. Если [courseId] не задан, это свободный текст.
   final String course;
+
+  /// Прикреплённый курс каталога центра (BR-042). null — курс не прикреплён.
+  final int? courseId;
   final String branch;
   final List<int> days;
   final String startTime;
@@ -122,6 +94,28 @@ class TeacherGroup {
   final bool isSubstitution;
   final int gradeScale;
   final List<GroupStudent> students;
+
+  bool get hasCourse => courseId != null;
+
+  /// Копия с другим курсом. [clearCourse] снимает привязку, название для показа остаётся.
+  TeacherGroup withCourse({int? courseId, String? courseTitle, bool clearCourse = false}) =>
+      TeacherGroup(
+        id: id,
+        name: name,
+        course: courseTitle ?? course,
+        branch: branch,
+        days: days,
+        startTime: startTime,
+        durationMin: durationMin,
+        endTime: endTime,
+        scheduleLabel: scheduleLabel,
+        membersCount: membersCount,
+        capacity: capacity,
+        isSubstitution: isSubstitution,
+        gradeScale: gradeScale,
+        students: students,
+        courseId: clearCourse ? null : (courseId ?? this.courseId),
+      );
 
   factory TeacherGroup.fromJson(Map<String, dynamic> json) {
     return TeacherGroup(
@@ -138,6 +132,7 @@ class TeacherGroup {
       scheduleLabel: (json['schedule'] ?? '').toString(),
       membersCount: (json['members'] as num? ?? 0).toInt(),
       capacity: (json['capacity'] as num? ?? 0).toInt(),
+      courseId: (json['courseId'] as num?)?.toInt(),
     );
   }
 }
@@ -158,6 +153,7 @@ class LessonSlot {
     this.adHoc = false,
     this.stored = false,
     this.isSubstitution = false,
+    this.openedAt,
   });
 
   final int groupId;
@@ -174,7 +170,13 @@ class LessonSlot {
   final bool stored;
   final bool isSubstitution;
 
+  /// Когда преподаватель нажал «Начать урок». Есть и нет «Проведён» — урок идёт.
+  final DateTime? openedAt;
+
   bool get isConducted => status == 'conducted';
+
+  /// Урок начат, но ещё не завершён.
+  bool get isInProgress => !isConducted && openedAt != null;
 
   factory LessonSlot.fromJson(
     Map<String, dynamic> json, {
@@ -197,6 +199,9 @@ class LessonSlot {
       lessonId: (json['lessonId'] as num?)?.toInt(),
       adHoc: json['adHoc'] == true,
       stored: json['stored'] == true,
+      openedAt: json['openedAt'] != null
+          ? DateTime.tryParse(json['openedAt'].toString())
+          : null,
     );
   }
 }
@@ -213,6 +218,7 @@ class LessonDto {
     required this.status,
     required this.adHoc,
     this.conductedAt,
+    this.openedAt,
     this.topic = '',
     this.homework = '',
   });
@@ -226,6 +232,10 @@ class LessonDto {
   final String status;
   final bool adHoc;
   final DateTime? conductedAt;
+
+  /// Когда преподаватель начал урок («Начать урок»). Отметки доступны только
+  /// после начала и в течение часа после; null — урок ещё не начат.
+  final DateTime? openedAt;
   final String topic;
   final String homework;
 
@@ -234,6 +244,7 @@ class LessonDto {
   LessonDto copyWith({
     String? status,
     DateTime? conductedAt,
+    DateTime? openedAt,
     String? topic,
     String? homework,
   }) {
@@ -247,6 +258,7 @@ class LessonDto {
       status: status ?? this.status,
       adHoc: adHoc,
       conductedAt: conductedAt ?? this.conductedAt,
+      openedAt: openedAt ?? this.openedAt,
       topic: topic ?? this.topic,
       homework: homework ?? this.homework,
     );
@@ -264,6 +276,9 @@ class LessonDto {
       adHoc: json['adHoc'] == true,
       conductedAt: json['conductedAt'] != null
           ? DateTime.parse(json['conductedAt'].toString())
+          : null,
+      openedAt: json['openedAt'] != null
+          ? DateTime.parse(json['openedAt'].toString())
           : null,
       topic: (json['topic'] ?? '').toString(),
       homework: (json['homework'] ?? '').toString(),

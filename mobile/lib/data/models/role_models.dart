@@ -6,15 +6,19 @@ const int kUnknownPct = -1;
 /// Подпись процента с учётом неизвестного значения.
 String pctLabel(int value) => value < 0 ? '—' : '$value%';
 
-/// Модель уведомления для всех ролей (SYS-NTF-010).
+/// Модель уведомления для всех ролей (SYS-NTF-010) с поддержкой deep-link навигации.
 class AppNotification {
   const AppNotification({
     required this.id,
     required this.title,
     required this.body,
-    required this.kind, // shift | lesson | salary | points | payment | test | nps | lead
+    required this.kind, // shift | lesson | salary | points | payment | test | nps | lead | invite | homework
     required this.createdAt,
     this.read = false,
+    this.targetKind, // lesson | group | review_queue | homework | salary | schedule | invitation
+    this.targetId,
+    this.targetDate,
+    this.centerId,
   });
 
   final int id;
@@ -24,6 +28,20 @@ class AppNotification {
   final DateTime createdAt;
   final bool read;
 
+  /// Тип целевого экрана для перехода по нажатию на уведомление.
+  final String? targetKind;
+
+  /// Идентификатор целевой сущности (lessonId, groupId, invitationId и т.д.).
+  final int? targetId;
+
+  /// Дата целевого занятия (YYYY-MM-DD), если переход ведёт к слоту расписания.
+  final String? targetDate;
+
+  /// Учебный центр, к которому относится уведомление.
+  final int? centerId;
+
+  bool get hasTarget => targetKind != null && targetKind!.isNotEmpty;
+
   AppNotification copyWith({bool? read}) {
     return AppNotification(
       id: id,
@@ -32,6 +50,10 @@ class AppNotification {
       kind: kind,
       createdAt: createdAt,
       read: read ?? this.read,
+      targetKind: targetKind,
+      targetId: targetId,
+      targetDate: targetDate,
+      centerId: centerId,
     );
   }
 }
@@ -474,6 +496,8 @@ class CatalogBranch {
     this.mapX = 0.5,
     this.mapY = 0.5,
     this.verified = true,
+    this.offersTrial = true,
+    this.nextIntakeDate,
   });
 
   final int id;
@@ -494,6 +518,12 @@ class CatalogBranch {
   final double mapX; // нормализованная координата на стилизованной карте 0..1
   final double mapY;
   final bool verified;
+
+  /// Центр предлагает пробный урок. Если false — запись на пробный скрыта.
+  final bool offersTrial;
+
+  /// Ближайшая дата набора/старта занятий; null — набор открыт постоянно.
+  final DateTime? nextIntakeDate;
 }
 
 /// Заявка на пробный урок из каталога центров (LRN-CAT-010, CTR-CRM-010).
@@ -779,3 +809,122 @@ class CenterChatMessage {
   final DateTime createdAt;
 }
 
+
+/// Оценка родителем учебного центра или курса ребёнка (звёзды 1–5 + отзыв).
+/// Оценка однократная: на одну цель — одна оценка.
+class ParentRating {
+  const ParentRating({
+    required this.targetKind, // center | course
+    required this.targetRef,
+    required this.targetLabel,
+    required this.stars,
+    this.comment = '',
+    required this.at,
+  });
+
+  final String targetKind;
+
+  /// Ключ цели: для центра — id центра, для курса — группа/курс ребёнка.
+  final String targetRef;
+
+  /// Человекочитаемое название цели (центр или курс).
+  final String targetLabel;
+
+  final int stars;
+  final String comment;
+  final DateTime at;
+
+  factory ParentRating.fromJson(Map<String, dynamic> json) => ParentRating(
+        targetKind: (json['targetKind'] ?? 'center').toString(),
+        targetRef: (json['targetRef'] ?? '').toString(),
+        targetLabel: (json['targetLabel'] ?? '').toString(),
+        stars: (json['stars'] as num? ?? 0).toInt(),
+        comment: (json['comment'] ?? '').toString(),
+        at: DateTime.parse(json['at'].toString()),
+      );
+}
+
+/// Строка списка учеников центра для администратора (обзор, без ЛС/долгов тут).
+class CenterStudentRow {
+  const CenterStudentRow({
+    required this.id,
+    required this.name,
+    required this.groupName,
+    required this.branchName,
+    required this.attendancePct,
+    required this.lastStatus, // present | late | absent | excused
+  });
+
+  final int id;
+  final String name;
+  final String groupName;
+  final String branchName;
+  final int attendancePct;
+  final String lastStatus;
+}
+
+/// Преподаватель центра в списке штата (просмотр для админа).
+class CenterStaffRow {
+  const CenterStaffRow({
+    required this.id,
+    required this.name,
+    required this.groupsCount,
+    required this.subjects,
+    required this.branchName,
+  });
+
+  final int id;
+  final String name;
+  final int groupsCount;
+  final String subjects; // перечень курсов/предметов
+  final String branchName;
+}
+
+/// Один отзыв в сводке NPS центра.
+class CenterNpsComment {
+  const CenterNpsComment({
+    required this.stars,
+    required this.comment,
+    required this.kind, // lesson | monthly | trial | ...
+    required this.at,
+  });
+
+  final int stars;
+  final String comment;
+  final String kind;
+  final DateTime at;
+}
+
+/// Сводка NPS центра для админа: средняя оценка, распределение по звёздам и отзывы.
+class CenterNpsSummary {
+  const CenterNpsSummary({
+    required this.average,
+    required this.total,
+    required this.distribution, // 5 значений: доля/счёт для 1..5 звёзд
+    required this.comments,
+  });
+
+  final double average;
+  final int total;
+  final List<int> distribution;
+  final List<CenterNpsComment> comments;
+}
+
+/// Строка начислений/долгов ученика для админа (обзор задолженности центра).
+class CenterChargeRow {
+  const CenterChargeRow({
+    required this.id,
+    required this.childName,
+    required this.groupName,
+    required this.period,
+    required this.amountDirams,
+    required this.paid,
+  });
+
+  final int id;
+  final String childName;
+  final String groupName;
+  final String period;
+  final int amountDirams;
+  final bool paid;
+}

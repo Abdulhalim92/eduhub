@@ -48,23 +48,23 @@ class RolePlaceholderScreen extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 30,
-                        backgroundColor: LiniyaColors.brandSubtle,
+                        backgroundColor: context.infoBg,
                         child: Icon(
                           isParent
                               ? Icons.family_restroom_outlined
                               : Icons.backpack_outlined,
                           size: 32,
-                          color: LiniyaColors.brandDark,
+                          color: context.infoFg,
                         ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         '${s.roleName(session.role)} — ${session.tenantName}',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: LiniyaColors.heading,
+                          color: context.ink,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -73,9 +73,9 @@ class RolePlaceholderScreen extends StatelessWidget {
                             ? 'По NFR-CLI-010 / LRN-PRN-020 кабинет родителя на первом этапе запускается через Telegram-бот и Mini App, а затем подключается в это единое приложение (дети, долги, баллы, каталог на карте).'
                             : 'По LRN-PRN-030 здесь размещается кабинет ученика (единое расписание, тесты, баллы и история достижений). В этом релизе полностью активен контур Преподавателя.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: LiniyaColors.slate500,
+                          color: context.inkSubtle,
                           height: 1.4,
                         ),
                       ),

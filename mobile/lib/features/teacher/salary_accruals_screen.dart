@@ -9,6 +9,7 @@ import '../../core/salary/accrual_query.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import 'salary_accrual_filters_sheet.dart';
+import 'salary_payslip_sheet.dart';
 
 /// «Начисления за уроки»: фильтры, постраничная навигация (по 10, [Paginator]), итоги по всему
 /// набору в закреплённой шапке, чипы активных фильтров, pull-to-refresh, пустое и ошибочное состояния.
@@ -212,8 +213,8 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(s.accrualsTotalLabel,
-                          style: const TextStyle(
-                              fontSize: 12, color: LiniyaColors.slate500)),
+                          style: TextStyle(
+                              fontSize: 12, color: context.inkSubtle)),
                       Text(
                         _error != null && _items.isEmpty
                             ? '—'
@@ -264,7 +265,7 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
                 child: Text(
                   s.historyCentersFailed(_failed.length),
                   style:
-                      const TextStyle(fontSize: 12, color: LiniyaColors.red700),
+                      TextStyle(fontSize: 12, color: context.dangerFg),
                 ),
               ),
           ],
@@ -297,7 +298,7 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
           Text(formatUserError(_error!, s),
               key: const Key('accrualsError'),
               textAlign: TextAlign.center,
-              style: const TextStyle(color: LiniyaColors.red700)),
+              style: TextStyle(color: context.dangerFg)),
           const SizedBox(height: 8),
           Center(
             child: TextButton(
@@ -369,6 +370,7 @@ class _SalaryAccrualsScreenState extends State<SalaryAccrualsScreen> {
               '${s.accStatusLabel(a.status)} · ${s.accSchemeLabel(a.schemeType)}',
             ),
             isThreeLine: true,
+            onTap: () => showPayslipSheet(context, a, s),
             trailing: Text(money(a.amountDirams),
                 style: TextStyle(
                     fontWeight: FontWeight.w800,

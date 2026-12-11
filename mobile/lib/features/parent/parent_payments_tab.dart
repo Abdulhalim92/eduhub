@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design/design.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/billing_models.dart';
@@ -61,7 +62,9 @@ class _ParentPaymentsTabState extends State<ParentPaymentsTab> {
     final next = open.length == 1
         ? AmountStepScreen(appState: widget.appState, charge: open.first)
         : ChargePickerScreen(appState: widget.appState);
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => next));
+    // Мастер оплаты — поверх нижнего меню (на корневом навигаторе).
+    Navigator.of(context, rootNavigator: true)
+        .push(MaterialPageRoute<void>(builder: (_) => next));
   }
 
   @override
@@ -108,12 +111,14 @@ class _ParentPaymentsTabState extends State<ParentPaymentsTab> {
               padding: const EdgeInsets.only(bottom: 10),
               child: ChargeCard(
                 charge: c,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => ChargeDetailScreen(
-                        appState: widget.appState, chargeId: c.id))),
-                onPay: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) =>
-                        AmountStepScreen(appState: widget.appState, charge: c))),
+                onTap: () => pushFullScreen<void>(
+                    context,
+                    (_) => ChargeDetailScreen(
+                        appState: widget.appState, chargeId: c.id)),
+                onPay: () => Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => AmountStepScreen(
+                            appState: widget.appState, charge: c))),
               ),
             ),
         ];
@@ -126,9 +131,10 @@ class _ParentPaymentsTabState extends State<ParentPaymentsTab> {
               child: PaymentTile(
                 payment: p,
                 showChild: true,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => PaymentStatusScreen(
-                        appState: widget.appState, payment: p))),
+                onTap: () => pushFullScreen<void>(
+                    context,
+                    (_) => PaymentStatusScreen(
+                        appState: widget.appState, payment: p)),
               ),
             ),
         ];
@@ -328,8 +334,8 @@ class _ReceiptTile extends StatelessWidget {
     ].join(' · ');
     return LiniyaCard(
       key: Key('receiptTile_${r.id}'),
-      onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => ReceiptScreen(receipt: r))),
+      onTap: () => pushFullScreen<void>(
+          context, (_) => ReceiptScreen(receipt: r)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

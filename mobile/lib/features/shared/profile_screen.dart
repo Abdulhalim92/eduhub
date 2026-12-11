@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
@@ -8,12 +9,18 @@ import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 import '../teacher/workplaces_screen.dart';
 import 'notifications_sheet.dart';
+import 'profile_avatar.dart';
+import 'profile_edit_screen.dart';
+import 'staff_invitations_screen.dart';
 
 /// Вкладка «Профиль»: данные аккаунта, тема оформления, безопасность (пароль и сеансы), переключение роли/центра (NFR-CLI-020), язык RU/TJ, режим API.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.appState});
+  const ProfileScreen({super.key, required this.appState, this.shell});
 
   final AppState appState;
+
+  /// Контроллер вкладок оболочки: нужен, чтобы уведомление могло переключить вкладку.
+  final TabbedShellController? shell;
 
   Future<void> _openChangePasswordDialog(BuildContext context) async {
     final s = L10n.of(context);
@@ -30,6 +37,219 @@ class ProfileScreen extends StatelessWidget {
         ),
       );
     }
+  }
+
+  List<Widget> _buildStudentStudyCard(BuildContext context, AppStrings s) {
+    final sess = appState.session;
+    final dash = appState.studentDashboard;
+    if (sess == null || sess.role != 'student' || dash == null) {
+      return const [];
+    }
+    final cs = Theme.of(context).colorScheme;
+    final rows = <({IconData icon, String label, String value})>[
+      (
+        icon: Icons.apartment_outlined,
+        label: s.tr3('Центр', 'Марказ', 'Center'),
+        value: sess.tenantName,
+      ),
+      if (dash.branchName.isNotEmpty)
+        (
+          icon: Icons.location_on_outlined,
+          label: s.tr3('Филиал', 'Филиал', 'Branch'),
+          value: dash.branchName,
+        ),
+      (
+        icon: Icons.groups_outlined,
+        label: s.tr3('Группа', 'Гурӯҳ', 'Group'),
+        value: dash.groupName,
+      ),
+      if (dash.courseName.isNotEmpty)
+        (
+          icon: Icons.menu_book_outlined,
+          label: s.tr3('Курс', 'Курс', 'Course'),
+          value: dash.courseName,
+        ),
+    ];
+    return [
+      const SizedBox(height: 16),
+      Text(
+        s.tr3('Где я учусь', 'Ман дар куҷо таҳсил мекунам', 'Where I study'),
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: cs.onSurface,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(rows[i].icon, size: 20, color: cs.primary),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              rows[i].label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              rows[i].value,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Карточка с заполненной информацией профиля; пустая, пока ничего не указано.
+  List<Widget> _buildInfoCard(BuildContext context, AppStrings s) {
+    final p = appState.profile;
+    final rows = <({IconData icon, String label, String value})>[
+      if (p.email.isNotEmpty)
+        (icon: Icons.alternate_email, label: 'Email', value: p.email),
+      if (p.telegram.isNotEmpty)
+        (icon: Icons.send_outlined, label: 'Telegram', value: p.telegram),
+      if (p.city.isNotEmpty)
+        (
+          icon: Icons.location_city_outlined,
+          label: s.tr3('Город', 'Шаҳр', 'City'),
+          value: p.city
+        ),
+      if (p.birthDate != null)
+        (
+          icon: Icons.cake_outlined,
+          label: s.tr3('Дата рождения', 'Санаи таваллуд', 'Date of birth'),
+          value: s.formatDate(p.birthDate!)
+        ),
+      if (p.specialization.isNotEmpty)
+        (
+          icon: Icons.school_outlined,
+          label: s.tr3('Специализация', 'Ихтисос', 'Specialization'),
+          value: p.specialization
+        ),
+      if (p.experienceYears != null)
+        (
+          icon: Icons.workspace_premium_outlined,
+          label: s.tr3('Стаж', 'Собиқа', 'Experience'),
+          value: s.tr3(
+            '${p.experienceYears} л.',
+            '${p.experienceYears} сол',
+            '${p.experienceYears} yr',
+          )
+        ),
+      if (p.education.isNotEmpty)
+        (
+          icon: Icons.account_balance_outlined,
+          label: s.tr3('Образование', 'Маълумот', 'Education'),
+          value: p.education
+        ),
+      if (p.certificates.isNotEmpty)
+        (
+          icon: Icons.verified_outlined,
+          label: s.tr3('Сертификаты', 'Сертификатҳо', 'Certificates'),
+          value: p.certificates
+        ),
+      if (p.about.isNotEmpty)
+        (
+          icon: Icons.notes_outlined,
+          label: s.tr3('О себе', 'Дар бораи худ', 'About'),
+          value: p.about
+        ),
+    ];
+    if (rows.isEmpty) return const [];
+    final cs = Theme.of(context).colorScheme;
+    return [
+      const SizedBox(height: 12),
+      Card(
+        key: const Key('profileInfoCard'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: context.infoBg,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(rows[i].icon, size: 18, color: cs.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              rows[i].label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              rows[i].value,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Future<void> _openEditProfile(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProfileEditScreen(appState: appState),
+      ),
+    );
   }
 
   Future<void> _openSessionsSheet(BuildContext context) async {
@@ -106,29 +326,51 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: appState,
+      builder: (context, _) => _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final s = L10n.of(context);
     final sess = appState.session!;
     final unread = appState.unreadNotificationsCount;
     final cs = Theme.of(context).colorScheme;
+    final displayName = appState.effectiveName;
 
+    final invites = appState.pendingStaffInvitationsCount;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (invites > 0) ...[
+          Card(
+            key: const Key('invitationBanner'),
+            color: context.infoBg,
+            child: ListTile(
+              leading: Icon(Icons.mark_email_unread_outlined,
+                  color: context.infoFg),
+              title: Text(
+                s.newStaffInvitationBanner(invites),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, color: context.infoFg),
+              ),
+              trailing: Icon(Icons.chevron_right, color: context.infoFg),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => StaffInvitationsScreen(appState: appState),
+              )),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         SummaryPanel(
           padding: const EdgeInsets.all(18),
           child: Row(
             children: [
-              CircleAvatar(
+              ProfileAvatar(
+                profile: appState.profile,
+                fallbackName: displayName.isNotEmpty ? displayName : sess.phone,
                 radius: 28,
-                backgroundColor: LiniyaColors.brandLight,
-                child: Text(
-                  sess.name.isNotEmpty ? sess.name[0].toUpperCase() : 'У',
-                  style: const TextStyle(
-                    color: LiniyaColors.brandDark,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                  ),
-                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -136,7 +378,7 @@ class ProfileScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      sess.name.isEmpty ? sess.phone : sess.name,
+                      displayName.isEmpty ? sess.phone : displayName,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -158,9 +400,7 @@ class ProfileScreen extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: context.isDark
-                            ? LiniyaColors.darkInfoBg
-                            : LiniyaColors.brandSubtle,
+                        color: context.infoBg,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -175,30 +415,38 @@ class ProfileScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              IconButton(
+                tooltip: s.tr3('Редактировать профиль', 'Таҳрири профил', 'Edit profile'),
+                onPressed: () => _openEditProfile(context),
+                icon: Icon(Icons.edit_outlined, color: cs.primary),
+              ),
             ],
           ),
         ),
+        ..._buildInfoCard(context, s),
+        ..._buildStudentStudyCard(context, s),
         if (sess.mustChangePassword) ...[
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: LiniyaColors.amber50,
+              color: context.warningBg,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: LiniyaColors.amber200),
+              border: Border.all(
+                color: context.warningFg.withValues(alpha: 0.35),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    color: LiniyaColors.amber700),
+                Icon(Icons.warning_amber_rounded, color: context.warningFg),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Рекомендуется сменить временный пароль',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: LiniyaColors.amber700,
+                      color: context.warningFg,
                     ),
                   ),
                 ),
@@ -220,10 +468,23 @@ class ProfileScreen extends StatelessWidget {
                   title: Text(s.switchRole),
                   subtitle: Text('${sess.memberships.length} ролей / центров'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: appState.beginMembershipSwitch,
+                  onTap: () => appState.beginMembershipSwitch(),
                 ),
                 const Divider(height: 1),
               ],
+              ListTile(
+                key: const Key('invitationsTile'),
+                leading: Icon(Icons.mail_outline, color: cs.primary),
+                title: Text(s.staffInvitationsTitle),
+                subtitle: Text(invites > 0
+                    ? s.staffInvitationsPendingLabel(invites)
+                    : s.staffInvitationsEmpty),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => StaffInvitationsScreen(appState: appState),
+                )),
+              ),
+              const Divider(height: 1),
               if (sess.role == 'teacher') ...[
                 WorkplacesEntryTile(appState: appState),
                 const Divider(height: 1),
@@ -235,7 +496,7 @@ class ProfileScreen extends StatelessWidget {
                   unread > 0 ? 'Непрочитанных: $unread' : 'Все прочитаны',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => showNotificationsSheet(context, appState),
+                onTap: () => showNotificationsSheet(context, appState, shell: shell),
               ),
               const Divider(height: 1),
               ListTile(
@@ -355,8 +616,8 @@ class ProfileScreen extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: appState.logout,
           style: OutlinedButton.styleFrom(
-            foregroundColor: LiniyaColors.red700,
-            side: const BorderSide(color: LiniyaColors.red200),
+            foregroundColor: context.dangerFg,
+            side: BorderSide(color: context.dangerFg.withValues(alpha: 0.4)),
           ),
           icon: const Icon(Icons.logout),
           label: Text(s.logout),
@@ -430,7 +691,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           if (_err != null) ...[
             Text(
               _err!,
-              style: const TextStyle(color: LiniyaColors.red700, fontSize: 12),
+              style: TextStyle(color: context.dangerFg, fontSize: 12),
             ),
             const SizedBox(height: 8),
           ],
@@ -541,7 +802,7 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: LiniyaColors.slate300,
+                color: context.hairline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -559,7 +820,7 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
           if (_err != null)
             Text(
               _err!,
-              style: const TextStyle(color: LiniyaColors.red700, fontSize: 13),
+              style: TextStyle(color: context.dangerFg, fontSize: 13),
             ),
           if (_loading)
             const Padding(
@@ -571,14 +832,11 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
               (sess) => ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
-                  backgroundColor: sess.isCurrent
-                      ? LiniyaColors.success100
-                      : LiniyaColors.brandSubtle,
+                  backgroundColor:
+                      sess.isCurrent ? context.successBg : context.infoBg,
                   child: Icon(
                     sess.isCurrent ? Icons.smartphone : Icons.laptop_mac,
-                    color: sess.isCurrent
-                        ? LiniyaColors.success800
-                        : LiniyaColors.brandDark,
+                    color: sess.isCurrent ? context.successFg : context.infoFg,
                   ),
                 ),
                 title: Text(
@@ -591,9 +849,8 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: sess.isCurrent
-                        ? LiniyaColors.success700
-                        : LiniyaColors.slate500,
+                    color:
+                        sess.isCurrent ? context.successFg : context.inkSubtle,
                   ),
                 ),
               ),
@@ -603,8 +860,8 @@ class _ActiveSessionsSheetState extends State<_ActiveSessionsSheet> {
             OutlinedButton.icon(
               onPressed: _revoking ? null : _revokeOthers,
               style: OutlinedButton.styleFrom(
-                foregroundColor: LiniyaColors.red700,
-                side: const BorderSide(color: LiniyaColors.red200),
+                foregroundColor: context.dangerFg,
+                side: BorderSide(color: context.dangerFg.withValues(alpha: 0.4)),
               ),
               icon: const Icon(Icons.logout),
               label: Text(s.revokeOtherSessions),

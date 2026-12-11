@@ -223,12 +223,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       body: SoftPageBackdrop(
         imageAsset: LiniyaAssets.loginBg,
-        veilOpacity: 0.85,
+        veilOpacity: 0.92,
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -246,21 +245,25 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.25),
+                              GestureDetector(
+                                onLongPress: _openServerSettings,
+                                child: Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.25),
+                                    ),
                                   ),
-                                ),
-                                alignment: Alignment.center,
-                                child: const Icon(
-                                  Icons.school_rounded,
-                                  color: Colors.white,
-                                  size: 24,
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.school_rounded,
+                                    color: Colors.white,
+                                    size: 24,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -290,16 +293,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              IconButton(
-                                onPressed: _openServerSettings,
-                                tooltip: s.dataModeLabel,
-                                icon: Icon(
-                                  widget.appState.mode == DataMode.mock
-                                      ? Icons.science_outlined
-                                      : Icons.cloud_outlined,
-                                  color: Colors.white,
-                                ),
-                              ),
                               ActionChip(
                                 label: Text(
                                   switch (widget.appState.locale) {
@@ -324,11 +317,29 @@ class _LoginScreenState extends State<LoginScreen> {
                             runSpacing: 6,
                             children: [
                               _heroFeaturePill(
-                                  Icons.location_on_outlined, 'Geo-смена 100 м'),
+                                Icons.calendar_today_outlined,
+                                s.tr3(
+                                  'Расписание и ДЗ',
+                                  'Ҷадвал ва вазифа',
+                                  'Schedule & HW',
+                                ),
+                              ),
                               _heroFeaturePill(
-                                  Icons.fact_check_outlined, 'Журнал и баллы'),
+                                Icons.trending_up_rounded,
+                                s.tr3(
+                                  'Успехи ребёнка',
+                                  'Пешрафти фарзанд',
+                                  'Child progress',
+                                ),
+                              ),
                               _heroFeaturePill(
-                                  Icons.payments_outlined, 'Ведомость в дирамах'),
+                                Icons.verified_user_outlined,
+                                s.tr3(
+                                  'Прозрачная оплата',
+                                  'Пардохти шаффоф',
+                                  'Clear billing',
+                                ),
+                              ),
                             ],
                           ),
                         ],
@@ -375,15 +386,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: LiniyaColors.red50,
-                                      borderRadius: BorderRadius.circular(10),
+                                      color: context.dangerBg,
+                                      borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
-                                          color: LiniyaColors.red200),
+                                        color: context.dangerFg
+                                            .withValues(alpha: 0.35),
+                                      ),
                                     ),
                                     child: Text(
                                       _error!,
-                                      style: const TextStyle(
-                                        color: LiniyaColors.red700,
+                                      style: TextStyle(
+                                        color: context.dangerFg,
                                         fontSize: 13,
                                       ),
                                     ),
@@ -573,14 +586,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: isDark
-                                          ? LiniyaColors.darkCanvas
-                                          : LiniyaColors.slate50,
+                                      color: context.altSurface,
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color: isDark
-                                            ? LiniyaColors.darkBorder
-                                            : LiniyaColors.slate300,
+                                        color: context.hairline,
                                       ),
                                     ),
                                     child: Column(
@@ -620,9 +629,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                               : 'ustod / Pass1234',
                                           style: TextStyle(
                                             fontSize: 12,
-                                            color: isDark
-                                                ? LiniyaColors.darkSubtext
-                                                : LiniyaColors.slate500,
+                                            color: context.inkSubtle,
                                           ),
                                         ),
                                       ],
@@ -635,17 +642,96 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => CatalogMapScreen(
-                            appState: widget.appState,
+                    const SizedBox(height: 14),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: context.infoBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    Icons.explore_outlined,
+                                    color: context.infoFg,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        s.tr3(
+                                          'Подбираете курсы?',
+                                          'Курс интихоб мекунед?',
+                                          'Looking for a course?',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                      Text(
+                                        s.tr3(
+                                          'Сравните учебные центры рядом и запишитесь на пробный урок',
+                                          'Марказҳои таълимиро муқоиса кунед ва ба дарси санҷишӣ сабт шавед',
+                                          'Compare nearby centers and book a trial lesson',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.inkSubtle,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => CatalogMapScreen(
+                                    appState: widget.appState,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.map_outlined),
+                              label: Text(s.browseCatalogGuest),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _openServerSettings,
+                        icon: Icon(
+                          widget.appState.mode == DataMode.mock
+                              ? Icons.science_outlined
+                              : Icons.cloud_outlined,
+                          size: 14,
+                          color: context.inkSubtle,
+                        ),
+                        label: Text(
+                          '${s.dataModeLabel}: ${widget.appState.mode == DataMode.mock ? 'Mock' : 'API'}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: context.inkSubtle,
                           ),
                         ),
                       ),
-                      icon: const Icon(Icons.map_outlined),
-                      label: Text(s.browseCatalogGuest),
                     ),
                   ],
                 ),
@@ -659,11 +745,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _heroFeaturePill(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(LiniyaRadii.chip),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        color: Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(LiniyaRadii.pill),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

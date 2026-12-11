@@ -95,8 +95,9 @@ class _LiniyaButtonState extends State<LiniyaButton> {
       case LiniyaButtonKind.secondary:
         return dark
             ? const _ButtonColors(
-                LiniyaColors.darkSurface, LiniyaColors.darkText)
-            : const _ButtonColors(LiniyaColors.surface, LiniyaColors.brand);
+                LiniyaColors.darkInfoBg, LiniyaColors.darkInfoFg)
+            : const _ButtonColors(
+                LiniyaColors.brandSubtle, LiniyaColors.brandDark);
       case LiniyaButtonKind.accent:
         return const _ButtonColors(
             LiniyaColors.accent300, LiniyaColors.accent700);
@@ -138,7 +139,7 @@ class _LiniyaButtonState extends State<LiniyaButton> {
             textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style:
-                TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: fg),
+                TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
           ),
         ),
       ],
@@ -163,12 +164,7 @@ class _LiniyaButtonState extends State<LiniyaButton> {
                   ? BorderSide(
                       color: dark ? Colors.white : LiniyaColors.heading,
                       width: 2)
-                  : (widget.kind == LiniyaButtonKind.secondary
-                      ? BorderSide(
-                          color: dark
-                              ? LiniyaColors.darkBorder
-                              : LiniyaColors.slate300)
-                      : BorderSide.none),
+                  : BorderSide.none,
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -176,7 +172,7 @@ class _LiniyaButtonState extends State<LiniyaButton> {
               onHighlightChanged: (v) => setState(() => _pressed = v),
               onFocusChange: (v) => setState(() => _focused = v),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                constraints: const BoxConstraints(minHeight: 50, minWidth: 48),
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

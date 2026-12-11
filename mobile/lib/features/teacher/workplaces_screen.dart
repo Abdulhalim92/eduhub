@@ -7,11 +7,13 @@ import '../../data/models/auth_models.dart';
 import '../../data/models/journal_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../shared/staff_invitations_screen.dart';
+import 'center_switcher.dart';
 
-/// «Где я работаю»: все центры преподавателя (из членств сессии, без запросов) и филиалы каждого центра.
+/// «Где я работаю»: все центры преподавателя (из членств сессии, без запросов),
+/// входящие приглашения в штат и филиалы каждого центра.
 /// Филиалы грузятся лениво при раскрытии карточки: 1 запрос на центр, дальше из кеша
-/// (`TeachingOverviewService.branchesOf`). Расстояние до филиала не показываем: геоданные
-/// есть только у активной смены, а запрашивать геопозицию ради списка избыточно.
+/// (`TeachingOverviewService.branchesOf`).
 class WorkplacesScreen extends StatefulWidget {
   const WorkplacesScreen({super.key, required this.appState});
 
@@ -34,6 +36,7 @@ class _WorkplacesScreenState extends State<WorkplacesScreen> {
     final s = L10n.of(context);
     final centers = widget.appState.teaching.teacherMemberships();
     final currentId = widget.appState.session?.tenantId;
+    final invites = widget.appState.pendingStaffInvitationsCount;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.workplacesTitle)),
@@ -42,6 +45,31 @@ class _WorkplacesScreenState extends State<WorkplacesScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (invites > 0) ...[
+              Card(
+                key: const Key('workplacesInvitationBanner'),
+                color: context.infoBg,
+                child: ListTile(
+                  leading: Icon(Icons.mark_email_unread_outlined,
+                      color: context.infoFg),
+                  title: Text(
+                    s.newStaffInvitationBanner(invites),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: context.infoFg,
+                    ),
+                  ),
+                  trailing: Icon(Icons.chevron_right, color: context.infoFg),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          StaffInvitationsScreen(appState: widget.appState),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (centers.isEmpty)
               EmptyStateIllustration(
                 title: s.workplacesTitle,
@@ -52,7 +80,7 @@ class _WorkplacesScreenState extends State<WorkplacesScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(
                   s.workplacesCount(centers.length),
-                  style: const TextStyle(color: LiniyaColors.slate500),
+                  style: TextStyle(color: context.inkSubtle),
                 ),
               ),
               for (final m in centers)
@@ -101,12 +129,26 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
+    final cs = Theme.of(context).colorScheme;
     final m = widget.membership;
+    final currentGroups = widget.isCurrent ? widget.appState.groups.length : 0;
     return Card(
       child: ExpansionTile(
         shape: const Border(),
         collapsedShape: const Border(),
-        leading: const Icon(Icons.apartment_outlined),
+        leading: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: widget.isCurrent ? context.infoBg : context.altSurface,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            Icons.apartment_outlined,
+            size: 20,
+            color: widget.isCurrent ? cs.primary : context.inkSubtle,
+          ),
+        ),
         title: Text(m.tenantName,
             style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Wrap(
@@ -115,9 +157,11 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
             Text(s.roleName(m.role)),
             if (widget.isCurrent)
               Text(
-                '· ${s.workplaceCurrent}',
-                style: const TextStyle(
-                  color: LiniyaColors.success700,
+                currentGroups > 0
+                    ? '· ${s.workplaceCurrent} · $currentGroups ${s.tr3('гр.', 'гур.', 'grp.')}'
+                    : '· ${s.workplaceCurrent}',
+                style: TextStyle(
+                  color: context.successFg,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -129,6 +173,20 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (!widget.isCurrent)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton.icon(
+                key: Key('switch-to-${m.tenantId}'),
+                onPressed: () async {
+                  await switchCenterWithFeedback(
+                      context, widget.appState, m.tenantId);
+                  if (context.mounted) Navigator.of(context).maybePop();
+                },
+                icon: const Icon(Icons.swap_horiz),
+                label: Text(s.switchToCenterAction),
+              ),
+            ),
           FutureBuilder<List<BranchPoint>>(
             future: _branches,
             builder: (context, snap) {
@@ -144,7 +202,7 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
                   children: [
                     Text(
                       formatUserError(snap.error!, s),
-                      style: const TextStyle(color: LiniyaColors.red700),
+                      style: TextStyle(color: context.dangerFg),
                     ),
                     TextButton(onPressed: _load, child: Text(s.retry)),
                   ],
@@ -158,9 +216,9 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(s.workplaceBranches,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: LiniyaColors.slate500)),
+                          color: context.inkSubtle)),
                   const SizedBox(height: 4),
                   for (final b in list)
                     ListTile(

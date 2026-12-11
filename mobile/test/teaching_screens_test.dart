@@ -6,12 +6,14 @@ import 'package:liniya_mobile/core/storage/session_store.dart';
 import 'package:liniya_mobile/data/models/auth_models.dart';
 import 'package:liniya_mobile/data/models/course_models.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
-import 'package:liniya_mobile/features/teacher/all_groups_screen.dart';
 import 'package:liniya_mobile/features/teacher/course_detail_screen.dart';
+import 'package:liniya_mobile/features/teacher/groups_screen.dart';
 import 'package:liniya_mobile/features/teacher/my_courses_screen.dart';
 import 'package:liniya_mobile/features/teacher/quiz_builder_screen.dart';
 import 'package:liniya_mobile/features/teacher/review_queue_screen.dart';
+import 'package:liniya_mobile/features/teacher/salary_accruals_screen.dart';
 import 'package:liniya_mobile/features/teacher/salary_agreements_screen.dart';
+import 'package:liniya_mobile/features/teacher/salary_screen.dart';
 import 'package:liniya_mobile/features/teacher/salary_history_screen.dart';
 import 'package:liniya_mobile/features/teacher/salary_month_screen.dart';
 import 'package:liniya_mobile/features/teacher/workplaces_screen.dart';
@@ -70,29 +72,39 @@ void main() {
     expect(find.text('ул. Фирдавси, 21, Душанбе'), findsOneWidget);
   });
 
-  testWidgets('«Мои группы · все центры»: группировка и фильтр по центру',
+  testWidgets('«Группы»: выпадающий список центров, поиск по всем центрам',
       (tester) async {
     await bigScreen(tester);
     final state = await teacherState();
     await tester.pumpWidget(
-        host(state, AllCentersGroupsScreen(appState: state)));
+        host(state, Scaffold(body: GroupsScreen(appState: state))));
     await tester.pumpAndSettle();
 
+    // По умолчанию — текущий центр (Сино Академия): группы других центров не видны.
     expect(find.text('Python Junior A2'), findsOneWidget);
-    expect(find.text('English B1 вечерняя'), findsOneWidget);
-    expect(find.text('Русский язык 5–6 класс'), findsOneWidget);
-    expect(find.text('Групп: 17'), findsOneWidget);
+    expect(find.text('English B1 вечерняя'), findsNothing);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Умед Плюс'));
-    await tester.pumpAndSettle();
-    expect(find.text('Python Junior A2'), findsNothing);
-    expect(find.text('English B1 вечерняя'), findsOneWidget);
-    expect(find.text('Групп: 6'), findsOneWidget);
+    Future<void> pick(String name) async {
+      await tester.tap(find.byKey(const Key('groupsCenterFilter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('Все мои центры');
+    expect(find.text('Все (17)'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'ielts');
     await tester.pumpAndSettle();
-    expect(find.text('Групп: 1'), findsOneWidget);
     expect(find.text('IELTS Starter'), findsOneWidget);
+    expect(find.textContaining('Умед Плюс · '), findsOneWidget,
+        reason: 'в режиме «все центры» на карточке виден центр');
+
+    await tester.enterText(find.byType(TextField), '');
+    await pick('Умед Плюс');
+    expect(find.text('Все (6)'), findsOneWidget);
+    expect(find.text('Python Junior A2'), findsNothing);
+    expect(find.text('English B1 вечерняя'), findsOneWidget);
   });
 
   testWidgets('Зарплата: «Этот месяц» разделяет факт и оценку',
@@ -124,7 +136,94 @@ void main() {
     expect(find.textContaining('Python для подростков'), findsWidgets);
   });
 
-  testWidgets('Зарплата: «Мои договорённости» — ставки и переопределения',
+  testWidgets('«История выплат»: статус месяца, выплаты, расшифровка по урокам',
+      (tester) async {
+    await bigScreen(tester);
+    final state = await teacherState();
+    // L10n над MaterialApp: открытый экран лежит в оверлее навигатора.
+    await tester.pumpWidget(MaterialApp(
+        builder: (_, w) => L10n(strings: state.strings, child: w!),
+        home: SalaryHistoryScreen(appState: state)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('История выплат'), findsOneWidget);
+    // Текущий месяц выбран по умолчанию, выплаты за него нет.
+    expect(find.byKey(const Key('payoutState-awaiting')), findsOneWidget);
+    expect(find.text('Ожидает выплаты'), findsOneWidget);
+
+    // Два месяца назад засеяна выплата.
+    final now = DateTime.now();
+    final past = DateTime(now.year, now.month - 2, 1);
+    final key = '${past.year}-${past.month.toString().padLeft(2, '0')}';
+    final chips = find.byType(ChoiceChip);
+    await tester.tap(chips.at(2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('payoutCard-$key')), findsOneWidget);
+    expect(find.textContaining('Наличные в центре'), findsOneWidget);
+
+    await tester.tap(find.byKey(Key('lessonsBreakdown-$key')));
+    await tester.pumpAndSettle();
+    expect(find.text('Начисления за уроки'), findsOneWidget);
+  });
+
+  testWidgets('«История выплат»: фильтр центра меняет итоги и выплаты',
+      (tester) async {
+    await bigScreen(tester);
+    final state = await teacherState();
+    await tester.pumpWidget(MaterialApp(
+        builder: (_, w) => L10n(strings: state.strings, child: w!),
+        home: SalaryHistoryScreen(appState: state)));
+    await tester.pumpAndSettle();
+
+    final now = DateTime.now();
+    final prev = DateTime(now.year, now.month - 1, 1);
+    final key = '${prev.year}-${prev.month.toString().padLeft(2, '0')}';
+    // Прошлый месяц — второй чип.
+    await tester.tap(find.byType(ChoiceChip).at(1));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('payoutCard-$key')), findsOneWidget);
+    expect(find.textContaining('•••• 4821'), findsOneWidget,
+        reason: 'без фильтра видна выплата центра 2');
+
+    Future<void> pick(String name) async {
+      await tester.tap(find.byKey(const Key('historyCenterFilter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('Сино Академия');
+    expect(find.textContaining('•••• 4821'), findsNothing,
+        reason: 'выплата другого центра скрыта');
+    await pick('Умед Плюс');
+    expect(find.textContaining('•••• 4821'), findsOneWidget);
+  });
+
+  testWidgets('«Начисления за уроки»: нажатие открывает расчётный лист',
+      (tester) async {
+    await bigScreen(tester);
+    final state = await teacherState();
+    await tester.pumpWidget(MaterialApp(
+        builder: (_, w) => L10n(strings: state.strings, child: w!),
+        home: SalaryAccrualsScreen(appState: state)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Расчётный лист'), findsOneWidget);
+  });
+
+  testWidgets('Вкладка «Зарплата»: «Начисления за уроки» нет в ссылках',
+      (tester) async {
+    await bigScreen(tester);
+    final state = await teacherState();
+    await tester.pumpWidget(
+        host(state, Scaffold(body: SalaryScreen(appState: state))));
+    await tester.pumpAndSettle();
+    expect(find.text('История выплат'), findsOneWidget);
+    expect(find.text('Список с фильтрами и итогами'), findsNothing);
+  });
+
+  testWidgets('Зарплата: «Схема выплат» — центр из списка, ставки и переопределения',
       (tester) async {
     await bigScreen(tester);
     final state = await teacherState();
@@ -132,11 +231,62 @@ void main() {
         host(state, SalaryAgreementsScreen(appState: state)));
     await tester.pumpAndSettle();
 
+    expect(find.text('Схема выплат'), findsOneWidget);
+    // По умолчанию — текущий центр: чужие центры скрыты.
+    expect(find.text('Умед Плюс'), findsNothing);
+    await tester.tap(find.byKey(const Key('payCenterFilter')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Все мои центры').last);
+    await tester.pumpAndSettle();
+
     expect(find.text('Английский язык'), findsWidgets,
         reason: 'карточка есть в центрах 2 и 3');
     expect(find.text('Математика (подготовка к НЦТ)'), findsOneWidget);
     expect(find.textContaining('Филиал Сино (82 мкр)'), findsOneWidget);
     expect(find.text('Фикс за занятие · 85 с.'), findsOneWidget);
+  });
+
+  testWidgets('«Схема выплат»: центр без схемы — «ещё не назначил», другой центр переключается',
+      (tester) async {
+    await bigScreen(tester);
+    final state = await teacherState();
+    await tester.pumpWidget(
+        host(state, SalaryAgreementsScreen(appState: state)));
+    await tester.pumpAndSettle();
+
+    Future<void> pick(String name) async {
+      await tester.tap(find.byKey(const Key('payCenterFilter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('Умед Плюс');
+    expect(find.text('Умед Плюс'), findsWidgets);
+    expect(find.text('Математика (подготовка к НЦТ)'), findsNothing,
+        reason: 'ставки центра 1 не показываются при выборе центра 2');
+    expect(find.text('Английский язык'), findsWidgets);
+
+    // Центр 4 (приглашение, членства нет) в списке не появляется.
+    await tester.tap(find.byKey(const Key('payCenterFilter')));
+    await tester.pumpAndSettle();
+    expect(find.text('Лицей Инновация'), findsNothing);
+  });
+
+  testWidgets('Вкладка «Зарплата»: блока «Схемы расчёта» нет, «Схема выплат» есть',
+      (tester) async {
+    await bigScreen(tester);
+    final state = await teacherState();
+    await tester.pumpWidget(
+        host(state, Scaffold(body: SalaryScreen(appState: state))));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Схемы расчёта'), findsNothing);
+    expect(find.text('Начисления за уроки'), findsNothing,
+        reason: 'длинный список переехал в «История выплат → Расшифровка»');
+    expect(find.text('Индивидуальные схемы расчёта ещё не настроены'), findsNothing);
+    expect(find.text('Схема выплат'), findsOneWidget);
+    expect(find.text('Мои договорённости'), findsNothing);
   });
 
   testWidgets('«Мои курсы»: список, бейдж передачи, каталог центра',

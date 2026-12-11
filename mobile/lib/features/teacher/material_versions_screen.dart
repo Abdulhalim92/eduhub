@@ -120,7 +120,7 @@ class _MaterialVersionsScreenState extends State<MaterialVersionsScreen> {
         Text(widget.title,
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         Text(s.historyKeepHint,
-            style: const TextStyle(fontSize: 12, color: LiniyaColors.slate500)),
+            style: TextStyle(fontSize: 12, color: context.inkSubtle)),
         const SizedBox(height: 8),
         for (var k = 0; k < _versions.length; k++) _tile(s, _versions[k], k == 0),
       ],
@@ -152,18 +152,18 @@ class _MaterialVersionsScreenState extends State<MaterialVersionsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                        color: LiniyaColors.success50,
+                        color: context.successBg,
                         borderRadius: BorderRadius.circular(10)),
                     child: Text(s.currentVersionBadge,
-                        style: const TextStyle(
-                            fontSize: 11, color: LiniyaColors.success700)),
+                        style: TextStyle(
+                            fontSize: 11, color: context.successFg)),
                   ),
                 ],
               ],
             ),
             Text('${s.formatDateTime(v.savedAt)} · ${v.author}',
-                style: const TextStyle(
-                    fontSize: 12, color: LiniyaColors.slate500)),
+                style: TextStyle(
+                    fontSize: 12, color: context.inkSubtle)),
             for (final l in lines) Text(l),
             if (!current)
               Align(
