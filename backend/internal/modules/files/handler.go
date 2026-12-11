@@ -22,6 +22,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/centers/:id/files/:fid/confirm", both, h.confirm)
 	r.GET("/centers/:id/files/:fid/download", both, h.download)
 	r.GET("/centers/:id/files", both, h.list)
+	r.DELETE("/centers/:id/files/:fid", both, h.delete)
 }
 
 func (h *Handler) request(c *gin.Context) {
@@ -54,6 +55,15 @@ func (h *Handler) download(c *gin.Context) {
 	}
 	url, err := h.svc.DownloadURL(c.Request.Context(), id, fid)
 	reply(c, gin.H{"url": url}, err)
+}
+
+func (h *Handler) delete(c *gin.Context) {
+	id, fid, ok := centerAndParam(c, "fid")
+	if !ok {
+		return
+	}
+	err := h.svc.Delete(c.Request.Context(), auth.ActorFrom(c), id, fid)
+	reply(c, gin.H{"deleted": true}, err)
 }
 
 func (h *Handler) list(c *gin.Context) {

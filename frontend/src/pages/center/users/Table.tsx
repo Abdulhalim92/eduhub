@@ -1,4 +1,4 @@
-/* Список пользователей: ФИО, телефон, роль, филиал, статус. Действия — только у учеников и только у действующего центра (BR-012):
+/* Список учеников: ФИО, телефон, филиал, статус. Действия — только у действующего центра (BR-012):
    выдать доступ или сбросить пароль, заблокировать или вернуть доступ. Страницы — на сервере. */
 import { Ban, BadgePercent, CircleCheck, KeyRound } from 'lucide-react'
 import { useState } from 'react'
@@ -31,13 +31,12 @@ export function Table({ filters: f }: { filters: UsersFilters }) {
   const columns: Column<CenterUser>[] = [
     { key: 'name', header: t('users.columns.name'), card: 'title', cell: u => <Person name={u.name} /> },
     { key: 'phone', header: t('users.columns.phone'), className: 'tabular-nums text-slate-600', cell: u => u.phone },
-    { key: 'role', header: t('users.columns.role'), cell: u => u.roleLabel },
     { key: 'branch', header: t('users.columns.branch'), className: 'text-slate-500', cell: u => u.branch || '—' },
     { key: 'status', header: t('users.columns.status'), cell: u => <UserStatusBadge status={u.status} /> },
   ]
 
   const actions = (u: CenterUser): RowAction[] => {
-    if (u.kind !== 'student' || !writable || !center) return []
+    if (!writable || !center) return []
     const target = { centerId: center.id, id: u.id, name: u.name }
     return [
       {

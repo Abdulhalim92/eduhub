@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/modules/files"
@@ -13,6 +14,27 @@ import (
 
 func newFiles(db *gorm.DB) *files.Service {
 	return files.NewService(files.NewRepository(db), filestore.StubStorage{}, audit.New())
+}
+
+func storageUsedGB(t *testing.T, db *gorm.DB, center int64) int {
+	t.Helper()
+	var gb int
+	if err := db.Raw("SELECT storage_used_gb FROM centers WHERE id = ?", center).Scan(&gb).Error; err != nil {
+		t.Fatal(err)
+	}
+	return gb
+}
+
+func seedUploadedFile(t *testing.T, db *gorm.DB, center int64, key string, size int64) int64 {
+	t.Helper()
+	f := &files.File{
+		CenterID: center, Kind: "seed", ContentType: "image/png", SizeBytes: size,
+		StorageKey: key, Status: files.StatusUploaded, CreatedAt: time.Now().UTC(),
+	}
+	if err := db.Create(f).Error; err != nil {
+		t.Fatal(err)
+	}
+	return f.ID
 }
 
 func setStorageLimit(t *testing.T, db *gorm.DB, center int64, gb int) {
@@ -78,6 +100,47 @@ func TestADR0019_QuotaExceeded(t *testing.T) {
 
 	if _, err := svc.RequestUpload(ctx, actor(), center, files.UploadRequest{Kind: "receipt", ContentType: "image/png", SizeBytes: 1 << 20}); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatal("превышение квоты должно давать CONFLICT")
+	}
+}
+
+// TestADR0019_DeleteFreesQuota — удаление файла освобождает квоту: строка исчезает,
+// использование пересчитывается, storage_used_gb уменьшается; повторное удаление и удаление
+// из чужого центра дают NOT_FOUND.
+func TestADR0019_DeleteFreesQuota(t *testing.T) {
+	db, _ := freshDB(t)
+	seedProPlan(t, db)
+	center := makeCenter(t, db, "pro", 0, 0, 0)
+	other := makeCenter(t, db, "pro", 0, 0, 0)
+	svc := newFiles(db)
+	ctx := context.Background()
+
+	idA := seedUploadedFile(t, db, center, "key-a", 2<<30) // 2 ГБ
+	seedUploadedFile(t, db, center, "key-b", 1<<30)        // 1 ГБ
+	if err := db.Exec("UPDATE centers SET storage_used_gb = 3 WHERE id = ?", center).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.Delete(ctx, actor(), center, idA); err != nil {
+		t.Fatalf("удаление файла: %v", err)
+	}
+	list, err := svc.List(ctx, center)
+	if err != nil || len(list.Items) != 1 || list.UsedBytes != 1<<30 {
+		t.Fatalf("после удаления: %+v / %v", list, err)
+	}
+	if gb := storageUsedGB(t, db, center); gb != 1 {
+		t.Fatalf("storage_used_gb должен пересчитаться в 1, получено %d", gb)
+	}
+	// Повторное удаление уже удалённого файла — NOT_FOUND.
+	if err := svc.Delete(ctx, actor(), center, idA); asAPIError(t, err).Code != apierr.CodeNotFound {
+		t.Fatal("повторное удаление должно давать NOT_FOUND")
+	}
+	// Удаление файла центра из чужого центра — NOT_FOUND, строка остаётся.
+	idB := seedUploadedFile(t, db, center, "key-c", 1<<20)
+	if err := svc.Delete(ctx, actor(), other, idB); asAPIError(t, err).Code != apierr.CodeNotFound {
+		t.Fatal("удаление чужого файла должно давать NOT_FOUND")
+	}
+	if _, err := svc.DownloadURL(ctx, center, idB); err != nil {
+		t.Fatalf("файл не должен быть удалён из чужого центра: %v", err)
 	}
 }
 

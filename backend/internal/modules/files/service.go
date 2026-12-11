@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -94,7 +95,7 @@ func (s *Service) ConfirmUpload(ctx context.Context, actor audit.Actor, centerID
 			if err := s.repo.SaveFile(ctx, tx, f); err != nil {
 				return err
 			}
-			used, err := s.repo.UsedBytes(ctx, centerID)
+			used, err := s.repo.UsedBytesTx(ctx, tx, centerID)
 			if err != nil {
 				return err
 			}
@@ -112,6 +113,44 @@ func (s *Service) ConfirmUpload(ctx context.Context, actor audit.Actor, centerID
 		return nil
 	})
 	return out, err
+}
+
+// Delete удаляет файл центра, освобождает квоту хранилища и пишет аудит (ADR 0019).
+// Строка метаданных — источник истины учёта квоты, поэтому пересчёт и аудит идут в одной
+// транзакции; объект в хранилище удаляется после коммита по принципу best-effort (ошибка
+// хранилища логируется, но не откатывает освобождение квоты).
+func (s *Service) Delete(ctx context.Context, actor audit.Actor, centerID, fileID int64) error {
+	var key string
+	var size int64
+	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
+		f, err := s.repo.FindFile(ctx, tx, centerID, fileID)
+		if err != nil {
+			return err
+		}
+		key, size = f.StorageKey, f.SizeBytes
+		if err := s.repo.DeleteFile(ctx, tx, centerID, fileID); err != nil {
+			return err
+		}
+		used, err := s.repo.UsedBytesTx(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if err := s.repo.SetStorageUsedGB(ctx, tx, centerID, int(used/gib)); err != nil {
+			return err
+		}
+		return s.audit.Log(ctx, tx, audit.Event{
+			Actor: actor, Action: "file.deleted", EntityType: "center", EntityID: itoa(centerID),
+			Before: map[string]any{"file": fileID, "size": size}, Reason: "Файл удалён",
+		})
+	})
+	if err != nil {
+		return err
+	}
+	if derr := s.store.Delete(key); derr != nil {
+		slog.Error("files: удаление объекта хранилища не удалось",
+			"center", centerID, "file", fileID, "error", derr)
+	}
+	return nil
 }
 
 // DownloadURL выдаёт предподписанную ссылку на скачивание файла центра.

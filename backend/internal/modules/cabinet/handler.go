@@ -261,7 +261,7 @@ func (h *Handler) usersList(c *gin.Context) {
 		return
 	}
 	p := httpx.ParsePage(c)
-	res, err := h.svc.UsersList(c.Request.Context(), id, c.Query("role"), c.Query("branch"), c.Query("q"), p.Page, p.PageSize)
+	res, err := h.svc.UsersList(c.Request.Context(), id, c.Query("branch"), c.Query("q"), p.Page, p.PageSize)
 	reply(c, res, err)
 }
 

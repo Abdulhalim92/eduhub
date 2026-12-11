@@ -104,15 +104,12 @@ func groupDTO(g Group, members int, teacher string) GroupDTO {
 	}
 }
 
-// UserRow — строка объединённого списка пользователей (сотрудники + ученики, CTR-USR).
+// UserRow — строка списка учеников центра (CTR-USR). Сотрудники — в отдельном списке (cabinet.staff).
 type UserRow struct {
 	Key         string `json:"key"`
-	Kind        string `json:"kind"` // staff | student
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Phone       string `json:"phone"`
-	Role        string `json:"role"`
-	RoleLabel   string `json:"roleLabel"`
 	Branch      string `json:"branch"`
 	Status      string `json:"status"`
 	StatusLabel string `json:"statusLabel"`
