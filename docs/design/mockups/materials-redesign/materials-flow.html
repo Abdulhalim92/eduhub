@@ -572,6 +572,39 @@ body.edu .empty::before{content:"";display:block;width:72px;height:72px;margin:0
 .ab-actions [data-act]{position:relative}
 .ab-actions .cnt{position:absolute;top:-5px;right:-7px;min-width:17px;height:17px;border-radius:9px;background:var(--brand);color:#fff;font-size:10.5px;font-weight:700;font-style:normal;display:flex;align-items:center;justify-content:center;padding:0 4px}
 body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rgba(21,128,81,.14);box-shadow:0 2px 10px rgba(16,36,26,.06)}
+
+/* ---------- курс группы и лента уроков в «Занятиях» ---------- */
+.gc{display:flex;align-items:flex-start;gap:10px;background:#fff;border:1px solid var(--slate100);border-radius:var(--r-card);padding:12px;margin-bottom:10px;cursor:pointer}
+.gc-ico{width:36px;height:36px;border-radius:10px;background:var(--brand-subtle);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
+.gc-main{flex:1;min-width:0}
+.gc-t{font-size:14.5px;font-weight:700;line-height:19px}
+.gc-s{font-size:12px;color:var(--slate500);line-height:16px;margin-top:2px}
+.gc-n{font-size:12px;line-height:16px;color:var(--slate700);margin-top:6px}
+.gc .ib{margin:-6px -6px 0 0}
+.fsec{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--slate500);margin:12px 2px 8px}
+.fsec .n{width:20px;height:20px;border-radius:6px;background:var(--brand-subtle);color:var(--brand-dark);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.les-empty{font-size:12.5px;line-height:17px;color:var(--slate500);padding:2px 0}
+.cbadge.own{background:var(--brand-subtle);color:var(--brand-dark)}
+.empty .btn-primary{margin:14px auto 0;max-width:260px}
+.btn-primary{gap:8px}
+body.edu .gc{border-color:rgba(21,128,81,.14);box-shadow:0 2px 10px rgba(16,36,26,.06)}
+
+/* ---------- наполнение курса и привязка к группе ---------- */
+.mt-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:8px 4px;border:1px solid var(--slate100);border-radius:var(--r-card);background:#fff;cursor:pointer;text-align:center}
+.mt:active{background:var(--slate50)}
+.mt-ic{width:36px;height:36px;border-radius:10px;background:var(--brand-subtle);color:var(--brand);display:flex;align-items:center;justify-content:center}
+.mt-t{font-size:12px;line-height:15px;font-weight:600;color:var(--slate700)}
+.el.add{cursor:pointer;padding-bottom:2px}
+.el.add .t,.el.add > .ic{color:var(--brand);font-weight:700}
+.opt.off{opacity:.55;cursor:default}
+
+/* ---------- просмотр вложений ---------- */
+.att > .ic:last-child{color:var(--slate300)}
+.vw-table{width:100%;border-collapse:collapse;font-size:12px;line-height:16px}
+.vw-table th{text-align:left;font-weight:700;color:var(--heading);padding:4px 6px;border-bottom:1px solid var(--slate100)}
+.vw-table td{padding:4px 6px;color:var(--slate700);border-bottom:1px solid var(--slate50)}
+.set-hint .ic{vertical-align:-2px;color:var(--slate500)}
 </style>
 </head>
 <body class="edu">
@@ -635,13 +668,13 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
 <symbol id="i-attach_file" viewBox="0 0 24 24"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"></path></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"></path></symbol>
 <symbol id="i-open_in_new" viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"></path></symbol>
-<symbol id="i-fact_check" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM10 17H5v-2h5v2zm0-4H5v-2h5v2zm0-4H5V7h5v2zm4.82 6L12 12.16l1.41-1.41 1.41 1.42L17.99 9l1.42 1.42L14.82 15z"></path></symbol>
-<symbol id="i-rate_review" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 14v-2.47l6.88-6.88c.2-.2.51-.2.71 0l1.77 1.77c.2.2.2.51 0 .71L8.47 14H6zm12 0h-7.5l2-2H18v2z"></path></symbol>
-<symbol id="i-check_circle" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"></path></symbol>
-<symbol id="i-done_all" viewBox="0 0 24 24"><path d="m18 7-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41 6 19l1.41-1.41L1.83 12 .41 13.41z"></path></symbol>
-<symbol id="i-campaign" viewBox="0 0 24 24"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z"></path></symbol>
-<symbol id="i-language" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"></path></symbol>
-<symbol id="i-logout" viewBox="0 0 24 24"><path d="m17 7-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"></path></symbol>
+<symbol id="i-fact_check" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM10 17H5v-2h5v2zm0-4H5v-2h5v2zm0-4H5V7h5v2zm4.82 6L12 12.16l1.41-1.41 1.41 1.42L17.99 9l1.42 1.42L14.82 15z"/></symbol>
+<symbol id="i-rate_review" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 14v-2.47l6.88-6.88c.2-.2.51-.2.71 0l1.77 1.77c.2.2.2.51 0 .71L8.47 14H6zm12 0h-7.5l2-2H18v2z"/></symbol>
+<symbol id="i-check_circle" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+<symbol id="i-done_all" viewBox="0 0 24 24"><path d="m18 7-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41 6 19l1.41-1.41L1.83 12 .41 13.41z"/></symbol>
+<symbol id="i-campaign" viewBox="0 0 24 24"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z"/></symbol>
+<symbol id="i-language" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.987 7.987 0 0 1 5.08 16zm2.95-8H5.08a7.987 7.987 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="m17 7-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></symbol>
 </svg>
 
 <div class="page">
@@ -661,26 +694,26 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   </div>
 
   <div class="side-label lbl-ctl">Управление</div>
-  <div class="stepper" id="stepper"><button class="step-btn active" type="button" data-step="0"><span class="num">1</span>Экран</button><button class="step-btn" type="button" data-step="1"><span class="num">2</span>Выбор группы</button><button class="step-btn" type="button" data-step="2"><span class="num">3</span>Другая группа</button><button class="step-btn" type="button" data-step="3"><span class="num">4</span>Все группы</button><button class="step-btn" type="button" data-step="4"><span class="num">5</span>Поиск</button><button class="step-btn" type="button" data-step="5"><span class="num">6</span>Фильтры</button><button class="step-btn" type="button" data-step="6"><span class="num">7</span>Черновики</button><button class="step-btn" type="button" data-step="7"><span class="num">8</span>Тип «Задание»</button><button class="step-btn" type="button" data-step="8"><span class="num">9</span>Меню темы</button><button class="step-btn" type="button" data-step="9"><span class="num">10</span>Свернуть тему</button><button class="step-btn" type="button" data-step="10"><span class="num">11</span>Страница элемента</button><button class="step-btn" type="button" data-step="11"><span class="num">12</span>Библиотека: один ряд</button><button class="step-btn" type="button" data-step="12"><span class="num">13</span>Каталог центра</button><button class="step-btn" type="button" data-step="13"><span class="num">14</span>Поиск и фильтры</button><button class="step-btn" type="button" data-step="14"><span class="num">15</span>Избранное и превью</button><button class="step-btn" type="button" data-step="15"><span class="num">16</span>Карточка курса</button><button class="step-btn" type="button" data-step="16"><span class="num">17</span>Элемент курса</button><button class="step-btn" type="button" data-step="17"><span class="num">18</span>Импорт уроков</button><button class="step-btn" type="button" data-step="18"><span class="num">19</span>Похожие темы</button><button class="step-btn" type="button" data-step="19"><span class="num">20</span>Тест курса</button><button class="step-btn" type="button" data-step="20"><span class="num">21</span>Настройки для группы</button><button class="step-btn" type="button" data-step="21"><span class="num">22</span>Обновить из курса</button><button class="step-btn" type="button" data-step="22"><span class="num">23</span>Создать курс</button><button class="step-btn" type="button" data-step="23"><span class="num">24</span>Сегодня</button><button class="step-btn" type="button" data-step="24"><span class="num">25</span>Журнал урока</button><button class="step-btn" type="button" data-step="25"><span class="num">26</span>Группы</button><button class="step-btn" type="button" data-step="26"><span class="num">27</span>Группа</button><button class="step-btn" type="button" data-step="27"><span class="num">28</span>Зарплата</button><button class="step-btn" type="button" data-step="28"><span class="num">29</span>Профиль</button><button class="step-btn" type="button" data-step="29"><span class="num">30</span>Уведомления</button></div>
+  <div class="stepper" id="stepper"></div>
   <div class="side-label lbl-steps">Шаги</div>
   </aside>
 
   <main class="main">
   <p class="where">Слева — управление и шаги. Справа — телефон с прототипом.</p>
-  <div class="stage" id="stage" style="">
+  <div class="stage" id="stage">
     <section class="variant" id="sec-app">
       <div class="v-kicker">Приложение</div>
       <div class="v-title">Кабинет преподавателя</div>
-      <div class="v-note"><div class="n-title" id="app-note-title">Шаг 1 из 30 · Экран</div><div class="n-body" id="app-note-body">Шапка из двух строк: переключатель «Занятия | Мои курсы | Каталог центра» и строка с выбором группы, поиском и фильтрами. Ниже — темы выбранной группы.</div></div>
+      <div class="v-note"><div class="n-title" id="app-note-title">Шаг 1</div><div class="n-body" id="app-note-body"></div></div>
       <div class="phone" id="app-phone">
         <div class="statusbar"><span>9:41</span><span class="sicons"><svg class="ic" width="17" height="17"><use href="#i-signal_cellular_alt"></use></svg><svg class="ic" width="17" height="17"><use href="#i-wifi"></use></svg><svg class="ic" width="17" height="17"><use href="#i-battery_full"></use></svg></span></div>
         <div class="appbar">
-          <div class="ab-title"><div class="ab-h" id="app-title">Материалы</div><div class="ab-sub" id="app-absub" data-act="open-centers">Сино Академия · Преподаватель <svg class="ic" width="18" height="18"><use href="#i-arrow_drop_down"></use></svg></div></div>
-          <div class="ab-actions"><span id="app-bell" data-act="open-notifications"><svg class="ic" width="24" height="24"><use href="#i-notifications"></use></svg><i class="cnt">3</i></span><span data-act="refresh"><svg class="ic" width="24" height="24"><use href="#i-refresh"></use></svg></span><span class="ru" id="app-lang" data-act="open-lang">RU</span></div>
+          <div class="ab-title"><div class="ab-h" id="app-title">Материалы</div><div class="ab-sub" id="app-absub" data-act="open-centers"></div></div>
+          <div class="ab-actions"><span id="app-bell" data-act="open-notifications"><svg class="ic" width="24" height="24"><use href="#i-notifications"></use></svg></span><span data-act="refresh"><svg class="ic" width="24" height="24"><use href="#i-refresh"></use></svg></span><span class="ru" id="app-lang" data-act="open-lang">RU</span></div>
         </div>
-        <div class="hdr" id="app-hdr"><div class="switcher"><div class="sw-tab sel" data-act="tab" data-val="groups">Занятия</div><div class="sw-tab" data-act="tab" data-val="mine">Мои курсы</div><div class="sw-tab" data-act="tab" data-val="catalog">Каталог центра</div></div><div class="compact-row"><div class="dd" data-act="open-groups"><span>Python Junior A2</span><svg class="ic" width="24" height="24"><use href="#i-arrow_drop_down"></use></svg></div><div class="ibtn" data-act="toggle-search"><svg class="ic" width="20" height="20"><use href="#i-search"></use></svg></div><div class="ibtn tonal" data-act="open-filters"><svg class="ic" width="20" height="20"><use href="#i-tune"></use></svg></div></div><div class="search-exp"><div><div class="field" data-act="focus-search"><svg class="ic" width="20" height="20"><use href="#i-search"></use></svg><input id="app-search" type="text" placeholder="Поиск по названию или теме" value="" autocomplete="off"><span class="clear" data-act="clear-search" style="display:none"><svg class="ic" width="16" height="16"><use href="#i-close"></use></svg></span></div></div></div><div class="pills-row"><div class="chip sel" data-act="kind" data-val=""><svg class="ic" width="15" height="15"><use href="#i-apps"></use></svg>Все</div><div class="chip" data-act="kind" data-val="material"><svg class="ic" width="15" height="15"><use href="#i-folder_copy"></use></svg>Материал</div><div class="chip" data-act="kind" data-val="assignment"><svg class="ic" width="15" height="15"><use href="#i-assignment"></use></svg>Задание</div><div class="chip" data-act="kind" data-val="quiz"><svg class="ic" width="15" height="15"><use href="#i-quiz"></use></svg>Тест</div></div></div>
-        <div class="list" id="app-list"><div class="card" data-topic="101"><div class="card-h" data-act="toggle-topic" data-id="101"><div class="t" data-n="1"><div class="title">Циклы for и while</div><div class="sub">Занятие 06.12.2026 · 4 эл.</div></div><div class="ib" data-act="topic-menu" data-id="101"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div><div class="ib arrow"><svg class="ic" width="24" height="24"><use href="#i-keyboard_arrow_up"></use></svg></div></div><div class="items-wrap"><div class="items"><div class="item" data-act="open-item" data-topic="101" data-id="1010"><div class="ico"><svg class="ic" width="20" height="20"><use href="#i-picture_as_pdf"></use></svg></div><div class="body"><div class="it-title">Конспект: циклы</div><div class="kind">Материал · PDF</div><div class="prog"><div class="bar"><i style="width:75%"></i></div><div class="ptxt">6/8 открыли</div></div></div><div class="more" data-act="item-menu" data-topic="101" data-id="1010"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item" data-act="open-item" data-topic="101" data-id="1011"><div class="ico"><svg class="ic" width="20" height="20"><use href="#i-play_circle_outline"></use></svg></div><div class="body"><div class="it-title">Видео: цикл for на примерах</div><div class="kind">Материал · Видео</div><div class="prog"><div class="bar"><i style="width:100%"></i></div><div class="ptxt">8/8 открыли</div></div></div><div class="more" data-act="item-menu" data-topic="101" data-id="1011"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item" data-act="open-item" data-topic="101" data-id="1012"><div class="ico warn"><svg class="ic" width="20" height="20"><use href="#i-edit_note"></use></svg></div><div class="body"><div class="it-title">Практика: таблица умножения</div><div class="kind">Задание · Практика (на уроке)</div><div class="meta"><span class="due">Срок: 06.12.2026</span></div><div class="prog"><div class="bar"><i style="width:75%"></i></div><div class="ptxt">6/8 сдали<b> · 2 на проверке</b></div></div></div><div class="more" data-act="item-menu" data-topic="101" data-id="1012"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item" data-act="open-item" data-topic="101" data-id="1013"><div class="ico warn"><svg class="ic" width="20" height="20"><use href="#i-quiz"></use></svg></div><div class="body"><div class="it-title">Python: переменные, циклы и функции</div><div class="kind">Тест</div><div class="meta"><span class="cbadge"><svg class="ic" width="12" height="12"><use href="#i-link"></use></svg><span class="tx">из курса «Python: от переменных до функций»</span></span><span class="due">06.12–13.12 · 2 попытки · проходной 60%</span></div><div class="prog"><div class="bar"><i style="width:63%"></i></div><div class="ptxt">5/8 сдали</div></div></div><div class="more" data-act="quiz-settings" data-topic="101" data-id="1013"><svg class="ic" width="19" height="19"><use href="#i-tune"></use></svg></div></div></div></div></div><div class="card" data-topic="102"><div class="card-h" data-act="toggle-topic" data-id="102"><div class="t" data-n="2"><div class="title">Функции</div><div class="sub">Занятие 11.12.2026 · 3 эл.</div></div><div class="ib" data-act="topic-menu" data-id="102"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div><div class="ib arrow"><svg class="ic" width="24" height="24"><use href="#i-keyboard_arrow_up"></use></svg></div></div><div class="items-wrap"><div class="items"><div class="item" data-act="open-item" data-topic="102" data-id="1020"><div class="ico"><svg class="ic" width="20" height="20"><use href="#i-slideshow"></use></svg></div><div class="body"><div class="it-title">Презентация: что такое функция</div><div class="kind">Материал · Презентация</div><div class="prog"><div class="bar"><i style="width:75%"></i></div><div class="ptxt">6/8 открыли</div></div></div><div class="more" data-act="item-menu" data-topic="102" data-id="1020"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item" data-act="open-item" data-topic="102" data-id="1021"><div class="ico warn"><svg class="ic" width="20" height="20"><use href="#i-assignment"></use></svg></div><div class="body"><div class="it-title">Домашнее: функция-калькулятор</div><div class="kind">Задание · Домашнее</div><div class="meta"><span class="due">Срок: 15.12.2026</span></div><div class="prog"><div class="bar"><i style="width:63%"></i></div><div class="ptxt">5/8 сдали</div></div></div><div class="more" data-act="item-menu" data-topic="102" data-id="1021"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item" data-act="open-item" data-topic="102" data-id="1022"><div class="ico warn"><svg class="ic" width="20" height="20"><use href="#i-assignment"></use></svg></div><div class="body"><div class="it-title">Проект: мини-игра (черновик)</div><div class="kind">Задание · Домашнее</div><div class="meta"><span class="pill draft">Черновик</span></div></div><div class="more" data-act="item-menu" data-topic="102" data-id="1022"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div></div></div></div><div class="card" data-topic="103"><div class="card-h" data-act="toggle-topic" data-id="103"><div class="t" data-n="3"><div class="title">Списки и словари (свободная тема)</div><div class="sub">Свободная тема · 3 эл.</div></div><div class="ib" data-act="topic-menu" data-id="103"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div><div class="ib arrow"><svg class="ic" width="24" height="24"><use href="#i-keyboard_arrow_up"></use></svg></div></div><div class="items-wrap"><div class="items"><div class="item" data-act="open-item" data-topic="103" data-id="1030"><div class="ico"><svg class="ic" width="20" height="20"><use href="#i-link"></use></svg></div><div class="body"><div class="it-title">Шпаргалка по спискам</div><div class="kind">Материал · Ссылка</div><div class="prog"><div class="bar"><i style="width:100%"></i></div><div class="ptxt">8/8 открыли</div></div></div><div class="more" data-act="item-menu" data-topic="103" data-id="1030"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item arch" data-act="open-item" data-topic="103" data-id="1031"><div class="ico arch"><svg class="ic" width="20" height="20"><use href="#i-headphones"></use></svg></div><div class="body"><div class="it-title">Подкаст: как учить программирование</div><div class="kind">Материал · Аудио</div><div class="meta"><span class="pill arch">В архиве</span></div></div><div class="more" data-act="item-menu" data-topic="103" data-id="1031"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div><div class="item" data-act="open-item" data-topic="103" data-id="1032"><div class="ico warn"><svg class="ic" width="20" height="20"><use href="#i-assignment"></use></svg></div><div class="body"><div class="it-title">Домашнее: учёт оценок в словаре</div><div class="kind">Задание · Домашнее</div><div class="meta"><span class="due">Откроется 13.12.2026</span></div></div><div class="more" data-act="item-menu" data-topic="103" data-id="1032"><svg class="ic" width="19" height="19"><use href="#i-more_vert"></use></svg></div></div></div></div></div></div>
-        <div class="fab" id="app-fab" data-act="toast" data-msg="Создание материала — в прототипе не открывается"><svg class="ic" width="24" height="24"><use href="#i-add"></use></svg>Создать</div>
+        <div class="hdr" id="app-hdr"></div>
+        <div class="list" id="app-list"></div>
+        <div class="fab" id="app-fab" data-act="create-course"><svg class="ic" width="24" height="24"><use href="#i-add"></use></svg>Создать курс</div>
         <div class="nav">
           <div class="dst" data-act="nav" data-val="today"><div class="ind"><svg class="ic" width="24" height="24"><use href="#i-today"></use></svg></div>Сегодня</div>
           <div class="dst" data-act="nav" data-val="groups"><div class="ind"><svg class="ic" width="24" height="24"><use href="#i-groups"></use></svg></div>Группы</div>
@@ -690,7 +723,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
         </div>
         <div class="scrim" id="app-scrim" data-act="close-sheet"></div>
         <div class="sheet" id="app-sheet"></div>
-        <div class="menu" id="app-menu"><div class="mi" data-act="pick-group" data-id="">Все группы</div><div class="mi sel" data-act="pick-group" data-id="10"><span>Python Junior A2</span><svg class="ic" width="20" height="20"><use href="#i-check"></use></svg></div><div class="mi" data-act="pick-group" data-id="11"><span>Алгебра 9-класс Профи</span></div><div class="mi" data-act="pick-group" data-id="12"><span>Web Frontend Start (Замена)</span></div></div>
+        <div class="menu" id="app-menu"></div>
         <div class="popup" id="app-popup"></div>
         <div class="toast" id="app-toast"></div><div class="detail" id="app-detail"></div><div class="ipage" id="app-item"></div>
       </div>
@@ -709,10 +742,11 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
 
   // ---------- демо-данные ----------
   // группы принадлежат центру: смена центра меняет группы, темы и расписание
+  // courseId — курс группы: личный курс преподавателя или курс, который центр разрешил ему использовать
   var GROUPS = [
     { id: 10, center: 1, name: 'Python Junior A2', courseId: 101, n: 8 },
     { id: 11, center: 1, name: 'Алгебра 9-класс Профи', courseId: 102, n: 6 },
-    { id: 12, center: 1, sub: true, name: 'Web Frontend Start (Замена)', courseId: null, n: 5 },
+    { id: 12, center: 1, sub: true, name: 'Web Frontend Start (Замена)', courseId: 206, n: 5 },
     { id: 20, center: 2, name: 'Робототехника Arduino', courseId: 301, n: 7 },
     { id: 21, center: 2, name: 'Python Kids', courseId: null, n: 6 },
     { id: 30, center: 3, name: 'English A1–A2', courseId: 302, n: 9 },
@@ -727,24 +761,30 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     30: ['Азиза Саидова', 'Бехруз Назаров', 'Дильшод Комилов', 'Елена Олимова', 'Искандар Шарипов', 'Камол Каримов', 'Лейла Ашурова', 'Мансур Сафаров', 'Нодира Рахимова'],
     31: ['Олим Бобоев', 'Парвина Холикова', 'Рустам Усмонов', 'Сабина Назарова', 'Тимур Комилов']
   };
+  // темы группы — уроки привязанного курса: src связывает тему с уроком, own помечает собственные материалы преподавателя
   var TOPICS = [
-    { id: 101, g: 10, order: 1, title: 'Циклы for и while', date: '06.12.2026', tags: ['циклы'], items: [
+    { id: 100, g: 10, order: 1, title: 'Переменные и типы', date: '02.12.2026', tags: ['переменные', 'типы'], src: { courseId: 101, lessonId: '101-1' }, items: [
+      { k: 'material', f: 'pdf', t: 'Конспект: переменные', s: 'pub', p: [1, '8/8 открыли'] },
+      { k: 'material', f: 'video', t: 'Видео: первая программа', s: 'pub', p: [0.875, '7/8 открыли'] }
+    ] },
+    { id: 101, g: 10, order: 2, title: 'Циклы for и while', date: '06.12.2026', tags: ['циклы'], src: { courseId: 101, lessonId: '101-2' }, items: [
       { k: 'material', f: 'pdf', t: 'Конспект: циклы', s: 'pub', p: [0.75, '6/8 открыли'] },
       { k: 'material', f: 'video', t: 'Видео: цикл for на примерах', s: 'pub', p: [1, '8/8 открыли'] },
       { k: 'assignment', f: 'practice', t: 'Практика: таблица умножения', s: 'pub', due: '06.12.2026', p: [0.75, '6/8 сдали', ' · 2 на проверке'] },
       { k: 'quiz', t: 'Python: переменные, циклы и функции', s: 'pub', p: [0.625, '5/8 сдали'], quizId: 'c101-t1', cfg: { open: '06.12.2026', close: '13.12.2026', attempts: 2, pass: 60 } }
     ] },
-    { id: 102, g: 10, order: 2, title: 'Функции', date: '11.12.2026', tags: ['функции'], items: [
+    { id: 102, g: 10, order: 3, title: 'Функции', date: '11.12.2026', tags: ['функции'], src: { courseId: 101, lessonId: '101-3' }, items: [
       { k: 'material', f: 'slides', t: 'Презентация: что такое функция', s: 'pub', p: [0.75, '6/8 открыли'] },
       { k: 'assignment', f: 'homework', t: 'Домашнее: функция-калькулятор', s: 'pub', due: '15.12.2026', p: [0.625, '5/8 сдали'] },
-      { k: 'assignment', f: 'homework', t: 'Проект: мини-игра (черновик)', s: 'draft' }
+      { k: 'assignment', f: 'homework', t: 'Проект: мини-игра (черновик)', s: 'draft', own: true }
     ] },
-    { id: 103, g: 10, order: 3, title: 'Списки и словари (свободная тема)', date: null, tags: ['списки', 'словари'], items: [
-      { k: 'material', f: 'link', t: 'Шпаргалка по спискам', s: 'pub', p: [1, '8/8 открыли'] },
-      { k: 'material', f: 'audio', t: 'Подкаст: как учить программирование', s: 'arch' },
-      { k: 'assignment', f: 'homework', t: 'Домашнее: учёт оценок в словаре', s: 'pub', opens: '13.12.2026' }
+    { id: 103, g: 10, order: 4, title: 'Списки и словари', date: null, tags: ['списки', 'словари'], src: { courseId: 101, lessonId: '101-4' }, items: [
+      { k: 'material', f: 'link', t: 'Шпаргалка по спискам', s: 'pub' },
+      { k: 'material', f: 'video', t: 'Видео: словари за 10 минут', s: 'pub' },
+      { k: 'assignment', f: 'homework', t: 'Домашнее: учёт оценок в словаре', s: 'pub', opens: '13.12.2026' },
+      { k: 'material', f: 'audio', t: 'Подкаст: как учить программирование', s: 'arch', own: true }
     ] },
-    { id: 201, g: 11, order: 1, title: 'Квадратные уравнения', date: null, tags: ['уравнения'], src: { courseId: 102, lessonId: '102-1' }, items: [
+    { id: 201, g: 11, order: 1, title: 'Квадратные уравнения', date: '01.12.2026', tags: ['уравнения'], src: { courseId: 102, lessonId: '102-1' }, items: [
       { k: 'material', f: 'pdf', t: 'Теория: дискриминант', s: 'pub', p: [0.67, '4/6 открыли'] },
       { k: 'assignment', f: 'homework', t: 'Домашнее: 10 уравнений', s: 'pub', due: '09.12.2026', p: [0.67, '4/6 сдали', ' · 1 на проверке'] }
     ] },
@@ -753,22 +793,22 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       { k: 'material', f: 'pdf', t: 'Учебник: Системы уравнений', s: 'pub', p: [0.67, '4/6 открыли'] },
       { k: 'assignment', f: 'practice', t: 'Практика: Системы уравнений', s: 'pub', p: [1, '6/6 сдали'] }
     ] },
-    { id: 203, g: 11, order: 3, title: 'Неравенства', date: '11.12.2026', tags: ['неравенства'], items: [
+    { id: 203, g: 11, order: 3, title: 'Неравенства', date: '11.12.2026', tags: ['неравенства'], src: { courseId: 102, lessonId: '102-3' }, items: [
       { k: 'material', f: 'note', t: 'Конспект: Неравенства', s: 'draft' },
       { k: 'material', f: 'video', t: 'Видео: Неравенства', s: 'pub', p: [0.67, '4/6 открыли'] },
       { k: 'assignment', f: 'homework', t: 'Домашнее: Неравенства', s: 'pub', due: '14.12.2026', p: [0.33, '2/6 сдали'] },
       { k: 'quiz', t: 'Математика: уравнения и функции', s: 'pub', p: [0.67, '4/6 сдали'], quizId: 'c102-t1', cfg: { open: '03.12.2026', close: '10.12.2026', attempts: 1, pass: 70 } }
     ] },
-    { id: 301, g: 12, order: 1, title: 'Вёрстка: семантические теги', date: null, items: [
+    { id: 301, g: 12, order: 1, title: 'Вёрстка: семантические теги', date: '03.12.2026', tags: ['HTML'], src: { courseId: 206, lessonId: '206-1' }, items: [
       { k: 'material', f: 'link', t: 'Справочник HTML', s: 'pub', p: [1, '5/5 открыли'] },
       { k: 'assignment', f: 'practice', t: 'Практика: страница-визитка', s: 'pub', p: [1, '5/5 сдали'] }
     ] },
-    { id: 302, g: 12, order: 2, title: 'Grid-раскладка', date: '07.12.2026', items: [
+    { id: 302, g: 12, order: 2, title: 'Grid-раскладка', date: '07.12.2026', tags: ['CSS'], src: { courseId: 206, lessonId: '206-2' }, items: [
       { k: 'material', f: 'note', t: 'Конспект: Grid-раскладка', s: 'pub', p: [1, '5/5 открыли'] },
       { k: 'material', f: 'slides', t: 'Презентация: Grid-раскладка', s: 'pub', p: [0.6, '3/5 открыли'] },
       { k: 'assignment', f: 'practice', t: 'Практика: Grid-раскладка', s: 'pub', p: [0.6, '3/5 сдали'] }
     ] },
-    { id: 303, g: 12, order: 3, title: 'Основы JavaScript', date: '11.12.2026', items: [
+    { id: 303, g: 12, order: 3, title: 'Основы JavaScript', date: '11.12.2026', tags: ['JavaScript'], src: { courseId: 206, lessonId: '206-3' }, items: [
       { k: 'material', f: 'note', t: 'Конспект: Основы JavaScript', s: 'pub', p: [1, '5/5 открыли'] },
       { k: 'material', f: 'video', t: 'Видео: Основы JavaScript', s: 'pub', p: [0.6, '3/5 открыли'] },
       { k: 'assignment', f: 'homework', t: 'Домашнее: Основы JavaScript', s: 'pub', due: '17.12.2026' }
@@ -783,14 +823,6 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       { k: 'assignment', f: 'practice', t: 'Практика: мигающий светодиод', s: 'pub', p: [0.43, '3/7 сдали', ' · 1 на проверке'] },
       { k: 'quiz', t: 'Робототехника: первая прошивка', s: 'pub', p: [0.57, '4/7 сдали'], quizId: 'c301-t1', cfg: { open: '08.12.2026', close: '15.12.2026', attempts: 2, pass: 60 } }
     ] },
-    { id: 411, g: 21, order: 1, title: 'Первая программа', date: '11.12.2026', tags: ['Python'], items: [
-      { k: 'material', f: 'pdf', t: 'Конспект: первая программа', s: 'pub', p: [1, '6/6 открыли'] },
-      { k: 'assignment', f: 'practice', t: 'Практика: вывод на экран', s: 'pub', p: [0.83, '5/6 сдали'] }
-    ] },
-    { id: 412, g: 21, order: 2, title: 'Угадай число', date: null, tags: ['условия', 'циклы'], items: [
-      { k: 'material', f: 'note', t: 'Конспект: условия и циклы', s: 'pub', p: [0.67, '4/6 открыли'] },
-      { k: 'assignment', f: 'homework', t: 'Домашнее: угадай число', s: 'pub', due: '18.12.2026', p: [0.33, '2/6 сдали'] }
-    ] },
     // «Ориён Лингва»
     { id: 501, g: 30, order: 1, title: 'Алфавит и звуки', date: '07.12.2026', tags: ['A1–A2'], src: { courseId: 302, lessonId: '302-1' }, items: [
       { k: 'material', f: 'audio', t: 'Аудио: алфавит', s: 'pub', p: [1, '9/9 открыли'] }
@@ -799,17 +831,10 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       { k: 'material', f: 'note', t: 'Конспект: Present Simple', s: 'pub', p: [0.78, '7/9 открыли'] },
       { k: 'assignment', f: 'homework', t: 'Упражнение: Present Simple', s: 'pub', due: '14.12.2026', p: [0.56, '5/9 сдали', ' · 2 на проверке'] },
       { k: 'quiz', t: 'English A1: grammar', s: 'pub', p: [0.44, '4/9 сдали'], quizId: 'c302-t1', cfg: { open: '07.12.2026', close: '14.12.2026', attempts: 3, pass: 70 } }
-    ] },
-    { id: 511, g: 31, order: 1, title: 'Past Simple', date: '11.12.2026', tags: ['грамматика'], items: [
-      { k: 'material', f: 'note', t: 'Конспект: Past Simple', s: 'pub', p: [0.6, '3/5 открыли'] },
-      { k: 'assignment', f: 'homework', t: 'Упражнение: Past Simple', s: 'pub', due: '16.12.2026' }
-    ] },
-    { id: 512, g: 31, order: 2, title: 'Диалоги', date: null, tags: ['диалоги'], items: [
-      { k: 'material', f: 'audio', t: 'Аудио: диалог в кафе', s: 'pub', p: [1, '5/5 открыли'] },
-      { k: 'material', f: 'pdf', t: 'Текст: короткие истории', s: 'pub', p: [0.4, '2/5 открыли'] }
     ] }
   ];
-  TOPICS.forEach(function (t) { t.gname = GROUPS.filter(function (g) { return g.id === t.g; })[0].name; t.items.forEach(function (it, i) { it.id = t.id * 10 + i; it.o = i + 1; }); });
+  // id элемента выдаётся один раз и не меняется при добавлении новых элементов темы
+  TOPICS.forEach(function (t) { t.gname = GROUPS.filter(function (g) { return g.id === t.g; })[0].name; t.items.forEach(function (it, i) { it.id = t.id * 100 + i; it.o = i + 1; }); t.seq = t.items.length; });
   // снимок демо-данных: каждый шаг начинает сценарий с чистого состояния
   var TOPICS0 = JSON.parse(JSON.stringify(TOPICS)), GROUPS0 = JSON.parse(JSON.stringify(GROUPS));
 
@@ -818,7 +843,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   var CENTERS = [{ id: 1, name: 'Сино Академия' }, { id: 2, name: 'Умед Плюс' }, { id: 3, name: 'Ориён Лингва' }];
   var LEVELS = { beginner: 'Начальный', intermediate: 'Средний', advanced: 'Продвинутый' };
   var SORTS = { recent: 'Недавние', az: 'А–Я', size: 'По числу элементов' };
-  // ближайшие занятия групп: даты для уроков, импортированных «из расписания»
+  // ближайшие занятия групп: даты для уроков, которые ещё не проведены
   var SCHED = {
     10: ['15.12.2026', '18.12.2026', '22.12.2026', '25.12.2026', '29.12.2026'],
     11: ['12.12.2026', '15.12.2026', '19.12.2026', '22.12.2026', '26.12.2026'],
@@ -828,16 +853,16 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     30: ['12.12.2026', '15.12.2026', '19.12.2026', '22.12.2026', '26.12.2026'],
     31: ['13.12.2026', '16.12.2026', '20.12.2026', '23.12.2026', '27.12.2026']
   };
-  // занятия сегодня (11.12.2026, пятница): тема берётся из темы с этой датой
+  // занятия сегодня (11.12.2026, пятница): тема берётся из урока курса с этой датой
   var TODAY = '11.12.2026';
   var LESSONS = {
     10: { time: '10:00–11:30', room: 'каб. 204', topic: 102 },
     11: { time: '14:00–15:30', room: 'каб. 301', topic: 203 },
     12: { time: '08:00–09:30', room: 'каб. 105', topic: 303 },
     20: { time: '15:00–16:30', room: 'каб. 12', topic: 402 },
-    21: { time: '17:00–18:30', room: 'каб. 14', topic: 411 },
+    21: { time: '17:00–18:30', room: 'каб. 14', topic: null },
     30: { time: '13:00–14:30', room: 'каб. 7', topic: 502 },
-    31: { time: '16:30–18:00', room: 'каб. 9', topic: 511 }
+    31: { time: '16:30–18:00', room: 'каб. 9', topic: null }
   };
   // журнал занятия: состояние урока, посещаемость и оценки за работу на уроке
   var JOURNAL0 = {
@@ -847,9 +872,9 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   var JOURNAL = JSON.parse(JSON.stringify(JOURNAL0));
   // уведомления
   var NOTIF0 = [
-    { id: 1, t: 'Новые работы на проверке: «Практика: таблица умножения»', s: 'Python Junior A2 · 2 работы · 20 мин назад', unread: true, go: { topic: 101, item: 1012, sec: 'sub' } },
-    { id: 2, t: 'В курсе «Математика 9 класс: уравнения» новый элемент', s: 'Тема «Системы уравнений» · вчера', unread: true },
-    { id: 3, t: 'Новый курс в каталоге центра', s: 'Русский язык: орфография и грамматика · 9 дек', unread: true },
+    { id: 1, t: 'Новые работы на проверке: «Практика: таблица умножения»', s: 'Python Junior A2 · 2 работы · 20 мин назад', unread: true, go: { topic: 101, item: 10102, sec: 'sub' } },
+    { id: 2, t: 'Центр открыл вам курс «Русский язык: орфография и грамматика»', s: 'Сино Академия · вчера', unread: true },
+    { id: 3, t: 'Курс передан в центр «Сино Академия»', s: 'Математика 9 класс: уравнения · 8 дек', unread: true },
     { id: 4, t: 'Администратор подтвердил замену', s: 'Web Frontend Start (Замена) · 8 дек', unread: false }
   ];
   var NOTIF = JSON.parse(JSON.stringify(NOTIF0));
@@ -877,7 +902,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     { id: '2026-11', label: 'Ноябрь 2026', accrued: 17900, paid: 17900, rows: [
       { d: '28.11', t: 'Урок', g: 'Python Junior A2', sum: 320, st: 'paid' },
       { d: '26.11', t: 'Урок', g: 'Алгебра 9-класс Профи', sum: 360, st: 'paid' },
-      { d: '21.11', t: 'Урок', g: 'Web Frontend Start (Замена)', sum: 300, st: 'paid' },
+      { d: '14.11', t: 'Урок', g: 'Web Frontend Start (Замена)', sum: 300, st: 'paid' },
       { d: '14.11', t: 'Проверка работ', g: 'Python Junior A2', sum: 180, st: 'paid' }
     ] }
   ];
@@ -895,25 +920,27 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     sections: [
       { title: 'Уравнения', lessons: [
         les('102-1', 'Квадратные уравнения', 60, ['уравнения'], [mat('pdf', 'Теория: дискриминант', 'PDF · 1,4 МБ'), asg('homework', 'Домашнее: 10 уравнений', 'Домашнее задание')]),
-        les('102-2', 'Системы уравнений', 60, ['системы'], [mat('note', 'Конспект: Системы уравнений', 'Конспект'), mat('video', 'Видео: метод подстановки', 'Видео · 14 мин'), asg('practice', 'Практика: Системы уравнений', 'Практика на уроке')])
+        les('102-2', 'Системы уравнений', 60, ['системы'], [mat('note', 'Конспект: Системы уравнений', 'Конспект'), mat('pdf', 'Учебник: Системы уравнений', 'PDF · 2,1 МБ'), asg('practice', 'Практика: Системы уравнений', 'Практика на уроке')])
       ] },
       { title: 'Неравенства и функции', lessons: [
-        les('102-3', 'Неравенства', 45, ['неравенства'], [mat('note', 'Конспект: Неравенства', 'Конспект'), mat('video', 'Видео: Неравенства', 'Видео · 11 мин'), asg('homework', 'Домашнее: Неравенства', 'Домашнее задание')])
+        les('102-3', 'Неравенства', 45, ['неравенства'], [mat('note', 'Конспект: Неравенства', 'Конспект'), mat('video', 'Видео: Неравенства', 'Видео · 11 мин'), asg('homework', 'Домашнее: Неравенства', 'Домашнее задание'), qz('Математика: уравнения и функции', 'Итоговый тест', 'c102-t1')])
       ] }
     ],
     tests: [{ id: 'c102-t1', t: 'Математика: уравнения и функции', bank: 30, mode: 'fixed', n: 12 }]
   };
+  // allowed — центр разрешил преподавателю использовать курс; без разрешения курс не виден в каталоге
+  // mine — копия курса преподавателя в каталоге центра: делит с оригиналом разделы и тесты
   var COURSES = [
     { id: 101, center: null, title: 'Python: от переменных до функций', subject: 'Информатика', level: 'beginner', author: ME, cover: 'python',
       desc: 'Базовый курс для подростков: синтаксис, циклы, списки, функции.', transfers: [], tags: ['Python', 'циклы', 'функции', 'списки'], recent: 1,
       sections: [
         { title: 'Основы языка', lessons: [
           les('101-1', 'Переменные и типы', 45, ['переменные', 'типы'], [mat('pdf', 'Конспект: переменные', 'PDF · 0,8 МБ'), mat('video', 'Видео: первая программа', 'Видео · 12 мин')]),
-          les('101-2', 'Циклы for и while', 60, ['циклы', 'for', 'while'], [mat('pdf', 'Конспект: циклы', 'PDF · 1,2 МБ'), mat('video', 'Видео: цикл for на примерах', 'Видео · 15 мин'), asg('practice', 'Практика: таблица умножения', 'Практика на уроке')])
+          les('101-2', 'Циклы for и while', 60, ['циклы', 'for', 'while'], [mat('pdf', 'Конспект: циклы', 'PDF · 1,2 МБ'), mat('video', 'Видео: цикл for на примерах', 'Видео · 15 мин'), asg('practice', 'Практика: таблица умножения', 'Практика на уроке'), qz('Python: переменные, циклы и функции', 'Итоговый тест', 'c101-t1')])
         ] },
         { title: 'Функции и данные', lessons: [
           les('101-3', 'Функции', 60, ['функции'], [mat('slides', 'Презентация: что такое функция', 'Презентация · 14 слайдов'), asg('homework', 'Домашнее: функция-калькулятор', 'Домашнее задание')]),
-          les('101-4', 'Списки и словари', 90, ['списки', 'словари'], [mat('link', 'Шпаргалка по спискам', 'Ссылка'), mat('video', 'Видео: словари за 10 минут', 'Видео · 10 мин'), asg('homework', 'Домашнее: учёт оценок в словаре', 'Домашнее задание'), qz('Python: переменные, циклы и функции', 'Итоговый тест', 'c101-t1')])
+          les('101-4', 'Списки и словари', 90, ['списки', 'словари'], [mat('link', 'Шпаргалка по спискам', 'Ссылка'), mat('video', 'Видео: словари за 10 минут', 'Видео · 10 мин'), asg('homework', 'Домашнее: учёт оценок в словаре', 'Домашнее задание')])
         ] }
       ],
       tests: [{ id: 'c101-t1', t: 'Python: переменные, циклы и функции', bank: 24, mode: 'random', n: 10 }] },
@@ -940,11 +967,11 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       ],
       tests: [] },
     // каталог центра «Сино Академия»
-    { id: 201, center: 1, from: true, mine: true, title: C102.title, subject: C102.subject, level: C102.level, author: ME, cover: 'math',
+    { id: 201, center: 1, from: true, mine: true, allowed: true, title: C102.title, subject: C102.subject, level: C102.level, author: ME, cover: 'math',
       desc: C102.desc, transfers: [], tags: C102.tags.slice(), recent: 7,
-      sections: JSON.parse(JSON.stringify(C102.sections)),
-      tests: [{ id: 'c201-t1', t: 'Математика: уравнения и функции', bank: 30, mode: 'fixed', n: 12 }] },
-    { id: 202, center: 1, title: 'Основы программирования (методкурс центра)', subject: 'Информатика', level: 'beginner', author: 'Сино Академия', cover: 'classroom',
+      sections: C102.sections,
+      tests: C102.tests },
+    { id: 202, center: 1, allowed: true, title: 'Основы программирования (методкурс центра)', subject: 'Информатика', level: 'beginner', author: 'Сино Академия', cover: 'classroom',
       desc: 'Единая программа для младших групп.', transfers: [], tags: ['Python', 'алгоритмы', 'начальный'], recent: 4,
       sections: [
         { title: 'Алгоритмы', lessons: [
@@ -956,7 +983,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
         ] }
       ],
       tests: [{ id: 'c202-t1', t: 'Основы программирования: итоговый тест', bank: 30, mode: 'fixed', n: 15 }] },
-    { id: 203, center: 1, title: 'Шахматы: тактика и эндшпиль', subject: 'Шахматы', level: 'beginner', author: 'Сино Академия', cover: 'chess',
+    { id: 203, center: 1, allowed: true, title: 'Шахматы: тактика и эндшпиль', subject: 'Шахматы', level: 'beginner', author: 'Сино Академия', cover: 'chess',
       desc: 'Основные тактические приёмы и простые эндшпили.', transfers: [], tags: ['шахматы', 'тактика'], recent: 5,
       sections: [
         { title: 'Тактика', lessons: [
@@ -968,7 +995,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
         ] }
       ],
       tests: [] },
-    { id: 204, center: 1, from: true, title: 'English: grammar and reading', subject: 'Английский язык', level: 'intermediate', author: 'Мадина Рахимова', cover: 'english',
+    { id: 204, center: 1, from: true, allowed: false, title: 'English: grammar and reading', subject: 'Английский язык', level: 'intermediate', author: 'Мадина Рахимова', cover: 'english',
       desc: 'Грамматика уровней A2–B2 и работа с текстом.', transfers: [], tags: ['A2–B2', 'грамматика'], recent: 6,
       sections: [
         { title: 'Грамматика', lessons: [
@@ -977,7 +1004,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
         ] }
       ],
       tests: [{ id: 'c204-t1', t: 'English: grammar check', bank: 20, mode: 'random', n: 10 }] },
-    { id: 205, center: 1, title: 'Русский язык: орфография и грамматика', subject: 'Русский язык', level: 'beginner', author: 'Сино Академия', cover: 'classroom',
+    { id: 205, center: 1, allowed: true, title: 'Русский язык: орфография и грамматика', subject: 'Русский язык', level: 'beginner', author: 'Сино Академия', cover: 'classroom',
       desc: 'Орфография, части речи и пунктуация простого предложения.', transfers: [], tags: ['орфография', '5 класс'], recent: 8,
       sections: [
         { title: 'Орфография', lessons: [
@@ -986,17 +1013,29 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
         ] }
       ],
       tests: [] },
+    { id: 206, center: 1, allowed: true, title: 'Веб-разработка: HTML, CSS и JavaScript', subject: 'Информатика', level: 'beginner', author: 'Сино Академия', cover: 'classroom',
+      desc: 'Вёрстка и сценарии для начинающих: семантическая разметка, Grid и основы JavaScript.', transfers: [], tags: ['HTML', 'CSS', 'JavaScript'], recent: 13,
+      sections: [
+        { title: 'Разметка и стили', lessons: [
+          les('206-1', 'Вёрстка: семантические теги', 45, ['HTML'], [mat('link', 'Справочник HTML', 'Ссылка'), asg('practice', 'Практика: страница-визитка', 'Практика на уроке')]),
+          les('206-2', 'Grid-раскладка', 60, ['CSS'], [mat('note', 'Конспект: Grid-раскладка', 'Конспект'), mat('slides', 'Презентация: Grid-раскладка', 'Презентация · 10 слайдов'), asg('practice', 'Практика: Grid-раскладка', 'Практика на уроке')])
+        ] },
+        { title: 'Сценарии', lessons: [
+          les('206-3', 'Основы JavaScript', 60, ['JavaScript'], [mat('note', 'Конспект: Основы JavaScript', 'Конспект'), mat('video', 'Видео: Основы JavaScript', 'Видео · 13 мин'), asg('homework', 'Домашнее: Основы JavaScript', 'Домашнее задание')])
+        ] }
+      ],
+      tests: [] },
     // каталог центра «Умед Плюс»
-    { id: 301, center: 2, title: 'Робототехника: Arduino', subject: 'Робототехника', level: 'beginner', author: 'Умед Плюс', cover: 'chess',
+    { id: 301, center: 2, allowed: true, title: 'Робототехника: Arduino', subject: 'Робототехника', level: 'beginner', author: 'Умед Плюс', cover: 'chess',
       desc: 'Знакомство с платой Arduino, датчиками и моторами.', transfers: [], tags: ['Arduino', 'роботы'], recent: 10,
       sections: [
         { title: 'Плата и датчики', lessons: [
           les('301-1', 'Знакомство с Arduino', 45, ['Arduino'], [mat('pdf', 'Схема платы', 'PDF · 1,1 МБ'), mat('video', 'Видео: первая прошивка', 'Видео · 8 мин')]),
-          les('301-2', 'Датчики и моторы', 60, ['датчики'], [mat('note', 'Конспект: подключение датчиков', 'Конспект'), asg('practice', 'Практика: мигающий светодиод', 'Практика на уроке')])
+          les('301-2', 'Датчики и моторы', 60, ['датчики'], [mat('note', 'Конспект: подключение датчиков', 'Конспект'), asg('practice', 'Практика: мигающий светодиод', 'Практика на уроке'), qz('Робототехника: первая прошивка', 'Итоговый тест', 'c301-t1')])
         ] }
       ],
       tests: [{ id: 'c301-t1', t: 'Робототехника: первая прошивка', bank: 16, mode: 'fixed', n: 10 }] },
-    { id: 303, center: 2, title: 'Python: задачи и олимпиады', subject: 'Информатика', level: 'intermediate', author: 'Умед Плюс', cover: 'python',
+    { id: 303, center: 2, allowed: false, title: 'Python: задачи и олимпиады', subject: 'Информатика', level: 'intermediate', author: 'Умед Плюс', cover: 'python',
       desc: 'Задачи по вводу-выводу, циклам и массивам для подготовки к олимпиадам.', transfers: [], tags: ['Python', 'задачи', 'алгоритмы'], recent: 9,
       sections: [
         { title: 'Задачи', lessons: [
@@ -1006,31 +1045,47 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       ],
       tests: [{ id: 'c303-t1', t: 'Python: олимпиадный тур', bank: 12, mode: 'fixed', n: 12 }] },
     // каталог центра «Ориён Лингва»
-    { id: 302, center: 3, title: 'Английский язык: A1–A2', subject: 'Английский язык', level: 'beginner', author: 'Ориён Лингва', cover: 'english',
+    { id: 302, center: 3, allowed: true, title: 'Английский язык: A1–A2', subject: 'Английский язык', level: 'beginner', author: 'Ориён Лингва', cover: 'english',
       desc: 'Базовый курс для начинающих: алфавит, времена, диалоги.', transfers: [], tags: ['A1–A2', 'грамматика', 'диалоги'], recent: 11,
       sections: [
         { title: 'Словарь и времена', lessons: [
           les('302-1', 'Алфавит и звуки', 45, ['A1–A2'], [mat('audio', 'Аудио: алфавит', 'Аудио · 6 мин')]),
-          les('302-2', 'Present Simple', 60, ['грамматика', 'A1–A2'], [mat('note', 'Конспект: Present Simple', 'Конспект'), asg('homework', 'Упражнение: Present Simple', 'Домашнее задание')])
+          les('302-2', 'Present Simple', 60, ['грамматика', 'A1–A2'], [mat('note', 'Конспект: Present Simple', 'Конспект'), asg('homework', 'Упражнение: Present Simple', 'Домашнее задание'), qz('English A1: grammar', 'Итоговый тест', 'c302-t1')])
         ] }
       ],
       tests: [{ id: 'c302-t1', t: 'English A1: grammar', bank: 20, mode: 'random', n: 8 }] }
   ];
   var COURSES0 = JSON.parse(JSON.stringify(COURSES));
   var TESTS = {};
-  function indexTests() { TESTS = {}; COURSES.forEach(function (c) { c.tests.forEach(function (t) { TESTS[t.id] = { test: t, course: c }; }); }); }
+  // тесты курсов и собственные тесты групп; у копии курса тесты общие с оригиналом, поэтому id не перезаписывается
+  function indexTests() {
+    TESTS = {};
+    COURSES.forEach(function (c) { c.tests.forEach(function (t) { if (!TESTS[t.id]) TESTS[t.id] = { test: t, course: c }; }); });
+    TOPICS.forEach(function (t) { (t.gtests || []).forEach(function (x) { TESTS[x.id] = { test: x, course: null, topic: t }; }); });
+  }
   indexTests();
 
 
   var FMT = { pdf: 'PDF', video: 'Видео', slides: 'Презентация', audio: 'Аудио', note: 'Конспект', link: 'Ссылка' };
   var STATUS = { pub: 'Опубликовано', draft: 'Черновик', arch: 'В архиве' };
   var KINDS = [['', 'Все', 'apps'], ['material', 'Материал', 'folder_copy'], ['assignment', 'Задание', 'assignment'], ['quiz', 'Тест', 'quiz']];
-
+  // типы материалов урока: ключ, название, иконка, вид элемента
+  var MTYPES = [
+    ['note', 'Конспект', 'description', 'material'],
+    ['video', 'Видео', 'play_circle_outline', 'material'],
+    ['homework', 'Домашнее задание', 'assignment', 'assignment'],
+    ['quiz', 'Тест', 'quiz', 'quiz'],
+    ['practice', 'Практика на уроке', 'edit_note', 'assignment'],
+    ['pdf', 'PDF-документ', 'picture_as_pdf', 'material'],
+    ['slides', 'Презентация', 'slideshow', 'material'],
+    ['audio', 'Аудио', 'headphones', 'material'],
+    ['link', 'Ссылка', 'link', 'material']
+  ];
   // ---------- состояние ----------
   function def() {
     return { sec: 'materials', group: 10, lastGroup: 10, kind: null, search: '', status: null, media: null, view: 'byGroup', collapsed: {}, tab: 'groups', center: 1, course: null, item: null,
       gq: '', gfilter: 'all', gpage: null, gtab: 'students', journal: null, month: '2026-12', lang: 'ru',
-      libSearch: '', libSort: 'recent', libSubject: null, libLevel: null, libFav: false, libAttached: false, libShared: false, libArchive: false, libCopies: false, favs: {}, imp: null };
+      libSearch: '', libSort: 'recent', libSubject: null, libLevel: null, libFav: false, libAttached: false, libShared: false, libArchive: false, libCopies: false, favs: {} };
   }
   function uiDef() { return { sheet: null, menu: false, searchOpen: false, popup: null, vw: null }; }
   var S = def();
@@ -1051,9 +1106,11 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function entries(s) {
     var q = s.search.trim().toLowerCase();
     var out = [];
+    centerGroups(s.center).forEach(syncGroup); // темы группы — уроки её курса
     TOPICS.forEach(function (t) {
+      if (!themeActive(t)) return; // у группы без курса тем нет, темы откреплённого курса скрыты
       var tg = groupById(t.g);
-      if (!tg || tg.center !== s.center) return; // материалы показывают только группы активного центра
+      if (tg.center !== s.center) return; // материалы показывают только группы активного центра
       if (s.group != null && t.g !== s.group) return;
       t.items.forEach(function (it) {
         if (s.kind && it.k !== s.kind) return;
@@ -1091,54 +1148,126 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     if (it.k === 'assignment') return it.f === 'practice' ? 'edit_note' : 'assignment';
     return { pdf: 'picture_as_pdf', video: 'play_circle_outline', slides: 'slideshow', audio: 'headphones' }[it.f] || 'link';
   }
+  function quizBadge(it) {
+    var qi = it.quizId ? TESTS[it.quizId] : null;
+    var txt = it.copy ? 'копия для группы' : qi && qi.course ? 'из курса «' + qi.course.title + '»' : 'собственный тест';
+    return '<span class="cbadge">' + ICON(it.copy ? 'content_copy' : 'link', 12) + '<span class="tx">' + esc(txt) + '</span></span>';
+  }
   function itemHtml(it, o) {
     var isAQ = it.k !== 'material';
     var arch = it.s === 'arch';
     var scheduled = it.s === 'pub' && it.opens;
     var pill = it.s === 'draft' ? '<span class="pill draft">Черновик</span>' : arch ? '<span class="pill arch">В архиве</span>' : '';
-    var qi = it.quizId ? TESTS[it.quizId] : null;
-    var cbadge = (it.k === 'quiz' && (it.quizId || it.copy)) ? '<span class="cbadge">' + ICON(it.copy ? 'content_copy' : 'link', 12) + '<span class="tx">' + (it.copy ? 'копия для группы' : qi ? 'из курса «' + qi.course.title + '»' : 'тест') + '</span></span>' : '';
+    var cbadge = it.k === 'quiz' ? quizBadge(it) : '';
+    var obadge = it.own ? '<span class="cbadge own">' + ICON('person', 12) + '<span class="tx">мой материал</span></span>' : '';
     var badge = (!o.hideGroupBadge && isAQ) ? '<span class="gbadge">' + ICON('groups', 12) + o.groupName + '</span>' : '';
     var extra = [scheduled ? 'Откроется ' + it.opens : '', it.due ? 'Срок: ' + it.due : '', it.k === 'quiz' ? cfgText(it) : ''].filter(Boolean).join(' · ');
-    var meta = (pill || cbadge || badge || extra) ? '<div class="meta">' + pill + cbadge + badge + (extra ? '<span class="due">' + extra + '</span>' : '') + '</div>' : '';
+    var meta = (pill || cbadge || obadge || badge || extra) ? '<div class="meta">' + pill + cbadge + obadge + badge + (extra ? '<span class="due">' + extra + '</span>' : '') + '</div>' : '';
     var prog = (it.p && it.s === 'pub' && !scheduled)
       ? '<div class="prog"><div class="bar"><i style="width:' + Math.round(it.p[0] * 100) + '%"></i></div><div class="ptxt">' + it.p[1] + (it.p[2] ? '<b>' + it.p[2] + '</b>' : '') + '</div></div>' : '';
     var kind = kindLine(it) + (o.showTopic ? ' · ' + o.topicTitle + ' · ' + o.groupName : '');
     var more = (it.k === 'quiz' && o.topicId) ? '<div class="more" data-act="quiz-settings" data-topic="' + o.topicId + '" data-id="' + it.id + '">' + ICON('tune', 19) + '</div>'
       : '<div class="more" data-act="item-menu" data-topic="' + o.topicId + '" data-id="' + it.id + '">' + ICON('more_vert', 19) + '</div>';
     var open = o.topicId ? ' data-act="open-item" data-topic="' + o.topicId + '" data-id="' + it.id + '"' : ''; // тап по строке открывает страницу элемента
-    return '<div class="item' + (arch ? ' arch' : '') + (o.embedded ? '' : ' standalone') + '"' + open + '><div class="ico' + (arch ? ' arch' : isAQ ? ' warn' : '') + '">' + ICON(iconFor(it), 20) + '</div><div class="body"><div class="it-title">' + it.t + '</div><div class="kind">' + kind + '</div>' + meta + prog + '</div>' + more + '</div>';
+    return '<div class="item' + (arch ? ' arch' : '') + (o.embedded ? '' : ' standalone') + '"' + open + '><div class="ico' + (arch ? ' arch' : isAQ ? ' warn' : '') + '">' + ICON(iconFor(it), 20) + '</div><div class="body"><div class="it-title">' + esc(it.t) + '</div><div class="kind">' + esc(kind) + '</div>' + meta + prog + '</div>' + more + '</div>';
   }
   function cardHtml(t, rows, s) {
     var collapsed = !!s.collapsed[t.id];
-    var datePart = t.date ? 'Занятие ' + t.date : 'Свободная тема';
-    var sub = (s.group == null ? t.gname + ' · ' : '') + datePart + ' · ' + rows.length + ' эл.';
-    var items = rows.map(function (r) { return itemHtml(r.it, { embedded: true, hideGroupBadge: s.group != null, groupName: t.gname, topicId: t.id }); }).join('');
-    var src = t.src ? courseById(t.src.courseId) : null, diff = src ? topicDiff(t) : null;
-    var srcHtml = src ? '<div class="src"><span class="from">' + ICON('link', 12) + '<span class="tx">из курса «' + src.title + '»</span></span>' + (diff && diff.news.length ? '<span class="upd" data-act="update-topic" data-id="' + t.id + '">' + ICON('sync', 12) + 'Есть обновления</span>' : '') + '</div>' : '';
+    var datePart = t.date ? 'Занятие ' + t.date : 'Урок не проведён';
+    var sub = (s.group == null ? t.gname + ' · ' : '') + datePart + ' · ' + (rows.length ? rows.length + ' эл.' : 'нет материалов');
+    var items = rows.length ? rows.map(function (r) { return itemHtml(r.it, { embedded: true, hideGroupBadge: s.group != null, groupName: t.gname, topicId: t.id }); }).join('')
+      : '<div class="les-empty">В уроке пока нет материалов — добавьте через «⋯»</div>';
     return '<div class="card' + (collapsed ? ' collapsed' : '') + '" data-topic="' + t.id + '">' +
-      '<div class="card-h" data-act="toggle-topic" data-id="' + t.id + '"><div class="t" data-n="' + t.order + '"><div class="title">' + t.title + '</div><div class="sub">' + sub + '</div>' + srcHtml + '</div>' +
+      '<div class="card-h" data-act="toggle-topic" data-id="' + t.id + '"><div class="t" data-n="' + t.order + '"><div class="title">' + esc(t.title) + '</div><div class="sub">' + esc(sub) + '</div></div>' +
       '<div class="ib" data-act="topic-menu" data-id="' + t.id + '">' + ICON('more_vert', 19) + '</div><div class="ib arrow">' + ICON('keyboard_arrow_up', 24) + '</div></div>' +
       '<div class="items-wrap"><div class="items">' + items + '</div></div></div>';
   }
+  // уроки курса по порядку: раздел, номер раздела, урок, номер урока в курсе
+  function courseLessons(c) {
+    var out = [], n = 0;
+    c.sections.forEach(function (sec, i) { sec.lessons.forEach(function (l) { out.push({ sec: sec, si: i, l: l, order: ++n }); }); });
+    return out;
+  }
+  // проведённые уроки и следующий урок группы
+  function courseProgress(g, c) {
+    var ls = courseLessons(c), done = 0, next = null;
+    ls.forEach(function (x) {
+      var t = themeOf(g, c, x.l, x.order), held = t.date && (t.date < TODAY || (t.date === TODAY && journalOf(g.id).done));
+      if (held) done++; else if (!next) next = { l: x.l, t: t };
+    });
+    return { total: ls.length, done: done, next: next };
+  }
+  function courseBlockHtml(g) {
+    var c = g.courseId && courseById(g.courseId);
+    if (!c) return '';
+    var pr = courseProgress(g, c), next = !pr.total ? 'В курсе пока нет уроков' : pr.next ? 'Следующий урок: ' + esc(pr.next.l.title) + ' · ' + (pr.next.t.date === TODAY && LESSONS[g.id] ? 'сегодня ' + LESSONS[g.id].time.split('–')[0] : (SCHED[g.id] || [])[0] || 'дата не задана') : 'Все уроки проведены';
+    return '<div class="gc" data-act="open-course" data-id="' + c.id + '"><div class="gc-ico">' + ICON(c.center == null ? 'person' : 'apartment', 18) + '</div>' +
+      '<div class="gc-main"><div class="gc-t">' + esc(c.title) + '</div>' +
+      '<div class="gc-s">' + (c.center == null ? 'Мой курс' : 'Курс центра «' + esc(centerById(c.center).name) + '»') + ' · проведено ' + pr.done + ' из ' + pr.total + ' ' + plural(pr.total, ['урока', 'уроков', 'уроков']) + '</div>' +
+      '<div class="prog"><div class="bar"><i style="width:' + (pr.total ? Math.round(pr.done / pr.total * 100) : 0) + '%"></i></div></div>' +
+      '<div class="gc-n">' + next + '</div></div>' +
+      '<div class="ib" data-act="course-menu" data-id="' + c.id + '">' + ICON('more_vert', 19) + '</div></div>';
+  }
+  // лента группы: разделы курса и карточки уроков, в которых есть подходящие элементы
+  function groupFeedHtml(g, s, rows) {
+    var c = g.courseId && courseById(g.courseId);
+    if (!c) return '';
+    var map = {}, h = '', order = 0, plain = !s.kind && !s.status && !s.media && !s.search.trim(); // без фильтров видны все уроки курса
+    rows.forEach(function (r) { (map[r.t.id] = map[r.t.id] || []).push(r); });
+    c.sections.forEach(function (sec, i) {
+      var cards = '';
+      sec.lessons.forEach(function (l) {
+        order++;
+        var t = themeOf(g, c, l, order), rs = map[t.id];
+        if (rs || plain) cards += cardHtml(t, rs || [], s);
+      });
+      if (cards) h += '<div class="fsec"><span class="n">' + (i + 1) + '</span>' + esc(sec.title) + '</div>' + cards;
+    });
+    return h;
+  }
+  function nothingHtml() {
+    return '<div class="empty"><div class="e-title">Здесь пока пусто</div><div class="e-sub">По текущим фильтрам ничего не найдено.</div><span class="e-reset" data-act="reset-filters">Сбросить фильтры</span></div>';
+  }
+  function noCourseHtml(g) {
+    return '<div class="empty"><div class="e-title">Курс не привязан</div><div class="e-sub">Темы и материалы группы берутся из уроков курса. Привяжите свой курс или курс, который центр разрешил вам использовать.</div>' +
+      '<div class="btn-primary" data-act="open-attach" data-group="' + g.id + '">' + ICON('link', 20) + 'Привязать курс</div></div>';
+  }
+  function emptyCourseHtml(g, c) {
+    return '<div class="empty"><div class="e-title">В курсе пока нет уроков</div><div class="e-sub">' + (c.center == null ? 'Откройте курс и добавьте раздел, урок и материалы — они сразу появятся в ленте группы.' : 'Центр ещё не наполнил этот курс.') + '</div>' +
+      '<div class="btn-primary" data-act="open-course" data-id="' + c.id + '">' + ICON('menu_book', 20) + 'Открыть курс</div></div>';
+  }
   function listHtml() {
-    var s = S;
-    var rows = entries(s);
-    if (!rows.length) {
-      return '<div class="empty"><div class="e-title">Здесь пока пусто</div><div class="e-sub">По текущим фильтрам ничего не найдено.</div><span class="e-reset" data-act="reset-filters">Сбросить фильтры</span></div>';
-    }
+    var s = S, rows = entries(s), g = s.group != null ? groupById(s.group) : null, c = g && g.courseId && courseById(g.courseId);
+    var head = g ? courseBlockHtml(g) : '';
+    if (g && !c) return noCourseHtml(g); // у группы без курса нет ни тем, ни материалов
     if (s.view === 'all') {
-      return rows.map(function (r) {
+      return head + (rows.length ? rows.map(function (r) {
         return '<div class="card" style="margin-bottom:8px">' + itemHtml(r.it, { hideGroupBadge: s.group != null, groupName: r.t.gname, showTopic: true, topicTitle: r.t.title, topicId: r.t.id }) + '</div>';
-      }).join('');
+      }).join('') : nothingHtml());
     }
-    var map = {}, order = [];
-    rows.forEach(function (r) { if (!map[r.t.id]) { map[r.t.id] = []; order.push(r.t.id); } map[r.t.id].push(r); });
-    return order.map(function (id) { return cardHtml(map[id][0].t, map[id], s); }).join('');
+    if (s.view === 'byLesson') {
+      if (!rows.length) return head + nothingHtml();
+      var map = {}, order = [];
+      rows.forEach(function (r) { if (!map[r.t.id]) { map[r.t.id] = []; order.push(r.t.id); } map[r.t.id].push(r); });
+      return head + order.map(function (id) { return cardHtml(map[id][0].t, map[id], s); }).join('');
+    }
+    var plain = !s.kind && !s.status && !s.media && !s.search.trim();
+    if (g) {
+      if (!courseStats(c).lessons) return head + emptyCourseHtml(g, c);
+      return head + (rows.length || plain ? groupFeedHtml(g, s, rows) : nothingHtml());
+    }
+    if (!rows.length && !plain) return nothingHtml();
+    var h = '';
+    centerGroups().forEach(function (g) {
+      var gr = rows.filter(function (r) { return r.t.g === g.id; });
+      var feed = groupFeedHtml(g, s, gr);
+      if (feed) h += '<div class="lib-group g">' + ICON('groups', 14) + esc(g.name) + '</div>' + feed;
+    });
+    return h;
   }
   function searchField() {
     var s = S;
-    return '<div class="field" data-act="focus-search">' + ICON('search', 20) + '<input id="' + 'app-search" type="text" placeholder="Поиск по названию или теме" value="' + esc(s.search) + '" autocomplete="off"><span class="clear" data-act="clear-search" style="display:' + (s.search ? '' : 'none') + '">' + ICON('close', 16) + '</span></div>';
+    return '<div class="field" data-act="focus-search">' + ICON('search', 20) + '<input id="' + 'app-search" type="text" placeholder="Поиск по названию или уроку" value="' + esc(s.search) + '" autocomplete="off"><span class="clear" data-act="clear-search" style="display:' + (s.search ? '' : 'none') + '">' + ICON('close', 16) + '</span></div>';
   }
   function filterBtn(s) {
     var n = filterCount(s);
@@ -1152,7 +1281,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function activeFiltersHtml(s) {
     if (!s.status && !s.media && s.view === 'byGroup' && !s.kind && !s.search.trim()) return '';
     var chips = '';
-    if (s.view !== 'byGroup') chips += '<span class="af">' + (s.view === 'byLesson' ? 'По урокам' : 'Списком') + '<span class="x" data-act="clear-view">' + ICON('close', 14) + '</span></span>';
+    if (s.view !== 'byGroup') chips += '<span class="af">' + (s.view === 'byLesson' ? 'По датам' : 'Списком') + '<span class="x" data-act="clear-view">' + ICON('close', 14) + '</span></span>';
     if (s.media) chips += '<span class="af">' + (s.media === 'video' ? 'Видео' : 'Текстовые') + '<span class="x" data-act="clear-media">' + ICON('close', 14) + '</span></span>';
     if (s.status) chips += '<span class="af">' + STATUS[s.status] + '<span class="x" data-act="clear-status">' + ICON('close', 14) + '</span></span>';
     return '<div class="af-row">' + chips + '<span class="af-reset" data-act="reset-filters">Сбросить фильтры</span></div>';
@@ -1170,7 +1299,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var h = switcherHtml();
     if (s.tab !== 'groups') return h + libHeaderHtml();
     var n = filterCount(s);
-    h += '<div class="compact-row"><div class="dd' + (ui.menu ? ' open' : '') + '" data-act="open-groups"><span>' + (sel ? sel.name : 'Все группы') + '</span>' + ICON('arrow_drop_down', 24) + '</div>' +
+    h += '<div class="compact-row"><div class="dd' + (ui.menu ? ' open' : '') + '" data-act="open-groups"><span>' + (sel ? esc(sel.name) : 'Все группы') + '</span>' + ICON('arrow_drop_down', 24) + '</div>' +
       '<div class="ibtn' + (ui.searchOpen ? ' on' : '') + '" data-act="toggle-search">' + ICON('search', 20) + '</div>' +
       '<div class="ibtn tonal' + (n ? ' on' : '') + '" data-act="open-filters">' + ICON('tune', 20) + (n ? '<i class="cnt">' + n + '</i>' : '') + '</div></div>';
     h += '<div class="search-exp' + (ui.searchOpen ? ' open' : '') + '"><div>' + searchField() + '</div></div>';
@@ -1201,7 +1330,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       }).join('') + '</div></div>';
     };
     return '<div class="handle"></div><div class="sheet-title-row"><div class="sheet-title">Фильтры материалов</div>' + (has ? '<span class="f-reset" data-act="reset-filters">Сбросить фильтры</span>' : '') + '</div>' +
-      sec('Группировка', [['byGroup', 'По темам'], ['byLesson', 'По урокам'], ['all', 'Списком']], 'pick-view', s.view) +
+      sec('Группировка', [['byGroup', 'По разделам курса'], ['byLesson', 'По датам'], ['all', 'Списком']], 'pick-view', s.view) +
       sec('Формат материалов', [['', 'Все форматы'], ['text', 'Текстовые'], ['video', 'Видео']], 'pick-media', s.media || '') +
       sec('Статус', [['', 'Все'], ['pub', 'Опубликовано'], ['draft', 'Черновик'], ['arch', 'В архиве']], 'pick-status', s.status || '');
   }
@@ -1209,20 +1338,20 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var s = S;
     return '<div class="mi' + (s.group == null ? ' sel' : '') + '" data-act="pick-group" data-id="">Все группы</div>' + centerGroups().map(function (g) {
       var sel = s.group === g.id;
-      return '<div class="mi' + (sel ? ' sel' : '') + '" data-act="pick-group" data-id="' + g.id + '"><span>' + g.name + '</span>' + (sel ? ICON('check', 20) : '') + '</div>';
+      return '<div class="mi' + (sel ? ' sel' : '') + '" data-act="pick-group" data-id="' + g.id + '"><span>' + esc(g.name) + '</span>' + (sel ? ICON('check', 20) : '') + '</div>';
     }).join('');
   }
-  function popupHtml(id) {
-    var t = topicById(id), g = t ? groupById(t.g) : null, rows = [];
-    ['Добавить в тему', 'Скопировать тему в группу', 'Как увидит ученик'].forEach(function (x) {
-      rows.push('<div class="pi" data-act="toast" data-msg="«' + x + '» — в прототипе не выполняется">' + x + '</div>');
-    });
-    var td = t && t.src ? topicDiff(t) : null; // обновлять имеет смысл, только если тема отличается от урока курса
-    if (td && (td.news.length || td.own.length)) rows.push('<div class="pi" data-act="update-topic" data-id="' + t.id + '">' + ICON('sync', 18) + '<span class="pi-t">Обновить из курса</span></div>');
-    if (g && g.courseId) rows.push('<div class="pi" data-act="open-import" data-id="' + g.courseId + '" data-group="' + g.id + '">' + ICON('playlist_add', 18) + '<span class="pi-t">Импортировать уроки из курса</span></div>');
-    return rows.join('');
+  // меню «⋯»: у урока — добавить материал и посмотреть глазами ученика, у курса группы — открыть, заменить, открепить
+  function popupHtml(p) {
+    if (p.kind === 'course') {
+      var g = groupById(p.groupId);
+      return '<div class="pi" data-act="open-course" data-id="' + p.id + '">' + ICON('menu_book', 18) + '<span class="pi-t">Открыть курс</span></div>' +
+        '<div class="pi" data-act="open-attach" data-group="' + g.id + '">' + ICON('sync', 18) + '<span class="pi-t">Заменить курс</span></div>' +
+        '<div class="pi" data-act="open-detach" data-group="' + g.id + '">' + ICON('link_off', 18) + '<span class="pi-t">Открепить курс</span></div>';
+    }
+    return '<div class="pi" data-act="add-theme-mat" data-id="' + p.id + '">' + ICON('add', 18) + '<span class="pi-t">Добавить материал</span></div>' +
+      '<div class="pi" data-act="toast" data-msg="«Как увидит ученик» — в прототипе не выполняется">' + ICON('visibility', 18) + '<span class="pi-t">Как увидит ученик</span></div>';
   }
-
   // ---------- библиотека курсов ----------
   function courseById(id) { return COURSES.filter(function (c) { return c.id === id; })[0] || null; }
 
@@ -1240,7 +1369,6 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function topicById(id) { return TOPICS.filter(function (t) { return t.id === id; })[0] || null; }
   function groupsOfCourse(id) { return GROUPS.filter(function (g) { return g.courseId === id; }); }
   function groupCourseName(g) { var c = g.courseId && courseById(g.courseId); return c ? c.title : 'Курс не прикреплён'; }
-  function courseById(id) { return COURSES.filter(function (c) { return c.id === id; })[0] || null; }
   function courseStats(c) {
     var o = { sections: c.sections.length, lessons: 0, items: 0, mat: 0, asg: 0, quiz: 0, minutes: 0 };
     c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) {
@@ -1249,7 +1377,61 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     }); });
     return o;
   }
-  function reindex(t) { t.items.forEach(function (it, i) { it.id = t.id * 10 + i; it.o = i + 1; }); }
+  function reindex(t) { t.items.forEach(function (it, i) { it.o = i + 1; }); }
+  // новый элемент темы получает свой id: при добавлении элементов id прежних не меняются
+  function pushItem(t, it) {
+    t.seq = (t.seq == null ? t.items.length : t.seq) + 1;
+    it.id = t.id * 100 + t.seq - 1;
+    it.o = t.items.length + 1;
+    t.items.push(it);
+    return it;
+  }
+  // элемент темы из элемента урока: в группе у него свои статус, прогресс и настройки теста
+  function lessonItem(it) {
+    var o = { k: it.k, f: it.f, t: it.t, s: 'pub' };
+    if (it.k === 'quiz') { o.quizId = it.quizId; o.cfg = { open: null, close: null, attempts: 2, pass: 60 }; }
+    return o;
+  }
+  function nextTopicId() { return TOPICS.reduce(function (m, t) { return Math.max(m, t.id); }, 0) + 1; }
+  function nextCourseId() { return COURSES.reduce(function (m, c) { return Math.max(m, c.id); }, 0) + 1; }
+  function nextLessonId(c) {
+    var n = 0;
+    c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) { var m = /-(\d+)$/.exec(l.id); if (m) n = Math.max(n, +m[1]); }); });
+    return c.id + '-' + (n + 1);
+  }
+  function lessonById(c, id) {
+    var out = null;
+    c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) { if (l.id === id) out = l; }); });
+    return out;
+  }
+  function typeByKey(k) { return MTYPES.filter(function (m) { return m[0] === k; })[0]; }
+  // тема показывается, только пока её урок входит в курс, привязанный к группе
+  function themeActive(t) {
+    var g = groupById(t.g);
+    return !!(g && g.courseId && t.src && t.src.courseId === g.courseId);
+  }
+  // тема группы для урока курса: создаётся при привязке курса и сразу получает элементы урока
+  function themeOf(g, c, lesson, order) {
+    var t = TOPICS.filter(function (x) { return x.g === g.id && x.src && x.src.courseId === c.id && x.src.lessonId === lesson.id; })[0];
+    if (!t) {
+      t = { id: nextTopicId(), g: g.id, gname: g.name, order: order, title: lesson.title, date: null, tags: (lesson.tags || []).slice(), src: { courseId: c.id, lessonId: lesson.id }, items: [], seq: 0 };
+      TOPICS.push(t);
+    }
+    t.order = order; t.title = lesson.title; t.gname = g.name;
+    lesson.items.forEach(function (ci) {
+      if (!t.items.some(function (x) { return !x.own && x.t === ci.t; })) pushItem(t, lessonItem(ci));
+    });
+    return t;
+  }
+  function syncGroup(g) {
+    var c = g.courseId && courseById(g.courseId);
+    if (!c) return;
+    var n = 0;
+    c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) { themeOf(g, c, l, ++n); }); });
+  }
+  function ownCount(gid) {
+    return TOPICS.filter(function (t) { return t.g === gid; }).reduce(function (n, t) { return n + t.items.filter(function (it) { return it.own; }).length; }, 0);
+  }
   function lesCount(l) {
     var n = { material: 0, assignment: 0, quiz: 0 }, p = [];
     l.items.forEach(function (it) { n[it.k]++; });
@@ -1293,10 +1475,10 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       '<div class="c-side"><span class="c-ib' + (fav ? ' on' : '') + '" data-act="lib-fav" data-id="' + c.id + '">' + ICON(fav ? 'star' : 'star_border', 20) + '</span>' +
       '<span class="c-ib" data-act="preview-course" data-id="' + c.id + '">' + ICON('visibility', 20) + '</span></div></div>';
   }
-  // курсы вкладки до поиска и фильтров: в «Моих» архив скрыт, в каталоге свои копии — только с фильтром
+  // курсы вкладки до поиска и фильтров: в «Моих» архив скрыт; в каталоге видны только разрешённые центром курсы, свои копии — с фильтром
   function libBase(s) {
     if (s.tab === 'mine') return COURSES.filter(function (c) { return c.center == null && !!c.archived === s.libArchive; });
-    return COURSES.filter(function (c) { return c.center === s.center && (!c.mine || s.libCopies); });
+    return COURSES.filter(function (c) { return c.center === s.center && (c.mine ? s.libCopies : !!c.allowed); });
   }
   function libList(s) {
     var q = s.libSearch.trim().toLowerCase();
@@ -1346,17 +1528,18 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var n = libFilterCount(s);
     return '<div class="btn-filter' + (n ? ' on' : '') + '" data-act="open-lib-filters"><span class="icw">' + ICON('tune', 17) + (n ? '<i class="cnt">' + n + '</i>' : '') + '</span><span>Фильтры</span></div>';
   }
-  // каталог показывает курсы активного центра; сам центр общий для приложения, поэтому ряда центров здесь нет
+  // каталог показывает разрешённые курсы активного центра; сам центр общий для приложения, поэтому ряда центров здесь нет
   function libHeaderHtml() {
-    var s = S;
-    var h = s.tab === 'catalog' && CENTERS.length > 1 ? '<div class="ctx-line">' + ICON('apartment', 16) + '<span class="ctx-t">Центр «' + esc(centerById(s.center).name) + '»</span><span class="ctx-a" data-act="open-centers">Сменить</span></div>' : '';
+    var s = S, cat = s.tab === 'catalog';
+    var h = cat && CENTERS.length > 1 ? '<div class="ctx-line">' + ICON('apartment', 16) + '<span class="ctx-t">Центр «' + esc(centerById(s.center).name) + '»</span><span class="ctx-a" data-act="open-centers">Сменить</span></div>' : '';
+    if (cat) h += '<div class="lib-count" style="margin:8px 2px 0">Показаны курсы, которые центр разрешил вам использовать</div>';
     h += '<div class="search-row">' + libSearchField() + libFilterBtn(s) + '</div>';
     return h + libActiveHtml(s);
   }
   function libraryHtml() {
     var s = S, list = libList(s), base = libBase(s).length, h = '';
     if (list.length !== base) h += '<div class="lib-count">Показано ' + list.length + ' из ' + base + '</div>';
-    if (!list.length) return h + '<div class="empty"><div class="e-title">Курсов не найдено</div><div class="e-sub">По текущим фильтрам ничего нет.</div><span class="e-reset" data-act="lib-reset">Сбросить фильтры</span></div>';
+    if (!list.length) return h + '<div class="empty"><div class="e-title">Курсов не найдено</div><div class="e-sub">' + (s.tab === 'catalog' ? 'По текущим фильтрам ничего нет. Центр пока не открывал вам другие курсы.' : 'По текущим фильтрам ничего нет.') + '</div><span class="e-reset" data-act="lib-reset">Сбросить фильтры</span></div>';
     var favs = list.filter(function (c) { return s.favs[c.id]; }), rest = list.filter(function (c) { return !s.favs[c.id]; });
     if (favs.length) {
       h += '<div class="lib-group">' + ICON('star', 14) + 'Избранные</div>' + favs.map(function (c) { return courseCardHtml(c, s); }).join('');
@@ -1391,7 +1574,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       '<div class="pv-stats"><span class="tbadge">' + plural(st.sections, ['раздел', 'раздела', 'разделов']) + '</span><span class="tbadge">' + plural(st.lessons, ['урок', 'урока', 'уроков']) + '</span><span class="tbadge">' + plural(st.items, ['элемент', 'элемента', 'элементов']) + '</span><span class="tbadge">' + plural(c.tests.length, ['тест', 'теста', 'тестов']) + '</span></div>' +
       '<div class="d-desc" style="margin:0 0 10px">' + esc(c.desc) + '</div>' +
       '<div class="c-tags" style="margin:0 0 12px">' + c.tags.map(function (t) { return '<span class="tag" data-act="lib-tag" data-val="' + esc(t) + '" data-id="' + c.id + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
-      '<div class="btn-primary" data-act="open-import" data-id="' + c.id + '">Импортировать уроки в группу</div>' +
+      (canAttach(c) ? '<div class="btn-primary" data-act="open-attach" data-course="' + c.id + '">Привязать к группе</div>' : '') +
       '<div class="d-btn" style="margin:8px 0 0" data-act="pv-open" data-id="' + c.id + '">Открыть курс</div>';
   }
 
@@ -1406,10 +1589,13 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     if (it.k === 'assignment') return it.f === 'practice' ? 'Задание · практика' : 'Задание · домашнее';
     return 'Материал · ' + (FMT[it.f] || 'ссылка');
   }
+  // курс можно привязать к группе, если он активен и не является копией другого курса
+  function canAttach(c) { return !c.archived && !c.mine; }
+  // похожие курсы — только те, которые преподавателю видны
   function similarCourses(c, s) {
     return COURSES.filter(function (o) {
-      if (o.id === c.id || o.archived) return false;
-      if (o.center != null && o.center !== s.center) return false; // каталог другого центра — не наш контекст
+      if (o.id === c.id || o.archived || o.mine) return false;
+      if (o.center != null && !(o.center === s.center && o.allowed)) return false; // неразрешённый курс и каталог другого центра — не наш контекст
       return o.subject === c.subject || o.tags.some(function (t) { return c.tags.indexOf(t) >= 0; });
     }).map(function (o) {
       var common = o.tags.filter(function (t) { return c.tags.indexOf(t) >= 0; }), why = [], score = 0;
@@ -1421,7 +1607,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   }
   function testUses(testId) {
     var out = [];
-    TOPICS.forEach(function (t) { t.items.forEach(function (it) { if (it.quizId === testId && !it.copy) out.push({ group: groupById(t.g), topic: t, item: it }); }); });
+    TOPICS.forEach(function (t) { if (themeActive(t)) t.items.forEach(function (it) { if (it.quizId === testId && !it.copy) out.push({ group: groupById(t.g), topic: t, item: it }); }); });
     return out;
   }
   function testCardHtml(c, t) {
@@ -1429,7 +1615,17 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     return '<div class="tcard"><div class="tcard-h" data-act="open-test" data-id="' + t.id + '"><div class="ico">' + ICON('quiz', 20) + '</div><div class="t-main"><div class="tt">' + esc(t.t) + '</div><div class="ts">Банк: ' + t.bank + ' ' + plural(t.bank, ['вопрос', 'вопроса', 'вопросов']) + ' · ' + (t.mode === 'random' ? 'случайные ' + t.n : 'фиксированный набор') + '</div></div>' + ICON('chevron_right', 20) + '</div>' +
       '<div class="uses">' + (uses.length ? uses.map(function (u) {
         return '<div class="use" data-act="quiz-settings" data-topic="' + u.topic.id + '" data-id="' + u.item.id + '" data-from="course"><div class="u-main"><div class="u-g">' + esc(u.group.name) + ' · ' + esc(u.topic.title) + '</div><div class="u-s">' + esc(cfgText(u.item)) + '</div></div>' + ICON('chevron_right', 18) + '</div>';
-      }).join('') : '<div class="u-none">Тест пока не добавлен ни в одну тему</div>') + '</div></div>';
+      }).join('') : '<div class="u-none">Тест пока не используется ни в одной группе</div>') + '</div></div>';
+  }
+  function courseLessonHtml(l, j, mine) {
+    return '<div class="les"><div class="les-h"><div class="les-t">Урок ' + (j + 1) + '. ' + esc(l.title) + '</div><div class="les-d">' + l.dur + ' мин</div></div>' +
+      l.items.map(function (it, i) { return '<div class="el" data-act="open-el" data-lid="' + l.id + '" data-i="' + i + '"><div class="ico' + (it.k !== 'material' ? ' warn' : '') + '">' + ICON(elIcon(it), 16) + '</div><div class="t">' + esc(it.t) + '</div><div class="k">' + elKind(it) + '</div>' + ICON('chevron_right', 16) + '</div>'; }).join('') +
+      (mine ? '<div class="el add" data-act="open-add-mat" data-lid="' + l.id + '">' + ICON('add', 16) + '<div class="t">Добавить материал</div></div>' : '') + '</div>';
+  }
+  function sectionHtml(sec, i, mine) {
+    return '<div class="sec"><div class="sec-h"><span class="n">' + (i + 1) + '</span>' + esc(sec.title) + '<span class="cnt">' + sec.lessons.length + ' ' + plural(sec.lessons.length, ['урок', 'урока', 'уроков']) + '</span>' +
+      (mine ? '<span class="d-add" data-act="open-add-lesson" data-si="' + i + '">' + ICON('add', 16) + 'Урок</span>' : '') + '</div>' +
+      (sec.lessons.length ? sec.lessons.map(function (l, j) { return courseLessonHtml(l, j, mine); }).join('') : '<div class="les"><div class="d-none" style="margin:0">Уроков пока нет.</div></div>') + '</div>';
   }
   function detailHtml() {
     var s = S, c = courseById(s.course);
@@ -1441,18 +1637,13 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       (courseBadges(c) ? '<div class="d-badges">' + courseBadges(c) + '</div>' : '') +
       '<div class="d-stats"><span class="d-stat"><b>' + st.sections + '</b>' + plural(st.sections, ['раздел', 'раздела', 'разделов']) + '</span><span class="d-stat"><b>' + st.lessons + '</b>' + plural(st.lessons, ['урок', 'урока', 'уроков']) + '</span><span class="d-stat"><b>' + st.items + '</b>' + plural(st.items, ['элемент', 'элемента', 'элементов']) + '</span><span class="d-stat"><b>' + durText(st.minutes) + '</b></span></div>' +
       '<div class="d-tags">' + c.tags.map(function (t) { return '<span class="tag" data-act="lib-tag" data-val="' + esc(t) + '" data-id="' + c.id + '">' + esc(t) + '</span>'; }).join('') + '</div></div>';
-    h += '<div class="d-btn primary" data-act="open-import" data-id="' + c.id + '">' + ICON('playlist_add', 18) + 'Импортировать уроки в группу</div>';
-    if (mine) h += '<div class="d-btn" data-act="toast" data-msg="«Передать в центр» — в прототипе не выполняется">' + ICON('send', 18) + 'Передать в центр</div>';
-    else if (!c.mine) h += '<div class="d-btn" data-act="toast" data-msg="«Скопировать в мои курсы» — в прототипе не выполняется">' + ICON('content_copy', 18) + 'Скопировать в мои курсы</div>';
-    h += '<div class="d-sec-h"><div class="d-sec-t">Структура курса</div>' + (mine ? '<span class="d-add" data-act="toast" data-msg="«Добавить раздел» — в прототипе не выполняется">' + ICON('add', 16) + 'Добавить раздел</span>' : '') + '</div>';
-    h += c.sections.map(function (sec, i) {
-      return '<div class="sec"><div class="sec-h"><span class="n">' + (i + 1) + '</span>' + esc(sec.title) + '<span class="cnt">' + sec.lessons.length + ' ' + plural(sec.lessons.length, ['урок', 'урока', 'уроков']) + '</span></div>' +
-        sec.lessons.map(function (l, j) {
-          return '<div class="les"><div class="les-h"><div class="les-t">Урок ' + (j + 1) + '. ' + esc(l.title) + '</div><div class="les-d">' + l.dur + ' мин</div></div>' +
-            l.items.map(function (it, i) { return '<div class="el" data-act="open-el" data-lid="' + l.id + '" data-i="' + i + '"><div class="ico' + (it.k !== 'material' ? ' warn' : '') + '">' + ICON(elIcon(it), 16) + '</div><div class="t">' + esc(it.t) + '</div><div class="k">' + elKind(it) + '</div>' + ICON('chevron_right', 16) + '</div>'; }).join('') + '</div>';
-        }).join('') + '</div>';
-    }).join('');
-    h += '<div class="d-sec-h"><div class="d-sec-t">Тесты курса</div>' + (mine ? '<span class="d-add" data-act="toast" data-msg="«Создать тест» — в прототипе не выполняется">' + ICON('add', 16) + 'Создать тест</span>' : '') + '</div>';
+    if (canAttach(c)) h += '<div class="d-btn primary" data-act="open-attach" data-course="' + c.id + '">' + ICON('link', 18) + 'Привязать к группе</div>';
+    if (mine && !c.archived) h += '<div class="d-btn" data-act="open-transfer" data-id="' + c.id + '">' + ICON('send', 18) + 'Передать в центр</div>';
+    if (c.mine) h += '<div class="imp-note" style="margin:0 0 16px">' + ICON('info', 16) + '<span>Это копия вашего курса в каталоге центра. Привязать к группе и редактировать её можно в «Моих курсах».</span></div>';
+    else if (!mine) h += '<div class="imp-note" style="margin:0 0 16px">' + ICON('info', 16) + '<span>Курс центра: только просмотр. Свои материалы к уроку можно добавить в ленте группы.</span></div>';
+    h += '<div class="d-sec-h"><div class="d-sec-t">Структура курса</div>' + (mine && !c.archived ? '<span class="d-add" data-act="open-add-section">' + ICON('add', 16) + 'Добавить раздел</span>' : '') + '</div>';
+    h += c.sections.length ? c.sections.map(function (sec, i) { return sectionHtml(sec, i, mine && !c.archived); }).join('') : '<div class="d-none">' + (mine ? 'Разделов пока нет. Добавьте первый раздел.' : 'В курсе пока нет разделов.') + '</div>';
+    h += '<div class="d-sec-h"><div class="d-sec-t">Тесты курса</div></div>';
     h += c.tests.length ? c.tests.map(function (t) { return testCardHtml(c, t); }).join('') : '<div class="d-none">Тестов пока нет.</div>';
     if (sim.length) h += '<div class="d-sec-h"><div class="d-sec-t">Похожие курсы</div></div>' + sim.map(function (x) {
       var o = x.c;
@@ -1461,100 +1652,95 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     return h + '</div>';
   }
 
-  // ---------- импорт уроков в группу ----------
-  function impSelected(imp) {
-    var c = courseById(imp.courseId), out = [];
-    c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) { if (imp.sel[l.id]) out.push(l); }); });
-    return out;
-  }
-  function impCounters(imp) {
-    var c = courseById(imp.courseId), g = groupById(imp.groupId), o = { total: 0, sel: 0, mat: 0, asg: 0, quiz: 0, sim: 0, created: 0, replaced: 0, skipped: 0 };
-    c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) {
-      o.total++;
-      if (!imp.sel[l.id]) return;
-      o.sel++;
-      l.items.forEach(function (it) { if (it.k === 'material') o.mat++; else if (it.k === 'assignment') o.asg++; else o.quiz++; });
-      var sim = findSimilar(c, l, g.id);
-      if (sim) { o.sim++; o[choiceOf(imp, l.id, sim) === 'replace' ? 'replaced' : choiceOf(imp, l.id, sim) === 'skip' ? 'skipped' : 'created']++; } else o.created++;
-    }); });
-    return o;
-  }
-  // по умолчанию: тема из этого же урока обновляется, просто похожая — остаётся рядом
-  function choiceOf(imp, lessonId, sim) { return imp.choice[lessonId] || (sim.sameSrc ? 'replace' : 'both'); }
-  function normTitle(t) { return t.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-zа-яё0-9]+/gi, ' ').trim(); }
-  // похожая тема в группе: тот же источник, похожее название, общие теги или общие элементы
-  function findSimilar(c, l, gid) {
-    var best = null;
-    TOPICS.filter(function (t) { return t.g === gid; }).forEach(function (t) {
-      var why = [], score = 0, nt = normTitle(t.title), nl = normTitle(l.title);
-      var sameSrc = !!(t.src && t.src.courseId === c.id && t.src.lessonId === l.id);
-      if (sameSrc) { why.push('совпадает источник'); score += 100; }
-      if (nt === nl || (nt.length > 5 && nl.indexOf(nt) >= 0) || (nl.length > 5 && nt.indexOf(nl) >= 0)) { why.push('похожее название'); score += 50; }
-      var common = (t.tags || []).filter(function (x) { return l.tags.indexOf(x) >= 0; });
-      if (common.length) { why.push('общие теги: ' + common.join(', ')); score += 10 * common.length; }
-      var ci = l.items.filter(function (it) { return t.items.some(function (x) { return x.t === it.t; }); }).length;
-      if (ci) { why.push('общих элементов: ' + ci); score += ci; }
-      if (score >= 50 || (common.length && ci >= 1)) { if (!best || score > best.score) best = { topic: t, why: why, score: score, sameSrc: sameSrc }; }
-    });
-    return best;
-  }
-  // элемент темы из элемента урока; old — прежний элемент с тем же названием (сохраняем прогресс и настройки теста)
-  function lessonItem(it, old) {
-    var o = { k: it.k, f: it.f, t: it.t, s: 'pub' };
-    if (it.k === 'quiz') { o.quizId = it.quizId; o.cfg = { open: null, close: null, attempts: 2, pass: 60 }; }
-    if (old) { if (old.p) o.p = old.p; if (old.quizId) { o.quizId = old.quizId; o.cfg = old.cfg; } }
-    return o;
-  }
-  function importHtml() {
-    var s = S, imp = s.imp, c = courseById(imp.courseId), g = groupById(imp.groupId), cnt = impCounters(imp), di = 0;
-    var h = '<div class="d-bar"><span class="d-back" data-act="close-import">' + ICON('arrow_back', 24) + '</span><div class="d-title">Импорт уроков</div></div><div class="d-body">';
-    h += '<div class="d-card"><div class="d-author">Курс</div><div class="d-subj">' + esc(c.title) + '</div>' +
-      '<div class="imp-row" data-act="imp-pick-group"><span class="lbl">Группа:</span><span class="val">' + esc(g.name) + '</span>' + ICON('arrow_drop_down', 22) + '</div>' +
-      (g.courseId && g.courseId !== c.id ? '<div class="imp-note">' + ICON('warning_amber', 16) + '<span>Сейчас у группы курс «' + esc(courseById(g.courseId).title) + '». После импорта будет «' + esc(c.title) + '».</span></div>'
-        : !g.courseId ? '<div class="imp-note">' + ICON('info', 16) + '<span>У группы пока нет курса. После импорта к ней будет прикреплён «' + esc(c.title) + '».</span></div>' : '') + '</div>';
-    h += '<div class="imp-tools"><span class="c">Выбрано ' + cnt.sel + ' из ' + cnt.total + ' ' + plural(cnt.total, ['урока', 'уроков', 'уроков']) + '</span><span class="a" data-act="imp-all" data-val="' + (cnt.sel === cnt.total ? 'none' : 'all') + '">' + (cnt.sel === cnt.total ? 'Снять всё' : 'Выбрать всё') + '</span></div>';
-    c.sections.forEach(function (sec, i) {
-      h += '<div class="imp-sec">Раздел ' + (i + 1) + '. ' + esc(sec.title) + '</div>';
-      sec.lessons.forEach(function (l) {
-        var on = !!imp.sel[l.id], sim = on ? findSimilar(c, l, g.id) : null, dateTxt = '';
-        if (on && imp.dates[l.id] !== 'none') dateTxt = 'Из расписания · ' + (SCHED[g.id][di++] || '—');
-        h += '<div class="imp-les' + (on ? ' on' : ' off') + '" data-act="imp-toggle" data-id="' + l.id + '"><span class="cb">' + ICON(on ? 'check_box' : 'check_box_outline_blank', 22) + '</span><div class="l-main"><div class="l-t">' + esc(l.title) + '</div><div class="l-s">' + lesCount(l) + ' · ' + l.dur + ' мин</div>' +
-          (on ? '<div class="l-chips"><span class="lchip" data-act="imp-date" data-id="' + l.id + '">' + ICON('event', 14) + (dateTxt || 'Без даты') + '</span>' +
-            (sim ? '<span class="lchip warn">' + ICON('warning_amber', 14) + '<span class="tx">Похожая тема: «' + esc(sim.topic.title) + '»</span></span>' : '') + '</div>' : '') + '</div></div>';
-      });
-    });
-    h += '</div><div class="d-foot"><div class="prev">' + (cnt.created === 1 ? 'Будет создана' : 'Будет создано') + ' <b>' + cnt.created + '</b> ' + plural(cnt.created, ['тема', 'темы', 'тем']) + (cnt.replaced ? ' · заменено <b>' + cnt.replaced + '</b>' : '') + ' · <b>' + cnt.mat + '</b> ' + plural(cnt.mat, ['материал', 'материала', 'материалов']) + ' · <b>' + cnt.asg + '</b> ' + plural(cnt.asg, ['задание', 'задания', 'заданий']) + ' · <b>' + cnt.quiz + '</b> ' + plural(cnt.quiz, ['тест', 'теста', 'тестов']) +
-      (cnt.sim ? '<div class="w">' + ICON('warning_amber', 15) + '<span>' + cnt.sim + ' ' + plural(cnt.sim, ['урок похож', 'урока похожи', 'уроков похожи']) + ' на темы в группе — спросим при импорте</span></div>' : '') + '</div>' +
-      '<div class="btn-primary' + (cnt.sel ? '' : ' off') + '" data-act="imp-run">Импортировать' + (cnt.sel ? ' (' + cnt.sel + ')' : '') + '</div></div>';
+  // ---------- привязка курса к группе ----------
+  // из карточки курса выбирают группу, из ленты группы — курс
+  function attachSheetHtml() {
+    var a = UI.att, h = '<div class="handle"></div>';
+    if (a.mode === 'course') {
+      var c = courseById(a.courseId), gs = c.center == null ? GROUPS : centerGroups(c.center);
+      h += '<div class="sheet-title">Привязать к группе</div><div class="sheet-sub">' + esc(c.title) + '</div>';
+      h += gs.length ? gs.map(function (g) {
+        var sel = g.id === a.groupId, cur = g.courseId ? courseById(g.courseId) : null;
+        return '<div class="opt' + (sel ? ' sel' : '') + '" data-act="att-group" data-id="' + g.id + '"><span class="radio">' + ICON(sel ? 'radio_button_checked' : 'radio_button_unchecked', 22) + '</span><div class="o-main"><div class="o-name">' + esc(g.name) + '</div><div class="o-sub">' +
+          (c.center == null ? esc(centerById(g.center).name) + ' · ' : '') + (!cur ? 'курс не привязан' : cur.id === c.id ? 'этот курс уже привязан' : 'сейчас: ' + esc(cur.title)) + '</div></div>' + (sel ? '<span class="chk">' + ICON('check', 22) + '</span>' : '') + '</div>';
+      }).join('') : '<div class="opt-empty">У вас пока нет групп</div>';
+      var g = groupById(a.groupId), old = g && g.courseId && g.courseId !== c.id ? courseById(g.courseId) : null;
+      if (old) h += '<div class="imp-note">' + ICON('warning_amber', 16) + '<span>Курс «' + esc(old.title) + '» будет откреплён. Собственные материалы и результаты группы сохранятся.</span></div>';
+      h += '<div class="btn-primary' + (a.groupId ? '' : ' off') + '" data-act="att-go" style="margin-top:12px">' + (old ? 'Заменить курс' : 'Привязать') + '</div>';
+      return h;
+    }
+    var g = groupById(a.groupId), own = COURSES.filter(function (c) { return c.center == null && !c.archived; });
+    var cat = COURSES.filter(function (c) { return c.center === g.center && !c.mine && c.allowed; });
+    var opt = function (c) {
+      var sel = c.id === a.courseId, st = courseStats(c), cur = g.courseId === c.id;
+      return '<div class="opt' + (sel ? ' sel' : '') + '" data-act="att-course" data-id="' + c.id + '"><span class="radio">' + ICON(sel ? 'radio_button_checked' : 'radio_button_unchecked', 22) + '</span><div class="o-main"><div class="o-name">' + esc(c.title) + '</div><div class="o-sub">' + esc(c.subject) + ' · ' + st.lessons + ' ' + plural(st.lessons, ['урок', 'урока', 'уроков']) + (cur ? ' · привязан сейчас' : '') + '</div></div>' + (sel ? '<span class="chk">' + ICON('check', 22) + '</span>' : '') + '</div>';
+    };
+    h += '<div class="sheet-title">' + (g.courseId ? 'Заменить курс' : 'Привязать курс') + '</div><div class="sheet-sub">' + esc(g.name) + ' · ' + esc(centerById(g.center).name) + '</div>';
+    h += '<div class="f-sec"><div class="f-title">Мои курсы</div>' + (own.length ? own.map(opt).join('') : '<div class="set-hint">Своих курсов пока нет.</div>') + '</div>';
+    h += '<div class="f-sec"><div class="f-title">Курсы центра, разрешённые вам</div>' + (cat.length ? cat.map(opt).join('') : '<div class="set-hint">Центр пока не открыл вам ни одного курса.</div>') + '</div>';
+    h += '<div class="btn-primary' + (a.courseId ? '' : ' off') + '" data-act="att-go" style="margin-top:12px">' + (g.courseId ? 'Заменить курс' : 'Привязать курс') + '</div>';
     return h;
   }
-  function impGroupsSheetHtml() {
-    var imp = S.imp;
-    return '<div class="handle"></div><div class="sheet-title">В какую группу импортировать</div>' + centerGroups().map(function (g) {
-      var sel = g.id === imp.groupId;
-      return '<div class="opt' + (sel ? ' sel' : '') + '" data-act="imp-group" data-id="' + g.id + '"><span class="radio">' + ICON(sel ? 'radio_button_checked' : 'radio_button_unchecked', 22) + '</span><div class="o-main"><div class="o-name">' + esc(g.name) + '</div><div class="o-sub">' + esc(groupCourseName(g)) + ' · ' + g.n + ' уч.</div></div>' + (sel ? '<span class="chk">' + ICON('check', 22) + '</span>' : '') + '</div>';
-    }).join('');
-  }
-  function conflictSheetHtml() {
-    var s = S, imp = s.imp, c = courseById(imp.courseId), g = groupById(imp.groupId);
-    var pairs = impSelected(imp).map(function (l) { return { l: l, sim: findSimilar(c, l, g.id) }; }).filter(function (p) { return p.sim; });
-    var n = { replace: 0, both: 0, skip: 0 }, h = '<div class="handle"></div><div class="sheet-title">Похожие темы</div><div class="sheet-sub">В группе «' + esc(g.name) + '» уже есть темы, похожие на выбранные уроки. Что с ними сделать?</div>';
-    h += pairs.map(function (p) {
-      var ch = choiceOf(imp, p.l.id, p.sim), own = p.sim.topic.items.filter(function (x) { return !p.l.items.some(function (it) { return it.t === x.t; }); }).length;
-      n[ch]++;
-      var opt = function (val, label) { return '<div class="chip' + (ch === val ? ' sel' : '') + '" data-act="cf-choice" data-id="' + p.l.id + '" data-val="' + val + '">' + label + '</div>'; };
-      return '<div class="cf"><div class="cf-l">Урок курса</div><div class="cf-t">' + esc(p.l.title) + '</div><div class="cf-l" style="margin-top:6px">Тема в группе</div><div class="cf-t">' + esc(p.sim.topic.title) + '</div><div class="cf-why">' + esc(p.sim.why.join(' · ')) + '</div>' +
-        '<div class="cf-acts">' + opt('replace', 'Заменить') + opt('both', 'Оставить обе') + opt('skip', 'Пропустить') + '</div>' +
-        '<div class="set-hint">' + (ch === 'replace' ? 'Элементы темы заменятся элементами урока, название и дата сохранятся.' + (own ? ' Ваши элементы, которых нет в уроке, будут удалены: ' + own + '.' : '')
-          : ch === 'both' ? 'Урок станет новой темой рядом со старой.' : 'Урок не будет импортирован.') + '</div></div>';
-    }).join('');
-    var parts = [];
-    if (n.replace) parts.push('заменить: ' + n.replace);
-    if (n.both) parts.push('оставить обе: ' + n.both);
-    if (n.skip) parts.push('пропустить: ' + n.skip);
-    return h + '<div class="sheet-foot"><div class="set-hint">Итог — ' + parts.join(' · ') + '</div><div class="btn-primary" data-act="cf-go">Продолжить</div></div>';
+  function detachSheetHtml() {
+    var g = groupById(UI.det.groupId), c = g && g.courseId && courseById(g.courseId), n = ownCount(g.id);
+    if (!c) return '';
+    return '<div class="handle"></div><div class="sheet-title">Открепить курс?</div><div class="sheet-sub">' + esc(g.name) + ' · ' + esc(c.title) + '</div>' +
+      '<div class="set-hint" style="margin:0 0 12px">Уроки и материалы курса скроются от учеников. Собственные материалы (' + n + ') и результаты группы сохранятся и вернутся вместе с курсом.</div>' +
+      '<div class="btn-primary" data-act="detach-go">Открепить</div><div class="d-btn" data-act="close-sheet" style="margin:8px 0 0">Отмена</div>';
   }
 
+  // ---------- передача курса в центр ----------
+  function transferSheetHtml() {
+    var c = courseById(UI.tr.courseId);
+    if (!c) return '';
+    return '<div class="handle"></div><div class="sheet-title">Передать в центр</div><div class="sheet-sub">' + esc(c.title) + '<br>Курс появится в каталоге выбранного центра как курс этого центра.</div>' +
+      CENTERS.map(function (x) {
+        var done = c.transfers.indexOf(x.name) >= 0, sel = UI.tr.centerId === x.id;
+        return '<div class="opt' + (sel ? ' sel' : '') + (done ? ' off' : '') + '"' + (done ? '' : ' data-act="tr-pick" data-id="' + x.id + '"') + '><span class="radio">' + ICON(sel ? 'radio_button_checked' : 'radio_button_unchecked', 22) + '</span><div class="o-main"><div class="o-name">' + esc(x.name) + '</div><div class="o-sub">' + (done ? 'курс уже передан в этот центр' : 'каталог этого центра') + '</div></div>' + (sel ? '<span class="chk">' + ICON('check', 22) + '</span>' : '') + '</div>';
+      }).join('') +
+      '<div class="set-hint">Передача бесплатна. Редактировать курс смогут автор и администраторы центра.</div>' +
+      '<div class="btn-primary' + (UI.tr.centerId ? '' : ' off') + '" data-act="tr-go" style="margin-top:12px">Передать</div>';
+  }
+
+  // ---------- наполнение курса: раздел, урок, материал ----------
+  function addSecSheetHtml() {
+    var c = courseById(UI.as.courseId);
+    if (!c) return '';
+    return '<div class="handle"></div><div class="sheet-title">Новый раздел</div><div class="sheet-sub">Курс «' + esc(c.title) + '»</div>' +
+      '<div class="f-field"><label for="app-as-title">Название раздела</label><input class="f-input" id="app-as-title" type="text" placeholder="Например: Повторение" autocomplete="off"></div>' +
+      '<div class="btn-primary" data-act="save-section">Добавить раздел</div>';
+  }
+  function addLesSheetHtml() {
+    var c = courseById(UI.al.courseId), sec = c && c.sections[UI.al.si];
+    if (!sec) return '';
+    return '<div class="handle"></div><div class="sheet-title">Новый урок</div><div class="sheet-sub">Курс «' + esc(c.title) + '» · раздел «' + esc(sec.title) + '»</div>' +
+      '<div class="f-field"><label for="app-al-title">Название урока</label><input class="f-input" id="app-al-title" type="text" placeholder="Например: Словари и множества" autocomplete="off"></div>' +
+      '<div class="f-field"><label for="app-al-dur">Длительность, мин</label><input class="f-input" id="app-al-dur" type="number" min="1" max="240" value="45"></div>' +
+      '<div class="btn-primary" data-act="save-lesson">Добавить урок</div>';
+  }
+  function addMatSheetHtml() {
+    var a = UI.am, t = a.topicId ? topicById(a.topicId) : null, c = a.courseId ? courseById(a.courseId) : null, l = c && lessonById(c, a.lessonId);
+    if (!t && !l) return '';
+    var where = t ? 'Урок «' + t.title + '» · ' + groupById(t.g).name : 'Курс «' + c.title + '» · урок «' + l.title + '»';
+    if (!a.type) {
+      return '<div class="handle"></div><div class="sheet-title">Добавить материал</div><div class="sheet-sub">' + esc(where) + '</div>' +
+        '<div class="mt-grid">' + MTYPES.map(function (m) { return '<div class="mt" data-act="am-type" data-val="' + m[0] + '"><span class="mt-ic">' + ICON(m[2], 20) + '</span><span class="mt-t">' + m[1] + '</span></div>'; }).join('') + '</div>';
+    }
+    var m = typeByKey(a.type);
+    var field = function (id, label, ph, type) { return '<div class="f-field"><label for="' + id + '">' + label + '</label><input class="f-input" id="' + id + '" type="' + (type || 'text') + '" placeholder="' + ph + '" autocomplete="off"></div>'; };
+    var area = function (id, label, ph) { return '<div class="f-field"><label for="' + id + '">' + label + '</label><textarea class="f-input" id="' + id + '" rows="3" placeholder="' + ph + '"></textarea></div>'; };
+    var h = '<div class="handle"></div><div class="sheet-title-row"><div class="sheet-title">' + m[1] + '</div><span class="f-reset" data-act="am-back">' + ICON('chevron_left', 16) + 'Тип</span></div><div class="sheet-sub">' + esc(where) + '</div>';
+    h += field('app-am-title', 'Название', { note: 'Конспект: словари', video: 'Видео: словари за 10 минут', homework: 'Домашнее: 10 задач', quiz: 'Словари: итоговый тест', practice: 'Практика: разбор задач', pdf: 'Учебник: тема урока', slides: 'Презентация: тема урока', audio: 'Аудио: диалог', link: 'Справочник по теме' }[a.type]);
+    if (a.type === 'note') h += area('app-am-text', 'Текст конспекта', 'Главное по теме на одном экране');
+    else if (a.type === 'video') h += field('app-am-url', 'Ссылка на видео', 'https://…') + field('app-am-dur', 'Длительность, мин', '10', 'number');
+    else if (a.type === 'homework' || a.type === 'practice') h += area('app-am-text', 'Условие задания', 'Что нужно сделать и как сдать') + (a.type === 'homework' ? '<div class="set-hint">Срок сдачи задаётся в группе.</div>' : '');
+    else if (a.type === 'quiz') {
+      h += field('app-am-bank', 'Вопросов в банке', '20', 'number') +
+        '<div class="f-field"><label>Набор</label><div class="seg-level"><span class="sl' + (a.mode !== 'random' ? ' sel' : '') + '" data-act="am-mode" data-val="fixed">Фиксированный</span><span class="sl' + (a.mode === 'random' ? ' sel' : '') + '" data-act="am-mode" data-val="random">Случайные 10</span></div></div>';
+    } else if (a.type === 'link') h += field('app-am-url', 'Ссылка', 'https://…');
+    else h += '<div class="set-hint">Файл прикрепляется после сохранения — в прототипе не выбирается.</div>';
+    return h + '<div class="btn-primary" data-act="save-mat" style="margin-top:12px">Добавить</div>';
+  }
   // ---------- тест курса и настройки для группы ----------
   function quizItem() {
     var q = UI.quiz, t = q && q.topic ? topicById(q.topic) : null;
@@ -1565,12 +1751,18 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     return '<div class="set-row"><div class="k">' + label + '</div><div class="dstep"><span class="st" data-act="qz-date" data-key="' + key + '" data-d="-1">' + ICON('chevron_left', 20) + '</span><span class="sv">' + (val || 'Без даты') + '</span><span class="st" data-act="qz-date" data-key="' + key + '" data-d="1">' + ICON('chevron_right', 20) + '</span></div></div>';
   }
   function itemOf() { var u = UI.item, t = u && topicById(u.topic); return t ? t.items.filter(function (x) { return x.id === u.item; })[0] || null : null; }
+  // откуда тест в группе: общий тест курса, копия для группы или собственный тест преподавателя
+  function quizOrigin(it) {
+    var qi = it.quizId ? TESTS[it.quizId] : null;
+    if (it.copy) return 'Копия для группы';
+    return qi && qi.course ? 'Из курса «' + qi.course.title + '»' : 'Собственный тест';
+  }
   // меню элемента (кнопка «⋯»): быстрые действия; тап по строке открывает страницу элемента
   function itemSheetHtml() {
     var t = topicById(UI.item.topic), it = itemOf();
     if (!it) return '';
-    var isQ = it.k === 'quiz', isA = it.k === 'assignment', qi = it.quizId ? TESTS[it.quizId] : null;
-    var h = '<div class="handle"></div><div class="sheet-title">' + esc(it.t) + '</div><div class="sheet-sub">' + kindLine(it) + ' · ' + STATUS[it.s] + '<br>' + esc(t.gname) + ' · ' + esc(t.title) + '</div>';
+    var isQ = it.k === 'quiz', isA = it.k === 'assignment';
+    var h = '<div class="handle"></div><div class="sheet-title">' + esc(it.t) + '</div><div class="sheet-sub">' + kindLine(it) + ' · ' + STATUS[it.s] + (it.own ? ' · собственный материал' : '') + '<br>' + esc(t.gname) + ' · ' + esc(t.title) + '</div>';
     var facts = [];
     if (it.opens) facts.push('Откроется ' + it.opens);
     if (it.due) facts.push('Срок: ' + it.due);
@@ -1580,7 +1772,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var row = function (title, sub, act, msg, sec) { return '<div class="use" data-act="' + act + '" data-topic="' + t.id + '" data-id="' + it.id + '"' + (msg ? ' data-msg="' + msg + '"' : '') + (sec ? ' data-sec="' + sec + '"' : '') + '><div class="u-main"><div class="u-g">' + title + '</div><div class="u-s">' + sub + '</div></div>' + ICON('chevron_right', 18) + '</div>'; };
     h += '<div class="uses">';
     if (isQ) h += row('Результаты', 'Кто сдал и на сколько баллов', 'open-item', '', 'res') +
-      '<div class="use" data-act="quiz-settings" data-topic="' + t.id + '" data-id="' + it.id + '"><div class="u-main"><div class="u-g">Настройки теста</div><div class="u-s">' + (it.copy ? 'Копия для группы' : qi ? 'Из курса «' + esc(qi.course.title) + '»' : 'Даты, попытки, проходной балл') + '</div></div>' + ICON('chevron_right', 18) + '</div>';
+      '<div class="use" data-act="quiz-settings" data-topic="' + t.id + '" data-id="' + it.id + '"><div class="u-main"><div class="u-g">Настройки теста</div><div class="u-s">' + esc(quizOrigin(it)) + ' · даты, попытки, проходной балл</div></div>' + ICON('chevron_right', 18) + '</div>';
     else if (isA) h += row('Проверить работы', it.p && it.p[2] ? 'Есть работы на проверке' : 'Сданные работы и оценки', 'open-item', '', 'sub') + row('Редактировать', 'Условие, срок, файлы', 'toast', 'Редактирование задания — в прототипе не выполняется');
     else h += row('Открыть материал', FMT[it.f] || 'Ссылка', 'open-item') + row('Редактировать', 'Название, файл, доступ', 'toast', 'Редактирование материала — в прототипе не выполняется');
     return h + '</div>';
@@ -1588,14 +1780,14 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function quizGroupSheetHtml() {
     var q = UI.quiz, it = quizItem();
     if (!it) return '';
-    var t = topicById(q.topic), info = TESTS[it.quizId], cfg = ensureCfg(it);
-    var h = '<div class="handle"></div><div class="sheet-title-row"><div class="sheet-title">Тест в группе</div>' + (q.from ? '<span class="f-reset" data-act="quiz-course" data-id="' + it.quizId + '">' + ICON('chevron_left', 16) + 'К тесту курса</span>' : '') + '</div>' +
-      '<div class="sheet-sub">' + esc(it.t) + '<br>' + (it.copy ? 'Копия для группы «' + esc(t.gname) + '»' : 'Из курса «' + esc(info.course.title) + '» · группа «' + esc(t.gname) + '»') + '</div>';
+    var t = topicById(q.topic), info = TESTS[it.quizId], cfg = ensureCfg(it), fromCourse = !!(info && info.course);
+    var h = '<div class="handle"></div><div class="sheet-title-row"><div class="sheet-title">Тест в группе</div>' + (q.from && fromCourse ? '<span class="f-reset" data-act="quiz-course" data-id="' + it.quizId + '">' + ICON('chevron_left', 16) + 'К тесту курса</span>' : '') + '</div>' +
+      '<div class="sheet-sub">' + esc(it.t) + '<br>' + (it.copy ? 'Копия для группы «' + esc(t.gname) + '»' : fromCourse ? 'Из курса «' + esc(info.course.title) + '» · группа «' + esc(t.gname) + '»' : 'Собственный тест · группа «' + esc(t.gname) + '»') + '</div>';
     h += dateRow('open', 'Открыть', cfg.open) + dateRow('close', 'Закрыть', cfg.close);
     h += '<div class="set-row"><div class="k">Попытки</div><div class="set-seg">' + [[1, '1'], [2, '2'], [3, '3'], [0, '∞']].map(function (a) { return '<div class="sg' + (cfg.attempts === a[0] ? ' sel' : '') + '" data-act="qz-attempts" data-val="' + a[0] + '">' + a[1] + '</div>'; }).join('') + '</div></div>';
     h += '<div class="set-row"><div class="k">Проходной балл</div><div class="set-seg">' + [50, 60, 70, 80].map(function (p) { return '<div class="sg' + (cfg.pass === p ? ' sel' : '') + '" data-act="qz-pass" data-val="' + p + '">' + p + '%</div>'; }).join('') + '</div></div>';
     h += '<div class="set-hint">Даты, попытки и проходной балл действуют только для этой группы — тест курса остаётся общим.</div>';
-    h += '<div class="copy-row"><div class="c-main"><div class="c-t">Копия для группы</div><div class="c-s">' + (it.copy ? 'Это копия: вопросы можно менять для этой группы, курс не затрагивается.' : 'Отвязать тест от курса: вопросы можно будет менять только для этой группы.') + '</div></div><div class="btn-tonal" data-act="qz-copy">' + ICON(it.copy ? 'link_off' : 'content_copy', 16) + (it.copy ? 'Вернуть общий' : 'Создать копию') + '</div></div>';
+    if (fromCourse) h += '<div class="copy-row"><div class="c-main"><div class="c-t">Копия для группы</div><div class="c-s">' + (it.copy ? 'Это копия: вопросы можно менять для этой группы, курс не затрагивается.' : 'Отвязать тест от курса: вопросы можно будет менять только для этой группы.') + '</div></div><div class="btn-tonal" data-act="qz-copy">' + ICON(it.copy ? 'link_off' : 'content_copy', 16) + (it.copy ? 'Вернуть общий' : 'Создать копию') + '</div></div>';
     return h + '<div class="btn-primary" data-act="qz-save">Сохранить</div>';
   }
   function quizCourseSheetHtml() {
@@ -1608,32 +1800,9 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       '<div class="set-hint">' + (t.mode === 'random' ? 'Каждому ученику достанутся ' + t.n + ' случайных вопросов из ' + t.bank + '.' : 'Один и тот же набор из ' + t.n + ' вопросов для всех учеников и групп.') + ' Набор общий для всех групп.</div></div></div>';
     h += '<div class="f-sec"><div class="f-title">Группы, где используется тест (' + uses.length + ')</div>' + (uses.length ? uses.map(function (u) {
       return '<div class="use" data-act="quiz-settings" data-topic="' + u.topic.id + '" data-id="' + u.item.id + '" data-from="course"><div class="u-main"><div class="u-g">' + esc(u.group.name) + ' · ' + esc(u.topic.title) + '</div><div class="u-s">' + esc(cfgText(u.item)) + '</div></div>' + ICON('chevron_right', 18) + '</div>';
-    }).join('') : '<div class="set-hint">Тест пока не добавлен ни в одну тему.</div>') + '</div>';
+    }).join('') : '<div class="set-hint">Тест пока не используется ни в одной группе.</div>') + '</div>';
     return h + '<div class="btn-primary" data-act="close-sheet">Готово</div>';
   }
-
-  // ---------- обновление темы из курса ----------
-  function topicDiff(t) {
-    var c = t.src && courseById(t.src.courseId), l = null, news = [], own = [], have = {}, inL = {};
-    if (!c) return null;
-    c.sections.forEach(function (sec) { sec.lessons.forEach(function (x) { if (x.id === t.src.lessonId) l = x; }); });
-    if (!l) return null;
-    t.items.forEach(function (it) { have[it.t] = true; });
-    l.items.forEach(function (it) { inL[it.t] = true; if (!have[it.t]) news.push(it); });
-    t.items.forEach(function (it) { if (!inL[it.t]) own.push(it); });
-    return { course: c, lesson: l, news: news, own: own };
-  }
-  function updateSheetHtml() {
-    var u = UI.upd, d = u && topicDiff(topicById(u.topic));
-    if (!d) return '';
-    var row = function (it) { return '<div class="el"><div class="ico' + (it.k !== 'material' ? ' warn' : '') + '">' + ICON(elIcon(it), 16) + '</div><div class="t">' + esc(it.t) + '</div><div class="k">' + elKind(it) + '</div></div>'; };
-    var h = '<div class="handle"></div><div class="sheet-title">Обновить тему из курса</div><div class="sheet-sub">Курс «' + esc(d.course.title) + '» · урок «' + esc(d.lesson.title) + '»</div>';
-    h += '<div class="f-sec"><div class="f-title">Новые элементы в курсе (' + d.news.length + ')</div>' + (d.news.length ? d.news.map(row).join('') : '<div class="set-hint">Новых элементов нет.</div>') + '</div>';
-    h += '<div class="f-sec"><div class="f-title">Ваши элементы, которых нет в курсе (' + d.own.length + ')</div>' + (d.own.length ? d.own.map(row).join('') : '<div class="set-hint">Таких элементов нет.</div>') + '</div>';
-    h += '<div class="copy-row" data-act="upd-keep"><span class="cbx">' + ICON(u.keep ? 'check_box' : 'check_box_outline_blank', 22) + '</span><div class="c-main"><div class="c-t">Не затирать мои правки</div><div class="c-s">' + (u.keep ? 'Добавятся только новые элементы, ваши останутся.' : 'Тема будет приведена к курсу: ваши элементы удалятся.') + '</div></div></div>';
-    return h + '<div class="btn-primary" data-act="upd-apply">Обновить тему</div>';
-  }
-
   // ---------- страница элемента: демо-данные ----------
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   // о чём элемент: три тезиса по ключевому слову в названии
@@ -1766,22 +1935,25 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     else if (it.f === 'audio') { m.dur = (m.min ? +m.min : 3 + h % 7) + ':' + pad2(h % 60); if (!m.size) m.size = mb(3 + h % 6); }
     else if (it.f === 'note') m.pages = 1 + h % 3;
     else if (it.f === 'link') m.url = 'example.org/' + (it.k === 'material' ? 'page' : 'file') + '/' + (1000 + h % 9000);
+    else if (it.f === 'csv') m.rows = [['Ученик', 'Задача', 'Баллы'], ['Алишер Каримов', '1', '5'], ['Дилноза Сафарова', '1', '4'], ['Фарход Назаров', '2', '3']];
     return m;
   }
   function filesOf(it, m, seed) {
     var h = hash(seed + 'f'), base = it.t.replace(/^[^:]+:\s*/, '').replace(/\s*\(.*\)$/, ''), out = [], ext = { pdf: 'pdf', video: 'mp4', slides: 'pptx', audio: 'mp3', note: 'pdf' }[it.f];
     var mb = function (n) { return (n / 10).toFixed(1).replace('.', ',') + ' МБ'; };
     if (it.k === 'material' && ext) out.push({ name: base + '.' + ext, size: m.size || '0,2 МБ' });
-    if (it.k === 'material' && it.f === 'note' && h % 2) out.push({ name: 'Иллюстрации.zip', size: mb(6 + h % 9) });
+    if (it.k === 'material' && it.f === 'note' && h % 2) out.push({ name: 'Иллюстрации.pdf', size: mb(6 + h % 9) });
     if (it.k === 'assignment') {
       out.push({ name: 'Условие: ' + base + '.pdf', size: mb(2 + h % 9) });
       if (h % 2) out.push({ name: 'Данные для задания.csv', size: '18 КБ' });
     }
     return out;
   }
+  // вложение открывается в просмотре внутри приложения: скачивания нет
   function attHtml(files) {
-    return files.map(function (f) { return '<div class="att" data-act="toast" data-msg="Скачивание файла — в прототипе не выполняется">' + ICON('attach_file', 20) + '<span class="a-n">' + esc(f.name) + '</span><span class="a-s">' + esc(f.size) + '</span></div>'; }).join('');
+    return files.map(function (f, i) { return '<div class="att" data-act="open-file" data-i="' + i + '">' + ICON('attach_file', 20) + '<span class="a-n">' + esc(f.name) + '</span><span class="a-s">' + esc(f.size) + '</span>' + ICON('chevron_right', 18) + '</div>'; }).join('');
   }
+  function fileType(name) { return { pdf: 'pdf', mp4: 'video', pptx: 'slides', mp3: 'audio', csv: 'csv' }[String(name).split('.').pop().toLowerCase()] || 'pdf'; }
   // прогресс из подписи элемента: «4/5 сдали · 1 на проверке»
   function progOf(it) {
     var m = it.p && /(\d+)\/(\d+)\s+(открыли|сдали)/.exec(it.p[1]);
@@ -1829,7 +2001,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   }
   function usesOfLesson(courseId, lessonId, title) {
     var out = [];
-    TOPICS.forEach(function (t) { if (t.src && t.src.courseId === courseId && t.src.lessonId === lessonId) { var it = t.items.filter(function (x) { return x.t === title; })[0]; if (it) out.push({ t: t, it: it }); } });
+    TOPICS.forEach(function (t) { if (themeActive(t) && t.src.courseId === courseId && t.src.lessonId === lessonId) { var it = t.items.filter(function (x) { return x.t === title; })[0]; if (it) out.push({ t: t, it: it }); } });
     return out;
   }
   // просмотр материала: видео, аудио, документ, слайды, конспект или ссылка
@@ -1861,12 +2033,14 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     if (it.f === 'link') {
       return '<div class="vw vw-link"><div class="vw-url">' + ICON('link', 18) + '<span>' + esc(m.url) + '</span></div><div class="d-btn" style="margin:0" data-act="toast" data-msg="Внешняя ссылка — в прототипе не открывается">' + ICON('open_in_new', 18) + 'Открыть ссылку</div></div>';
     }
+    if (it.f === 'csv' && m.rows) {
+      return '<div class="vw vw-doc"><div class="vw-page"><table class="vw-table">' + m.rows.map(function (r, i) { return '<tr>' + r.map(function (c) { return i ? '<td>' + esc(c) + '</td>' : '<th>' + esc(c) + '</th>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
+        '<div class="vw-ctl"><span class="vw-n">Таблица · ' + (m.rows.length - 1) + ' строки</span><span class="vw-n">предпросмотр</span></div></div>';
+    }
     return '';
   }
   // страница элемента: {topic, item} — элемент темы группы, {course, lesson, i} — элемент урока, {course, test} — тест курса
-  function pageTarget() {
-    var u = S.item;
-    if (!u) return null;
+  function baseTarget(u) {
     if (u.topic != null) {
       var t = topicById(u.topic), it = t && t.items.filter(function (x) { return x.id === u.item; })[0];
       return it ? { kind: 'group', t: t, it: it, key: 'g' + t.id + '-' + it.id } : null;
@@ -1880,6 +2054,25 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     if (!el) return null;
     if (el.k === 'quiz' && el.quizId && TESTS[el.quizId]) return { kind: 'test', c: c, test: TESTS[el.quizId].test, key: 't' + c.id + '-' + el.quizId };
     return { kind: 'course', c: c, sec: sec, l: l, it: el, si: si, li: li, key: 'c' + c.id + '-' + l.id + '-' + u.i };
+  }
+  function pageTarget() {
+    var u = S.item, tg = u && baseTarget(u);
+    if (!tg || u.file == null || tg.kind === 'test') return tg;
+    var seed = seedOf(tg), files = filesOf(tg.it, mockOf(tg.it, seed), seed), f = files[u.file];
+    if (!f) return tg;
+    var fit = { k: 'material', f: fileType(f.name), t: f.name };
+    return { kind: 'file', base: tg, it: fit, file: f, m: mockOf(fit, f.name), key: tg.key + '-f' + u.file };
+  }
+  function subjectOf(gid) { var g = groupById(gid), c = g && g.courseId && courseById(g.courseId); return c ? c.subject : 'Информатика'; }
+  // просмотр вложения: файл открывается здесь же, без скачивания
+  function filePageHtml(tg) {
+    var f = tg.file, b = tg.base;
+    var h = '<div class="d-bar"><span class="d-back" data-act="close-file">' + ICON('arrow_back', 24) + '</span><div class="d-title">' + esc(f.name) + '</div></div><div class="d-body">' +
+      '<div class="d-card"><div class="d-badges" style="margin-top:0"><span class="tbadge">' + ICON('visibility', 13) + 'Просмотр в приложении</span><span class="tbadge grp">' + esc(f.size) + '</span></div>' +
+      info('Файл', f.name) + info('К элементу', b.it.t) + info('Скачивание', 'Недоступно: файл открывается только внутри приложения') + '</div>' +
+      '<div class="vw-wrap">' + viewerHtml(tg.it, tg.m) + '</div>' +
+      '<div class="set-hint" style="margin-top:10px">' + ICON('info', 14) + ' Содержимое файла показано в прототипе условно.</div></div>';
+    return h;
   }
   function seedOf(tg) { return tg.it.t; } // размеры и страницы считаются по названию — в группе и в курсе они совпадают
   function pageBar(title, edit) {
@@ -1900,16 +2093,17 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function quizPageHtml(tg) {
     var t = tg.t, it = tg.it, cfg = ensureCfg(it), qi = TESTS[it.quizId], pg = progOf(it), rows = pg ? studentRows(it, t, cfg) : [];
     var h = pageBar(it.t, false) + '<div class="d-body"><div class="d-card"><div class="d-badges" style="margin-top:0"><span class="tbadge">' + ICON('quiz', 13) + 'Тест</span>' + statusPill(it) +
-      (it.copy ? '<span class="tbadge grp">' + ICON('content_copy', 12) + 'копия для группы</span>' : qi ? '<span class="tbadge grp">' + ICON('link', 12) + 'из курса «' + esc(qi.course.title) + '»</span>' : '') + '</div>' +
-      info('Тема и группа', t.gname + ' · ' + t.title) + info('Видимость', visText(it)) + cfgInfo(it) +
+      (it.copy ? '<span class="tbadge grp">' + ICON('content_copy', 12) + 'копия для группы</span>' : qi && qi.course ? '<span class="tbadge grp">' + ICON('link', 12) + 'из курса «' + esc(qi.course.title) + '»</span>' : '<span class="tbadge grp">' + ICON('person', 12) + 'собственный тест</span>') + '</div>' +
+      info('Группа и урок', t.gname + ' · ' + t.title) + info('Видимость', visText(it)) + cfgInfo(it) +
       '<div class="d-btn primary" style="margin:12px 0 0" data-act="quiz-settings" data-topic="' + t.id + '" data-id="' + it.id + '">' + ICON('tune', 18) + 'Настройки теста</div></div>';
     h += '<div class="d-sec-h" data-sec="res"><div class="d-sec-t">Результаты</div>' + (pg ? '<span class="d-cnt">' + pg.n + ' из ' + pg.total + ' сдали</span>' : '') + '</div>' + (rows.length ? stuHtml(rows) : '<div class="d-none">' + noStats(it) + '</div>');
-    if (info) h += '<div class="d-sec-h"><div class="d-sec-t">Примеры вопросов</div><span class="d-cnt">3 из ' + qi.test.bank + '</span></div>' + questionsHtml(it.quizId, qi.course.subject);
+    if (qi) h += '<div class="d-sec-h"><div class="d-sec-t">Примеры вопросов</div><span class="d-cnt">3 из ' + qi.test.bank + '</span></div>' + questionsHtml(it.quizId, qi.course ? qi.course.subject : subjectOf(t.g));
     return h + '</div>';
   }
   function elPageHtml() {
     var tg = pageTarget();
     if (!tg) return '';
+    if (tg.kind === 'file') return filePageHtml(tg);
     if (tg.kind === 'test') return testPageHtml(tg);
     if (tg.kind === 'group' && tg.it.k === 'quiz') return quizPageHtml(tg);
     var grp = tg.kind === 'group', it = tg.it, seed = seedOf(tg), m = mockOf(it, seed), files = filesOf(it, m, seed);
@@ -1917,12 +2111,12 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var h = pageBar(it.t, true) + '<div class="d-body"><div class="d-card"><div class="d-badges" style="margin-top:0">' +
       (grp ? '<span class="tbadge">' + ICON(elIcon(it), 13) + kindLine(it) + '</span>' + statusPill(it)
         : '<span class="tbadge">' + ICON(elIcon(it), 13) + elKind(it) + '</span>' + (typeof it.s === 'string' && !isStatus(it.s) ? '<span class="tbadge grp">' + esc(it.s) + '</span>' : '')) + '</div>';
-    if (grp) h += info('Тема и группа', tg.t.gname + ' · ' + tg.t.title) + info('Видимость', visText(it));
+    if (grp) h += info('Группа и урок', tg.t.gname + ' · ' + tg.t.title) + info('Видимость', visText(it));
     else h += info('Курс', tg.c.title) + info('Урок', 'Раздел ' + tg.si + '. ' + tg.sec.title + ' · Урок ' + tg.li + '. ' + tg.l.title);
     if (it.k === 'material') {
-      h += '<div class="vw-wrap">' + viewerHtml(it, m) + '</div><div class="d-desc">' + esc('Материал к ' + (grp ? 'теме' : 'уроку') + ' «' + topic + '». ' + MOCKDESC[it.f]) + '</div>';
+      h += '<div class="vw-wrap">' + viewerHtml(it, m) + '</div><div class="d-desc">' + esc('Материал к уроку «' + topic + '». ' + MOCKDESC[it.f]) + '</div>';
     } else {
-      h += '<div class="d-desc">' + esc('Выполните задание по теме «' + topic + '»: ' + m.points.join('; ') + '. ' + (it.f === 'practice' ? 'Работа рассчитана на 20 минут урока.' : 'Ответ прикрепите файлом или текстом до указанного срока.')) + '</div>' +
+      h += '<div class="d-desc">' + esc('Выполните задание по уроку «' + topic + '»: ' + m.points.join('; ') + '. ' + (it.f === 'practice' ? 'Работа рассчитана на 20 минут урока.' : 'Ответ прикрепите файлом или текстом до указанного срока.')) + '</div>' +
         '<div class="d-stats"><span class="d-stat"><b>' + max + '</b>' + plural(max, ['балл', 'балла', 'баллов']) + '</span>' + (it.f === 'practice' ? '<span class="d-stat"><b>20</b>минут</span>' : '') + (grp && it.due ? '<span class="d-stat"><b>' + it.due + '</b>срок</span>' : '') + '</div>' +
         (grp ? '' : info('Срок', 'Задаётся при добавлении в группу'));
     }
@@ -1935,7 +2129,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       var uses = usesOfLesson(tg.c.id, tg.l.id, it.t);
       h += '<div class="d-sec-h"><div class="d-sec-t">Где используется</div><span class="d-cnt">' + uses.length + '</span></div>' + (uses.length ? '<div class="tcard"><div class="uses" style="margin-top:0;border-top:none;padding-top:0">' + uses.map(function (u) {
         return '<div class="use" data-act="goto-topic" data-id="' + u.t.id + '"><div class="u-main"><div class="u-g">' + esc(u.t.gname) + ' · ' + esc(u.t.title) + '</div><div class="u-s">' + esc(u.it.s === 'pub' ? (u.it.p ? u.it.p[1] : 'Опубликовано') : STATUS[u.it.s]) + '</div></div>' + ICON('chevron_right', 18) + '</div>';
-      }).join('') + '</div></div>' : '<div class="d-none">Урок ещё не импортирован ни в одну группу.</div>');
+      }).join('') + '</div></div>' : '<div class="d-none">Урок пока не используется ни в одной группе.</div>');
     }
     return h + '</div>';
   }
@@ -1962,11 +2156,13 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function openItemMenu(topicId, itemId) { UI.item = { topic: topicId, item: itemId }; UI.sheet = 'item'; UI.popup = null; UI.menu = false; renderOverlays(); }
   function openEl(courseId, lessonId, i) { UI.sheet = null; UI.popup = null; UI.vw = null; UI.menu = false; setData({ item: { course: courseId, lesson: lessonId, i: i }, journal: null }); }
   function openTest(courseId, testId) { UI.sheet = null; UI.popup = null; UI.vw = null; UI.menu = false; setData({ item: { course: courseId, test: testId }, journal: null }); }
+  function openFile(k) { if (!S.item) return; UI.vw = null; var it = Object.assign({}, S.item); it.file = k; setData({ item: it }); }
+  function closeFile() { if (!S.item) return; UI.vw = null; var it = Object.assign({}, S.item); delete it.file; setData({ item: it }); }
   function closeItem() { setData({ item: null }); }
   function gotoTopic(topicId) {
     var t = topicById(topicId);
     if (!t) return;
-    setData({ sec: 'materials', center: groupById(t.g).center, tab: 'groups', group: t.g, lastGroup: t.g, item: null, course: null, imp: null, journal: null, gpage: null });
+    setData({ sec: 'materials', center: groupById(t.g).center, tab: 'groups', group: t.g, lastGroup: t.g, item: null, course: null, journal: null, gpage: null });
     var list = document.getElementById('app-list'), card = list.querySelector('.card[data-topic="' + topicId + '"]');
     if (card) list.scrollTop = Math.max(0, card.offsetTop - 8);
     pulse();
@@ -2000,7 +2196,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var out = [];
     TOPICS.forEach(function (t) {
       var g = groupById(t.g);
-      if (!g || g.center !== S.center) return;
+      if (!g || g.center !== S.center || !themeActive(t)) return;
       t.items.forEach(function (it) {
         var pg = progOf(it);
         if (!pg || !pg.review || it.s !== 'pub' || it.opens) return;
@@ -2017,7 +2213,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var btn = j.done ? '<span class="btn-tonal" data-act="open-journal" data-id="' + x.g.id + '">' + ICON('fact_check', 16) + 'Журнал</span>'
       : '<span class="btn-tonal solid" data-act="open-journal" data-id="' + x.g.id + '">' + ICON('play_arrow', 16) + (j.started ? 'Продолжить' : 'Начать урок') + '</span>';
     return '<div class="lesson" data-act="open-journal" data-id="' + x.g.id + '"><div class="l-time">' + x.l.time + '<span>' + esc(x.l.room) + '</span></div>' +
-      '<div class="l-main"><div class="l-t">' + esc(x.g.name) + '</div><div class="l-s">' + esc(x.t ? x.t.title : 'Тема не задана') + '</div><div class="l-meta"><span class="pill ' + st[0] + '">' + st[1] + '</span></div></div>' + btn + '</div>';
+      '<div class="l-main"><div class="l-t">' + esc(x.g.name) + '</div><div class="l-s">' + esc(x.t ? x.t.title : 'Курс не привязан') + '</div><div class="l-meta"><span class="pill ' + st[0] + '">' + st[1] + '</span></div></div>' + btn + '</div>';
   }
   function todayHtml() {
     var ls = todayLessons(), rv = reviewRows(), done = ls.filter(function (x) { return x.j.done; }).length;
@@ -2044,7 +2240,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     if (!g || !l) return '';
     var h = '<div class="d-bar"><span class="d-back" data-act="close-journal">' + ICON('arrow_back', 24) + '</span><div class="d-title">Журнал урока</div></div><div class="d-body">';
     h += '<div class="d-card"><div class="d-badges" style="margin-top:0"><span class="tbadge">' + ICON('groups', 13) + esc(g.name) + '</span><span class="pill ' + st[0] + '">' + st[1] + '</span></div>' +
-      info('Тема', t ? t.title : 'Тема не задана') + info('Время и место', l.time + ' · ' + l.room);
+      info('Урок', t ? t.title : 'Курс не привязан') + info('Время и место', l.time + ' · ' + l.room);
     if (!j.started) h += '<div class="btn-primary" style="margin-top:12px" data-act="jr-start">' + ICON('play_arrow', 20) + 'Начать урок</div>';
     h += '</div>';
     if (j.started) {
@@ -2053,16 +2249,16 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       h += '<div class="d-sec-h"><div class="d-sec-t">Посещаемость</div>' + (j.done ? '' : '<span class="d-add" data-act="jr-all">' + ICON('done_all', 16) + 'Все были</span>') + '</div>';
       h += '<div class="jr-sum"><span>Был: ' + cnt.present + ' · Опоздал: ' + cnt.late + ' · Не был: ' + cnt.absent + '</span><span>' + names.length + ' ' + plural(names.length, ['ученик', 'ученика', 'учеников']) + '</span></div>';
       h += names.map(function (n, i) { return journalRowHtml(n, i, j); }).join('');
-      h += '<div class="d-sec-h" style="margin-top:14px"><div class="d-sec-t">Материалы занятия</div><span class="d-add" data-act="toast" data-msg="Добавление материала к уроку — в прототипе не выполняется">' + ICON('add', 16) + 'Добавить</span></div>';
+      h += '<div class="d-sec-h" style="margin-top:14px"><div class="d-sec-t">Материалы урока</div>' + (t ? '<span class="d-add" data-act="add-theme-mat" data-id="' + t.id + '">' + ICON('add', 16) + 'Добавить</span>' : '') + '</div>';
       h += t && t.items.length ? t.items.map(function (it) {
         return '<div class="d-item" data-act="open-item" data-topic="' + t.id + '" data-id="' + it.id + '"><div class="ico' + (it.k !== 'material' ? ' warn' : '') + '">' + ICON(iconFor(it), 20) + '</div><div style="flex:1;min-width:0"><div class="t">' + esc(it.t) + '</div><div class="s">' + kindLine(it) + '</div></div>' + ICON('chevron_right', 18) + '</div>';
-      }).join('') : '<div class="d-none">У темы пока нет элементов.</div>';
+      }).join('') : '<div class="d-none">' + (t ? 'В уроке пока нет материалов.' : 'Курс не привязан — материалов нет.') + '</div>';
       h += '<div class="d-sec-h" style="margin-top:14px"><div class="d-sec-t">Итоги урока</div></div><div class="d-card"><textarea class="f-input" id="app-jr-hw" rows="3" placeholder="Домашнее задание и комментарий для учеников"' + (j.done ? ' disabled' : '') + '>' + esc(j.hw) + '</textarea></div>';
       h += j.done ? '<div class="d-none" style="text-align:center">Урок проведён — журнал закрыт для изменений.</div>' : '<div class="btn-primary" data-act="jr-finish">' + ICON('done_all', 20) + 'Завершить урок</div>';
     }
     return h + '</div>';
   }
-  function openJournal(gid) { UI.sheet = null; UI.popup = null; UI.menu = false; setData({ journal: gid, item: null, imp: null, course: null, gpage: null }); }
+  function openJournal(gid) { UI.sheet = null; UI.popup = null; UI.menu = false; setData({ journal: gid, item: null, course: null, gpage: null }); }
   function jrStart() {
     var j = journalOf(S.journal), names = STUDENTS[S.journal] || [];
     j.started = true;
@@ -2092,7 +2288,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var l = LESSONS[g.id], c = g.courseId && courseById(g.courseId);
     var next = l ? 'сегодня ' + l.time.split('–')[0] : 'занятие ' + ((SCHED[g.id] || [])[0] || '—');
     return '<div class="c-card" data-act="open-group" data-id="' + g.id + '"><div class="c-cover">' + ICON('groups', 22) + '</div><div class="c-main"><div class="c-title">' + esc(g.name) + '</div>' +
-      '<div class="c-sub">' + esc(c ? c.title : 'Курс не прикреплён') + '</div><div class="c-meta">' + (g.sub ? '<span class="tbadge grp">Замена</span>' : '') +
+      '<div class="c-sub">' + esc(c ? c.title : 'Курс не привязан') + '</div><div class="c-meta">' + (g.sub ? '<span class="tbadge grp">Замена</span>' : '') +
       '<span class="c-count">' + ICON('person', 14) + g.n + '</span><span class="c-count">' + ICON('event', 14) + next + '</span></div></div>' + ICON('chevron_right', 18) + '</div>';
   }
   function groupsBodyHtml() {
@@ -2128,11 +2324,12 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   function groupPageHtml() {
     var s = S, g = groupById(s.gpage);
     if (!g) return '';
-    var topics = TOPICS.filter(function (t) { return t.g === g.id; }).sort(function (a, b) { return a.order - b.order; });
+    syncGroup(g);
+    var topics = TOPICS.filter(function (t) { return t.g === g.id && themeActive(t); }).sort(function (a, b) { return a.order - b.order; });
     var nItems = topics.reduce(function (n, t) { return n + t.items.length; }, 0), names = STUDENTS[g.id] || [], j = journalOf(g.id), l = LESSONS[g.id];
     var h = '<div class="d-bar"><span class="d-back" data-act="close-group">' + ICON('arrow_back', 24) + '</span><div class="d-title">' + esc(g.name) + '</div></div><div class="d-body">';
     h += '<div class="d-card"><div class="d-badges" style="margin-top:0">' + (g.sub ? '<span class="tbadge grp">Замена</span>' : '') +
-      '<span class="tbadge">' + ICON('person', 13) + g.n + ' ' + plural(g.n, ['ученик', 'ученика', 'учеников']) + '</span><span class="tbadge grp">' + topics.length + ' ' + plural(topics.length, ['тема', 'темы', 'тем']) + '</span><span class="tbadge grp">' + nItems + ' ' + plural(nItems, ['элемент', 'элемента', 'элементов']) + '</span></div>' +
+      '<span class="tbadge">' + ICON('person', 13) + g.n + ' ' + plural(g.n, ['ученик', 'ученика', 'учеников']) + '</span><span class="tbadge grp">' + topics.length + ' ' + plural(topics.length, ['урок', 'урока', 'уроков']) + '</span><span class="tbadge grp">' + nItems + ' ' + plural(nItems, ['элемент', 'элемента', 'элементов']) + '</span></div>' +
       info('Курс', groupCourseName(g)) + info('Центр', centerById(g.center).name) + info('Занятия', (l ? 'сегодня ' + l.time + ' · ' : '') + 'следующее ' + ((SCHED[g.id] || [])[0] || '—')) + '</div>';
     h += '<div class="switcher" style="margin-bottom:10px">' + [['students', 'Ученики'], ['lessons', 'Уроки и ДЗ'], ['feed', 'Лента']].map(function (x) {
       return '<div class="sw-tab' + (s.gtab === x[0] ? ' sel' : '') + '" data-act="gtab" data-val="' + x[0] + '">' + x[1] + '</div>';
@@ -2143,7 +2340,9 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
         return '<div class="stu"><span class="ava">' + esc(initials(n)) + '</span><div class="s-main"><div class="s-n">' + esc(n) + '</div><div class="s-s">Баланс: ' + coin + ' б.' + (j.started && j.grade[i] != null ? ' · оценка за урок: ' + j.grade[i] : '') + '</div></div>' + (a ? '<span class="pill ' + a[0] + '">' + a[1] + '</span>' : '') + '</div>';
       }).join('');
     } else if (s.gtab === 'lessons') {
-      h += topics.length ? topics.map(function (t) { return cardHtml(t, t.items.map(function (it) { return { t: t, it: it }; }), { collapsed: s.collapsed, group: g.id }); }).join('') : '<div class="d-none">У группы пока нет тем.</div>';
+      h += topics.length ? topics.map(function (t) { return cardHtml(t, t.items.map(function (it) { return { t: t, it: it }; }), { collapsed: s.collapsed, group: g.id }); }).join('')
+        : '<div class="d-none">' + (g.courseId ? 'В курсе пока нет уроков.' : 'Курс не привязан — уроков нет.') + '</div>';
+      if (!g.courseId) h += '<div class="btn-primary" data-act="open-attach" data-group="' + g.id + '">' + ICON('link', 20) + 'Привязать курс</div>';
       h += '<div class="d-btn" data-act="goto-group-materials">' + ICON('folder_copy', 18) + 'Открыть в Материалах</div>';
     } else {
       var feed = FEED[g.id] || [];
@@ -2201,18 +2400,19 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       }).join('') : '<div class="opt-empty">Уведомлений пока нет</div>');
   }
   function createSheetHtml() {
-    return '<div class="handle"></div><div class="sheet-title">Создать курс</div>' +
+    return '<div class="handle"></div><div class="sheet-title">Создать курс</div><div class="sheet-sub">Курс появится в «Моих курсах» — там его можно наполнить и привязать к группе.</div>' +
       '<div class="f-field"><label for="' + 'app-cc-title">Название курса</label><input class="f-input" id="' + 'app-cc-title" type="text" placeholder="Например: Python: списки и словари" autocomplete="off"></div>' +
       '<div class="f-field"><label for="' + 'app-cc-subject">Предмет</label><input class="f-input" id="' + 'app-cc-subject" type="text" placeholder="Информатика" autocomplete="off"></div>' +
       '<div class="f-field"><label for="' + 'app-cc-desc">Описание</label><textarea class="f-input" id="' + 'app-cc-desc" rows="3" placeholder="Чему научится ученик"></textarea></div>' +
       '<div class="f-field"><label>Уровень</label><div class="seg-level"><span class="sl sel" data-act="level" data-val="beginner">Начальный</span><span class="sl" data-act="level" data-val="intermediate">Средний</span><span class="sl" data-act="level" data-val="advanced">Продвинутый</span></div></div>' +
       '<div class="btn-primary" data-act="save-course">Сохранить</div>';
   }
+  // «Создать курс» есть только в «Моих курсах»: в «Занятиях» и «Каталоге центра» преподаватель ничего не создаёт
   function renderFab() {
     var f = document.getElementById('app-fab');
-    f.style.display = S.sec === 'materials' ? '' : 'none';
-    if (S.tab !== 'groups') { f.dataset.act = 'create-course'; f.innerHTML = ICON('add', 24) + 'Создать курс'; }
-    else { f.dataset.act = 'toast'; f.dataset.msg = 'Создание материала — в прототипе не открывается'; f.innerHTML = ICON('add', 24) + 'Создать'; }
+    f.style.display = S.sec === 'materials' && S.tab === 'mine' ? '' : 'none';
+    f.dataset.act = 'create-course';
+    f.innerHTML = ICON('add', 24) + 'Создать курс';
   }
 
   function renderHeader() {
@@ -2245,10 +2445,16 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var ui = UI, s = S;
     var sheet = document.getElementById('app-sheet'), scrim = document.getElementById('app-scrim');
     var want = ui.sheet;
-    // шторка живёт, пока есть данные, на которых она держится: при синхронизации второй вариант догоняет первый
-    if (want === 'conflict' || want === 'impgroups') { if (!s.imp) want = ui.sheet = null; }
-    else if (want === 'update') { var ud = ui.upd && topicDiff(topicById(ui.upd.topic)); if (!ud || (!ud.news.length && !ud.own.length)) want = ui.sheet = null; }
+    // шторка живёт, пока есть данные, на которых она держится
+    if (want === 'attach' && !(ui.att && (ui.att.mode === 'course' ? courseById(ui.att.courseId) : groupById(ui.att.groupId)))) want = ui.sheet = null;
+    else if (want === 'detach' && !(groupById(ui.det && ui.det.groupId) || {}).courseId) want = ui.sheet = null;
+    else if (want === 'transfer' && !courseById(ui.tr && ui.tr.courseId)) want = ui.sheet = null;
+    else if (want === 'addSec' && !courseById(ui.as && ui.as.courseId)) want = ui.sheet = null;
+    else if (want === 'addLes' && !(ui.al && courseById(ui.al.courseId) && courseById(ui.al.courseId).sections[ui.al.si])) want = ui.sheet = null;
+    else if (want === 'addMat' && !(ui.am && (ui.am.topicId ? topicById(ui.am.topicId) : courseById(ui.am.courseId) && lessonById(courseById(ui.am.courseId), ui.am.lessonId)))) want = ui.sheet = null;
+    else if (want === 'preview' && !courseById(ui.pv)) want = ui.sheet = null;
     else if (want === 'quizGroup' && !quizItem()) want = ui.sheet = null;
+    else if (want === 'quizCourse' && !(TESTS[ui.quiz && ui.quiz.test] || {}).course) want = ui.sheet = null;
     else if (want === 'item' && !itemOf()) want = ui.sheet = null;
     if (want && SHEETS[want]) sheet.innerHTML = SHEETS[want]();
     if (want && !sheet.classList.contains('open')) {
@@ -2260,14 +2466,14 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var menu = document.getElementById('app-menu');
     menu.innerHTML = menuHtml();
     menu.classList.toggle('open', !!ui.menu);
-    // карточка курса, импорт уроков и карточка группы живут в одном слое: содержимое меняется только при смене экрана
+    // карточка курса и карточка группы живут в одном слое: содержимое меняется только при смене экрана
     var det = document.getElementById('app-detail');
     if (!det._tops) det._tops = {};
-    var cid = s.imp ? 'imp' : s.course != null ? 'c' + s.course : s.gpage != null ? 'g' + s.gpage : '';
+    var cid = s.course != null ? 'c' + s.course : s.gpage != null ? 'g' + s.gpage : '';
     var old = det.querySelector('.d-body');
     if (old && det._cid) det._tops[det._cid] = old.scrollTop; // вернувшись на экран, восстановим позицию
     if (cid) {
-      det.innerHTML = s.imp ? importHtml() : s.course != null ? detailHtml() : groupPageHtml();
+      det.innerHTML = s.course != null ? detailHtml() : groupPageHtml();
       var nb = det.querySelector('.d-body');
       if (nb) nb.scrollTop = det._tops[cid] || 0;
     }
@@ -2275,7 +2481,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     det.classList.toggle('open', !!cid);
     var pop = document.getElementById('app-popup');
     if (ui.popup) {
-      pop.innerHTML = popupHtml(ui.popup.id);
+      pop.innerHTML = popupHtml(ui.popup);
       pop.style.top = ui.popup.top + 'px';
       pop.style.maxHeight = '';
       pop.style.right = ui.popup.right + 'px';
@@ -2292,7 +2498,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     UI.sheet = null;
     if (id === S.center) { renderOverlays(); return; }
     var g = firstGroupOf(id); // у другого центра свои группы: переключаем на первую
-    setData({ center: id, group: g, lastGroup: g, course: null, imp: null, item: null, gpage: null, journal: null });
+    setData({ center: id, group: g, lastGroup: g, course: null, item: null, gpage: null, journal: null });
     toast('Активный центр: ' + centerById(id).name);
   }
   function openGroups() { UI.menu = true; UI.popup = null; render(); }
@@ -2334,21 +2540,25 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     render();
     if (UI.searchOpen) focusSearch();
   }
-  function openPopup(id) {
-    var btn = document.querySelector('#app-list .card[data-topic="' + id + '"] [data-act="topic-menu"]');
-    var ph = document.getElementById('app-phone');
+  // всплывающее меню «⋯» у урока и у курса группы: держится на кнопке, не заходит на нижнее меню
+  function openPopup(p, sel) {
+    var btn = document.querySelector(sel), ph = document.getElementById('app-phone');
     if (!btn || !ph) return;
-    var r = btn.getBoundingClientRect(), p = ph.getBoundingClientRect();
-    var k = ph.offsetWidth ? p.width / ph.offsetWidth : 1; // экран может быть масштабирован (вписывание в окно)
-    var below = (r.bottom - p.top) / k + 4, above = (r.top - p.top) / k - 4;
-    UI.popup = { id: id, top: below, right: (p.right - r.right) / k + 6 };
+    var r = btn.getBoundingClientRect(), pr = ph.getBoundingClientRect();
+    var k = ph.offsetWidth ? pr.width / ph.offsetWidth : 1; // экран может быть масштабирован (вписывание в окно)
+    var below = (r.bottom - pr.top) / k + 4, above = (r.top - pr.top) / k - 4;
+    p.top = below; p.right = (pr.right - r.right) / k + 6;
+    UI.popup = p; UI.menu = false;
     renderOverlays();
-    var pop = document.getElementById('app-popup'), h = pop.offsetHeight, room = ph.offsetHeight - 68 - below - 12; // меню не должно заходить на нижнее меню
-    // и не должно закрывать собственную кнопку: снизу нет места — открываем над кнопкой, а если и там нет — прокручиваем внутри
+    var pop = document.getElementById('app-popup'), h = pop.offsetHeight, room = ph.offsetHeight - 68 - below - 12;
+    // меню не должно закрывать собственную кнопку: снизу нет места — открываем над кнопкой, а если и там нет — прокручиваем внутри
     if (h > room) {
       if (above > room) { UI.popup.top = Math.max(8, above - h); pop.style.top = UI.popup.top + 'px'; }
       else pop.style.maxHeight = Math.max(room, 120) + 'px';
     }
+  }
+  function togglePopup(p, sel) {
+    if (UI.popup && UI.popup.kind === p.kind && UI.popup.id === p.id) { UI.popup = null; renderOverlays(); } else openPopup(p, sel);
   }
 
   function toggleTopic(id, el, force) {
@@ -2369,10 +2579,13 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     clearTimeout(t._h);
     t._h = setTimeout(function () { t.classList.remove('show'); }, 1900);
   }
+  function fieldVal(id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; }
 
-  // ---------- действия библиотеки, импорта и тестов ----------
+  // ---------- действия библиотеки, курса и тестов ----------
   var SHEETS = { filters: filtersSheetHtml, create: createSheetHtml, libfilters: libFiltersSheetHtml, preview: previewSheetHtml,
-    centers: centersSheetHtml, notif: notifSheetHtml, lang: langSheetHtml, profile: profileSheetHtml, story: storySheetHtml, item: itemSheetHtml, impgroups: impGroupsSheetHtml, conflict: conflictSheetHtml, quizGroup: quizGroupSheetHtml, quizCourse: quizCourseSheetHtml, update: updateSheetHtml };
+    centers: centersSheetHtml, notif: notifSheetHtml, lang: langSheetHtml, profile: profileSheetHtml, story: storySheetHtml, item: itemSheetHtml,
+    attach: attachSheetHtml, detach: detachSheetHtml, transfer: transferSheetHtml, addSec: addSecSheetHtml, addLes: addLesSheetHtml, addMat: addMatSheetHtml,
+    quizGroup: quizGroupSheetHtml, quizCourse: quizCourseSheetHtml };
   function setLibSearch(q, from) {
     S.libSearch = q;
     var el = document.getElementById('app-list');
@@ -2393,76 +2606,126 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     toast(added ? 'Курс добавлен в избранное' : 'Курс убран из избранного');
   }
   function openPreview(id) { UI.sheet = 'preview'; UI.pv = +id; UI.popup = null; UI.menu = false; renderOverlays(); }
-  function openImport(courseId, groupId) {
-    var s = S, c = courseById(courseId);
-    if (!c) return;
-    var g = groupById(groupId) || centerGroups().filter(function (x) { return x.courseId === courseId; })[0] || groupById(s.group != null ? s.group : s.lastGroup) || centerGroups()[0] || GROUPS[0], sel = {};
-    c.sections.forEach(function (sec) { sec.lessons.forEach(function (l) { sel[l.id] = true; }); });
-    UI.sheet = null; UI.popup = null; UI.menu = false;
-    setData({ imp: { courseId: courseId, groupId: g.id, sel: sel, dates: {}, choice: {} }, course: courseId, item: null });
-  }
-  function runImport() {
-    var imp = S.imp;
-    if (!imp || !impCounters(imp).sel) return;
-    var c = courseById(imp.courseId), g = groupById(imp.groupId);
-    if (!impSelected(imp).some(function (l) { return findSimilar(c, l, g.id); })) { applyImport(); return; }
-    UI.sheet = 'conflict'; renderOverlays();
-  }
-  function applyImport() {
-    var imp = S.imp, c = courseById(imp.courseId), g = groupById(imp.groupId);
-    var res = { created: 0, replaced: 0, skipped: 0 }, di = 0;
-    impSelected(imp).forEach(function (l) {
-      var sim = findSimilar(c, l, g.id), ch = sim ? choiceOf(imp, l.id, sim) : 'both';
-      var date = imp.dates[l.id] === 'none' ? null : SCHED[g.id][di++] || null;
-      if (sim && ch === 'skip') { res.skipped++; return; }
-      if (sim && ch === 'replace') {
-        var t = sim.topic, keep = {};
-        t.items.forEach(function (it) { keep[it.t] = it; });
-        t.items = l.items.map(function (it) { return lessonItem(it, keep[it.t]); });
-        reindex(t);
-        t.src = { courseId: c.id, lessonId: l.id };
-        res.replaced++;
-      } else {
-        var order = 0, id = 1000;
-        TOPICS.forEach(function (t) { if (t.g === g.id) order = Math.max(order, t.order); id = Math.max(id, t.id); });
-        var nt = { id: id + 1, g: g.id, gname: g.name, order: order + 1, title: l.title, date: date, tags: l.tags.slice(), src: { courseId: c.id, lessonId: l.id }, items: l.items.map(function (it) { return lessonItem(it); }) };
-        reindex(nt);
-        TOPICS.push(nt);
-        res.created++;
-      }
-    });
-    g.courseId = c.id;
+  // создание курса — только в «Моих курсах»
+  function saveCourse() {
+    var title = fieldVal('app-cc-title');
+    if (!title) { toast('Укажите название курса'); return; }
+    var lv = document.querySelector('#app-sheet .seg-level .sl.sel'), c = {
+      id: nextCourseId(), center: null, title: title, subject: fieldVal('app-cc-subject') || 'Без предмета', level: lv ? lv.dataset.val : 'beginner', author: ME, cover: 'classroom',
+      desc: fieldVal('app-cc-desc') || 'Описание пока не добавлено.', transfers: [], tags: [], recent: -1, sections: [], tests: []
+    };
+    COURSES.push(c);
     UI.sheet = null;
-    setData({ imp: null, course: null, sec: 'materials', center: g.center, tab: 'groups', group: g.id, lastGroup: g.id, kind: null, status: null, media: null, search: '', view: 'byGroup', gpage: null, journal: null });
-    var msg = [];
-    if (res.created) msg.push('создано тем: ' + res.created);
-    if (res.replaced) msg.push('заменено: ' + res.replaced);
-    if (res.skipped) msg.push('пропущено: ' + res.skipped);
-    toast('Импорт из курса «' + c.title + '»: ' + msg.join(', '));
+    setData({ course: c.id, item: null });
+    toast('Курс создан — добавьте раздел, уроки и материалы');
+  }
+  // привязка курса к группе: из карточки курса выбирают группу, из ленты группы — курс
+  function openAttach(o) { UI.att = o; UI.sheet = 'attach'; UI.popup = null; UI.menu = false; renderOverlays(); }
+  function attachGo() {
+    var a = UI.att, g, c;
+    if (!a) return;
+    if (a.mode === 'course') { c = courseById(a.courseId); g = groupById(a.groupId); }
+    else { g = groupById(a.groupId); c = courseById(a.courseId); }
+    if (!g || !c || !canAttach(c)) return;
+    var replaced = g.courseId && g.courseId !== c.id ? courseById(g.courseId) : null;
+    g.courseId = c.id;
+    courseLessons(c).forEach(function (x) { var t = themeOf(g, c, x.l, x.order); if (!t.date) t.date = (SCHED[g.id] || [])[x.order - 1] || null; });
+    UI.sheet = null; UI.popup = null;
+    setData({ sec: 'materials', center: g.center, tab: 'groups', group: g.id, lastGroup: g.id, course: null, item: null, gpage: null, journal: null, kind: null, status: null, media: null, search: '', view: 'byGroup' });
+    toast((replaced ? 'Курс заменён: «' : 'Курс привязан: «') + c.title + '»');
+  }
+  function detachGo() {
+    var g = groupById(UI.det && UI.det.groupId);
+    if (!g) return;
+    g.courseId = null; // темы и собственные материалы сохраняются и вернутся с курсом
+    UI.sheet = null;
+    setData({ course: null, item: null });
+    toast('Курс откреплён — уроки и материалы скрыты');
+  }
+  // передача курса в центр: копия курса появляется в каталоге выбранного центра
+  function transferGo() {
+    var c = courseById(UI.tr && UI.tr.courseId), ctr = centerById(UI.tr && UI.tr.centerId);
+    if (!c || !UI.tr.centerId || c.transfers.indexOf(ctr.name) >= 0) return;
+    c.transfers.push(ctr.name);
+    COURSES.push({ id: nextCourseId(), center: ctr.id, from: true, mine: true, allowed: true, title: c.title, subject: c.subject, level: c.level, author: ME, cover: c.cover,
+      desc: c.desc, transfers: [], tags: c.tags.slice(), recent: c.recent, sections: c.sections, tests: c.tests });
+    UI.sheet = null;
+    renderAll();
+    toast('Курс передан в центр «' + ctr.name + '»');
+  }
+  // наполнение курса: раздел, урок, материал
+  function saveSection() {
+    var c = courseById(UI.as && UI.as.courseId), title = fieldVal('app-as-title');
+    if (!c) return;
+    if (!title) { toast('Укажите название раздела'); return; }
+    c.sections.push({ title: title, lessons: [] });
+    UI.sheet = null;
+    renderAll();
+    toast('Раздел добавлен');
+  }
+  function saveLesson() {
+    var c = courseById(UI.al && UI.al.courseId), sec = c && c.sections[UI.al.si], title = fieldVal('app-al-title'), dur = Math.max(1, Math.min(240, +fieldVal('app-al-dur') || 45));
+    if (!sec) return;
+    if (!title) { toast('Укажите название урока'); return; }
+    sec.lessons.push({ id: nextLessonId(c), title: title, dur: dur, tags: [], items: [] });
+    UI.sheet = null;
+    renderAll();
+    toast('Урок добавлен в раздел «' + sec.title + '»');
+  }
+  function newTestId(c) { var n = 1; while (TESTS['c' + c.id + '-t' + n]) n++; return 'c' + c.id + '-t' + n; }
+  function newOwnTestId(t) { var n = 1; while (TESTS['own-' + t.id + '-' + n]) n++; return 'own-' + t.id + '-' + n; }
+  function openAddMat(o) { UI.am = { type: null, mode: 'fixed' }; Object.assign(UI.am, o); UI.sheet = 'addMat'; UI.popup = null; UI.menu = false; renderOverlays(); }
+  function saveMat() {
+    var a = UI.am, m = a && typeByKey(a.type), title = fieldVal('app-am-title');
+    if (!m) return;
+    if (!title) { toast('Укажите название'); return; }
+    var f = a.type === 'quiz' ? null : a.type, it, where;
+    if (a.topicId) {
+      var t = topicById(a.topicId);
+      if (!t) return;
+      it = { k: m[3], f: f, t: title, s: 'pub', own: true }; // собственный материал преподавателя внутри урока
+      if (a.type === 'quiz') {
+        var oid = newOwnTestId(t), bank = Math.max(1, +fieldVal('app-am-bank') || 20);
+        t.gtests = t.gtests || [];
+        t.gtests.push({ id: oid, t: title, bank: bank, mode: a.mode === 'random' ? 'random' : 'fixed', n: Math.min(10, bank) });
+        it.quizId = oid; it.cfg = { open: null, close: null, attempts: 2, pass: 60 };
+      }
+      pushItem(t, it);
+      where = 'урок «' + t.title + '»';
+    } else {
+      var c = courseById(a.courseId), l = c && lessonById(c, a.lessonId);
+      if (!l) return;
+      var label = { note: 'Конспект', video: 'Видео · ' + (+fieldVal('app-am-dur') || 10) + ' мин', homework: 'Домашнее задание', practice: 'Практика на уроке', pdf: 'PDF · 1,0 МБ', slides: 'Презентация · 10 слайдов', audio: 'Аудио · 4 мин', link: 'Ссылка' }[a.type];
+      it = { k: m[3], f: f, t: title, s: label || 'Итоговый тест' };
+      if (a.type === 'quiz') {
+        var tid = newTestId(c), bk = Math.max(1, +fieldVal('app-am-bank') || 20);
+        c.tests.push({ id: tid, t: title, bank: bk, mode: a.mode === 'random' ? 'random' : 'fixed', n: Math.min(10, bk) });
+        it.quizId = tid;
+      }
+      l.items.push(it);
+      where = 'урок «' + l.title + '»';
+    }
+    indexTests();
+    UI.sheet = null;
+    renderAll();
+    if (a.topicId) { // показываем урок, в котором появился материал
+      var list = document.getElementById('app-list'), card = list.querySelector('.card[data-topic="' + a.topicId + '"]');
+      if (card) list.scrollTop = Math.max(0, card.offsetTop - 8);
+    }
+    toast('Добавлено в ' + where + ': ' + m[1].toLowerCase());
   }
   // страница элемента и переходы к ней — в блоке «страница элемента» выше
   function openQuizGroup(topicId, itemId, from) { UI.sheet = 'quizGroup'; UI.quiz = { topic: topicId, item: itemId, from: from || null }; UI.popup = null; UI.menu = false; renderOverlays(); }
   function openQuizCourse(testId) { UI.sheet = 'quizCourse'; UI.quiz = { test: testId }; UI.popup = null; UI.menu = false; renderOverlays(); }
   function setCfg(key, val) { var it = quizItem(); if (!it) return; ensureCfg(it)[key] = val; renderAll(); }
   function shiftCfg(key, d) { var it = quizItem(), t = topicById(UI.quiz.topic); if (!it) return; ensureCfg(it)[key] = shiftDate(it.cfg[key], d, t.date); renderAll(); }
-  function setTestMode(mode) { var info = TESTS[UI.quiz.test]; if (!info) return; info.test.mode = mode; renderAll(); }
+  function setTestMode(mode) { var info = TESTS[UI.quiz.test]; if (!info || !info.course) return; info.test.mode = mode; renderAll(); }
   function toggleQuizCopy() { var it = quizItem(); if (!it) return; it.copy = !it.copy; renderAll(); toast(it.copy ? 'Создана копия теста для группы' : 'Возвращён общий тест курса'); }
-  function openUpdate(topicId) { UI.sheet = 'update'; UI.upd = { topic: topicId, keep: true }; UI.popup = null; UI.menu = false; renderOverlays(); }
-  function applyUpdate() {
-    var u = UI.upd, t = topicById(u.topic), d = topicDiff(t);
-    if (!d) { UI.sheet = null; renderOverlays(); return; }
-    var added = d.news.length;
-    if (!u.keep) t.items = t.items.filter(function (it) { return !d.own.some(function (o) { return o.t === it.t; }); });
-    d.news.forEach(function (it) { t.items.push(lessonItem(it)); });
-    reindex(t);
-    UI.sheet = null; renderAll();
-    toast('Тема обновлена из курса: новых элементов — ' + added + (u.keep ? ', ваши правки сохранены' : ', приведена к курсу'));
-  }
 
   function onClick(e) {
     var ui = UI;
     var t = e.target.closest('[data-act]');
-    if (ui.popup && !(t && (t.dataset.act === 'topic-menu' || t.dataset.act === 'toast'))) { ui.popup = null; renderOverlays(); }
+    if (ui.popup && !(t && (t.dataset.act === 'topic-menu' || t.dataset.act === 'course-menu'))) { ui.popup = null; renderOverlays(); }
     if (ui.menu && !(t && (t.dataset.act === 'open-groups' || t.dataset.act === 'pick-group'))) { ui.menu = false; renderOverlays(); }
     if (!t) return;
     var act = t.dataset.act, val = t.dataset.val, id = t.dataset.id;
@@ -2470,15 +2733,15 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     if (act === 'open-groups') openGroups();
     else if (act === 'pick-group') pickGroup(id);
     else if (act === 'close-sheet') { ui.sheet = null; renderOverlays(); }
-    else if (act === 'tab') { ui.sheet = null; ui.popup = null; UI.menu = false; setData({ tab: val, course: null, imp: null, item: null }); }
-    else if (act === 'open-course') { ui.sheet = null; setData({ course: +id, imp: null, item: null }); }
+    else if (act === 'tab') { ui.sheet = null; ui.popup = null; UI.menu = false; setData({ tab: val, course: null, item: null }); }
+    else if (act === 'open-course') { ui.sheet = null; setData({ course: +id, item: null }); }
     else if (act === 'close-course') setData({ course: null });
     else if (act === 'open-centers') openCenters();
     else if (act === 'pick-center') pickCenter(+id);
     else if (act === 'lib-fav') toggleFav(+id);
     else if (act === 'preview-course') openPreview(+id);
-    else if (act === 'pv-open') { ui.sheet = null; setData({ course: +id, imp: null, item: null }); }
-    else if (act === 'lib-tag') { var tc = courseById(+id); ui.sheet = null; setData({ tab: tc && tc.center != null ? 'catalog' : 'mine', course: null, imp: null, item: null, libSearch: val }); }
+    else if (act === 'pv-open') { ui.sheet = null; setData({ course: +id, item: null }); }
+    else if (act === 'lib-tag') { var tc = courseById(+id); ui.sheet = null; setData({ tab: tc && tc.center != null ? 'catalog' : 'mine', course: null, item: null, libSearch: val }); }
     else if (act === 'open-lib-filters') openLibFilters();
     else if (act === 'lib-sort') setData({ libSort: val });
     else if (act === 'lib-subject') setData({ libSubject: val || null });
@@ -2490,8 +2753,28 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     else if (act === 'clear-lib-search') clearLibSearch();
     else if (act === 'focus-lib-search') { var li = t.querySelector('input'); if (li) li.focus(); }
     else if (act === 'create-course') { ui.sheet = 'create'; ui.popup = null; UI.menu = false; renderOverlays(); }
-    else if (act === 'save-course') { ui.sheet = null; renderOverlays(); toast('Курс создан — в прототипе не сохраняется'); }
+    else if (act === 'save-course') saveCourse();
     else if (act === 'level') { var sl = t.parentNode.querySelectorAll('.sl'); for (var i = 0; i < sl.length; i++) sl[i].classList.toggle('sel', sl[i] === t); }
+    else if (act === 'open-attach') { if (t.dataset.course) openAttach({ mode: 'course', courseId: +t.dataset.course, groupId: null }); else openAttach({ mode: 'group', groupId: +t.dataset.group, courseId: null }); }
+    else if (act === 'att-group') { if (ui.att) { ui.att.groupId = +id; renderOverlays(); } }
+    else if (act === 'att-course') { if (ui.att) { ui.att.courseId = +id; renderOverlays(); } }
+    else if (act === 'att-go') attachGo();
+    else if (act === 'open-detach') { ui.det = { groupId: +t.dataset.group }; ui.sheet = 'detach'; ui.popup = null; UI.menu = false; renderOverlays(); }
+    else if (act === 'detach-go') detachGo();
+    else if (act === 'course-menu') togglePopup({ kind: 'course', id: +id, groupId: S.group }, '#app-list .gc [data-act="course-menu"]');
+    else if (act === 'open-transfer') { ui.tr = { courseId: +id, centerId: null }; ui.sheet = 'transfer'; ui.popup = null; UI.menu = false; renderOverlays(); }
+    else if (act === 'tr-pick') { if (ui.tr) { ui.tr.centerId = +id; renderOverlays(); } }
+    else if (act === 'tr-go') transferGo();
+    else if (act === 'open-add-section') { ui.as = { courseId: S.course }; ui.sheet = 'addSec'; renderOverlays(); }
+    else if (act === 'save-section') saveSection();
+    else if (act === 'open-add-lesson') { ui.al = { courseId: S.course, si: +t.dataset.si }; ui.sheet = 'addLes'; renderOverlays(); }
+    else if (act === 'save-lesson') saveLesson();
+    else if (act === 'open-add-mat') openAddMat({ courseId: S.course, lessonId: t.dataset.lid });
+    else if (act === 'add-theme-mat') openAddMat({ topicId: +id });
+    else if (act === 'am-type') { if (ui.am) { ui.am.type = val; renderOverlays(); } }
+    else if (act === 'am-back') { if (ui.am) { ui.am.type = null; renderOverlays(); } }
+    else if (act === 'am-mode') { if (ui.am) { ui.am.mode = val; renderOverlays(); } }
+    else if (act === 'save-mat') saveMat();
     else if (act === 'open-filters') openFilters();
     else if (act === 'pick-view') { ui.sheet = null; setData({ view: val }); }
     else if (act === 'pick-media') { ui.sheet = null; setData({ media: val || null, kind: val ? 'material' : S.kind }); }
@@ -2507,24 +2790,16 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       setData(patch);
     }
     else if (act === 'toggle-topic') toggleTopic(+id, t.closest('.card'));
-    else if (act === 'topic-menu') { if (ui.popup && ui.popup.id === +id) { ui.popup = null; renderOverlays(); } else openPopup(+id); }
+    else if (act === 'topic-menu') togglePopup({ kind: 'topic', id: +id }, '#app-list .card[data-topic="' + id + '"] [data-act="topic-menu"]');
     else if (act === 'toggle-search') toggleSearch();
     else if (act === 'clear-search') clearSearch();
     else if (act === 'focus-search') { var inp = t.querySelector('input'); if (inp) inp.focus(); }
-    else if (act === 'open-import') openImport(+id, t.dataset.group ? +t.dataset.group : null);
-    else if (act === 'close-import') setData({ imp: null });
-    else if (act === 'imp-pick-group') { ui.sheet = 'impgroups'; renderOverlays(); }
-    else if (act === 'imp-group') { var ig = JSON.parse(JSON.stringify(S.imp)); ig.groupId = +id; ig.choice = {}; ui.sheet = null; setData({ imp: ig }); }
-    else if (act === 'imp-toggle') { var itg = JSON.parse(JSON.stringify(S.imp)); if (itg.sel[id]) delete itg.sel[id]; else itg.sel[id] = true; setData({ imp: itg }); }
-    else if (act === 'imp-all') { var ial = JSON.parse(JSON.stringify(S.imp)), icl = courseById(ial.courseId); ial.sel = {}; if (val === 'all') icl.sections.forEach(function (sec) { sec.lessons.forEach(function (l) { ial.sel[l.id] = true; }); }); setData({ imp: ial }); }
-    else if (act === 'imp-date') { var idt = JSON.parse(JSON.stringify(S.imp)); idt.dates[id] = idt.dates[id] === 'none' ? 'sched' : 'none'; setData({ imp: idt }); }
-    else if (act === 'imp-run') runImport();
-    else if (act === 'cf-choice') { var icf = JSON.parse(JSON.stringify(S.imp)); icf.choice[id] = val; setData({ imp: icf }); }
-    else if (act === 'cf-go') applyImport();
     else if (act === 'open-item') openItem(+t.dataset.topic, +id, t.dataset.sec || null);
     else if (act === 'item-menu') openItemMenu(+t.dataset.topic, +id);
     else if (act === 'open-el') openEl(S.course, t.dataset.lid, +t.dataset.i);
     else if (act === 'open-test') openTest(S.course, id);
+    else if (act === 'open-file') openFile(+t.dataset.i);
+    else if (act === 'close-file') closeFile();
     else if (act === 'close-item') closeItem();
     else if (act === 'goto-topic') gotoTopic(+id);
     else if (act === 'quiz-settings') openQuizGroup(+t.dataset.topic, +id, t.dataset.from || null);
@@ -2535,10 +2810,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     else if (act === 'qz-mode') setTestMode(val);
     else if (act === 'qz-copy') toggleQuizCopy();
     else if (act === 'qz-save') { ui.sheet = null; renderAll(); toast('Настройки теста сохранены для группы'); }
-    else if (act === 'update-topic') openUpdate(+id);
-    else if (act === 'upd-keep') { UI.upd.keep = !UI.upd.keep; renderOverlays(); }
-    else if (act === 'upd-apply') applyUpdate();
-    else if (act === 'nav') { ui.sheet = null; ui.popup = null; ui.menu = false; setData({ sec: val, item: null, imp: null, course: null, gpage: null, journal: null }); }
+    else if (act === 'nav') { ui.sheet = null; ui.popup = null; ui.menu = false; setData({ sec: val, item: null, course: null, gpage: null, journal: null }); }
     else if (act === 'open-notifications') { ui.sheet = 'notif'; ui.popup = null; ui.menu = false; renderOverlays(); }
     else if (act === 'refresh') toast('Данные обновлены');
     else if (act === 'open-lang') { ui.sheet = 'lang'; ui.popup = null; ui.menu = false; renderOverlays(); }
@@ -2558,7 +2830,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     else if (act === 'jr-grade') jrStep('grade', +t.dataset.i, +t.dataset.d, 10);
     else if (act === 'jr-pts') jrStep('pts', +t.dataset.i, +t.dataset.d, 10);
     else if (act === 'jr-finish') jrFinish();
-    else if (act === 'open-group') { ui.sheet = null; setData({ gpage: +id, course: null, imp: null, item: null, journal: null }); }
+    else if (act === 'open-group') { ui.sheet = null; setData({ gpage: +id, course: null, item: null, journal: null }); }
     else if (act === 'close-group') setData({ gpage: null });
     else if (act === 'gtab') setData({ gtab: val });
     else if (act === 'gfilter') setData({ gfilter: val });
@@ -2607,18 +2879,24 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   // ---------- шаги ----------
   var STEPS = [
     { title: 'Экран',
-      note: 'Шапка из двух строк: переключатель «Занятия | Мои курсы | Каталог центра» и строка с выбором группы, поиском и фильтрами. Ниже — темы выбранной группы.' },
+      note: '«Занятия» — рабочий экран группы: блок «Курс группы» (название, прогресс, следующий урок) над лентой уроков курса. Кнопки «Создать» здесь нет.' },
     { title: 'Выбор группы',
       note: 'Тап по названию группы открывает меню прямо под строкой — только названия групп.',
       run: function () { after(500, function () { openGroups(); }); } },
     { title: 'Другая группа',
-      note: 'В меню выбрали другую группу: список обновился.',
+      note: 'В меню выбрали другую группу: у неё свой курс, прогресс и лента уроков.',
       run: function () { after(300, function () { openGroups(); }); after(1100, function () { pickGroup(11); }); } },
     { title: 'Все группы',
-      note: 'В меню выбрали «Все группы»: видны темы всех групп активного центра.',
+      note: 'В меню выбрали «Все группы»: видны уроки всех групп активного центра.',
       run: function () { after(300, function () { openGroups(); }); after(1100, function () { pickGroup(null); }); } },
+    { title: 'Группа без курса',
+      note: 'У группы без курса нет ни тем, ни материалов: «Занятия» предлагают привязать свой курс или курс, который центр разрешил использовать.',
+      run: function () { after(300, function () { setData({ center: 2, group: 21, lastGroup: 21 }); }); after(1000, function () { openAttach({ mode: 'group', groupId: 21, courseId: null }); }); } },
+    { title: 'Привязка курса',
+      note: 'Выбрали разрешённый курс центра — уроки курса сразу стали лентой группы, даты взяты из расписания.',
+      run: function () { after(300, function () { setData({ center: 2, group: 21, lastGroup: 21 }); }); after(800, function () { openAttach({ mode: 'group', groupId: 21, courseId: null }); }); after(1500, function () { UI.att.courseId = 301; renderOverlays(); }); after(2300, function () { attachGo(); }); } },
     { title: 'Поиск',
-      note: 'Строка поиска раскрывается по тапу по иконке. Ищем по названию элемента и темы.',
+      note: 'Строка поиска раскрывается по тапу по иконке. Ищем по названию элемента и урока.',
       run: function () { after(250, function () { UI.searchOpen = true; render(); }); after(900, function () { S.search = 'цикл'; render(); focusSearch(); }); } },
     { title: 'Фильтры',
       note: 'Иконка фильтров открывает шторку: группировка, формат и статус.',
@@ -2629,62 +2907,80 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     { title: 'Тип «Задание»',
       note: 'Чипы под строкой фильтруют по типу: материалы, задания, тесты.',
       run: function () { after(300, function () { setData({ kind: 'assignment' }); }); } },
-    { title: 'Меню темы',
-      note: 'Кнопка «⋯» на карточке темы открывает меню: добавить, скопировать, посмотреть глазами ученика, импорт и обновление из курса.',
-      run: function () { after(500, function () { openPopup(101); }); } },
-    { title: 'Свернуть тему',
-      note: 'Тап по шапке карточки сворачивает тему.',
+    { title: 'Меню урока',
+      note: 'Кнопка «⋯» на карточке урока: добавить свой материал или посмотреть глазами ученика. Импорта и обновления из курса больше нет — лента идёт из курса группы.',
+      run: function () { after(500, function () { togglePopup({ kind: 'topic', id: 101 }, '#app-list .card[data-topic="101"] [data-act="topic-menu"]'); }); } },
+    { title: 'Свернуть урок',
+      note: 'Тап по шапке карточки сворачивает урок.',
       run: function () { after(300, function () { var c = document.querySelector('#app-list .card[data-topic="101"]'); toggleTopic(101, c, true); }); } },
+    { title: 'Свой материал',
+      note: 'Внутри урока добавляем собственный материал: выбираем тип, пишем название. Он помечен «мой материал» и не меняет курс.',
+      run: function () { after(300, function () { openAddMat({ topicId: 101 }); }); after(1100, function () { UI.am.type = 'note'; renderOverlays(); }); after(1700, function () { var e = document.getElementById('app-am-title'); if (e) e.value = 'Конспект: разбор задач на циклы'; }); after(2300, function () { saveMat(); }); } },
     { title: 'Страница элемента',
       note: 'Тап по элементу открывает его страницу: просмотр, вложения и сданные работы. Нижнее меню остаётся видимым.',
-      run: function () { after(500, function () { openItem(101, 1010); }); } },
-    { title: 'Библиотека: один ряд',
-      note: 'Вкладка «Мои курсы»: свои курсы преподавателя.',
+      run: function () { after(500, function () { openItem(101, 10100); }); } },
+    { title: 'Вложение',
+      note: 'Вложение открывается в просмотре внутри приложения — скачивания нет.',
+      run: function () { after(400, function () { openItem(101, 10100); }); after(1200, function () { openFile(0); }); } },
+    { title: 'Мои курсы',
+      note: 'Вкладка «Мои курсы»: курсы преподавателя и единственная кнопка «Создать курс».',
       run: function () { after(300, function () { setData({ tab: 'mine' }); }); } },
-    { title: 'Каталог центра',
-      note: 'Вкладка «Каталог центра»: курсы активного центра; центр меняется прямо здесь.',
-      run: function () { after(300, function () { setData({ tab: 'catalog' }); }); after(1000, function () { openCenters(); }); after(2100, function () { pickCenter(2); }); } },
-    { title: 'Поиск и фильтры',
-      note: 'Поиск по названию, предмету, автору и тегам; фильтры библиотеки — в шторке.',
-      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setLibSearch('python', null); }); after(1500, function () { setLibSearch('', null); }); after(1900, function () { openLibFilters(); }); } },
-    { title: 'Избранное и превью',
-      note: 'Курс можно добавить в избранное; превью показывает карточку курса перед открытием.',
-      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { toggleFav(103); }); after(1500, function () { openPreview(101); }); } },
+    { title: 'Создать курс',
+      note: 'Шторка создания курса: название, предмет, описание и уровень. Новый курс сразу открывается пустым.',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { UI.sheet = 'create'; renderOverlays(); }); after(1500, function () { var e = document.getElementById('app-cc-title'); if (e) e.value = 'Python: списки и словари'; }); after(2200, function () { saveCourse(); }); } },
     { title: 'Карточка курса',
-      note: 'Структура курса: разделы, уроки и элементы, тесты курса и похожие курсы.',
+      note: 'Структура курса: разделы, уроки и элементы, тесты курса и похожие курсы. Кнопки ведут к привязке к группе и передаче в центр.',
       run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(900, function () { setData({ course: 101 }); }); } },
+    { title: 'Новый раздел',
+      note: 'В своём курсе добавляем раздел — он сразу появляется в структуре.',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { UI.as = { courseId: 101 }; UI.sheet = 'addSec'; renderOverlays(); }); after(1900, function () { var e = document.getElementById('app-as-title'); if (e) e.value = 'Повторение'; }); after(2500, function () { saveSection(); }); } },
+    { title: 'Новый урок',
+      note: 'В разделе добавляем урок: название и длительность.',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { UI.al = { courseId: 101, si: 0 }; UI.sheet = 'addLes'; renderOverlays(); }); after(1900, function () { var e = document.getElementById('app-al-title'); if (e) e.value = 'Вложенные циклы'; }); after(2500, function () { saveLesson(); }); } },
+    { title: 'Материал урока',
+      note: 'В урок добавляем материал: конспект, видео, домашнее задание, тест, практику, PDF, презентацию, аудио или ссылку.',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { openAddMat({ courseId: 101, lessonId: '101-2' }); }); after(2000, function () { UI.am.type = 'video'; renderOverlays(); }); after(2500, function () { var e = document.getElementById('app-am-title'); if (e) e.value = 'Видео: вложенные циклы'; }); after(3100, function () { saveMat(); }); } },
     { title: 'Элемент курса',
-      note: 'Страница элемента внутри курса: вложения и темы, где он используется.',
+      note: 'Страница элемента внутри курса: вложения и группы, где используется урок.',
       run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { openEl(101, '101-2', 2); }); } },
-    { title: 'Импорт уроков',
-      note: 'Импорт уроков курса в группу: выбор уроков, даты из расписания и предупреждение о похожих темах.',
-      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { openImport(101, 10); }); } },
-    { title: 'Похожие темы',
-      note: 'Перед импортом спрашиваем, что делать с похожей темой: заменить, оставить обе или пропустить.',
-      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { openImport(101, 10); }); after(2100, function () { runImport(); }); } },
+    { title: 'Привязка к группе',
+      note: 'Из карточки курса выбираем группу: курс привязывается без передачи в центр, уроки сразу видны в «Занятиях».',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { openAttach({ mode: 'course', courseId: 101, groupId: null }); }); after(2000, function () { UI.att.groupId = 12; renderOverlays(); }); after(2700, function () { attachGo(); }); } },
+    { title: 'Передать в центр',
+      note: 'Курс можно передать в выбранный центр: копия появится в каталоге этого центра, оригинал останется в «Моих курсах».',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { UI.tr = { courseId: 101, centerId: null }; UI.sheet = 'transfer'; renderOverlays(); }); after(2000, function () { UI.tr.centerId = 1; renderOverlays(); }); after(2700, function () { transferGo(); }); } },
+    { title: 'Каталог центра',
+      note: '«Каталог центра»: только курсы, которые центр разрешил преподавателю, и только для чтения. Кнопки «Создать курс» здесь нет.',
+      run: function () { after(300, function () { setData({ tab: 'catalog' }); }); } },
+    { title: 'Другой центр',
+      note: 'Каталог другого центра: видны только разрешённые курсы. Неразрешённый курс преподавателю не показывается.',
+      run: function () { after(300, function () { setData({ tab: 'catalog' }); }); after(1000, function () { openCenters(); }); after(2100, function () { pickCenter(2); }); } },
+    { title: 'Курс центра',
+      note: 'Карточка разрешённого курса: структура для чтения и кнопка «Привязать к группе». Свои материалы добавляются внутри урока в «Занятиях».',
+      run: function () { after(300, function () { setData({ tab: 'catalog' }); }); after(900, function () { setData({ course: 202 }); }); } },
     { title: 'Тест курса',
       note: 'Тест курса: набор вопросов и настройки для группы.',
       run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setData({ course: 101 }); }); after(1400, function () { openTest(101, 'c101-t1'); }); after(2200, function () { openQuizCourse('c101-t1'); }); } },
     { title: 'Настройки для группы',
       note: 'Настройки теста в группе: даты, попытки, проходной балл и копия для группы.',
       run: function () { after(300, function () { setData({ tab: 'groups', group: 10, lastGroup: 10 }); }); after(900, function () { var it = topicById(101).items.filter(function (x) { return x.k === 'quiz'; })[0]; openItem(101, it.id); }); after(1900, function () { var it = topicById(101).items.filter(function (x) { return x.k === 'quiz'; })[0]; openQuizGroup(101, it.id); }); } },
-    { title: 'Обновить из курса',
-      note: 'Тема, импортированная из курса, помечена «Есть обновления»: её можно обновить, сохранив свои правки.',
-      run: function () { after(300, function () { setData({ tab: 'groups', group: 11, lastGroup: 11 }); }); after(900, function () { openUpdate(202); }); } },
-    { title: 'Создать курс',
-      note: 'Шторка создания курса: название, предмет, описание и уровень.',
-      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(900, function () { UI.sheet = 'create'; renderOverlays(); }); } },
+    { title: 'Поиск и фильтры',
+      note: 'Поиск по названию, предмету, автору и тегам; фильтры библиотеки — в шторке.',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { setLibSearch('python', null); }); after(1500, function () { setLibSearch('', null); }); after(1900, function () { openLibFilters(); }); } },
+    { title: 'Избранное и превью',
+      note: 'Курс можно добавить в избранное; превью показывает карточку курса перед открытием.',
+      run: function () { after(300, function () { setData({ tab: 'mine' }); }); after(800, function () { toggleFav(103); }); after(1500, function () { openPreview(101); }); } },
     { title: 'Сегодня',
       note: 'Сводка дня: уроки сегодня, проведённые занятия и работы на проверке. Тап по уроку открывает журнал.',
       run: function () { after(300, function () { setData({ sec: 'today' }); }); } },
     { title: 'Журнал урока',
-      note: 'Посещаемость, оценки и баллы за урок, материалы занятия и итоги. «Завершить урок» закрывает журнал и публикует историю в ленте группы.',
+      note: 'Посещаемость, оценки и баллы за урок, материалы урока и итоги. «Завершить урок» закрывает журнал и публикует историю в ленте группы.',
       run: function () { after(300, function () { setData({ sec: 'today' }); }); after(900, function () { openJournal(10); }); after(1600, function () { jrStart(); }); } },
     { title: 'Группы',
       note: 'Список групп центра: поиск, фильтр «Основные / Замены», курс и ближайшее занятие.',
       run: function () { after(300, function () { setData({ sec: 'groups' }); }); } },
     { title: 'Группа',
-      note: 'Карточка группы: ученики с балансом баллов, темы с заданиями и лента историй.',
+      note: 'Карточка группы: ученики с балансом баллов, уроки с заданиями и лента историй.',
       run: function () { after(300, function () { setData({ sec: 'groups' }); }); after(900, function () { setData({ gpage: 10 }); }); after(1700, function () { setData({ gtab: 'lessons' }); }); } },
     { title: 'Зарплата',
       note: 'Начисления по месяцам: к оплате, начислено, выплачено и список операций.',
@@ -2693,7 +2989,7 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
       note: 'Контакты и профессиональный профиль преподавателя; редактирование — в шторке, там же язык интерфейса.',
       run: function () { after(300, function () { setData({ sec: 'profile' }); }); after(1000, function () { UI.sheet = 'profile'; renderOverlays(); }); } },
     { title: 'Уведомления',
-      note: 'Уведомления о сданных работах, обновлениях курсов и заменах; непрочитанные отмечены точкой.',
+      note: 'Уведомления о сданных работах, разрешённых курсах, передаче курса в центр и заменах; непрочитанные отмечены точкой.',
       run: function () { after(300, function () { setData({ sec: 'today' }); }); after(900, function () { UI.sheet = 'notif'; renderOverlays(); }); } }
   ];
 
@@ -2722,11 +3018,12 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     document.getElementById('app-note-title').textContent = 'Шаг ' + (current + 1) + ' из ' + STEPS.length + ' · ' + STEPS[current].title;
     document.getElementById('app-note-body').textContent = STEPS[current].note;
   }
-  // импорт, замена тем и настройки теста меняют демо-данные — при смене шага возвращаем их к исходным
+  // привязка, наполнение курса и настройки теста меняют демо-данные — при смене шага возвращаем их к исходным
   function resetData() {
     TOPICS = JSON.parse(JSON.stringify(TOPICS0));
     GROUPS.forEach(function (g, i) { g.courseId = GROUPS0[i].courseId; });
-    COURSES.forEach(function (c, i) { c.tests.forEach(function (t, j) { t.mode = COURSES0[i].tests[j].mode; t.n = COURSES0[i].tests[j].n; }); });
+    COURSES = JSON.parse(JSON.stringify(COURSES0));
+    indexTests();
     JOURNAL = JSON.parse(JSON.stringify(JOURNAL0));
     NOTIF = JSON.parse(JSON.stringify(NOTIF0));
     FEED = JSON.parse(JSON.stringify(FEED0));
@@ -2740,6 +3037,8 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     current = Math.max(0, Math.min(STEPS.length - 1, i));
     resetData();
     resetState();
+    var tt = document.getElementById('app-toast');
+    if (tt) tt.classList.remove('show');
     renderAll();
     renderStepper();
     if (STEPS[current].run) STEPS[current].run();
@@ -2795,9 +3094,9 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
     var top = !!UI.sheet || !!UI.popup || UI.menu;
     UI.sheet = null; UI.popup = null; UI.menu = false;
     if (top) renderOverlays();
+    else if (S.item && S.item.file != null) closeFile();
     else if (S.item) { S.item = null; render(); }
     else if (S.journal != null) { S.journal = null; render(); }
-    else if (S.imp) { S.imp = null; render(); }
     else if (S.course != null) { S.course = null; render(); }
     else if (S.gpage != null) { S.gpage = null; render(); }
     else renderOverlays();
@@ -2828,5 +3127,4 @@ body.edu .tile,body.edu .lesson,body.edu .jrow,body.edu .sal-row{border-color:rg
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fit(); }); // после загрузки шрифта размеры могут измениться
 })();
 </script>
-
 </body></html>
