@@ -1,5 +1,16 @@
 import '../../data/models/material_models.dart';
 
+/// Активна ли тема для текущей привязки курса группы (прототип `themeActive`):
+/// если тема привязана к курсу (`sourceCourseId != null`), она видна только пока у группы привязан тот же курс.
+bool isTopicActiveForGroups(
+  Topic topic,
+  Map<int, int?> groupCourseByGroupId,
+) {
+  if (topic.sourceCourseId == null) return true;
+  if (!groupCourseByGroupId.containsKey(topic.groupId)) return true;
+  return groupCourseByGroupId[topic.groupId] == topic.sourceCourseId;
+}
+
 /// Видит ли ученик элемент: опубликован и наступила дата открытия.
 bool isVisibleToStudents(ContentItem item, DateTime now) =>
     item.status == PublishStatus.published &&

@@ -1043,6 +1043,70 @@ class AppState extends ChangeNotifier {
         token: _token,
       );
 
+  Future<CourseSection> addCourseSection({
+    required int courseId,
+    required String title,
+  }) =>
+      _repo.addCourseSection(courseId: courseId, title: title, token: _token);
+
+  Future<CourseLesson> addCourseLesson({
+    required int courseId,
+    required String sectionId,
+    required String title,
+    String dur = '45 мин',
+  }) =>
+      _repo.addCourseLesson(
+        courseId: courseId,
+        sectionId: sectionId,
+        title: title,
+        dur: dur,
+        token: _token,
+      );
+
+  Future<CourseLessonItem> addCourseLessonItem({
+    required int courseId,
+    required String sectionId,
+    required String lessonId,
+    required MaterialUiType uiType,
+    required String title,
+    String meta = '',
+    int? quizId,
+  }) =>
+      _repo.addCourseLessonItem(
+        courseId: courseId,
+        sectionId: sectionId,
+        lessonId: lessonId,
+        uiType: uiType,
+        title: title,
+        meta: meta,
+        quizId: quizId,
+        token: _token,
+      );
+
+  Future<CourseTest> updateCourseTestMode({
+    required int courseId,
+    required int testId,
+    required QuizSelectionMode selectionMode,
+    int? questionCount,
+  }) =>
+      _repo.updateCourseTestMode(
+        courseId: courseId,
+        testId: testId,
+        selectionMode: selectionMode,
+        questionCount: questionCount,
+        token: _token,
+      );
+
+  Future<Course> setCourseArchived({
+    required int courseId,
+    required bool archived,
+  }) =>
+      _repo.setCourseArchived(
+        courseId: courseId,
+        archived: archived,
+        token: _token,
+      );
+
   Future<Course> transferCourseToCenter(int courseId, int centerId) =>
       _repo.transferCourseToCenter(
           courseId: courseId, centerId: centerId, token: _token);

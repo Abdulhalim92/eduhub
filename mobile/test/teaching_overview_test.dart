@@ -170,7 +170,7 @@ void main() {
       final svc = make(repo);
       final first = await svc.groupsAcrossCenters();
       expect(repo.count('groups'), 3);
-      expect(first.map((c) => c.groups.length), [6, 6, 5]);
+      expect(first.map((c) => c.groups.length), [3, 2, 2]);
       await svc.groupsAcrossCenters();
       await svc.groupsAcrossCenters();
       expect(repo.count('groups'), 3, reason: 'кеш TTL');
@@ -249,7 +249,7 @@ void main() {
       final repo = CountingRepo();
       final svc = make(repo);
       final cards = await svc.rateCardsOf(1);
-      expect(cards.map((c) => c.course), contains('Математика (подготовка к НЦТ)'));
+      expect(cards.map((c) => c.course), contains('Математика 9 класс: уравнения'));
       final m = cards.firstWhere((c) => c.course.startsWith('Математика'));
       expect(m.branchOverrides.keys, contains('Филиал Сино (82 мкр)'));
     });

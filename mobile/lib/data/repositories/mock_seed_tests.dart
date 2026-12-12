@@ -10,7 +10,7 @@ Map<int, List<TeacherTest>> buildSeedGroupTests(
   final out = <int, List<TeacherTest>>{};
   var id = 100;
   for (final spec in seedGroupSpecs) {
-    if (spec.existing && spec.id != 20 && spec.id != 30) continue;
+    if (spec.id == 10 || spec.id == 11) continue;
     final qs = bySubject[spec.subject.index];
     if (qs == null) continue;
     out.putIfAbsent(spec.centerId, () => []).add(TeacherTest(

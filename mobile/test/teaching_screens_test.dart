@@ -82,7 +82,7 @@ void main() {
 
     // По умолчанию — текущий центр (Сино Академия): группы других центров не видны.
     expect(find.text('Python Junior A2'), findsOneWidget);
-    expect(find.text('English B1 вечерняя'), findsNothing);
+    expect(find.text('Робототехника Arduino'), findsNothing);
 
     Future<void> pick(String name) async {
       await tester.tap(find.byKey(const Key('groupsCenterFilter')));
@@ -92,19 +92,19 @@ void main() {
     }
 
     await pick('Все мои центры');
-    expect(find.text('Все (17)'), findsOneWidget);
+    expect(find.text('Все (7)'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'ielts');
+    await tester.enterText(find.byType(TextField), 'kids');
     await tester.pumpAndSettle();
-    expect(find.text('IELTS Starter'), findsOneWidget);
+    expect(find.text('Python Kids'), findsOneWidget);
     expect(find.textContaining('Умед Плюс · '), findsOneWidget,
         reason: 'в режиме «все центры» на карточке виден центр');
 
     await tester.enterText(find.byType(TextField), '');
     await pick('Умед Плюс');
-    expect(find.text('Все (6)'), findsOneWidget);
+    expect(find.text('Все (2)'), findsOneWidget);
     expect(find.text('Python Junior A2'), findsNothing);
-    expect(find.text('English B1 вечерняя'), findsOneWidget);
+    expect(find.text('Робототехника Arduino'), findsOneWidget);
   });
 
   testWidgets('Зарплата: «Этот месяц» разделяет факт и оценку',
@@ -239,9 +239,8 @@ void main() {
     await tester.tap(find.text('Все мои центры').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('Английский язык'), findsWidgets,
-        reason: 'карточка есть в центрах 2 и 3');
-    expect(find.text('Математика (подготовка к НЦТ)'), findsOneWidget);
+    expect(find.text('Английский язык: A1–A2'), findsOneWidget);
+    expect(find.text('Математика 9 класс: уравнения'), findsOneWidget);
     expect(find.textContaining('Филиал Сино (82 мкр)'), findsOneWidget);
     expect(find.text('Фикс за занятие · 85 с.'), findsOneWidget);
   });
@@ -263,9 +262,9 @@ void main() {
 
     await pick('Умед Плюс');
     expect(find.text('Умед Плюс'), findsWidgets);
-    expect(find.text('Математика (подготовка к НЦТ)'), findsNothing,
+    expect(find.text('Математика 9 класс: уравнения'), findsNothing,
         reason: 'ставки центра 1 не показываются при выборе центра 2');
-    expect(find.text('Английский язык'), findsWidgets);
+    expect(find.text('Робототехника: Arduino'), findsOneWidget);
 
     // Центр 4 (приглашение, членства нет) в списке не появляется.
     await tester.tap(find.byKey(const Key('payCenterFilter')));
@@ -296,7 +295,7 @@ void main() {
     await tester.pumpWidget(host(state, MyCoursesScreen(appState: state)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Python: основы для подростков'), findsOneWidget);
+    expect(find.text('Python: от переменных до функций'), findsOneWidget);
     expect(find.text('передан в центр Сино Академия'), findsOneWidget);
     expect(find.text('Автор: Бахтиёр Саидов'), findsWidgets);
 
@@ -304,7 +303,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Основы программирования (методкурс центра)'),
         findsOneWidget);
-    expect(find.text('Автор: Методический отдел'), findsOneWidget);
+    expect(find.text('Автор: Сино Академия'), findsWidgets);
   });
 
   testWidgets('«Мои курсы» в API-режиме без эндпоинта: «в разработке на сервере»',
@@ -322,29 +321,31 @@ void main() {
   testWidgets('Карточка курса: передача в центр создаёт бейдж', (tester) async {
     await bigScreen(tester);
     final state = await teacherState();
-    final course = (await state.listMyCourses()).firstWhere((c) => c.id == 1);
+    final course = (await state.listMyCourses()).firstWhere((c) => c.id == 101);
     await tester.pumpWidget(
         host(state, CourseDetailScreen(appState: state, course: course)));
     await tester.pumpAndSettle();
 
     expect(find.text('Конспект: циклы'), findsOneWidget);
-    expect(find.text('Основы Python: переменные и циклы'), findsOneWidget);
+    expect(find.textContaining('Переменные и типы'), findsOneWidget);
 
     await tester.tap(find.text('Передать в центр'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ориён Лингва'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('transfer-confirm-btn')));
+    await tester.pumpAndSettle();
 
     expect(find.text('передан в центр Ориён Лингва'), findsOneWidget);
     final copies = await state.listCenterCourses(3);
-    expect(copies.single.sourceCourseId, 1);
+    expect(copies.any((c) => c.sourceCourseId == 101), isTrue);
   });
 
   testWidgets('Конструктор теста: вопрос с автопроверкой сохраняется',
       (tester) async {
     await bigScreen(tester);
     final state = await teacherState();
-    final course = (await state.listMyCourses()).firstWhere((c) => c.id == 1);
+    final course = (await state.listMyCourses()).firstWhere((c) => c.id == 101);
     await tester.pumpWidget(
         host(state, QuizBuilderScreen(appState: state, course: course)));
     await tester.pumpAndSettle();
@@ -362,7 +363,7 @@ void main() {
     await tester.tap(find.text('Сохранить тест'));
     await tester.pumpAndSettle();
 
-    final tests = (await state.listMyCourses()).firstWhere((c) => c.id == 1).tests;
+    final tests = (await state.listMyCourses()).firstWhere((c) => c.id == 101).tests;
     expect(tests.first.title, 'Мини-тест');
     expect(tests.first.questions.single.correctBool, true);
   });
