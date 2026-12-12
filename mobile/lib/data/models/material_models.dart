@@ -1,3 +1,5 @@
+import 'course_models.dart';
+
 /// Тип единицы содержимого темы: материал (без оценки), задание (с оценкой), тест.
 enum ContentKind {
   material,
@@ -45,7 +47,7 @@ enum PublishStatus {
 /// Единица содержимого темы. Поля вида зависят от [kind]:
 ///  - material: [format], [url] (ссылка или имя файла);
 ///  - assignment: [assignmentKind], [text], [dueAt], [maxPoints] (целые), [attachments];
-///  - quiz: [quizId], [quizTitle] (ссылка на существующий тест курса, без копирования вопросов).
+///  - quiz: [quizId], [quizTitle] (ссылка на существующий тест курса, или копия для группы).
 class ContentItem {
   const ContentItem({
     required this.id,
@@ -65,6 +67,11 @@ class ContentItem {
     this.attachments = const [],
     this.quizId,
     this.quizTitle = '',
+    this.isOwn = false,
+    this.isQuizCopy = false,
+    this.quizConfig,
+    this.durOrSize = '',
+    this.uiType,
   });
 
   final int id;
@@ -90,6 +97,21 @@ class ContentItem {
   final int? quizId;
   final String quizTitle;
 
+  /// Элемент добавлен преподавателем прямо в урок группы («мой материал»).
+  final bool isOwn;
+
+  /// Тест переведён в независимую копию для группы (изменения не затрагивают курс).
+  final bool isQuizCopy;
+
+  /// Настройки выдачи теста в группе.
+  final QuizGroupConfig? quizConfig;
+
+  /// Метаданные размера/длительности из прототипа («4 мин», «2.1 МБ»).
+  final String durOrSize;
+
+  /// Исходный тип UI из 9-типовой сетки (сохраняет различие note/practice/pdf и т.д.).
+  final MaterialUiType? uiType;
+
   ContentItem copyWith({
     int? id,
     int? topicId,
@@ -109,6 +131,12 @@ class ContentItem {
     List<String>? attachments,
     int? quizId,
     String? quizTitle,
+    bool? isOwn,
+    bool? isQuizCopy,
+    QuizGroupConfig? quizConfig,
+    bool clearQuizConfig = false,
+    String? durOrSize,
+    MaterialUiType? uiType,
   }) =>
       ContentItem(
         id: id ?? this.id,
@@ -128,11 +156,17 @@ class ContentItem {
         attachments: attachments ?? this.attachments,
         quizId: quizId ?? this.quizId,
         quizTitle: quizTitle ?? this.quizTitle,
+        isOwn: isOwn ?? this.isOwn,
+        isQuizCopy: isQuizCopy ?? this.isQuizCopy,
+        quizConfig:
+            clearQuizConfig ? null : (quizConfig ?? this.quizConfig),
+        durOrSize: durOrSize ?? this.durOrSize,
+        uiType: uiType ?? this.uiType,
       );
 }
 
 /// Тема группы. Привязана к занятию расписания, если оно известно ([lessonDate], [lessonId]);
-/// иначе «свободная» тема. [sequentialUnlock]: следующий элемент открывается после сдачи предыдущего.
+/// иначе «свободная» тема. [sourceCourseId] и [sourceLessonId] связывают её с курсом группы.
 class Topic {
   const Topic({
     required this.id,
@@ -146,6 +180,9 @@ class Topic {
     this.order = 0,
     this.items = const [],
     this.createdAt,
+    this.sourceCourseId,
+    this.sourceLessonId,
+    this.tags = const [],
   });
 
   final int id;
@@ -164,6 +201,11 @@ class Topic {
   final List<ContentItem> items;
   final DateTime? createdAt;
 
+  /// Связь с курсом и уроком курса для синхронизации группы (прототип `c`, `les`).
+  final int? sourceCourseId;
+  final String? sourceLessonId;
+  final List<String> tags;
+
   bool get isFree => lessonDate == null && lessonId == null;
 
   Topic copyWith({
@@ -179,6 +221,10 @@ class Topic {
     int? order,
     List<ContentItem>? items,
     DateTime? createdAt,
+    int? sourceCourseId,
+    String? sourceLessonId,
+    bool clearSource = false,
+    List<String>? tags,
   }) =>
       Topic(
         id: id ?? this.id,
@@ -192,6 +238,11 @@ class Topic {
         order: order ?? this.order,
         items: items ?? this.items,
         createdAt: createdAt ?? this.createdAt,
+        sourceCourseId:
+            clearSource ? null : (sourceCourseId ?? this.sourceCourseId),
+        sourceLessonId:
+            clearSource ? null : (sourceLessonId ?? this.sourceLessonId),
+        tags: tags ?? this.tags,
       );
 }
 

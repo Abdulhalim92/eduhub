@@ -10,10 +10,13 @@ import 'package:liniya_mobile/data/models/profile_models.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
 import 'package:liniya_mobile/features/shared/profile_screen.dart';
 import 'package:liniya_mobile/features/shared/staff_invitations_screen.dart';
+import 'package:liniya_mobile/features/teacher/course_detail_screen.dart';
+import 'package:liniya_mobile/features/teacher/materials_edu_style.dart';
 import 'package:liniya_mobile/features/teacher/materials_screen.dart';
 import 'package:liniya_mobile/features/teacher/review_queue_screen.dart';
 import 'package:liniya_mobile/features/teacher/salary_month_screen.dart';
 import 'package:liniya_mobile/features/teacher/schedule_calendar_screen.dart';
+import 'package:liniya_mobile/features/teacher/teacher_shell.dart';
 import 'package:liniya_mobile/features/teacher/workplaces_screen.dart';
 import 'package:liniya_mobile/l10n/app_strings.dart';
 import 'package:liniya_mobile/state/app_state.dart';
@@ -233,14 +236,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Фильтры материалов'), findsOneWidget);
 
-    await tester.tap(find.text(state.strings.publishStatusLabel('draft')));
+    await tester.tap(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(state.strings.publishStatusLabel('draft')),
+    ));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('(1)'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('materials-filters-count')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(InputChip), findsOneWidget);
+    // Черновики сохраняют StatusPill «Черновик».
+    expect(find.text(state.strings.publishStatusLabel('draft')), findsWidgets);
   });
 
-  testWidgets('MaterialsScreen: переключатель «Занятия групп | Библиотека курсов», аккордеоны тем и секции библиотеки без вложенных вкладок',
+  testWidgets('MaterialsScreen (Вариант 2): 3 вкладки, компактная панель, тема без «+» и без бейджа «Опубликовано» на 390x844',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -250,23 +264,67 @@ void main() {
     await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
     await tester.pumpAndSettle();
 
-    // 1. Виден верхний переключатель «Занятия групп» | «Библиотека курсов» и аккордеон темы.
+    // 1. 3-вкладочный верхний переключатель без вложенных SegmentedButton и дублирующего дропдауна центра.
     expect(find.byKey(const Key('materials-tab-groups')), findsOneWidget);
-    expect(find.byKey(const Key('materials-tab-library')), findsOneWidget);
+    expect(find.byKey(const Key('materials-tab-mine')), findsOneWidget);
+    expect(find.byKey(const Key('materials-tab-catalog')), findsOneWidget);
+    expect(find.byKey(const Key('materialsCenter')), findsNothing);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+
+    // 2. Обычные опубликованные элементы не зашумляются зелёным бейджем «Опубликовано».
+    expect(
+      find.text(state.strings.publishStatusLabel('published')),
+      findsNothing,
+    );
+
+    // 3. Поиск раскрывается по иконке и сбрасывает запрос при сворачивании.
+    expect(find.byKey(const Key('materials-search-field')), findsNothing);
+    await tester.tap(find.byKey(const Key('materials-search-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('materials-search-field')), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const Key('materials-search-field')), 'ничего-такого-нет');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Здесь пока пусто'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('materials-search-toggle')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('materials-search-field')), findsNothing);
+
+    // 4. Выпадающий выбор группы работает без переполнений.
+    await tester.tap(find.byKey(const Key('materials-group-dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('group-opt-10')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('materials-group-dropdown')),
+        matching: find.text('Python Junior A2'),
+      ),
+      findsOneWidget,
+    );
+
+    // 5. В аккордеоне темы убран дублирующий «+», добавление перенесено в меню «⋮».
     final topicCard = find.byWidgetPredicate(
-      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('topic-toggle-'),
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('topic-toggle-'),
     );
     expect(topicCard, findsWidgets);
-
-    // Сворачивание первой темы скрывает её внутренние элементы и разворачивает обратно по тапу.
-    final firstTopicKey = (tester.widget(topicCard.first).key! as ValueKey<String>).value;
+    final firstTopicKey =
+        (tester.widget(topicCard.first).key! as ValueKey<String>).value;
     final topicId = int.parse(firstTopicKey.replaceFirst('topic-toggle-', ''));
-    final topicAddBtn = find.byKey(ValueKey('topic-add-$topicId'));
-    expect(topicAddBtn, findsOneWidget);
+    expect(find.byKey(ValueKey('topic-add-$topicId')), findsNothing);
 
-    await tester.tap(topicAddBtn);
+    await tester.tap(find.byKey(ValueKey('topic-menu-$topicId')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('add-material')), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('topic-menu-add-$topicId')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('am-type-note')), findsOneWidget);
+    expect(find.byKey(const Key('am-type-homework')), findsOneWidget);
     expect(find.byKey(const Key('add-topic')), findsNothing,
         reason: 'добавление прямо в выбранную тему не спрашивает «Новую тему»');
     await tester.tapAt(const Offset(10, 10));
@@ -275,20 +333,184 @@ void main() {
     await tester.tap(topicCard.first);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
 
-    // 2. Переход в «Библиотека курсов»: «Мои курсы» и «Каталог центра» на одном экране,
-    // без вложенного SegmentedButton.
-    await tester.tap(find.byKey(const Key('materials-tab-library')));
+  testWidgets('MaterialsScreen (Библиотека): «Мои курсы», «Каталог центра», избранное, превью и фильтры на 390x844',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = await teacherState();
+    await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
     await tester.pumpAndSettle();
-    expect(find.text('Мои курсы'), findsOneWidget);
-    expect(find.byType(SegmentedButton<bool>), findsNothing);
+
+    // 1. Вкладка «Мои курсы».
+    await tester.tap(find.byKey(const Key('materials-tab-mine')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lib-search-field')), findsOneWidget);
+    expect(find.byKey(const Key('lib-filters-btn')), findsOneWidget);
     expect(find.byKey(const Key('materials-add-course')), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Каталог центра'),
-      200,
-      scrollable: find.byType(Scrollable).last,
+    expect(find.byKey(const Key('library-create-course')), findsNothing);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+
+    // Избранное: отмечаем первый курс и проверяем закрепление секции «Избранные».
+    final favButtons = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('course-fav-'),
     );
-    expect(find.text('Каталог центра'), findsOneWidget);
+    expect(favButtons, findsWidgets);
+    await tester.tap(favButtons.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Избранные'), findsOneWidget);
+
+    // Фильтры библиотеки: шторка со статусами/признаками.
+    await tester.tap(find.byKey(const Key('lib-filters-btn')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('lib-flag-fav')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lib-flag-fav')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lib-filters-apply')));
+    await tester.pumpAndSettle();
+    expect(find.text('Сбросить фильтры'), findsOneWidget);
+    await tester.tap(find.text('Сбросить фильтры'));
+    await tester.pumpAndSettle();
+
+    // Быстрый предпросмотр курса.
+    final previewButtons = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('course-preview-'),
+    );
+    expect(previewButtons, findsWidgets);
+    await tester.tap(previewButtons.first);
+    await tester.pumpAndSettle();
+    expect(find.text('Открыть курс'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // 2. Вкладка «Каталог центра».
+    await tester.tap(find.byKey(const Key('materials-tab-catalog')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lib-search-field')), findsOneWidget);
+    expect(find.byKey(const Key('catalog-change-center')), findsOneWidget);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MaterialsScreen (body.edu): EduGridBackdrop в шапке и AppBar, EduFab, номер темы и кликабельные теги/бейджи на 390x844',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = await teacherState();
+    await tester.pumpWidget(LiniyaApp(appState: state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('Материалы'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TeacherShell), findsOneWidget);
+    // AppBar flexibleSpace + шапка «Занятия» используют EduGridBackdrop; FAB только на «Мои курсы».
+    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
+    expect(find.byType(EduFab), findsNothing);
+
+    // Номер темы (зелёный квадрат 24×24 слева от заголовка).
+    final topicCard = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('topic-toggle-'),
+    );
+    expect(topicCard, findsWidgets);
+    final firstTopicKey =
+        (tester.widget(topicCard.first).key! as ValueKey<String>).value;
+    final topicId = int.parse(firstTopicKey.replaceFirst('topic-toggle-', ''));
+    expect(find.byKey(ValueKey('topic-order-$topicId')), findsOneWidget);
+
+    // Переключение на «Мои курсы»: EduGridBackdrop и EduFab активны, фильтр показывает компактный счётчик.
+    await tester.tap(find.byKey(const Key('materials-tab-mine')));
+    await tester.pumpAndSettle();
+    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
+    expect(find.byType(EduFab), findsOneWidget);
+
+    // Кликабельный тег курса подставляет тег в поиск, а фильтр уровня из шторки обновляет счётчик.
+    await tester.tap(find.text('Python').first);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('lib-search-field'))).controller?.text,
+      'Python',
+    );
+    expect(find.text('Сбросить фильтры'), findsOneWidget);
+    await tester.tap(find.text('Сбросить фильтры'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('lib-filters-btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Начальный').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lib-filters-apply')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('lib-filters-count')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Сбросить фильтры'), findsOneWidget);
+    await tester.tap(find.text('Сбросить фильтры'));
+    await tester.pumpAndSettle();
+
+    // В «Каталоге центра» превью курса предлагает сразу прикрепить его к группе.
+    await tester.tap(find.byKey(const Key('materials-tab-catalog')));
+    await tester.pumpAndSettle();
+    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
+
+    final previewButtons = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('course-preview-'),
+    );
+    expect(previewButtons, findsWidgets);
+    await tester.tap(previewButtons.first);
+    await tester.pumpAndSettle();
+
+    final attachBtn = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('preview-attach-'),
+    );
+    expect(attachBtn, findsOneWidget);
+    await tester.tap(attachBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Привязать к группе'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('CourseDetailScreen (body.edu): баннер-обложка, EduGridBackdrop и оформленные карточки без переполнений на 390x844',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final state = await teacherState();
+    final courses = await state.listMyCourses();
+    expect(courses, isNotEmpty);
+
+    await tester.pumpWidget(
+      host(state, CourseDetailScreen(appState: state, course: courses.first)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
+    expect(find.byKey(const Key('courseDetailCover')), findsOneWidget);
+    expect(find.text(courses.first.title), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

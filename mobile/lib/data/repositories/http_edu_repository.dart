@@ -975,6 +975,73 @@ class HttpEduRepository implements EduRepository {
       throw ApiException.notAvailable('сдача теста курса');
 
   @override
+  Future<CourseSection> addCourseSection({
+    required int courseId,
+    required String title,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('разделы курса');
+
+  @override
+  Future<CourseLesson> addCourseLesson({
+    required int courseId,
+    required String sectionId,
+    required String title,
+    String dur = '45 мин',
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('уроки курса');
+
+  @override
+  Future<CourseLessonItem> addCourseLessonItem({
+    required int courseId,
+    required String sectionId,
+    required String lessonId,
+    required MaterialUiType uiType,
+    required String title,
+    String meta = '',
+    int? quizId,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('элементы урока курса');
+
+  @override
+  Future<CourseTest> updateCourseTestMode({
+    required int courseId,
+    required int testId,
+    required QuizSelectionMode selectionMode,
+    int? questionCount,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('настройки теста курса');
+
+  @override
+  Future<Course> setCourseArchived({
+    required int courseId,
+    required bool archived,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('архив курса');
+
+  @override
+  Future<ContentItem> updateQuizGroupConfig({
+    required int centerId,
+    required int itemId,
+    required QuizGroupConfig config,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('настройки теста группы');
+
+  @override
+  Future<ContentItem> toggleQuizGroupCopy({
+    required int centerId,
+    required int itemId,
+    required bool asCopy,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('копия теста группы');
+
+  @override
   Future<LessonDto> updateLessonNotes({
     required int centerId,
     required int lessonId,

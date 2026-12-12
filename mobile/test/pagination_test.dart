@@ -367,7 +367,41 @@ void main() {
             e.item.id
         ];
 
-    for (final view in ContentView.values) {
+    Future<void> pickAllGroups(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('materials-group-dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('group-opt-all')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickView(WidgetTester tester, String viewKey) async {
+      await tester.tap(find.byKey(const Key('materials-filters-btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(viewKey)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('режим byGroup по умолчанию показывает группу целиком без пагинатора, а с явным pageSize листает страницы',
+        (tester) async {
+      big(tester);
+      final state = await teacher();
+      await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('paginatorCaption')), findsNothing);
+
+      await tester.pumpWidget(
+          host(state, MaterialsScreen(appState: state, pageSize: 5)));
+      await tester.pumpAndSettle();
+      await pickAllGroups(tester);
+      const q = ContentQuery(view: ContentView.byGroup);
+      final total = (await state.materials.page(q, pageSize: 5)).total;
+      expect(find.text('1–5 из $total'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('paginatorNext')));
+      await tester.pumpAndSettle();
+      expect(find.text('6–10 из $total'), findsOneWidget);
+    });
+
+    for (final view in [ContentView.byLesson, ContentView.all]) {
       testWidgets('режим ${view.name}: страницы, срез и итоговая подпись',
           (tester) async {
         big(tester);
@@ -376,13 +410,11 @@ void main() {
         final total = (await state.materials.page(q, pageSize: 10)).total;
         await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
         await tester.pumpAndSettle();
-        if (view != ContentView.byGroup) {
-          await tester.tap(find.byKey(const Key('materials-filters-btn')));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byKey(Key(
-              view == ContentView.byLesson ? 'view-byLesson' : 'view-all')));
-          await tester.pumpAndSettle();
-        }
+        await pickAllGroups(tester);
+        await pickView(
+          tester,
+          view == ContentView.byLesson ? 'view-byLesson' : 'view-all',
+        );
         expect(find.text('1–10 из $total'), findsOneWidget);
         expect(ids(tester), await expectedIds(state, q, 1));
 
@@ -405,10 +437,8 @@ void main() {
       final pages = pageCount(total, 10);
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('materials-filters-btn')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('view-all')));
-      await tester.pumpAndSettle();
+      await pickAllGroups(tester);
+      await pickView(tester, 'view-all');
       await tester.tap(find.byKey(Key('page-$pages')));
       await tester.pumpAndSettle();
       expect(ids(tester), await expectedIds(state, q, pages));
@@ -423,6 +453,8 @@ void main() {
       final state = await teacher();
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
+      await pickAllGroups(tester);
+      await pickView(tester, 'view-byLesson');
 
       Future<void> toPage3() async {
         await tester.tap(find.byKey(const Key('page-3')));
@@ -431,10 +463,7 @@ void main() {
       }
 
       await toPage3();
-      await tester.tap(find.byKey(const Key('materials-filters-btn')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('view-all')));
-      await tester.pumpAndSettle();
+      await pickView(tester, 'view-all');
       expect(find.textContaining('1–10 из'), findsOneWidget, reason: 'режим');
 
       await toPage3();
@@ -446,10 +475,13 @@ void main() {
           tester.widget<Text>(find.byKey(const Key('paginatorCaption'))).data,
           startsWith('1–'));
 
-      await tester.tap(find.byKey(const ValueKey('section-material')));
+      await tester.tap(find.byKey(const ValueKey('section-all')));
       await tester.pumpAndSettle();
       await toPage3();
-      await tester.enterText(find.byType(TextField), 'Python');
+      await tester.tap(find.byKey(const Key('materials-search-toggle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('materials-search-field')), 'Python');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.textContaining('21–'), findsNothing, reason: 'поиск');
@@ -461,7 +493,10 @@ void main() {
       final state = await teacher();
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'ничего-такого-нет');
+      await tester.tap(find.byKey(const Key('materials-search-toggle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('materials-search-field')), 'ничего-такого-нет');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Здесь пока пусто'), findsOneWidget);
@@ -475,9 +510,12 @@ void main() {
       final state = await teacher(repo);
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
+      await pickAllGroups(tester);
+      await pickView(tester, 'view-all');
       final before = ids(tester);
       expect(before, isNotEmpty);
 
+      const qAll = ContentQuery(view: ContentView.all);
       repo.failPage = 2;
       await tester.tap(find.byKey(const Key('paginatorNext')));
       await tester.pumpAndSettle();
@@ -485,14 +523,14 @@ void main() {
       expect(find.byKey(const Key('paginatorRetry')), findsOneWidget);
       expect(
           find.text(
-              '1–10 из ${(await state.materials.page(const ContentQuery(), pageSize: 10)).total}'),
+              '1–10 из ${(await state.materials.page(qAll, pageSize: 10)).total}'),
           findsOneWidget);
 
       repo.failPage = null;
       await tester.tap(find.byKey(const Key('paginatorRetry')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('paginatorRetry')), findsNothing);
-      expect(ids(tester), await expectedIds(state, const ContentQuery(), 2));
+      expect(ids(tester), await expectedIds(state, qAll, 2));
     });
 
     testWidgets('быстрый переход: ответ устаревшего запроса отбрасывается',
@@ -502,6 +540,8 @@ void main() {
       final state = await teacher(repo);
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
+      await pickAllGroups(tester);
+      await pickView(tester, 'view-all');
       final first = ids(tester);
 
       repo.gate = Completer<void>(); // страница 2 «зависла»
@@ -526,6 +566,8 @@ void main() {
       final state = await teacher();
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
+      await pickAllGroups(tester);
+      await pickView(tester, 'view-all');
       await tester.drag(find.byType(ListView).last, const Offset(0, -8000));
       await tester.pumpAndSettle();
       expect(find.textContaining('1–10 из'), findsOneWidget,

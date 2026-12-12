@@ -48,16 +48,16 @@ void main() {
 
     test('курс каталога центра прикрепляется, название для показа обновляется', () async {
       final g = await repo.setGroupCourse(
-          centerId: 1, groupId: 10, courseId: 4, token: 't');
-      expect(g.courseId, 4);
+          centerId: 1, groupId: 10, courseId: 202, token: 't');
+      expect(g.courseId, 202);
       expect(g.course, 'Основы программирования (методкурс центра)');
       final listed = (await repo.listTeacherGroups(1, 1, token: 't'))
           .firstWhere((x) => x.id == 10);
-      expect(listed.courseId, 4);
+      expect(listed.courseId, 202);
     });
 
-    test('личный курс и несуществующий отклоняются с полем courseId', () async {
-      for (final id in [101, 9999]) {
+    test('неразрешённый, архивный, своя копия в центре и несуществующий отклоняются с полем courseId', () async {
+      for (final id in [104, 201, 204, 9999]) {
         await expectLater(
           () => repo.setGroupCourse(centerId: 1, groupId: 10, courseId: id, token: 't'),
           throwsA(isA<ApiException>()
@@ -67,15 +67,15 @@ void main() {
       }
       final g = (await repo.listTeacherGroups(1, 1, token: 't'))
           .firstWhere((x) => x.id == 10);
-      expect(g.courseId, isNull, reason: 'отказ ничего не меняет');
+      expect(g.courseId, 101, reason: 'отказ ничего не меняет');
     });
 
     test('курс другого центра отклоняется', () async {
-      // Курс 4 лежит в каталоге центра 1; у группы центра 2 его прикрепить нельзя.
+      // Курс 202 лежит в каталоге центра 1; у группы центра 2 его прикрепить нельзя.
       final other = (await repo.listTeacherGroups(2, 1, token: 't')).first;
       await expectLater(
         () => repo.setGroupCourse(
-            centerId: 2, groupId: other.id, courseId: 4, token: 't'),
+            centerId: 2, groupId: other.id, courseId: 202, token: 't'),
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'VALIDATION')),
       );
     });
@@ -83,7 +83,7 @@ void main() {
     test('открепление снимает привязку, название остаётся, группа не меняется', () async {
       final before = (await repo.listTeacherGroups(1, 1, token: 't'))
           .firstWhere((x) => x.id == 11);
-      expect(before.courseId, 3);
+      expect(before.courseId, 102);
       final after = await repo.setGroupCourse(
           centerId: 1, groupId: 11, courseId: null, token: 't');
       expect(after.courseId, isNull);
@@ -94,14 +94,14 @@ void main() {
 
     test('группа не найдена', () async {
       await expectLater(
-        () => repo.setGroupCourse(centerId: 1, groupId: 999, courseId: 4, token: 't'),
+        () => repo.setGroupCourse(centerId: 1, groupId: 999, courseId: 202, token: 't'),
         throwsA(isA<ApiException>().having((e) => e.code, 'code', 'NOT_FOUND')),
       );
     });
   });
 
   group('экраны', () {
-    testWidgets('карточка группы: выбор курса, замена с подтверждением, открепление',
+    testWidgets('карточка группы: открепление, выбор курса и замена через шторку',
         (tester) async {
       tall(tester);
       final state = await teacherState();
@@ -109,63 +109,69 @@ void main() {
       await tester.pumpWidget(host(state, GroupDetailScreen(appState: state, group: g)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Курс не прикреплён'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('pickGroupCourse')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('pick-course-4')));
-      await tester.pumpAndSettle();
-      expect(state.groups.firstWhere((x) => x.id == 10).courseId, 4);
+      // Изначально прикреплён курс 101 -> открепляем.
       expect(find.byKey(const Key('detachGroupCourse')), findsOneWidget);
-
-      // Замена: сначала подтверждение.
-      await tester.tap(find.byKey(const Key('pickGroupCourse')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('pick-course-3')));
-      await tester.pumpAndSettle();
-      expect(find.text('Заменить курс'), findsWidgets);
-      await tester.tap(find.byKey(const Key('confirmReplace')));
-      await tester.pumpAndSettle();
-      expect(state.groups.firstWhere((x) => x.id == 10).courseId, 3);
-
-      // Открепление: подтверждение, группа остаётся.
       await tester.tap(find.byKey(const Key('detachGroupCourse')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirmDetach')));
       await tester.pumpAndSettle();
       expect(state.groups.firstWhere((x) => x.id == 10).courseId, isNull);
       expect(state.groups.any((x) => x.id == 10), isTrue);
+      expect(find.text('Курс не прикреплён'), findsOneWidget);
+
+      // Выбор курса 202 из каталога центра.
+      await tester.tap(find.byKey(const Key('pickGroupCourse')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pick-course-202')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('attach-confirm-btn')));
+      await tester.pumpAndSettle();
+      expect(state.groups.firstWhere((x) => x.id == 10).courseId, 202);
+      expect(find.byKey(const Key('detachGroupCourse')), findsOneWidget);
+
+      // Замена на курс 203.
+      await tester.tap(find.byKey(const Key('pickGroupCourse')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pick-course-203')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('attach-confirm-btn')));
+      await tester.pumpAndSettle();
+      expect(state.groups.firstWhere((x) => x.id == 10).courseId, 203);
     });
 
-    testWidgets('курс центра: группы центра, прикрепить и открепить', (tester) async {
+    testWidgets('курс центра: привязать к группе через шторку выбора группы', (tester) async {
       tall(tester);
       final state = await teacherState();
-      final course = (await state.listCenterCourses(1)).firstWhere((c) => c.id == 4);
+      final course = (await state.listCenterCourses(1)).firstWhere((c) => c.id == 202);
       await tester.pumpWidget(
           host(state, CourseDetailScreen(appState: state, course: course)));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('attach-10')));
+      await tester.tap(find.byKey(const Key('course-attach-btn')));
       await tester.pumpAndSettle();
-      expect(state.groups.firstWhere((x) => x.id == 10).courseId, 4);
-      expect(find.byKey(const Key('detach-10')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('detach-10')));
+      await tester.tap(find.byKey(const Key('att-group-10')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('confirmDetach')));
+      await tester.tap(find.byKey(const Key('att-go')));
       await tester.pumpAndSettle();
-      expect(state.groups.firstWhere((x) => x.id == 10).courseId, isNull);
+      expect(state.groups.firstWhere((x) => x.id == 10).courseId, 202);
     });
 
-    testWidgets('личный курс: прикрепить нельзя, подсказка про передачу в центр',
+    testWidgets('копия курса в центре и архивный курс не привязываются из карточки курса',
         (tester) async {
       tall(tester);
       final state = await teacherState();
-      final mine = (await state.listMyCourses()).firstWhere((c) => c.isPersonal);
+      final copy = (await state.listCenterCourses(1)).firstWhere((c) => c.isMineInCenter);
       await tester.pumpWidget(
-          host(state, CourseDetailScreen(appState: state, course: mine)));
+          host(state, CourseDetailScreen(appState: state, course: copy)));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('attachNeedsTransfer')), findsOneWidget);
-      expect(find.byKey(const Key('attach-10')), findsNothing);
+      expect(find.byKey(const Key('course-attach-btn')), findsNothing);
+      expect(find.textContaining('Это копия вашего курса'), findsOneWidget);
+
+      final archived = (await state.listMyCourses()).firstWhere((c) => c.archived);
+      await tester.pumpWidget(
+          host(state, CourseDetailScreen(appState: state, course: archived)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('course-attach-btn')), findsNothing);
     });
 
     testWidgets('«Уроки и ДЗ»: старого списка материалов нет, кнопка ведёт в «Материалы» группы',
@@ -186,11 +192,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MaterialsScreen), findsOneWidget);
-      // Контекст группы выставлен в верхнем чипе.
-      final g10 = tester.widget<ChoiceChip>(
-        find.byKey(const ValueKey('group-chip-10')),
+      // Контекст группы выставлен в выпадающем селекторе.
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('materials-group-dropdown')),
+          matching: find.text('Python Junior A2'),
+        ),
+        findsOneWidget,
       );
-      expect(g10.selected, isTrue);
     });
   });
 }
