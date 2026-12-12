@@ -1,15 +1,14 @@
 import '../../core/error/api_error.dart';
 import '../../core/materials/content_logic.dart';
+import '../models/course_models.dart';
 import '../models/journal_models.dart';
 import '../models/material_content_models.dart';
 import '../models/material_models.dart';
 import 'mock_seed_content.dart';
 
 /// Состояние «Материалов» в памяти для DataMode.mock: темы, элементы, сдачи заданий.
-/// Счётчики открытий и сдач детерминированы и согласованы с реальными сдачами.
+/// Данные синхронизированы с прототипом: 14 тем across 3 центра и точный прогресс.
 class MockMaterialStore implements SeedContentSink {
-  /// [extraSeed] добавляет дополнительные демо-данные со своими счётчиками и сдачами
-  /// (см. mock_seed_content.dart).
   MockMaterialStore({
     required Map<int, List<TeacherGroup>> Function() groups,
     DateTime Function()? now,
@@ -24,12 +23,12 @@ class MockMaterialStore implements SeedContentSink {
   final DateTime Function() _now;
 
   int _topicId = 3000;
-  int _itemId = 4000;
+  int _itemId = 60000;
   int _submissionId = 5000;
 
   final Map<int, List<Topic>> _topics = {}; // centerId -> темы
   final Map<int, List<AssignmentSubmission>> _subs = {}; // itemId -> сдачи
-  final Map<int, _Stats> _stats = {}; // itemId -> открытия/сдачи (не задания)
+  final Map<int, _Stats> _stats = {}; // itemId -> открытия/сдачи
 
   List<Topic> _of(int centerId) => _topics.putIfAbsent(centerId, () => []);
 
@@ -38,6 +37,19 @@ class MockMaterialStore implements SeedContentSink {
       if (g.id == groupId) return g;
     }
     return null;
+  }
+
+  Map<int, int?> _groupCourseMap(int centerId) => {
+        for (final g in _groups()[centerId] ?? const <TeacherGroup>[])
+          g.id: g.courseId,
+      };
+
+  List<Topic> _activeTopics(int centerId) {
+    final map = _groupCourseMap(centerId);
+    return [
+      for (final t in _of(centerId))
+        if (isTopicActiveForGroups(t, map)) t,
+    ];
   }
 
   static ApiException _invalid(String field, String message) => ApiException(
@@ -50,14 +62,14 @@ class MockMaterialStore implements SeedContentSink {
 
   ContentPage page(int centerId, ContentQuery q,
       {int page = 1, int pageSize = 10}) {
-    return queryContent(_of(centerId), q,
+    return queryContent(_activeTopics(centerId), q,
         page: page,
         pageSize: pageSize,
         progressOf: (i, t) => _progress(centerId, i, t));
   }
 
   List<Topic> topicsOf(int centerId, {int? groupId}) => [
-        for (final t in _of(centerId))
+        for (final t in _activeTopics(centerId))
           if (groupId == null || t.groupId == groupId) t,
       ];
 
@@ -90,6 +102,159 @@ class MockMaterialStore implements SeedContentSink {
       submitted: i.kind == ContentKind.material ? 0 : st?.submitted ?? 0,
       graded: i.kind == ContentKind.material ? 0 : st?.graded ?? 0,
     );
+  }
+
+  // --- синхронизация курса группы (прототип `syncGroup` / `themeOf`) ---
+
+  static const _schedDates = <int, List<String>>{
+    10: ['2026-12-15', '2026-12-18', '2026-12-22', '2026-12-25', '2026-12-29'],
+    11: ['2026-12-12', '2026-12-15', '2026-12-19', '2026-12-22', '2026-12-26'],
+    12: ['2026-12-14', '2026-12-17', '2026-12-21', '2026-12-24', '2026-12-28'],
+    20: ['2026-12-13', '2026-12-16', '2026-12-20', '2026-12-23', '2026-12-27'],
+    21: ['2026-12-14', '2026-12-17', '2026-12-21', '2026-12-24', '2026-12-28'],
+    30: ['2026-12-12', '2026-12-15', '2026-12-19', '2026-12-22', '2026-12-26'],
+    31: ['2026-12-13', '2026-12-16', '2026-12-20', '2026-12-23', '2026-12-27'],
+  };
+
+  void syncGroupCourse(int centerId, TeacherGroup group, Course course) {
+    final list = _of(centerId);
+    final now = _now();
+    final sched = _schedDates[group.id] ?? const <String>[];
+    var order = 0;
+    for (final sec in course.sections) {
+      for (final lesson in sec.lessons) {
+        order++;
+        final existingIdx = list.indexWhere((t) =>
+            t.groupId == group.id &&
+            t.sourceCourseId == course.id &&
+            t.sourceLessonId == lesson.id);
+        Topic topic;
+        if (existingIdx >= 0) {
+          topic = list[existingIdx];
+        } else {
+          final tid = ++_topicId;
+          final fallbackDate =
+              (order - 1) < sched.length ? sched[order - 1] : null;
+          topic = Topic(
+            id: tid,
+            groupId: group.id,
+            groupName: group.name,
+            courseName: course.title,
+            title: lesson.title,
+            lessonDate: fallbackDate,
+            order: order,
+            createdAt: now,
+            sourceCourseId: course.id,
+            sourceLessonId: lesson.id,
+            tags: lesson.tags,
+          );
+          list.add(topic);
+        }
+
+        final items = List<ContentItem>.from(topic.items);
+        for (final ci in lesson.items) {
+          final already =
+              items.any((x) => !x.isOwn && x.title == ci.title);
+          if (already) continue;
+          items.add(_itemFromLessonItem(
+            topicId: topic.id,
+            ci: ci,
+            order: items.length + 1,
+            now: now,
+          ));
+        }
+
+        final updated = topic.copyWith(
+          order: order,
+          title: lesson.title,
+          groupName: group.name,
+          courseName: course.title,
+          items: items,
+        );
+        final idx = list.indexWhere((x) => x.id == updated.id);
+        if (idx >= 0) list[idx] = updated;
+      }
+    }
+  }
+
+  ContentItem _itemFromLessonItem({
+    required int topicId,
+    required CourseLessonItem ci,
+    required int order,
+    required DateTime now,
+  }) {
+    final id = ++_itemId;
+    switch (ci.uiType) {
+      case MaterialUiType.quiz:
+        return ContentItem(
+          id: id,
+          topicId: topicId,
+          kind: ContentKind.quiz,
+          title: ci.title,
+          quizId: ci.quizId,
+          quizTitle: ci.title,
+          quizConfig: const QuizGroupConfig(
+            openDate: '',
+            closeDate: '',
+            attempts: 2,
+            passPct: 60,
+          ),
+          status: PublishStatus.published,
+          order: order,
+          createdAt: now,
+          durOrSize: ci.meta,
+          uiType: MaterialUiType.quiz,
+        );
+      case MaterialUiType.homework:
+      case MaterialUiType.practice:
+        return ContentItem(
+          id: id,
+          topicId: topicId,
+          kind: ContentKind.assignment,
+          title: ci.title,
+          assignmentKind: ci.uiType == MaterialUiType.practice
+              ? AssignmentKind.practice
+              : AssignmentKind.homework,
+          text: ci.text.isNotEmpty ? ci.text : ci.title,
+          maxPoints: ci.maxPoints,
+          status: PublishStatus.published,
+          order: order,
+          createdAt: now,
+          durOrSize: ci.meta,
+          uiType: ci.uiType,
+        );
+      case MaterialUiType.note:
+      case MaterialUiType.video:
+      case MaterialUiType.pdf:
+      case MaterialUiType.slides:
+      case MaterialUiType.audio:
+      case MaterialUiType.link:
+        final fmt = switch (ci.uiType) {
+          MaterialUiType.pdf => MaterialFormat.pdf,
+          MaterialUiType.video => MaterialFormat.video,
+          MaterialUiType.slides => MaterialFormat.slides,
+          MaterialUiType.audio => MaterialFormat.audio,
+          MaterialUiType.link => MaterialFormat.link,
+          _ => MaterialFormat.note,
+        };
+        return ContentItem(
+          id: id,
+          topicId: topicId,
+          kind: ContentKind.material,
+          title: ci.title,
+          format: fmt,
+          url: fmt == MaterialFormat.link
+              ? 'https://example.org/resource'
+              : fmt == MaterialFormat.video
+                  ? 'https://example.org/video'
+                  : '',
+          status: PublishStatus.published,
+          order: order,
+          createdAt: now,
+          durOrSize: ci.meta,
+          uiType: ci.uiType,
+        );
+    }
   }
 
   // --- темы ---
@@ -189,7 +354,9 @@ class MockMaterialStore implements SeedContentSink {
           throw _invalid('maxPoints', 'Максимум баллов — целое от 1 до 1000');
         }
       case ContentKind.quiz:
-        if (item.quizId == null) throw _invalid('quizId', 'Выберите тест');
+        if (!item.isOwn && item.quizId == null) {
+          throw _invalid('quizId', 'Выберите тест');
+        }
     }
     final topic = _requireTopic(centerId, item.topicId);
     final now = _now();
@@ -199,6 +366,18 @@ class MockMaterialStore implements SeedContentSink {
         title: title,
         order: topic.items.length + 1,
         createdAt: now,
+        quizId: item.kind == ContentKind.quiz && item.quizId == null
+            ? 90000 + _itemId
+            : item.quizId,
+        quizConfig: item.kind == ContentKind.quiz
+            ? (item.quizConfig ??
+                const QuizGroupConfig(
+                  openDate: '',
+                  closeDate: '',
+                  attempts: 2,
+                  passPct: 60,
+                ))
+            : item.quizConfig,
       );
       _replaceTopic(centerId, topic.copyWith(items: [...topic.items, created]));
       return created;
@@ -210,6 +389,25 @@ class MockMaterialStore implements SeedContentSink {
         for (final i in topic.items) i.id == item.id ? updated : i,
       ]),
     );
+    return updated;
+  }
+
+  ContentItem updateQuizConfig(
+      int centerId, int itemId, QuizGroupConfig config) {
+    final (topic, item) = _requireItem(centerId, itemId);
+    final updated = item.copyWith(quizConfig: config);
+    _replaceTopic(centerId, topic.copyWith(items: [
+      for (final i in topic.items) i.id == itemId ? updated : i,
+    ]));
+    return updated;
+  }
+
+  ContentItem toggleQuizCopy(int centerId, int itemId, bool asCopy) {
+    final (topic, item) = _requireItem(centerId, itemId);
+    final updated = item.copyWith(isQuizCopy: asCopy);
+    _replaceTopic(centerId, topic.copyWith(items: [
+      for (final i in topic.items) i.id == itemId ? updated : i,
+    ]));
     return updated;
   }
 
@@ -238,12 +436,9 @@ class MockMaterialStore implements SeedContentSink {
     return copy;
   }
 
-  /// Элемент и его тема по id (для хранилища содержимого). NOT_FOUND, если нет.
   (Topic, ContentItem) find(int centerId, int itemId) =>
       _requireItem(centerId, itemId);
 
-  /// Применяет к элементу поля редактора: название, формат, ссылку/файл, статус, дату открытия
-  /// и перенос в другую тему (в конец её порядка). Проверку содержимого делает вызывающий.
   ContentItem applyMaterialEdit(int centerId, int itemId, MaterialEdit e) {
     final (topic, item) = _requireItem(centerId, itemId);
     final updated = item.copyWith(
@@ -280,10 +475,9 @@ class MockMaterialStore implements SeedContentSink {
     ]..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
   }
 
-  /// Непроверенные сдачи всех заданий центра: очередь проверки.
   List<AssignmentReviewItem> pendingSubmissions(int centerId) {
     final out = <AssignmentReviewItem>[];
-    for (final t in _of(centerId)) {
+    for (final t in _activeTopics(centerId)) {
       for (final i in t.items) {
         if (i.kind != ContentKind.assignment) continue;
         for (final s in _subs[i.id] ?? const <AssignmentSubmission>[]) {
@@ -297,11 +491,11 @@ class MockMaterialStore implements SeedContentSink {
         }
       }
     }
-    out.sort((a, b) => a.submission.submittedAt.compareTo(b.submission.submittedAt));
+    out.sort(
+        (a, b) => a.submission.submittedAt.compareTo(b.submission.submittedAt));
     return out;
   }
 
-  /// Оценка: целые баллы 0..maxPoints и комментарий.
   AssignmentSubmission grade(
       int centerId, int submissionId, int points, String comment) {
     for (final t in _of(centerId)) {
@@ -326,7 +520,7 @@ class MockMaterialStore implements SeedContentSink {
     throw const ApiException(code: 'NOT_FOUND', message: 'Сдача не найдена');
   }
 
-  // --- SeedContentSink: наполнение демо-данными ---
+  // --- SeedContentSink ---
 
   @override
   int nextTopicId() => ++_topicId;
@@ -338,7 +532,8 @@ class MockMaterialStore implements SeedContentSink {
   int nextSubmissionId() => ++_submissionId;
 
   @override
-  TeacherGroup? seedGroup(int centerId, int groupId) => _group(centerId, groupId);
+  TeacherGroup? seedGroup(int centerId, int groupId) =>
+      _group(centerId, groupId);
 
   @override
   bool hasTopicTitle(int centerId, int groupId, String title) =>
@@ -380,56 +575,160 @@ class MockMaterialStore implements SeedContentSink {
     if (idx >= 0) list[idx] = t;
   }
 
-  // --- демо-данные (Таджикистан: Душанбе) ---
+  // --- 14 тем прототипа (3 центра) ---
 
   void _seed() {
     final now = _now();
     DateTime ago(int d, [int h = 10]) =>
         DateTime(now.year, now.month, now.day, h).subtract(Duration(days: d));
-    String ymd(DateTime d) =>
-        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-    ContentItem mat(int topicId, String title, MaterialFormat f, String url,
-            PublishStatus st, DateTime at, int order,
-            {DateTime? openAt}) =>
+    ContentItem mat(
+      int id,
+      int topicId,
+      String title,
+      MaterialFormat f,
+      String url,
+      PublishStatus st,
+      DateTime at,
+      int order, {
+      String durOrSize = '',
+      MaterialUiType? uiType,
+      bool isOwn = false,
+      DateTime? openAt,
+    }) =>
         ContentItem(
-            id: ++_itemId,
-            topicId: topicId,
-            kind: ContentKind.material,
-            title: title,
-            format: f,
-            url: url,
-            status: st,
-            openAt: openAt,
-            order: order,
-            createdAt: at);
+          id: id,
+          topicId: topicId,
+          kind: ContentKind.material,
+          title: title,
+          format: f,
+          url: url,
+          status: st,
+          openAt: openAt,
+          order: order,
+          createdAt: at,
+          isOwn: isOwn,
+          durOrSize: durOrSize,
+          uiType: uiType ??
+              switch (f) {
+                MaterialFormat.pdf => MaterialUiType.pdf,
+                MaterialFormat.video => MaterialUiType.video,
+                MaterialFormat.slides => MaterialUiType.slides,
+                MaterialFormat.audio => MaterialUiType.audio,
+                MaterialFormat.link => MaterialUiType.link,
+                MaterialFormat.note => MaterialUiType.note,
+              },
+        );
 
-    ContentItem asg(int topicId, String title, AssignmentKind k, String text,
-            PublishStatus st, DateTime at, int order,
-            {DateTime? due, DateTime? openAt, int max = 10}) =>
+    ContentItem asg(
+      int id,
+      int topicId,
+      String title,
+      AssignmentKind k,
+      String text,
+      PublishStatus st,
+      DateTime at,
+      int order, {
+      DateTime? due,
+      DateTime? openAt,
+      int max = 10,
+      bool isOwn = false,
+    }) =>
         ContentItem(
-            id: ++_itemId,
-            topicId: topicId,
-            kind: ContentKind.assignment,
-            title: title,
-            assignmentKind: k,
-            text: text,
-            dueAt: due,
-            maxPoints: max,
-            status: st,
-            openAt: openAt,
-            order: order,
-            createdAt: at);
+          id: id,
+          topicId: topicId,
+          kind: ContentKind.assignment,
+          title: title,
+          assignmentKind: k,
+          text: text,
+          dueAt: due,
+          maxPoints: max,
+          status: st,
+          openAt: openAt,
+          order: order,
+          createdAt: at,
+          isOwn: isOwn,
+          uiType: k == AssignmentKind.practice
+              ? MaterialUiType.practice
+              : MaterialUiType.homework,
+        );
 
-    // Центр 1: Python Junior A2 (10), Алгебра 9 (11), Web Frontend (12).
-    Topic add(int centerId, int groupId, String title,
-        {String? lessonDate,
-        int? lessonId,
-        bool seq = false,
-        required List<ContentItem> Function(int topicId) items,
-        DateTime? at}) {
+    ContentItem quiz(
+      int id,
+      int topicId,
+      String title,
+      int quizId,
+      PublishStatus st,
+      DateTime at,
+      int order,
+      QuizGroupConfig cfg,
+    ) =>
+        ContentItem(
+          id: id,
+          topicId: topicId,
+          kind: ContentKind.quiz,
+          title: title,
+          quizId: quizId,
+          quizTitle: title,
+          quizConfig: cfg,
+          status: st,
+          order: order,
+          createdAt: at,
+          uiType: MaterialUiType.quiz,
+        );
+
+    void seedSubmissions(
+      int centerId,
+      int groupId,
+      int itemId,
+      int submittedCount,
+      int reviewCount,
+      int maxPoints,
+    ) {
+      final students = _group(centerId, groupId)?.students ?? const [];
+      final opened = submittedCount.clamp(0, students.length);
+      final graded = (submittedCount - reviewCount).clamp(0, submittedCount);
+      _stats[itemId] = _Stats(opened, submittedCount, graded);
+      final list = <AssignmentSubmission>[];
+      for (var k = 0; k < submittedCount && k < students.length; k++) {
+        final s = students[k];
+        final base = AssignmentSubmission(
+          id: ++_submissionId,
+          itemId: itemId,
+          studentId: s.id,
+          studentName: s.name,
+          text: k.isEven
+              ? 'Готово, решение прикреплено.'
+              : 'Сделал(а), проверьте пожалуйста.',
+          submittedAt: now.subtract(Duration(hours: 4 + k * 6)),
+        );
+        list.add(k < graded
+            ? base.graded(
+                (maxPoints * (8 + k % 3)) ~/ 10,
+                k.isEven ? 'Хорошая работа.' : '',
+                now.subtract(Duration(hours: 2 + k)),
+              )
+            : base);
+      }
+      _subs[itemId] = list;
+    }
+
+    Topic addTopic(
+      int centerId,
+      int tid,
+      int groupId,
+      int order,
+      String title, {
+      String? lessonDate,
+      int? lessonId,
+      int? sourceCourseId,
+      String? sourceLessonId,
+      List<String> tags = const [],
+      bool seq = false,
+      DateTime? at,
+      required List<ContentItem> items,
+    }) {
       final g = _group(centerId, groupId);
-      final tid = ++_topicId;
       final t = Topic(
         id: tid,
         groupId: groupId,
@@ -439,182 +738,343 @@ class MockMaterialStore implements SeedContentSink {
         lessonDate: lessonDate,
         lessonId: lessonId,
         sequentialUnlock: seq,
-        order: _of(centerId).where((x) => x.groupId == groupId).length + 1,
-        items: items(tid),
+        order: order,
+        items: items,
         createdAt: at ?? ago(10),
+        sourceCourseId: sourceCourseId,
+        sourceLessonId: sourceLessonId,
+        tags: tags,
       );
       _of(centerId).add(t);
       return t;
     }
 
-    add(1, 10, 'Циклы for и while',
-        lessonDate: ymd(ago(5)),
+    // --- Центр 1: Сино Академия ---
+    // Группа 10: Python Junior A2 (курс 101, 8 учеников)
+    addTopic(1, 100, 10, 1, 'Переменные и типы',
+        lessonDate: '2026-12-02',
+        sourceCourseId: 101,
+        sourceLessonId: '101-1',
+        tags: ['переменные', 'типы'],
+        at: ago(9),
+        items: [
+          mat(10000, 100, 'Конспект: переменные', MaterialFormat.pdf,
+              'peremennye.pdf', PublishStatus.published, ago(9), 1,
+              durOrSize: 'PDF · 0,8 МБ'),
+          mat(10001, 100, 'Видео: первая программа', MaterialFormat.video,
+              'https://example.org/video/python-first', PublishStatus.published,
+              ago(9), 2,
+              durOrSize: 'Видео · 12 мин'),
+        ]);
+    _stats[10000] = const _Stats(8, 0, 0);
+    _stats[10001] = const _Stats(7, 0, 0);
+
+    addTopic(1, 101, 10, 2, 'Циклы for и while',
+        lessonDate: '2026-12-06',
         lessonId: 199,
         seq: true,
-        items: (t) => [
-              mat(t, 'Конспект: циклы', MaterialFormat.pdf, 'tsikly.pdf',
-                  PublishStatus.published, ago(6), 1),
-              mat(t, 'Видео: цикл for на примерах', MaterialFormat.video,
-                  'https://example.org/video/python-for', PublishStatus.published, ago(6), 2),
-              asg(
-                  t,
-                  'Практика: таблица умножения',
-                  AssignmentKind.practice,
-                  'Выведите таблицу умножения на 7 с помощью цикла for.',
-                  PublishStatus.published,
-                  ago(5),
-                  3,
-                  due: ago(5, 18)),
-              ContentItem(
-                  id: ++_itemId,
-                  topicId: t,
-                  kind: ContentKind.quiz,
-                  title: 'Основы Python: переменные и циклы',
-                  quizId: 400,
-                  quizTitle: 'Основы Python: переменные и циклы',
-                  status: PublishStatus.published,
-                  order: 4,
-                  createdAt: ago(5)),
-            ]);
-    add(1, 10, 'Функции',
-        lessonDate: ymd(now),
+        sourceCourseId: 101,
+        sourceLessonId: '101-2',
+        tags: ['циклы'],
+        at: ago(5),
+        items: [
+          mat(10100, 101, 'Конспект: циклы', MaterialFormat.pdf, 'tsikly.pdf',
+              PublishStatus.published, ago(6), 1,
+              durOrSize: 'PDF · 1,2 МБ'),
+          mat(10101, 101, 'Видео: цикл for на примерах', MaterialFormat.video,
+              'https://example.org/video/python-for', PublishStatus.published,
+              ago(6), 2,
+              durOrSize: 'Видео · 15 мин'),
+          asg(10102, 101, 'Практика: таблица умножения', AssignmentKind.practice,
+              'Выведите таблицу умножения на 7 с помощью цикла for.',
+              PublishStatus.published, ago(5), 3,
+              due: DateTime(2026, 12, 6, 18)),
+          quiz(10103, 101, 'Python: переменные, циклы и функции', 400,
+              PublishStatus.published, ago(5), 4,
+              const QuizGroupConfig(
+                openDate: '06.12.2026',
+                closeDate: '13.12.2026',
+                attempts: 2,
+                passPct: 60,
+              )),
+        ]);
+    _stats[10100] = const _Stats(6, 0, 0);
+    _stats[10101] = const _Stats(8, 0, 0);
+    seedSubmissions(1, 10, 10102, 6, 2, 10);
+    _stats[10103] = const _Stats(6, 5, 5);
+
+    addTopic(1, 102, 10, 3, 'Функции',
+        lessonDate: '2026-12-11',
         lessonId: 200,
-        items: (t) => [
-              mat(t, 'Презентация: что такое функция', MaterialFormat.slides,
-                  'funktsii.pptx', PublishStatus.published, ago(1), 1),
-              asg(
-                  t,
-                  'Домашнее: функция-калькулятор',
-                  AssignmentKind.homework,
-                  'Напишите функцию calc(a, b, op) для четырёх арифметических действий и 3 теста к ней.',
-                  PublishStatus.published,
-                  ago(1),
-                  2,
-                  due: now.add(const Duration(days: 4))),
-              asg(
-                  t,
-                  'Проект: мини-игра (черновик)',
-                  AssignmentKind.homework,
-                  'Сделайте игру «Угадай число».',
-                  PublishStatus.draft,
-                  ago(0),
-                  3,
-                  max: 20),
-            ]);
-    add(1, 10, 'Списки и словари (свободная тема)',
-        items: (t) => [
-              mat(t, 'Шпаргалка по спискам', MaterialFormat.link,
-                  'https://example.org/python/lists', PublishStatus.published, ago(12), 1),
-              mat(t, 'Подкаст: как учить программирование', MaterialFormat.audio,
-                  'podcast.mp3', PublishStatus.archived, ago(30), 2),
-              asg(
-                  t,
-                  'Домашнее: учёт оценок в словаре',
-                  AssignmentKind.homework,
-                  'Храните оценки учеников в словаре и посчитайте средний балл.',
-                  PublishStatus.published,
-                  ago(3),
-                  3,
-                  openAt: now.add(const Duration(days: 2))),
-            ]);
-    add(1, 11, 'Квадратные уравнения',
-        seq: false,
-        items: (t) => [
-              mat(t, 'Теория: дискриминант', MaterialFormat.pdf, 'diskriminant.pdf',
-                  PublishStatus.published, ago(9), 1),
-              asg(
-                  t,
-                  'Домашнее: 10 уравнений',
-                  AssignmentKind.homework,
-                  'Решите уравнения № 1–10 из сборника НЦТ.',
-                  PublishStatus.published,
-                  ago(8),
-                  2,
-                  due: ago(2),
-                  max: 100),
-            ]);
-    add(1, 12, 'Вёрстка: семантические теги',
-        items: (t) => [
-              mat(t, 'Справочник HTML', MaterialFormat.link,
-                  'https://example.org/html', PublishStatus.published, ago(4), 1),
-              asg(
-                  t,
-                  'Практика: страница-визитка',
-                  AssignmentKind.practice,
-                  'Сверстайте страницу о себе с header, main, footer.',
-                  PublishStatus.published,
-                  ago(4),
-                  2),
-            ]);
-    // Центры 2 и 3.
-    add(2, 20, 'Past Simple',
-        items: (t) => [
-              mat(t, 'Таблица неправильных глаголов', MaterialFormat.pdf,
-                  'irregular.pdf', PublishStatus.published, ago(7), 1),
-              asg(
-                  t,
-                  'Homework: 10 sentences',
-                  AssignmentKind.homework,
-                  'Write 10 sentences in Past Simple about your weekend.',
-                  PublishStatus.published,
-                  ago(6),
-                  2,
-                  due: ago(1)),
-            ]);
-    add(3, 30, 'Имя существительное',
-        items: (t) => [
-              mat(t, 'Правило: склонения', MaterialFormat.slides, 'sklonenia.pptx',
-                  PublishStatus.published, ago(8), 1),
-            ]);
+        sourceCourseId: 101,
+        sourceLessonId: '101-3',
+        tags: ['функции'],
+        at: ago(1),
+        items: [
+          mat(10200, 102, 'Презентация: что такое функция',
+              MaterialFormat.slides, 'funktsii.pptx', PublishStatus.published,
+              ago(1), 1,
+              durOrSize: 'Презентация · 14 слайдов'),
+          asg(10201, 102, 'Домашнее: функция-калькулятор',
+              AssignmentKind.homework,
+              'Напишите функцию calc(a, b, op) для четырёх арифметических действий.',
+              PublishStatus.published, ago(1), 2,
+              due: DateTime(2026, 12, 15, 20)),
+          asg(10202, 102, 'Проект: мини-игра (черновик)',
+              AssignmentKind.homework, 'Сделайте игру «Угадай число».',
+              PublishStatus.draft, ago(0), 3,
+              max: 20, isOwn: true),
+        ]);
+    _stats[10200] = const _Stats(6, 0, 0);
+    seedSubmissions(1, 10, 10201, 5, 0, 10);
 
-    _seedProgress();
-  }
+    addTopic(1, 103, 10, 4, 'Списки и словари',
+        lessonDate: null,
+        sourceCourseId: 101,
+        sourceLessonId: '101-4',
+        tags: ['списки', 'словари'],
+        at: ago(0),
+        items: [
+          mat(10300, 103, 'Шпаргалка по спискам', MaterialFormat.link,
+              'https://example.org/python/lists', PublishStatus.published,
+              ago(2), 1,
+              durOrSize: 'Ссылка'),
+          mat(10301, 103, 'Видео: словари за 10 минут', MaterialFormat.video,
+              'https://example.org/video/dicts', PublishStatus.published, ago(2),
+              2,
+              durOrSize: 'Видео · 10 мин'),
+          asg(10302, 103, 'Домашнее: учёт оценок в словаре',
+              AssignmentKind.homework,
+              'Храните оценки учеников в словаре и посчитайте средний балл.',
+              PublishStatus.published, ago(1), 3,
+              openAt: now.add(const Duration(days: 2))),
+          mat(10303, 103, 'Подкаст: как учить программирование',
+              MaterialFormat.audio, 'podcast.mp3', PublishStatus.archived,
+              ago(30), 4,
+              isOwn: true, durOrSize: 'Аудио · 4 мин'),
+        ]);
 
-  /// Открытия и сдачи: детерминированы по id элемента и числу учеников группы.
-  void _seedProgress() {
-    final now = _now();
-    for (final entry in _topics.entries) {
-      for (final t in entry.value) {
-        final students = _group(entry.key, t.groupId)?.students ?? const [];
-        final n = students.length;
-        for (final i in t.items) {
-          if (i.status != PublishStatus.published || n == 0) continue;
-          if (i.openAt != null && i.openAt!.isAfter(now)) continue;
-          final opened = n - (i.id % 2 == 0 ? 0 : 1);
-          if (i.kind == ContentKind.assignment) {
-            final submitted = ((i.id % 4) + 1) * opened ~/ 4;
-            final graded = submitted > 1 ? submitted - 1 : 0;
-            _stats[i.id] = _Stats(opened, submitted, graded);
-            final list = <AssignmentSubmission>[];
-            for (var k = 0; k < submitted && k < n; k++) {
-              final s = students[k];
-              final base = AssignmentSubmission(
-                id: ++_submissionId,
-                itemId: i.id,
-                studentId: s.id,
-                studentName: s.name,
-                text: k.isEven
-                    ? 'Готово, файл с решением прикреплён.'
-                    : 'Сделал(а), проверьте пожалуйста.',
-                submittedAt: now.subtract(Duration(hours: 5 + k * 7 + i.id % 5)),
-              );
-              list.add(k < graded
-                  ? base.graded(
-                      (i.maxPoints * (7 + k % 3)) ~/ 10,
-                      k.isEven ? 'Хорошо, но можно короче.' : '',
-                      now.subtract(Duration(hours: 2 + k)))
-                  : base);
-            }
-            _subs[i.id] = list;
-          } else if (i.kind == ContentKind.quiz) {
-            final submitted = ((i.id % 3) + 2) * opened ~/ 4;
-            _stats[i.id] = _Stats(opened, submitted, submitted);
-          } else {
-            _stats[i.id] = _Stats(opened, 0, 0);
-          }
-        }
-      }
-    }
+    // Группа 11: Алгебра 9-класс Профи (курс 102, 6 учеников)
+    addTopic(1, 201, 11, 1, 'Квадратные уравнения',
+        lessonDate: '2026-12-01',
+        sourceCourseId: 102,
+        sourceLessonId: '102-1',
+        tags: ['уравнения'],
+        at: ago(10),
+        items: [
+          mat(20100, 201, 'Теория: дискриминант', MaterialFormat.pdf,
+              'diskriminant.pdf', PublishStatus.published, ago(10), 1,
+              durOrSize: 'PDF · 1,4 МБ'),
+          asg(20101, 201, 'Домашнее: 10 уравнений', AssignmentKind.homework,
+              'Решите уравнения № 1–10 из сборника НЦТ.',
+              PublishStatus.published, ago(9), 2,
+              due: DateTime(2026, 12, 9, 18), max: 100),
+        ]);
+    _stats[20100] = const _Stats(4, 0, 0);
+    seedSubmissions(1, 11, 20101, 4, 1, 100);
+
+    addTopic(1, 202, 11, 2, 'Системы уравнений',
+        lessonDate: '2026-12-05',
+        lessonId: 201,
+        sourceCourseId: 102,
+        sourceLessonId: '102-2',
+        tags: ['системы'],
+        at: ago(6),
+        items: [
+          mat(20200, 202, 'Конспект: Системы уравнений', MaterialFormat.note,
+              '', PublishStatus.published, ago(6), 1,
+              durOrSize: 'Конспект'),
+          mat(20201, 202, 'Учебник: Системы уравнений', MaterialFormat.pdf,
+              'sistemy.pdf', PublishStatus.published, ago(6), 2,
+              durOrSize: 'PDF · 2,1 МБ'),
+          asg(20202, 202, 'Практика: Системы уравнений',
+              AssignmentKind.practice, 'Решите 6 систем методом подстановки.',
+              PublishStatus.published, ago(6), 3),
+        ]);
+    _stats[20200] = const _Stats(6, 0, 0);
+    _stats[20201] = const _Stats(4, 0, 0);
+    seedSubmissions(1, 11, 20202, 6, 0, 10);
+
+    addTopic(1, 203, 11, 3, 'Неравенства',
+        lessonDate: '2026-12-11',
+        sourceCourseId: 102,
+        sourceLessonId: '102-3',
+        tags: ['неравенства'],
+        at: ago(1),
+        items: [
+          mat(20300, 203, 'Конспект: Неравенства', MaterialFormat.note, '',
+              PublishStatus.draft, ago(1), 1,
+              durOrSize: 'Конспект'),
+          mat(20301, 203, 'Видео: Неравенства', MaterialFormat.video,
+              'https://example.org/video/neravenstva', PublishStatus.published,
+              ago(1), 2,
+              durOrSize: 'Видео · 11 мин'),
+          asg(20302, 203, 'Домашнее: Неравенства', AssignmentKind.homework,
+              'Решите неравенства методом интервалов.',
+              PublishStatus.published, ago(1), 3,
+              due: DateTime(2026, 12, 14, 18)),
+          quiz(20303, 203, 'Математика: уравнения и функции', 1021,
+              PublishStatus.published, ago(1), 4,
+              const QuizGroupConfig(
+                openDate: '03.12.2026',
+                closeDate: '10.12.2026',
+                attempts: 1,
+                passPct: 70,
+              )),
+        ]);
+    _stats[20301] = const _Stats(4, 0, 0);
+    seedSubmissions(1, 11, 20302, 2, 0, 10);
+    _stats[20303] = const _Stats(5, 4, 4);
+
+    // Группа 12: Web Frontend Start (Замена) (курс 206, 5 учеников)
+    addTopic(1, 301, 12, 1, 'Вёрстка: семантические теги',
+        lessonDate: '2026-12-03',
+        sourceCourseId: 206,
+        sourceLessonId: '206-1',
+        tags: ['HTML'],
+        at: ago(8),
+        items: [
+          mat(30100, 301, 'Справочник HTML', MaterialFormat.link,
+              'https://example.org/html', PublishStatus.published, ago(8), 1,
+              durOrSize: 'Ссылка'),
+          asg(30101, 301, 'Практика: страница-визитка',
+              AssignmentKind.practice,
+              'Сверстайте страницу о себе с header, main, footer.',
+              PublishStatus.published, ago(8), 2),
+        ]);
+    _stats[30100] = const _Stats(5, 0, 0);
+    seedSubmissions(1, 12, 30101, 5, 0, 10);
+
+    addTopic(1, 302, 12, 2, 'Grid-раскладка',
+        lessonDate: '2026-12-07',
+        sourceCourseId: 206,
+        sourceLessonId: '206-2',
+        tags: ['CSS'],
+        at: ago(4),
+        items: [
+          mat(30200, 302, 'Конспект: Grid-раскладка', MaterialFormat.note, '',
+              PublishStatus.published, ago(4), 1,
+              durOrSize: 'Конспект'),
+          mat(30201, 302, 'Презентация: Grid-раскладка', MaterialFormat.slides,
+              'grid.pptx', PublishStatus.published, ago(4), 2,
+              durOrSize: 'Презентация · 10 слайдов'),
+          asg(30202, 302, 'Практика: Grid-раскладка', AssignmentKind.practice,
+              'Соберите сетку из трёх колонок в CSS Grid.',
+              PublishStatus.published, ago(4), 3),
+        ]);
+    _stats[30200] = const _Stats(5, 0, 0);
+    _stats[30201] = const _Stats(3, 0, 0);
+    seedSubmissions(1, 12, 30202, 3, 0, 10);
+
+    addTopic(1, 303, 12, 3, 'Основы JavaScript',
+        lessonDate: '2026-12-11',
+        sourceCourseId: 206,
+        sourceLessonId: '206-3',
+        tags: ['JavaScript'],
+        at: ago(0),
+        items: [
+          mat(30300, 303, 'Конспект: Основы JavaScript', MaterialFormat.note, '',
+              PublishStatus.published, ago(0), 1,
+              durOrSize: 'Конспект'),
+          mat(30301, 303, 'Видео: Основы JavaScript', MaterialFormat.video,
+              'https://example.org/video/js', PublishStatus.published, ago(0),
+              2,
+              durOrSize: 'Видео · 13 мин'),
+          asg(30302, 303, 'Домашнее: Основы JavaScript',
+              AssignmentKind.homework,
+              'Напишите обработчик клика по кнопке счётчика.',
+              PublishStatus.published, ago(0), 3,
+              due: DateTime(2026, 12, 17, 18)),
+        ]);
+    _stats[30300] = const _Stats(5, 0, 0);
+    _stats[30301] = const _Stats(3, 0, 0);
+
+    // --- Центр 2: Умед Плюс (группа 20, курс 301, 7 учеников) ---
+    addTopic(2, 401, 20, 1, 'Знакомство с Arduino',
+        lessonDate: '2026-12-08',
+        sourceCourseId: 301,
+        sourceLessonId: '301-1',
+        tags: ['Arduino'],
+        at: ago(3),
+        items: [
+          mat(40100, 401, 'Схема платы', MaterialFormat.pdf, 'arduino.pdf',
+              PublishStatus.published, ago(3), 1,
+              durOrSize: 'PDF · 1,1 МБ'),
+          mat(40101, 401, 'Видео: первая прошивка', MaterialFormat.video,
+              'https://example.org/video/arduino', PublishStatus.published,
+              ago(3), 2,
+              durOrSize: 'Видео · 8 мин'),
+        ]);
+    _stats[40100] = const _Stats(5, 0, 0);
+    _stats[40101] = const _Stats(7, 0, 0);
+
+    addTopic(2, 402, 20, 2, 'Датчики и моторы',
+        lessonDate: '2026-12-11',
+        sourceCourseId: 301,
+        sourceLessonId: '301-2',
+        tags: ['датчики'],
+        at: ago(1),
+        items: [
+          mat(40200, 402, 'Конспект: подключение датчиков', MaterialFormat.note,
+              '', PublishStatus.published, ago(1), 1,
+              durOrSize: 'Конспект'),
+          asg(40201, 402, 'Практика: мигающий светодиод',
+              AssignmentKind.practice,
+              'Подключите светодиод с резистором к пину 13.',
+              PublishStatus.published, ago(1), 2),
+          quiz(40202, 402, 'Робототехника: первая прошивка', 3011,
+              PublishStatus.published, ago(1), 3,
+              const QuizGroupConfig(
+                openDate: '08.12.2026',
+                closeDate: '15.12.2026',
+                attempts: 2,
+                passPct: 60,
+              )),
+        ]);
+    _stats[40200] = const _Stats(4, 0, 0);
+    seedSubmissions(2, 20, 40201, 3, 1, 10);
+    _stats[40202] = const _Stats(5, 4, 4);
+
+    // --- Центр 3: Ориён Лингва (группа 30, курс 302, 9 учеников) ---
+    addTopic(3, 501, 30, 1, 'Алфавит и звуки',
+        lessonDate: '2026-12-07',
+        sourceCourseId: 302,
+        sourceLessonId: '302-1',
+        tags: ['A1–A2'],
+        at: ago(4),
+        items: [
+          mat(50100, 501, 'Аудио: алфавит', MaterialFormat.audio, 'alphabet.mp3',
+              PublishStatus.published, ago(4), 1,
+              durOrSize: 'Аудио · 6 мин'),
+        ]);
+    _stats[50100] = const _Stats(9, 0, 0);
+
+    addTopic(3, 502, 30, 2, 'Present Simple',
+        lessonDate: '2026-12-11',
+        sourceCourseId: 302,
+        sourceLessonId: '302-2',
+        tags: ['грамматика', 'A1–A2'],
+        at: ago(1),
+        items: [
+          mat(50200, 502, 'Конспект: Present Simple', MaterialFormat.note, '',
+              PublishStatus.published, ago(1), 1,
+              durOrSize: 'Конспект'),
+          asg(50201, 502, 'Упражнение: Present Simple', AssignmentKind.homework,
+              'Составьте 10 предложений в Present Simple.',
+              PublishStatus.published, ago(1), 2,
+              due: DateTime(2026, 12, 14, 18)),
+          quiz(50202, 502, 'English A1: grammar', 3021, PublishStatus.published,
+              ago(1), 3,
+              const QuizGroupConfig(
+                openDate: '07.12.2026',
+                closeDate: '14.12.2026',
+                attempts: 3,
+                passPct: 70,
+              )),
+        ]);
+    _stats[50200] = const _Stats(7, 0, 0);
+    seedSubmissions(3, 30, 50201, 5, 2, 10);
+    _stats[50202] = const _Stats(6, 4, 4);
   }
 }
 

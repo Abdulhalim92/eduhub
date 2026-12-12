@@ -12,7 +12,7 @@ String _dm(String ymd) {
   return '${p[2]}.${p[1]}';
 }
 
-/// Дети родителя из групп центра 2 (Умед Плюс): 22 «English Kids A1» и 25 «Шахматы юниоры».
+/// Дети родителя из групп центра 2 (Умед Плюс): 20 «Робототехника Arduino» и 21 «Python Kids».
 /// Данные берутся из тех же групп и истории занятий, поэтому имена, посещаемость и оценки совпадают
 /// с журналом преподавателя.
 class SeedFamily {
@@ -20,8 +20,8 @@ class SeedFamily {
     final today = DateTime(now.year, now.month, now.day);
     final center2 = groups[2]!;
     final picks = [
-      (center2.firstWhere((g) => g.id == 22), 0, 9),
-      (center2.firstWhere((g) => g.id == 25), 1, 8),
+      (center2.firstWhere((g) => g.id == 20), 0, 9),
+      (center2.firstWhere((g) => g.id == 21), 1, 8),
     ];
     var eventId = 5000;
     var invoiceId = 710;

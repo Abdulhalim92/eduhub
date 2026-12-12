@@ -1,3 +1,4 @@
+import '../data/models/course_models.dart';
 import '../data/models/material_content_models.dart';
 import '../data/models/material_models.dart';
 import '../data/repositories/edu_repository.dart';
@@ -72,6 +73,22 @@ class MaterialsService {
 
   Future<ContentItem> saveItem(ContentItem item) => _repo()
       .saveContentItem(centerId: _centerId(), item: item, token: _token());
+
+  Future<ContentItem> updateQuizConfig(int itemId, QuizGroupConfig config) =>
+      _repo().updateQuizGroupConfig(
+        centerId: _centerId(),
+        itemId: itemId,
+        config: config,
+        token: _token(),
+      );
+
+  Future<ContentItem> toggleQuizCopy(int itemId, bool asCopy) =>
+      _repo().toggleQuizGroupCopy(
+        centerId: _centerId(),
+        itemId: itemId,
+        asCopy: asCopy,
+        token: _token(),
+      );
 
   Future<ContentItem> setStatus(int itemId, PublishStatus status,
           {DateTime? openAt}) =>
