@@ -300,6 +300,45 @@ abstract class EduRepository {
     required String token,
   });
 
+  Future<CourseSection> addCourseSection({
+    required int courseId,
+    required String title,
+    required String token,
+  });
+
+  Future<CourseLesson> addCourseLesson({
+    required int courseId,
+    required String sectionId,
+    required String title,
+    String dur = '45 мин',
+    required String token,
+  });
+
+  Future<CourseLessonItem> addCourseLessonItem({
+    required int courseId,
+    required String sectionId,
+    required String lessonId,
+    required MaterialUiType uiType,
+    required String title,
+    String meta = '',
+    int? quizId,
+    required String token,
+  });
+
+  Future<CourseTest> updateCourseTestMode({
+    required int courseId,
+    required int testId,
+    required QuizSelectionMode selectionMode,
+    int? questionCount,
+    required String token,
+  });
+
+  Future<Course> setCourseArchived({
+    required int courseId,
+    required bool archived,
+    required String token,
+  });
+
   // --- Материалы: курс/группа → тема/занятие → материалы, задания, тесты ---
   // Эндпоинтов на сервере пока нет: Http-реализация бросает ApiException.notAvailable.
   // Предлагаемые REST-вызовы указаны у каждого метода.
@@ -370,6 +409,22 @@ abstract class EduRepository {
   Future<ContentItem> saveContentItem({
     required int centerId,
     required ContentItem item,
+    required String token,
+  });
+
+  /// Обновление параметров выдачи теста группе (даты, попытки, проходной балл).
+  Future<ContentItem> updateQuizGroupConfig({
+    required int centerId,
+    required int itemId,
+    required QuizGroupConfig config,
+    required String token,
+  });
+
+  /// Переключение режима «Копия для группы» у теста курса.
+  Future<ContentItem> toggleQuizGroupCopy({
+    required int centerId,
+    required int itemId,
+    required bool asCopy,
     required String token,
   });
 

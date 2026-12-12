@@ -10,8 +10,9 @@ import '../shared/notifications_sheet.dart';
 import '../shared/profile_screen.dart';
 import 'center_switcher.dart';
 import 'groups_screen.dart';
-import 'salary_screen.dart';
+import 'materials_edu_style.dart';
 import 'materials_screen.dart';
+import 'salary_screen.dart';
 import 'today_screen.dart';
 
 /// Главный контейнер контура Преподавателя (5 вкладок + Центр уведомлений).
@@ -51,7 +52,17 @@ class _TeacherShellState extends State<TeacherShell> {
       s.tabSalary,
       s.tabProfile,
     ];
+    final isMaterials = index == 2;
     return AppBar(
+      backgroundColor: isMaterials ? Colors.transparent : null,
+      shape: isMaterials ? const Border() : null,
+      flexibleSpace: isMaterials
+          ? EduGridBackdrop(
+              showBottomBorder: false,
+              colors: EduStyle.appBarGradient(context),
+              child: const SizedBox.expand(),
+            )
+          : null,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -220,7 +231,8 @@ class _TeacherShellState extends State<TeacherShell> {
             selectedIcon: const Icon(Icons.folder_copy),
             label: s.tabMaterials,
           ),
-          rootBuilder: _root(() => MaterialsScreen(appState: _app)),
+          rootBuilder:
+              _root(() => MaterialsScreen(appState: _app, embeddedInShell: true)),
         ),
         TabbedShellTab(
           destination: NavigationDestination(

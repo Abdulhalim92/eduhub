@@ -15,7 +15,7 @@ Map<int, List<SalaryAccrual>> buildSeedAccruals(
   final today = DateTime(now.year, now.month, now.day);
   var id = 9000;
   for (final spec in seedGroupSpecs) {
-    if (spec.existing) continue;
+    if (spec.id == 10) continue;
     final g = groups[spec.centerId]!.firstWhere((x) => x.id == spec.id);
     final list = out.putIfAbsent(spec.centerId, () => []);
     for (var back = 0; back <= 5; back++) {

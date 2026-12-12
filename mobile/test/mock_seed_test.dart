@@ -16,13 +16,13 @@ void main() {
       repo.listTeacherGroups(c, 1, token: _t);
 
   group('демо-данные: группы и ученики', () {
-    test('в каждом центре 4–6 групп, в каждой 12–25 учеников, имена уникальны',
+    test('в каждом центре 2–3 группы по прототипу, в каждой 5–10 учеников, имена уникальны',
         () async {
       for (final c in [1, 2, 3]) {
         final gs = await groups(c);
-        expect(gs.length, inInclusiveRange(4, 6), reason: 'центр $c');
+        expect(gs.length, inInclusiveRange(2, 3), reason: 'центр $c');
         for (final g in gs) {
-          expect(g.students.length, inInclusiveRange(12, 25), reason: g.name);
+          expect(g.students.length, inInclusiveRange(5, 10), reason: g.name);
           expect(g.membersCount, g.students.length);
           expect(g.students.map((s) => s.name).toSet().length,
               g.students.length,
@@ -56,7 +56,7 @@ void main() {
         for (final c in [1, 2, 3])
           for (final g in await groups(c)) g.course,
       };
-      for (final w in ['Python', 'Математика', 'Английский', 'Русский', 'Шахматы', 'Робототехника', 'поступлению']) {
+      for (final w in ['Python', 'Математика', 'Веб-разработка', 'Робототехника', 'Английский']) {
         expect(courses.any((c) => c.contains(w)), true, reason: w);
       }
     });
@@ -83,26 +83,28 @@ void main() {
           fromDate: ymd(now.subtract(const Duration(days: 42))),
           toDate: ymd(now.add(const Duration(days: 28))),
           token: _t);
-      expect(slots.length, greaterThan(60));
+      expect(slots.length, greaterThanOrEqualTo(50));
       expect(slots.where((s) => s.status == 'conducted').length, greaterThan(20));
       expect(slots.where((s) => s.status == 'planned').length, greaterThan(10));
     });
   });
 
   group('демо-данные: материалы и сдачи', () {
-    test('в каждом центре 20+ тем и материалов, страниц больше одной',
+    test('в центре 1 есть 10 тем и 20+ материалов, страниц больше одной',
         () async {
-      for (final c in [1, 2, 3]) {
-        final topics = await repo.listTopics(centerId: c, token: _t);
-        expect(topics.length, greaterThanOrEqualTo(20), reason: 'центр $c');
-        final p = await repo.listContentPage(
-            centerId: c,
-            query: const ContentQuery(view: ContentView.all),
-            pageSize: 10,
-            token: _t);
-        expect(p.total, greaterThan(20), reason: 'центр $c');
-        expect(p.hasMore, true);
-        expect(p.entries.length, 10);
+      final topics = await repo.listTopics(centerId: 1, token: _t);
+      expect(topics.length, greaterThanOrEqualTo(10), reason: 'центр 1');
+      final p = await repo.listContentPage(
+          centerId: 1,
+          query: const ContentQuery(view: ContentView.all),
+          pageSize: 10,
+          token: _t);
+      expect(p.total, greaterThan(20), reason: 'центр 1');
+      expect(p.hasMore, true);
+      expect(p.entries.length, 10);
+      for (final c in [2, 3]) {
+        final t = await repo.listTopics(centerId: c, token: _t);
+        expect(t.length, greaterThanOrEqualTo(2), reason: 'центр $c');
       }
     });
 
@@ -131,7 +133,7 @@ void main() {
 
     test('сдачи: не сдано, сдано, проверено, с опозданием', () async {
       final all = await repo.listContentPage(
-          centerId: 3,
+          centerId: 1,
           query: const ContentQuery(view: ContentView.all, kind: ContentKind.assignment),
           pageSize: 5000,
           token: _t);
@@ -140,7 +142,7 @@ void main() {
         final p = all.progress[e.item.id]!;
         missing += p.notSubmitted;
         final subs = await repo.listAssignmentSubmissions(
-            centerId: 3, itemId: e.item.id, token: _t);
+            centerId: 1, itemId: e.item.id, token: _t);
         for (final s in subs) {
           if (e.item.dueAt != null && s.submittedAt.isAfter(e.item.dueAt!)) late++;
           if (s.isGraded) {
@@ -237,9 +239,9 @@ void main() {
       }
     });
 
-    test('история посещаемости и расписание у новых детей', () async {
+    test('история посещаемости и расписание у детей родителя', () async {
       final children = await repo.listParentChildren(centerId: 2, token: _t);
-      final fresh = children.where((c) => c.id > 1000).toList();
+      final fresh = children.where((c) => c.branchName.startsWith('Умед')).toList();
       expect(fresh.length, 2);
       for (final c in fresh) {
         final att = await repo.listChildAttendance(centerId: 2, childId: c.id, token: _t);

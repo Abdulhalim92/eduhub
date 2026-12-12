@@ -112,11 +112,12 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('section-quiz')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('(1)'), findsNothing,
+      expect(find.byKey(const Key('materials-filters-count')), findsNothing,
           reason: 'в «Тестах» фильтр формата материала сброшен');
     });
 
-    testWidgets('центр меняется из «Материалов», вкладка остаётся', (tester) async {
+    testWidgets('центр меняется из каталога «Материалов», вкладка остаётся',
+        (tester) async {
       tester.view.physicalSize = const Size(900, 3000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -127,7 +128,9 @@ void main() {
       await tester.tap(find.byIcon(Icons.folder_copy_outlined).last);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('materialsCenter')));
+      await tester.tap(find.byKey(const Key('materials-tab-catalog')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('catalog-change-center')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(other.tenantName).last);
       await tester.pumpAndSettle();

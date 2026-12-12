@@ -34,25 +34,26 @@ void main() {
   });
 
   test('передача в центр: копия в каталоге центра, оригинал остаётся с бейджем', () async {
-    final original = await myCourse(1);
+    final original = await myCourse(101);
     expect(original.transfers, isEmpty);
-    final centerBefore = await repo.listCenterCourses(centerId: 2, token: 't');
+    final centerBefore2 = await repo.listCenterCourses(centerId: 2, token: 't');
+    final centerBefore1 = await repo.listCenterCourses(centerId: 1, token: 't');
 
     final updated =
-        await repo.transferCourseToCenter(courseId: 1, centerId: 2, token: 't');
+        await repo.transferCourseToCenter(courseId: 101, centerId: 2, token: 't');
 
     // оригинал у преподавателя остался и получил запись о передаче
-    expect(updated.id, 1);
+    expect(updated.id, 101);
     expect(updated.isPersonal, isTrue);
     expect(updated.transfers.single.centerId, 2);
     expect(updated.transfers.single.centerName, 'Умед Плюс');
     expect(updated.transfers.single.status, TransferStatus.transferred);
-    expect((await myCourse(1)).transfers.length, 1);
+    expect((await myCourse(101)).transfers.length, 1);
 
     // копия появилась в каталоге центра: автор сохранён, статус transferred, ссылка на оригинал
-    final centerAfter = await repo.listCenterCourses(centerId: 2, token: 't');
-    expect(centerAfter.length, centerBefore.length + 1);
-    final copy = centerAfter.firstWhere((c) => c.sourceCourseId == 1);
+    final centerAfter2 = await repo.listCenterCourses(centerId: 2, token: 't');
+    expect(centerAfter2.length, centerBefore2.length + 1);
+    final copy = centerAfter2.firstWhere((c) => c.sourceCourseId == 101);
     expect(copy.centerId, 2);
     expect(copy.authorId, original.authorId);
     expect(copy.authorName, original.authorName);
@@ -60,25 +61,27 @@ void main() {
     expect(copy.id, isNot(original.id));
     expect(updated.transfers.single.centerCourseId, copy.id);
 
-    // материалы и тесты скопированы под новыми id
+    // материалы скопированы под новыми id; разделы и тесты копия делит с оригиналом («моя копия в центре»)
     expect(copy.materials.length, original.materials.length);
     expect(
         copy.materials.map((m) => m.id).toSet().intersection(original.materials.map((m) => m.id).toSet()),
         isEmpty);
-    expect(copy.tests.single.id, isNot(original.tests.single.id));
+    expect(copy.isMineInCenter, isTrue);
+    expect(copy.tests.single.id, original.tests.single.id);
 
     // другие центры не затронуты
-    expect((await repo.listCenterCourses(centerId: 3, token: 't')), isEmpty);
+    expect((await repo.listCenterCourses(centerId: 1, token: 't')).length,
+        centerBefore1.length);
   });
 
   test('повторная передача в тот же центр и чужой центр отклоняются', () async {
-    await repo.transferCourseToCenter(courseId: 1, centerId: 2, token: 't');
+    await repo.transferCourseToCenter(courseId: 101, centerId: 2, token: 't');
     await expectLater(
-      repo.transferCourseToCenter(courseId: 1, centerId: 2, token: 't'),
+      repo.transferCourseToCenter(courseId: 101, centerId: 2, token: 't'),
       throwsA(isA<ApiException>().having((e) => e.code, 'code', 'CONFLICT')),
     );
     await expectLater(
-      repo.transferCourseToCenter(courseId: 1, centerId: 99, token: 't'),
+      repo.transferCourseToCenter(courseId: 101, centerId: 99, token: 't'),
       throwsA(isA<ApiException>().having((e) => e.code, 'code', 'FORBIDDEN')),
     );
     await expectLater(
@@ -88,29 +91,30 @@ void main() {
   });
 
   test('правки оригинала после передачи не меняют копию', () async {
-    await repo.transferCourseToCenter(courseId: 1, centerId: 3, token: 't');
+    await repo.transferCourseToCenter(courseId: 101, centerId: 3, token: 't');
     await repo.addCourseMaterial(
-        courseId: 1, title: 'Новый', kind: 'pdf', urlOrSize: '1 МБ', token: 't');
-    final copy = (await repo.listCenterCourses(centerId: 3, token: 't')).single;
+        courseId: 101, title: 'Новый', kind: 'pdf', urlOrSize: '1 МБ', token: 't');
+    final copy = (await repo.listCenterCourses(centerId: 3, token: 't'))
+        .firstWhere((c) => c.sourceCourseId == 101);
     expect(copy.materials.any((m) => m.title == 'Новый'), isFalse);
-    expect((await myCourse(1)).materials.any((m) => m.title == 'Новый'), isTrue);
+    expect((await myCourse(101)).materials.any((m) => m.title == 'Новый'), isTrue);
   });
 
   test('тест курса: валидация (эссе в авто-режиме) и сохранение', () async {
     const essay = QuizQuestion(type: QuizQuestionType.essay, text: 'Почему?');
     await expectLater(
       repo.createCourseTest(
-          courseId: 1, title: 'Тест', mode: GradingMode.auto, questions: const [essay], token: 't'),
+          courseId: 101, title: 'Тест', mode: GradingMode.auto, questions: const [essay], token: 't'),
       throwsA(isA<ApiException>().having((e) => e.code, 'code', 'VALIDATION')),
     );
     final t = await repo.createCourseTest(
-      courseId: 1,
+      courseId: 101,
       title: 'Смешанный',
       mode: GradingMode.mixed,
       questions: const [essay],
       token: 't',
     );
-    expect((await myCourse(1)).tests.first.id, t.id);
+    expect((await myCourse(101)).tests.first.id, t.id);
   });
 
   test('очередь ручной проверки: оценка закрывает попытку и убирает её из очереди', () async {
@@ -142,7 +146,7 @@ void main() {
   });
 
   test('сдача теста: авто-часть считается сразу, эссе попадает в очередь', () async {
-    final test0 = (await myCourse(1)).tests.single;
+    final test0 = (await myCourse(101)).tests.single;
     final score = await repo.submitQuizAttempt(
       testId: test0.id,
       studentName: 'Фаррух Каримов',

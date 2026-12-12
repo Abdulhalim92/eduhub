@@ -359,7 +359,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Python Junior A2'), findsWidgets,
-          reason: 'контекст группы в чипах и темах');
+          reason: 'контекст группы в селекторе и темах');
+
+      // Переключаем на «Все группы» и плоский список «Списком» — появляется пагинатор.
+      await tester.tap(find.byKey(const Key('materials-group-dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('group-opt-all')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('materials-filters-btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('view-all')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('paginatorCaption')), findsOneWidget,
           reason: 'постраничная подпись «1–10 из N»');
 
@@ -368,7 +378,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('view-byLesson')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Занятие '), findsWidgets);
+      expect(
+        find.byWidgetPredicate((w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('topic-card-')),
+        findsWidgets,
+      );
 
       // Возвращаем списком «Списком» и проверяем «Тесты» (автовыбор первой группы).
       await tester.tap(find.byKey(const Key('materials-filters-btn')));
@@ -385,7 +400,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Сбросить фильтры'), findsNothing);
 
-      await tester.enterText(find.byType(TextField), 'ничего-такого-нет');
+      await tester.tap(find.byKey(const Key('materials-search-toggle')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('materials-search-field')), 'ничего-такого-нет');
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
       expect(find.text('Здесь пока пусто'), findsOneWidget);
@@ -397,24 +415,32 @@ void main() {
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('materials-add')));
+      final topicCard = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('topic-toggle-'),
+      );
+      final topicKey =
+          (tester.widget(topicCard.first).key! as ValueKey<String>).value;
+      final topicId = int.parse(topicKey.replaceFirst('topic-toggle-', ''));
+
+      await tester.tap(find.byKey(ValueKey('topic-menu-$topicId')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('add-assignment')));
+      await tester.tap(find.byKey(ValueKey('topic-menu-add-$topicId')));
       await tester.pumpAndSettle();
-      // Выбор темы: лист выбора темы поверх экрана (последний в дереве Overlay).
-      await tester.tap(find.text('Циклы for и while').last);
+      await tester.tap(find.byKey(const Key('am-type-homework')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Сохранить черновик'));
+      await tester.tap(find.byKey(const Key('am-save')));
       await tester.pumpAndSettle();
-      expect(find.text('Обязательное поле'), findsWidgets,
+      expect(find.text('Укажите название'), findsOneWidget,
           reason: 'пустая форма не сохраняется');
 
-      final fields = find.byType(TextField);
-      await tester.enterText(fields.at(0), 'Практика: сортировка');
-      await tester.enterText(fields.at(1), 'Отсортируйте список пузырьком.');
-      await tester.enterText(fields.at(2), '12');
-      await tester.tap(find.text('Опубликовать'));
+      await tester.enterText(
+          find.byKey(const Key('am-title')), 'Практика: сортировка');
+      await tester.enterText(
+          find.byKey(const Key('am-text')), 'Отсортируйте список пузырьком.');
+      await tester.tap(find.byKey(const Key('am-save')));
       await tester.pumpAndSettle();
 
       expect(find.text('Практика: сортировка'), findsOneWidget);
@@ -526,12 +552,12 @@ void main() {
       await tester.tap(find.descendant(
           of: find.byType(NavigationBar), matching: find.text('Материалы')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('materials-add')), findsOneWidget);
+      expect(find.byKey(const Key('materials-group-dropdown')), findsOneWidget);
       await tester.tap(find.descendant(
           of: find.byType(NavigationBar), matching: find.text('Группы')));
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.byKey(const Key('materials-add')), findsNothing);
+      expect(find.byKey(const Key('materials-group-dropdown')), findsNothing);
     });
 
     testWidgets(
@@ -546,43 +572,54 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('section-assignment')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('group-pick-prompt')), findsNothing);
-      final g10Chip = tester.widget<ChoiceChip>(find.byKey(const ValueKey('group-chip-10')));
-      expect(g10Chip.selected, isTrue);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('materials-group-dropdown')),
+          matching: find.text('Python Junior A2'),
+        ),
+        findsOneWidget,
+      );
 
       // Показываются только темы и задания выбранной группы (нет чужих групп).
       expect(find.textContaining('Циклы for и while'), findsWidgets);
       expect(find.text('Квадратные уравнения'), findsNothing);
 
-      // Нажатие «+» внутри ДЗ показывает только «Новая тема» и «Новое задание»,
-      // а выбор темы ограничен только группой Python Junior A2.
-      await tester.tap(find.byKey(const Key('materials-add')));
+      // Добавление через меню темы привязано к этой группе.
+      final topicCard = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('topic-toggle-'),
+      );
+      final topicKey =
+          (tester.widget(topicCard.first).key! as ValueKey<String>).value;
+      final topicId = int.parse(topicKey.replaceFirst('topic-toggle-', ''));
+      await tester.tap(find.byKey(ValueKey('topic-menu-$topicId')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('add-topic')), findsOneWidget);
-      expect(find.byKey(const Key('add-assignment')), findsOneWidget);
-      expect(find.byKey(const Key('add-material')), findsNothing);
-      expect(find.byKey(const Key('add-quiz')), findsNothing);
-      await tester.tap(find.byKey(const Key('add-assignment')));
+      await tester.tap(find.byKey(ValueKey('topic-menu-add-$topicId')));
       await tester.pumpAndSettle();
-      expect(find.text('Тема · Python Junior A2'), findsOneWidget);
-      expect(find.text('Квадратные уравнения'), findsNothing);
-      // Закрываем лист выбора темы.
+      await tester.tap(find.byKey(const Key('am-type-homework')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Python Junior A2'), findsWidgets);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
-      // 2. В разделе Тесты переключаем на группу 11 (Алгебра 9-класс Профи) чипом сверху: тесты группы 10 не видны.
+      // 2. В разделе Тесты переключаем на группу 11 (Алгебра 9-класс Профи) через dropdown: тесты группы 10 не видны.
       await tester.tap(find.byKey(const ValueKey('section-quiz')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('group-chip-11')));
+      await tester.tap(find.byKey(const Key('materials-group-dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('group-opt-11')));
       await tester.pumpAndSettle();
       expect(find.text('Python: переменные, циклы и функции'), findsNothing);
       expect(find.text('Математика: уравнения и функции'), findsWidgets);
 
-      // Нажатие на тест показывает явную привязку к группе.
+      // Нажатие на тест открывает ItemDetailScreen с привязкой к группе.
       await tester.tap(find.text('Математика: уравнения и функции').first);
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('group-quiz-settings-btn')), findsOneWidget);
       expect(
-        find.textContaining('Привязано к группе «Алгебра 9-класс Профи»'),
-        findsOneWidget,
+        find.textContaining('Алгебра 9-класс Профи'),
+        findsWidgets,
       );
     });
   });

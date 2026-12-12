@@ -14,8 +14,6 @@ import 'edu_repository.dart';
 import 'mock_payment_api.dart';
 import 'mock_payment_store.dart';
 import 'mock_material_content_store.dart';
-import 'mock_seed_content.dart';
-import 'mock_seed_courses.dart';
 import 'mock_seed_family.dart';
 import 'mock_seed_groups.dart';
 import 'mock_seed_lessons.dart';
@@ -120,15 +118,9 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     for (final e in _teachingSeed.accruals.entries) {
       _accrualsByCenter.putIfAbsent(e.key, () => []).addAll(e.value);
     }
-    final extended = _seedExtendedGroups(now);
-    _courses = MockCourseStore(now, MockTeachingSeed.centerNames)
-      ..seedExtraCourses(buildSeedCourses(
-          now, MockCourseStore.authorName, MockCourseStore.authorId));
-    _materials = MockMaterialStore(
-      groups: () => _groupsByCenter,
-      extraSeed: (sink, at) => seedExtendedContent(
-          sink, at, _groupsByCenter, extended),
-    );
+    _seedExtendedGroups(now);
+    _courses = MockCourseStore(now, MockTeachingSeed.centerNames);
+    _materials = MockMaterialStore(groups: () => _groupsByCenter);
     _materialContent = MockMaterialContentStore(_materials);
     _seedInvitationCenterData(now);
   }
@@ -330,15 +322,24 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       GroupStudent(id: 103, name: 'Фаррух Каримов', coin: 95),
       GroupStudent(id: 104, name: 'Зарина Назарова', coin: 310),
       GroupStudent(id: 105, name: 'Сиёвуш Давлатов', coin: 60),
+      GroupStudent(id: 111, name: 'Тимур Сафаров', coin: 145),
+      GroupStudent(id: 112, name: 'Шабнам Рахимова', coin: 220),
+      GroupStudent(id: 113, name: 'Наргис Каримова', coin: 170),
     ];
     const studentsG2 = [
       GroupStudent(id: 106, name: 'Мадина Рахимова', coin: 140),
       GroupStudent(id: 107, name: 'Бехруз Шарипов', coin: 210),
       GroupStudent(id: 108, name: 'Самина Мирзоева', coin: 115),
+      GroupStudent(id: 114, name: 'Далер Назаров', coin: 165),
+      GroupStudent(id: 115, name: 'Мавлуда Саидова', coin: 195),
+      GroupStudent(id: 116, name: 'Ильхом Рахимов', coin: 130),
     ];
     const studentsG3 = [
       GroupStudent(id: 109, name: 'Рустам Холов', coin: 75),
       GroupStudent(id: 110, name: 'Дилноза Одинаева', coin: 190),
+      GroupStudent(id: 117, name: 'Искандар Бобоев', coin: 120),
+      GroupStudent(id: 118, name: 'Нигина Ашурова', coin: 205),
+      GroupStudent(id: 119, name: 'Азиз Каримов', coin: 155),
     ];
 
     for (final s in [...studentsG1, ...studentsG2, ...studentsG3]) {
@@ -349,49 +350,51 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       const TeacherGroup(
         id: 10,
         name: 'Python Junior A2',
-        course: 'Python для подростков',
+        course: 'Python: от переменных до функций',
         branch: 'Филиал Центр (Рудаки)',
         days: [0, 2, 4],
         startTime: '14:00',
         durationMin: 90,
         endTime: '15:30',
         scheduleLabel: 'Пн, Ср, Пт',
-        membersCount: 5,
+        membersCount: 8,
         capacity: 12,
         gradeScale: 5,
         students: studentsG1,
+        courseId: 101,
       ),
       const TeacherGroup(
         id: 11,
         name: 'Алгебра 9-класс Профи',
-        course: 'Математика (подготовка к НЦТ)',
+        course: 'Математика 9 класс: уравнения',
         branch: 'Филиал Центр (Рудаки)',
         days: [1, 3, 5],
         startTime: '16:30',
         durationMin: 90,
         endTime: '18:00',
         scheduleLabel: 'Вт, Чт, Сб',
-        membersCount: 3,
+        membersCount: 6,
         capacity: 10,
         gradeScale: 100,
         students: studentsG2,
-        courseId: 3, // математический курс центра (копия переданного)
+        courseId: 102,
       ),
       const TeacherGroup(
         id: 12,
         name: 'Web Frontend Start (Замена)',
-        course: 'HTML / CSS / JS',
+        course: 'Веб-разработка: HTML, CSS и JavaScript',
         branch: 'Филиал Сино (82 мкр)',
         days: [0, 3],
         startTime: '18:30',
         durationMin: 90,
         endTime: '20:00',
         scheduleLabel: 'Пн, Чт',
-        membersCount: 2,
+        membersCount: 5,
         capacity: 8,
         isSubstitution: true,
         gradeScale: 5,
         students: studentsG3,
+        courseId: 206,
       ),
     ];
 
@@ -2148,21 +2151,30 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       groups[idx] = updated;
       return updated;
     }
-    // BR-042: курс обязан быть в каталоге этого центра. Личный курс и курс чужого центра отклоняются.
-    final inCatalog = _courses.centerCourses(centerId).where((c) => c.id == courseId);
-    if (inCatalog.isEmpty) {
+    final personalMatches =
+        _courses.myCourses().where((c) => c.id == courseId && c.canAttach);
+    final catalogMatches = _courses
+        .centerCourses(centerId)
+        .where((c) => c.id == courseId && c.allowed && !c.isMineInCenter);
+    final picked = personalMatches.isNotEmpty
+        ? personalMatches.first
+        : catalogMatches.isNotEmpty
+            ? catalogMatches.first
+            : null;
+    if (picked == null) {
       throw const ApiException(
         code: 'VALIDATION',
-        message: 'Курс должен быть из каталога этого центра',
+        message: 'Этот курс нельзя привязать к выбранной группе',
         fields: {
           'courseId':
-              'Выберите курс центра. Личный курс сначала передайте в центр',
+              'Выберите активный личный курс или разрешённый курс каталога этого центра',
         },
       );
     }
     final updated = group.withCourse(
-        courseId: courseId, courseTitle: inCatalog.first.title);
+        courseId: picked.id, courseTitle: picked.title);
     groups[idx] = updated;
+    _materials.syncGroupCourse(centerId, updated, picked);
     return updated;
   }
 
@@ -3278,6 +3290,24 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
       _materials.saveItem(centerId, item);
 
   @override
+  Future<ContentItem> updateQuizGroupConfig({
+    required int centerId,
+    required int itemId,
+    required QuizGroupConfig config,
+    required String token,
+  }) async =>
+      _materials.updateQuizConfig(centerId, itemId, config);
+
+  @override
+  Future<ContentItem> toggleQuizGroupCopy({
+    required int centerId,
+    required int itemId,
+    required bool asCopy,
+    required String token,
+  }) async =>
+      _materials.toggleQuizCopy(centerId, itemId, asCopy);
+
+  @override
   Future<ContentItem> setContentStatus({
     required int centerId,
     required int itemId,
@@ -3446,6 +3476,91 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
         },
         now: DateTime.now(),
       );
+
+  @override
+  Future<CourseSection> addCourseSection({
+    required int courseId,
+    required String title,
+    required String token,
+  }) async =>
+      _courses.addSection(courseId: courseId, title: title);
+
+  void _syncCourseToAttachedGroups(int courseId) {
+    final updatedCourse = _courses.courseById(courseId);
+    if (updatedCourse == null) return;
+    for (final e in _groupsByCenter.entries) {
+      for (final g in e.value) {
+        if (g.courseId == courseId) {
+          _materials.syncGroupCourse(e.key, g, updatedCourse);
+        }
+      }
+    }
+  }
+
+  @override
+  Future<CourseLesson> addCourseLesson({
+    required int courseId,
+    required String sectionId,
+    required String title,
+    String dur = '45 мин',
+    required String token,
+  }) async {
+    final created = _courses.addLesson(
+      courseId: courseId,
+      sectionId: sectionId,
+      title: title,
+      dur: dur,
+    );
+    _syncCourseToAttachedGroups(courseId);
+    return created;
+  }
+
+  @override
+  Future<CourseLessonItem> addCourseLessonItem({
+    required int courseId,
+    required String sectionId,
+    required String lessonId,
+    required MaterialUiType uiType,
+    required String title,
+    String meta = '',
+    int? quizId,
+    required String token,
+  }) async {
+    final created = _courses.addLessonItem(
+      courseId: courseId,
+      sectionId: sectionId,
+      lessonId: lessonId,
+      uiType: uiType,
+      title: title,
+      meta: meta,
+      quizId: quizId,
+    );
+    _syncCourseToAttachedGroups(courseId);
+    return created;
+  }
+
+  @override
+  Future<CourseTest> updateCourseTestMode({
+    required int courseId,
+    required int testId,
+    required QuizSelectionMode selectionMode,
+    int? questionCount,
+    required String token,
+  }) async =>
+      _courses.updateTestMode(
+        courseId: courseId,
+        testId: testId,
+        selectionMode: selectionMode,
+        questionCount: questionCount,
+      );
+
+  @override
+  Future<Course> setCourseArchived({
+    required int courseId,
+    required bool archived,
+    required String token,
+  }) async =>
+      _courses.setArchived(courseId: courseId, archived: archived);
 
   @override
   Future<List<ReviewItem>> listPendingReviews({
