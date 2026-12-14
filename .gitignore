@@ -15,3 +15,4 @@ _*.html
 
 # производные графы знаний (пересоздаются: graphify update . / code-review-graph build)
 graphify-out/
+.env
