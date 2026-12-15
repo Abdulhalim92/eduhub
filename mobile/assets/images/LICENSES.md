@@ -9,6 +9,12 @@
 | cover_chess_board.jpg | https://commons.wikimedia.org/wiki/File:Chess_game_Staunton_No._6.jpg | Wilfredo Rodríguez (Wilfredor) | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-04 |
 | cover_classroom.jpg | https://commons.wikimedia.org/wiki/File:20230709_English_classroom_in_school.jpg | Orgio89 | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-04 |
 | cover_books_stack.jpg | https://commons.wikimedia.org/wiki/File:Library_books_1.jpg | Hussy~B | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-04 |
+| cover_web_dev.jpg | https://commons.wikimedia.org/wiki/File:Colorful_lines_of_code_(Unsplash).jpg | Ilya Pavlov ilyapavlov | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-14 |
+| cover_design.jpg | https://commons.wikimedia.org/wiki/File:A_notebook_with_paint_brushes.jpg | Tim Arterbury | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-14 |
+| cover_science_lab.jpg | https://commons.wikimedia.org/wiki/File:Chemistry-3533039_960_720.jpg | despeakrit | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-14 |
+| cover_nature.jpg | https://commons.wikimedia.org/wiki/File:Translucent_leaf_in_macro_1_(Unsplash).jpg | Rodion Kutsaev frostroomhead | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-14 |
+| cover_art_kids.jpg | https://commons.wikimedia.org/wiki/File:Art_in_Education.jpg | Unknown author (на странице файла автор не указан) | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-14 |
+| cover_students_desk.jpg | https://commons.wikimedia.org/wiki/File:AI_Classroom_at_Universal_Ai_University.jpg | ManoBV16 | CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/deed.en) | 2026-12-14 |
 
 ## Иконки витрины наград
 

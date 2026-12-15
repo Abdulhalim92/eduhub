@@ -61,3 +61,65 @@ MonthPayout monthPayout({
   }
   return MonthPayout(state: state, accrued: accrued, paid: paid, payouts: mine);
 }
+
+/// Разбор подписи периода выплаты («Ноябрь 2026») в год и месяц; null, если подпись
+/// не в этом формате. Обратная к [payoutPeriodLabel].
+({int year, int month})? parsePayoutPeriod(String label) {
+  final parts = label.trim().split(RegExp(r'\s+'));
+  if (parts.length != 2) return null;
+  final month = _ruMonths.indexOf(parts[0]) + 1;
+  final year = int.tryParse(parts[1]);
+  if (month == 0 || year == null) return null;
+  return (year: year, month: month);
+}
+
+/// Выплаты одного месяца для списка «История выплат»: сумма, последняя дата и способ.
+class PayoutMonthEntry {
+  const PayoutMonthEntry({
+    required this.year,
+    required this.month,
+    required this.amountDirams,
+    required this.last,
+    required this.count,
+  });
+
+  final int year;
+  final int month;
+  final int amountDirams;
+
+  /// Последняя по дате выплата месяца (способ и реквизиты берутся из неё).
+  final SalaryPayout last;
+
+  /// Сколько выплат было за месяц (аванс и остаток считаются отдельно).
+  final int count;
+}
+
+/// Группирует выплаты по месяцам; новые месяцы первыми. Выплаты с нераспознанным
+/// периодом относятся к месяцу даты выплаты.
+List<PayoutMonthEntry> groupPayoutsByMonth(List<SalaryPayout> payouts) {
+  final byMonth = <String, List<SalaryPayout>>{};
+  final keys = <String, ({int year, int month})>{};
+  for (final p in payouts) {
+    final period = parsePayoutPeriod(p.periodLabel) ??
+        (year: p.paidAt.year, month: p.paidAt.month);
+    final key = '${period.year}-${period.month}';
+    keys[key] = period;
+    byMonth.putIfAbsent(key, () => []).add(p);
+  }
+  final out = <PayoutMonthEntry>[];
+  for (final e in byMonth.entries) {
+    final list = e.value..sort((a, b) => b.paidAt.compareTo(a.paidAt));
+    out.add(PayoutMonthEntry(
+      year: keys[e.key]!.year,
+      month: keys[e.key]!.month,
+      amountDirams: list.fold<int>(0, (s, p) => s + p.amountDirams),
+      last: list.first,
+      count: list.length,
+    ));
+  }
+  out.sort((a, b) {
+    final y = b.year.compareTo(a.year);
+    return y != 0 ? y : b.month.compareTo(a.month);
+  });
+  return out;
+}

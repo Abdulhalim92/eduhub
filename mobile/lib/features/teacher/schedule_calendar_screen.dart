@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../app/design/paginated_list.dart';
+import '../../app/design/design.dart';
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
@@ -10,10 +10,11 @@ import '../../core/error/error_formatter.dart';
 import '../../core/journal/schedule_logic.dart';
 import '../../data/models/teaching_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
 import 'center_switcher.dart';
 import 'lesson_journal_screen.dart';
-import 'today_screen.dart';
+import 'schedule_lesson_tile.dart';
 
 enum _ScheduleViewMode { agenda, timeline }
 
@@ -115,25 +116,41 @@ class _ScheduleCalendarScreenState extends State<ScheduleCalendarScreen> {
     final s = L10n.of(context);
     final app = widget.appState;
     final messenger = ScaffoldMessenger.of(context);
+    // Смена центра пересобирает оболочку вместе с этим экраном: контроллер
+    // вкладок и корневой навигатор берём заранее.
+    final shell = TabbedShellScope.maybeOf(context)?.controller;
+    final root = Navigator.of(context, rootNavigator: true);
+    var switched = false;
     setState(() => _opening = true);
     try {
       if (item.centerId != app.session?.tenantId) {
         await switchCenterWithFeedback(context, app, item.centerId);
         if (app.session?.tenantId != item.centerId) return;
+        switched = true;
       }
       final detail = await app.openOrLoadLesson(item.slot);
       final matched = app.groups.where((g) => g.id == item.slot.groupId);
+      Widget journal() => LessonJournalScreen(
+            appState: app,
+            initialDetail: detail,
+            groupName: item.slot.groupName,
+            courseName: item.slot.courseName,
+            gradeScale: matched.isNotEmpty ? matched.first.gradeScale : 5,
+          );
+      if (switched) {
+        // Новая оболочка подключает контроллер в первом кадре; журнал
+        // открывается в её вкладке, нижнее меню остаётся видно.
+        await WidgetsBinding.instance.endOfFrame;
+        final pushed = shell?.push<void>((_) => journal());
+        if (pushed != null) {
+          await pushed;
+        } else {
+          await root.push(MaterialPageRoute<void>(builder: (_) => journal()));
+        }
+        return;
+      }
       if (!mounted) return;
-      await pushFullScreen<void>(
-        context,
-        (_) => LessonJournalScreen(
-          appState: app,
-          initialDetail: detail,
-          groupName: item.slot.groupName,
-          courseName: item.slot.courseName,
-          gradeScale: matched.isNotEmpty ? matched.first.gradeScale : 5,
-        ),
-      );
+      await pushInTab<void>(context, (_) => journal());
       if (mounted) _load();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(formatUserError(e, s))));
@@ -182,6 +199,12 @@ class _ScheduleCalendarScreenState extends State<ScheduleCalendarScreen> {
     return '${_weekdayShort(s, d.weekday)}, $datePart';
   }
 
+  /// Заголовок дня: «Понедельник, 14 декабря»; для неразобранной даты — как есть.
+  String _dayHeading(AppStrings s, String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? iso : s.dayHeading(d);
+  }
+
   String _formatDuration(AppStrings s, int totalMinutes) {
     final h = totalMinutes ~/ 60;
     final m = totalMinutes % 60;
@@ -215,31 +238,23 @@ class _ScheduleCalendarScreenState extends State<ScheduleCalendarScreen> {
     final days = [
       for (var i = 0; i < 7; i++) r.from.add(Duration(days: i)),
     ];
-    return DecoratedBox(
+    return Row(
       key: const Key('weekStrip'),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.hairline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        child: Row(
-          children: [
-            for (final d in days)
-              Expanded(
-                child: _weekDayCell(
-                  context: context,
-                  s: s,
-                  cs: cs,
-                  day: d,
-                  todayIso: todayIso,
-                  counts: counts[isoDate(d)],
-                ),
-              ),
-          ],
-        ),
-      ),
+      children: [
+        for (var i = 0; i < days.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: _weekDayCell(
+              context: context,
+              s: s,
+              cs: cs,
+              day: days[i],
+              todayIso: todayIso,
+              counts: counts[isoDate(days[i])],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -258,81 +273,86 @@ class _ScheduleCalendarScreenState extends State<ScheduleCalendarScreen> {
     final conducted = counts?.conducted ?? 0;
     final total = planned + conducted;
 
-    return InkWell(
-      key: Key('calCell-$iso'),
-      borderRadius: BorderRadius.circular(10),
-      onTap: () {
-        setState(() {
-          _selectedDayIso = selected ? null : iso;
-        });
-      },
-      child: Container(
-        height: 58,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        decoration: BoxDecoration(
-          color: selected
-              ? cs.primary
-              : (isToday ? context.infoBg : Colors.transparent),
-          borderRadius: BorderRadius.circular(10),
-          border: isToday && !selected
-              ? Border.all(color: cs.primary.withValues(alpha: 0.45))
+    final fill =
+        selected ? context.accent : Theme.of(context).colorScheme.surface;
+    return Material(
+      color: fill,
+      borderRadius: BorderRadius.circular(16),
+      elevation: selected || context.isDark ? 0 : 1,
+      shadowColor: LiniyaColors.shadowSoft,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('calCell-$iso'),
+        onTap: () {
+          setState(() {
+            _selectedDayIso = selected ? null : iso;
+          });
+        },
+        child: Container(
+          height: 62,
+          decoration: isToday && !selected
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border:
+                      Border.all(color: context.accent.withValues(alpha: 0.45)),
+                )
               : null,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              _weekdayShort(s, day.weekday),
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: selected
-                    ? cs.onPrimary.withValues(alpha: 0.85)
-                    : context.inkSubtle,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                _weekdayShort(s, day.weekday),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: selected
+                      ? cs.onPrimary.withValues(alpha: 0.85)
+                      : context.inkSubtle,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${day.day}',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: selected || isToday ? FontWeight.w800 : FontWeight.w600,
-                color: selected
-                    ? cs.onPrimary
-                    : (isToday ? context.accent : cs.onSurface),
-                fontFeatures: LiniyaType.tabular,
+              const SizedBox(height: 2),
+              Text(
+                '${day.day}',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: selected
+                      ? cs.onPrimary
+                      : (isToday ? context.accent : cs.onSurface),
+                  fontFeatures: LiniyaType.tabular,
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (planned > 0)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 1),
-                    decoration: BoxDecoration(
-                      color: selected ? cs.onPrimary : context.accent,
-                      shape: BoxShape.circle,
+              const SizedBox(height: 3),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (planned > 0)
+                    Container(
+                      width: 5,
+                      height: 5,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        color: selected ? cs.onPrimary : context.accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                if (conducted > 0)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    margin: const EdgeInsets.symmetric(horizontal: 1),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? cs.onPrimary.withValues(alpha: 0.75)
-                          : context.successFg,
-                      shape: BoxShape.circle,
+                  if (conducted > 0)
+                    Container(
+                      width: 5,
+                      height: 5,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? cs.onPrimary.withValues(alpha: 0.75)
+                            : context.successFg,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                if (total == 0) const SizedBox(height: 5),
-              ],
-            ),
-          ],
+                  if (total == 0) const SizedBox(height: 5),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1045,276 +1065,279 @@ class _ScheduleCalendarScreenState extends State<ScheduleCalendarScreen> {
       );
     }
 
+    final range = _range;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s.calendarTitle),
-        actions: [
-          IconButton(
-            key: const Key('periodCustomRange'),
-            tooltip: s.schedulePeriodTab,
-            onPressed: _pickCustomRange,
-            icon: Icon(
-              Icons.date_range_outlined,
-              color: _customRange != null ? cs.primary : null,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LiniyaMintHeader(
+            title: s.calendarTitle,
+            subtitle: _customRange != null
+                ? _title()
+                : s.scheduleWeekSubtitle(range.from, range.to),
+            onBack: () => Navigator.of(context).maybePop(),
+            actions: [
+              LiniyaHeaderButton(
+                key: const Key('periodCustomRange'),
+                icon: Icons.date_range_outlined,
+                semanticLabel: s.schedulePeriodTab,
+                onPressed: _pickCustomRange,
+              ),
+            ],
+            extra: LiniyaSegmentTabs(
+              key: const Key('scheduleViewMode'),
+              labels: [
+                s.tr3('Список', 'Рӯйхат', 'Agenda'),
+                s.tr3('Таймлайн', 'Ҷадвал', 'Timeline'),
+              ],
+              selected: _viewMode == _ScheduleViewMode.agenda ? 0 : 1,
+              onChanged: (i) => setState(() => _viewMode = i == 0
+                  ? _ScheduleViewMode.agenda
+                  : _ScheduleViewMode.timeline),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                children: [
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      IconButton(
+                        key: const Key('periodPrev'),
+                        onPressed: () => _shiftWeek(-1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            _title(),
+                            key: const Key('periodTitle'),
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: LiniyaType.tabular,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('periodNext'),
+                        onPressed: () => _shiftWeek(1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                      TextButton(
+                        key: const Key('periodToday'),
+                        onPressed: () {
+                          setState(() {
+                            _anchor = DateTime.now();
+                            _customRange = null;
+                            _selectedDayIso = null;
+                          });
+                          _load();
+                        },
+                        child: Text(s.tabToday),
+                      ),
+                    ],
+                  ),
+                  if (!_loading &&
+                      _error == null &&
+                      _customRange == null &&
+                      _viewMode == _ScheduleViewMode.agenda) ...[
+                    const SizedBox(height: 4),
+                    _buildWeekStrip(context, s, cs, counts),
+                  ],
+                  if (_customRange != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: context.infoBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.date_range_outlined,
+                              size: 16, color: context.infoFg),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${s.schedulePeriodTab}: ${_title()}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: context.infoFg,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _customRange = null);
+                              _load();
+                            },
+                            style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact),
+                            child: Text(s.resetFilters),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (!_loading && _error == null && visible.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _buildSummaryStrip(context, s, cs, summary),
+                  ],
+                  if (centers.length > 1) ...[
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<int?>(
+                      key: const Key('centerFilter'),
+                      initialValue: _centerId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.apartment_outlined),
+                        isDense: true,
+                      ),
+                      items: [
+                        DropdownMenuItem<int?>(
+                            value: null, child: Text(s.allMyCenters)),
+                        for (final c in centers)
+                          DropdownMenuItem<int?>(
+                            value: c.tenantId,
+                            child: Text(c.tenantName,
+                                overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        setState(() => _centerId = v);
+                        _load();
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final f in const ['all', 'planned', 'conducted'])
+                        LiniyaPillChip(
+                          key: Key('status-$f'),
+                          label: f == 'all'
+                              ? s.all
+                              : f == 'planned'
+                                  ? s.statusPlanned
+                                  : s.statusConducted,
+                          selected: _status == f,
+                          onTap: () => setState(() => _status = f),
+                        ),
+                      if (_selectedDayIso != null &&
+                          _viewMode == _ScheduleViewMode.agenda)
+                        ActionChip(
+                          key: const Key('clearSelectedDay'),
+                          avatar: const Icon(Icons.close, size: 15),
+                          label: Text(_daySectionHeader(s, _selectedDayIso!)),
+                          onPressed: () =>
+                              setState(() => _selectedDayIso = null),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_loading)
+                    const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (_error != null)
+                    Column(
+                      children: [
+                        Text(formatUserError(_error!, s),
+                            style: TextStyle(color: context.dangerFg)),
+                        TextButton(onPressed: _load, child: Text(s.retry)),
+                      ],
+                    )
+                  else if (visible.isEmpty)
+                    EmptyStateIllustration(
+                      title: s.calendarTitle,
+                      subtitle: s.calendarEmpty,
+                    )
+                  else if (_viewMode == _ScheduleViewMode.timeline)
+                    _buildWeekTimeline(context, s, cs, visible)
+                  else
+                    PaginatedSection<CenterLessonSlot>(
+                      items: visible,
+                      resetKey:
+                          '${_viewMode.name}|${_range.from}|${_range.to}|$_centerId|$_status|$_selectedDayIso',
+                      itemBuilder: (context, item, i) {
+                        final sameDayAsPrev =
+                            i > 0 && visible[i - 1].slot.date == item.slot.date;
+                        final showHeader = !sameDayAsPrev;
+                        final dayInfo = dayTotals[item.slot.date];
+                        final transition = sameDayAsPrev
+                            ? analyzeCenterSlotGap(visible[i - 1], item)
+                            : SlotTransition.none;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showHeader)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _dayHeading(s, item.slot.date),
+                                        key: Key('day-${item.slot.date}'),
+                                        style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                          color: context.ink,
+                                        ),
+                                      ),
+                                    ),
+                                    if (dayInfo != null)
+                                      Text(
+                                        s.scheduleLessonsCount(dayInfo.count),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: context.inkSubtle,
+                                          fontFeatures: LiniyaType.tabular,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              )
+                            else if (transition.kind != SlotGapKind.none)
+                              _buildTransitionBanner(context, s, transition),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: ScheduleLessonTile(
+                                slot: item.slot,
+                                onTap: () => _open(item),
+                                centerName:
+                                    centers.length > 1 ? item.centerName : null,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  if (!_loading && _error == null && visible.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      s.scheduleFooter,
+                      key: const Key('scheduleFooter'),
+                      style: TextStyle(
+                          fontSize: 12, height: 1.4, color: context.inkSubtle),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            SegmentedButton<_ScheduleViewMode>(
-              key: const Key('scheduleViewMode'),
-              segments: [
-                ButtonSegment(
-                  value: _ScheduleViewMode.agenda,
-                  icon: const Icon(Icons.view_agenda_outlined, size: 17),
-                  label: Text(s.tr3('Список', 'Рӯйхат', 'Agenda')),
-                ),
-                ButtonSegment(
-                  value: _ScheduleViewMode.timeline,
-                  icon: const Icon(Icons.view_week_outlined, size: 17),
-                  label: Text(s.tr3('Таймлайн', 'Ҷадвал', 'Timeline')),
-                ),
-              ],
-              selected: {_viewMode},
-              onSelectionChanged: (v) {
-                setState(() => _viewMode = v.first);
-              },
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                IconButton(
-                  key: const Key('periodPrev'),
-                  onPressed: () => _shiftWeek(-1),
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      _title(),
-                      key: const Key('periodTitle'),
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: LiniyaType.tabular,
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: const Key('periodNext'),
-                  onPressed: () => _shiftWeek(1),
-                  icon: const Icon(Icons.chevron_right),
-                ),
-                TextButton(
-                  key: const Key('periodToday'),
-                  onPressed: () {
-                    setState(() {
-                      _anchor = DateTime.now();
-                      _customRange = null;
-                      _selectedDayIso = null;
-                    });
-                    _load();
-                  },
-                  child: Text(s.tabToday),
-                ),
-              ],
-            ),
-            if (!_loading &&
-                _error == null &&
-                _customRange == null &&
-                _viewMode == _ScheduleViewMode.agenda) ...[
-              const SizedBox(height: 4),
-              _buildWeekStrip(context, s, cs, counts),
-            ],
-            if (_customRange != null) ...[
-              const SizedBox(height: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: context.infoBg,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.date_range_outlined,
-                        size: 16, color: context.infoFg),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${s.schedulePeriodTab}: ${_title()}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: context.infoFg,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() => _customRange = null);
-                        _load();
-                      },
-                      style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact),
-                      child: Text(s.resetFilters),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (!_loading && _error == null && visible.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              _buildSummaryStrip(context, s, cs, summary),
-            ],
-            if (centers.length > 1) ...[
-              const SizedBox(height: 8),
-              DropdownButtonFormField<int?>(
-                key: const Key('centerFilter'),
-                initialValue: _centerId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.apartment_outlined),
-                  isDense: true,
-                ),
-                items: [
-                  DropdownMenuItem<int?>(
-                      value: null, child: Text(s.allMyCenters)),
-                  for (final c in centers)
-                    DropdownMenuItem<int?>(
-                      value: c.tenantId,
-                      child: Text(c.tenantName, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (v) {
-                  setState(() => _centerId = v);
-                  _load();
-                },
-              ),
-            ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final f in const ['all', 'planned', 'conducted'])
-                  FilterChip(
-                    key: Key('status-$f'),
-                    label: Text(f == 'all'
-                        ? s.all
-                        : f == 'planned'
-                            ? s.statusPlanned
-                            : s.statusConducted),
-                    selected: _status == f,
-                    onSelected: (_) => setState(() => _status = f),
-                  ),
-                if (_selectedDayIso != null &&
-                    _viewMode == _ScheduleViewMode.agenda)
-                  ActionChip(
-                    key: const Key('clearSelectedDay'),
-                    avatar: const Icon(Icons.close, size: 15),
-                    label: Text(_daySectionHeader(s, _selectedDayIso!)),
-                    onPressed: () => setState(() => _selectedDayIso = null),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null)
-              Column(
-                children: [
-                  Text(formatUserError(_error!, s),
-                      style: TextStyle(color: context.dangerFg)),
-                  TextButton(onPressed: _load, child: Text(s.retry)),
-                ],
-              )
-            else if (visible.isEmpty)
-              EmptyStateIllustration(
-                title: s.calendarTitle,
-                subtitle: s.calendarEmpty,
-              )
-            else if (_viewMode == _ScheduleViewMode.timeline)
-              _buildWeekTimeline(context, s, cs, visible)
-            else
-              PaginatedSection<CenterLessonSlot>(
-                items: visible,
-                resetKey:
-                    '${_viewMode.name}|${_range.from}|${_range.to}|$_centerId|$_status|$_selectedDayIso',
-                itemBuilder: (context, item, i) {
-                  final sameDayAsPrev =
-                      i > 0 && visible[i - 1].slot.date == item.slot.date;
-                  final showHeader = !sameDayAsPrev;
-                  final dayInfo = dayTotals[item.slot.date];
-                  final transition = sameDayAsPrev
-                      ? analyzeCenterSlotGap(visible[i - 1], item)
-                      : SlotTransition.none;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (showHeader)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _daySectionHeader(s, item.slot.date),
-                                  key: Key('day-${item.slot.date}'),
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: context.inkSubtle,
-                                  ),
-                                ),
-                              ),
-                              if (dayInfo != null)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: context.altSurface,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${dayInfo.count} ${s.tr3('ур.', 'др.', 'les.')} · ${_formatDuration(s, dayInfo.minutes)}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: context.inkSubtle,
-                                      fontFeatures: LiniyaType.tabular,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        )
-                      else if (transition.kind != SlotGapKind.none)
-                        _buildTransitionBanner(context, s, transition),
-                      teacherLessonCard(
-                        context,
-                        s,
-                        cs,
-                        item.slot,
-                        () => _open(item),
-                        centerName: centers.length > 1 ? item.centerName : null,
-                      ),
-                    ],
-                  );
-                },
-              ),
-          ],
-        ),
       ),
     );
   }

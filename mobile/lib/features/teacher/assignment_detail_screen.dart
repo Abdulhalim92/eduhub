@@ -79,7 +79,7 @@ class _AssignmentDetailScreenState extends State<AssignmentDetailScreen> {
   }
 
   Future<void> _edit() async {
-    final saved = await pushFullScreen<ContentItem>(
+    final saved = await pushInTab<ContentItem>(
       context,
       (_) => AssignmentEditorScreen(
           appState: widget.appState, topic: widget.topic, existing: _item),

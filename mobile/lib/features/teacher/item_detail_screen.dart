@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/design.dart';
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
@@ -8,10 +9,12 @@ import '../../data/models/journal_models.dart';
 import '../../data/models/material_content_models.dart';
 import '../../data/models/material_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
 import 'assignment_editor_screen.dart';
 import 'assignment_review_section.dart';
 import 'material_edit_screen.dart';
+import 'material_remind_button.dart';
 import 'materials_edu_style.dart';
 import 'quiz_settings_sheets.dart';
 
@@ -597,7 +600,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     }
     final s = L10n.of(context);
     if (it.kind == ContentKind.assignment) {
-      final saved = await pushFullScreen<ContentItem>(
+      final saved = await pushInTab<ContentItem>(
         context,
         (_) => AssignmentEditorScreen(
           appState: widget.appState,
@@ -613,7 +616,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       try {
         final d = await widget.appState.materials.detail(it.id);
         if (!mounted) return;
-        final v = await pushFullScreen<MaterialVersion>(
+        final v = await pushInTab<MaterialVersion>(
           context,
           (_) => MaterialEditScreen(appState: widget.appState, detail: d),
         );
@@ -677,36 +680,25 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final appGrad = EduStyle.appBarGradient(context);
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _screenTitle(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        backgroundColor: Colors.transparent,
-        shape: const Border(),
-        flexibleSpace: EduGridBackdrop(
-          showBottomBorder: false,
-          colors: appGrad,
-          child: const SizedBox.expand(),
-        ),
-        actions: [
-          if (_canShowEdit)
-            IconButton(
-              key: const Key('item-detail-edit'),
-              tooltip: 'Редактировать',
-              onPressed: _openEdit,
-              icon: const Icon(Icons.edit_outlined),
-            ),
-        ],
-      ),
-      body: Stack(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const EduItemPageBackdrop(),
-          _buildBody(context),
+          LiniyaMintHeader(
+            title: _screenTitle(),
+            subtitle: _topic?.groupName,
+            onBack: () => Navigator.of(context).maybePop(),
+            actions: [
+              if (_canShowEdit)
+                LiniyaHeaderButton(
+                  key: const Key('item-detail-edit'),
+                  icon: Icons.edit_outlined,
+                  semanticLabel: 'Редактировать',
+                  onPressed: _openEdit,
+                ),
+            ],
+          ),
+          Expanded(child: _buildBody(context)),
         ],
       ),
     );
@@ -1148,7 +1140,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           ),
         const SizedBox(height: 16),
         _SectionHeaderRow(
-          title: isMat ? 'Кто открыл' : 'Сданные работы',
+          title: isMat ? s.matWhoOpened : 'Сданные работы',
           trailing: _progress.total > 0 &&
                   it.status == PublishStatus.published &&
                   !scheduled
@@ -1175,6 +1167,15 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                   ? () => _gradeSubmission(r.submission!, it.maxPoints)
                   : null,
             ),
+        if (isMat &&
+            it.status == PublishStatus.published &&
+            !scheduled &&
+            rows.any((r) => r.tone == _PillTone.off))
+          RemindUnopenedButton(
+            count: rows.where((r) => r.tone == _PillTone.off).length,
+            // Напоминаний нет на сервере: в режиме API кнопка отключена.
+            available: widget.appState.mode == DataMode.mock,
+          ),
       ],
     );
   }

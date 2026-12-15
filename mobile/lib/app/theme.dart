@@ -125,6 +125,60 @@ class LiniyaColors {
   static const Color darkInfoBg = Color(0xFF1B3628);
   static const Color darkInfoFg = Color(0xFFBAE3CC);
   static const Color darkSuccessFg = Color(0xFFC8EFE0);
+
+  // --- Мятная шапка с тетрадной сеткой (кабинет преподавателя) ---
+  static const Color mintHeaderTop = Color(0xFFD7ECDF);
+  static const Color mintHeaderBottom = Color(0xFFE8F4EC);
+
+  /// Линия сетки на шапке (зелёный с малой непрозрачностью).
+  static const Color headerGridLine = Color(0x14158051);
+  static const Color darkHeaderTop = Color(0xFF13291F);
+  static const Color darkHeaderBottom = Color(0xFF0E1B15);
+  static const Color darkHeaderGridLine = Color(0x0AFFFFFF);
+
+  // --- Синий: статус «уважительная причина», аватары ---
+  static const Color blue50 = Color(0xFFE5EEFA);
+  static const Color blue500 = Color(0xFF3B6FB6);
+  static const Color blue700 = Color(0xFF1F4A8A);
+  static const Color darkBlueBg = Color(0xFF1B3350);
+  static const Color darkBlueFg = Color(0xFFA9CBF2);
+
+  // --- Янтарь для полос статуса «опоздал» и обводок ---
+  static const Color amberStripe = Color(0xFFD49A1F);
+}
+
+/// Пара «фон / буквы» цветного аватара по имени.
+class AvatarPalette {
+  const AvatarPalette(this.bg, this.fg, this.darkBg, this.darkFg);
+
+  final Color bg;
+  final Color fg;
+  final Color darkBg;
+  final Color darkFg;
+
+  static const List<AvatarPalette> all = [
+    AvatarPalette(Color(0xFFDDEFE4), Color(0xFF0F5737), Color(0xFF1D3D2B),
+        Color(0xFFA6DDBC)),
+    AvatarPalette(Color(0xFFE5EEFA), Color(0xFF1F4A8A), Color(0xFF1B3350),
+        Color(0xFFA9CBF2)),
+    AvatarPalette(Color(0xFFFFF1D6), Color(0xFF7A4E00), Color(0xFF3A2C12),
+        Color(0xFFFFCF70)),
+    AvatarPalette(Color(0xFFF3E5F5), Color(0xFF6A2C7A), Color(0xFF30284F),
+        Color(0xFFCDBFF2)),
+    AvatarPalette(Color(0xFFFDE8E6), Color(0xFF931E15), Color(0xFF472027),
+        Color(0xFFF5B6BF)),
+    AvatarPalette(Color(0xFFDDF3F3), Color(0xFF0B5A5A), Color(0xFF173A3A),
+        Color(0xFFA3DADA)),
+  ];
+
+  /// Цвет стабилен для одного имени: сумма кодовых единиц по модулю.
+  static AvatarPalette forName(String name) {
+    var sum = 0;
+    for (final c in name.codeUnits) {
+      sum += c;
+    }
+    return all[sum % all.length];
+  }
 }
 
 /// Пара цветов предмета: фон и контрастный цвет значка/текста (светлая и тёмная тема).
@@ -257,6 +311,9 @@ class LiniyaRadii {
 
   static const double button = 14;
   static const double card = 16;
+
+  /// Крупные карточки кабинета преподавателя (список, герой, плитки).
+  static const double cardLarge = 20;
   static const double field = 14;
   /// Метки и чипы.
   static const double chip = 12;
@@ -326,6 +383,9 @@ extension LiniyaThemeColors on BuildContext {
       isDark ? LiniyaColors.darkRedBg : LiniyaColors.red50;
   Color get dangerFg =>
       isDark ? LiniyaColors.darkRedFg : LiniyaColors.red700;
+
+  Color get blueBg => isDark ? LiniyaColors.darkBlueBg : LiniyaColors.blue50;
+  Color get blueFg => isDark ? LiniyaColors.darkBlueFg : LiniyaColors.blue700;
 
   Color get infoBg =>
       isDark ? LiniyaColors.darkInfoBg : LiniyaColors.brandSubtle;

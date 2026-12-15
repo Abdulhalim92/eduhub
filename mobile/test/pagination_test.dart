@@ -377,7 +377,10 @@ void main() {
     Future<void> pickView(WidgetTester tester, String viewKey) async {
       await tester.tap(find.byKey(const Key('materials-filters-btn')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(Key(viewKey)));
       await tester.tap(find.byKey(Key(viewKey)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('filters-show')));
       await tester.pumpAndSettle();
     }
 

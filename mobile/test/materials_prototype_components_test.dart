@@ -68,12 +68,11 @@ void main() {
         expect(find.byKey(ValueKey('am-type-${type.name}')), findsOneWidget);
       }
 
-      // Переходим в конспект и возвращаемся кнопкой «Тип» (am-back).
-      await tester.tap(find.byKey(const Key('am-type-note')));
-      await tester.pumpAndSettle();
+      // Конспект выбран по умолчанию; тип меняется чипом, форма остаётся на одном экране.
       expect(find.byKey(const Key('am-text')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('am-back')));
+      await tester.tap(find.byKey(const Key('am-type-video')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('am-url')), findsOneWidget);
       expect(find.byKey(const Key('am-type-homework')), findsOneWidget);
 
       // Выбираем «Домашнее задание», проверяем валидацию пустого названия.

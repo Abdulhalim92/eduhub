@@ -91,6 +91,8 @@ class LiniyaCard extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(14),
     this.color,
+    this.radius = LiniyaRadii.card,
+    this.borderColor,
   });
 
   final Widget child;
@@ -98,13 +100,20 @@ class LiniyaCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final Color? color;
 
+  /// Радиус углов: по умолчанию 16, для крупных карточек кабинета — `LiniyaRadii.cardLarge`.
+  final double radius;
+
+  /// Граница вместо стандартной тонкой (например, янтарная у карточки внимания).
+  final Color? borderColor;
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final line = dark ? LiniyaColors.darkBorder : LiniyaColors.slate100;
+    final line =
+        borderColor ?? (dark ? LiniyaColors.darkBorder : LiniyaColors.slate100);
     final surface = Theme.of(context).colorScheme.surface;
     final tinted = color != null;
-    final radius = BorderRadius.circular(LiniyaRadii.card);
+    final radius = BorderRadius.circular(this.radius);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color ?? surface,

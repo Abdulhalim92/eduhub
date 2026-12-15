@@ -33,6 +33,8 @@ Future<void> showCenterSwitcherSheet(BuildContext context, AppState app) {
   final currentId = app.session?.tenantId;
   return showModalBottomSheet<void>(
     context: context,
+    // Поверх всей оболочки: лист не должен зависеть от навигатора вкладки.
+    useRootNavigator: true,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(

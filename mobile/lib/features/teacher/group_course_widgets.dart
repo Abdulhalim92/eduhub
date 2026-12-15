@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/course_models.dart';
 import '../../data/models/journal_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import 'course_attach_screen.dart';
 import 'materials_edu_style.dart';
 
 /// Прикрепление курса к группе и открепление (LRN-TCH-030, BR-042).
@@ -285,245 +287,18 @@ Future<bool?> showAttachCourseSheet(
   );
 }
 
-class _CenterGroupOption {
-  const _CenterGroupOption({
-    required this.centerId,
-    required this.centerName,
-    required this.group,
-  });
-
-  final int centerId;
-  final String centerName;
-  final TeacherGroup group;
-}
-
-/// Шторка «Привязать к группе» для выбранного курса по прототипу.
-/// Возвращает ID группы, к которой курс был привязан, или `null`.
+/// Открывает экран «Привязать к группе» для выбранного курса внутри вкладки
+/// (нижнее меню остаётся видно). Возвращает ID группы, к которой курс был
+/// привязан, или `null`.
 Future<int?> showAttachGroupsForCourseSheet(
   BuildContext context,
   AppState app, {
   required Course course,
 }) async {
-  final s = L10n.of(context);
-  final messenger = ScaffoldMessenger.of(context);
   if (!course.canAttach) return null;
-
-  final options = <_CenterGroupOption>[];
-  try {
-    if (course.isPersonal) {
-      final across = await app.teaching.groupsAcrossCenters();
-      for (final cg in across) {
-        for (final g in cg.groups) {
-          options.add(_CenterGroupOption(
-            centerId: cg.centerId,
-            centerName: cg.centerName,
-            group: g,
-          ));
-        }
-      }
-    } else if (course.centerId != null) {
-      final list = await app.teaching.groupsOf(course.centerId!);
-      for (final g in list) {
-        options.add(_CenterGroupOption(
-          centerId: course.centerId!,
-          centerName: course.centerName,
-          group: g,
-        ));
-      }
-    }
-  } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(formatUserError(e, s))));
-    return null;
-  }
-  if (!context.mounted) return null;
-
-  int? selectedGroupId;
-  var saving = false;
-
-  return showModalBottomSheet<int>(
-    context: context,
-    useRootNavigator: true,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setSheet) {
-        final cs = Theme.of(ctx).colorScheme;
-        final picked = options
-            .where((o) => o.group.id == selectedGroupId)
-            .firstOrNull;
-        final oldTitle = picked != null &&
-                picked.group.hasCourse &&
-                picked.group.courseId != course.id
-            ? picked.group.course
-            : null;
-
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Привязать к группе',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    course.title,
-                    style: TextStyle(fontSize: 12.5, color: ctx.inkSubtle),
-                  ),
-                  const SizedBox(height: 14),
-                  if (options.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'У вас пока нет групп',
-                        style: TextStyle(fontSize: 13, color: ctx.inkSubtle),
-                      ),
-                    )
-                  else
-                    for (final o in options)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: o.group.id == selectedGroupId
-                              ? ctx.infoBg.withValues(alpha: 0.65)
-                              : cs.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            key: ValueKey('att-group-${o.group.id}'),
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () =>
-                                setSheet(() => selectedGroupId = o.group.id),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 10),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: o.group.id == selectedGroupId
-                                      ? cs.primary
-                                      : EduStyle.cardBorder(ctx),
-                                  width:
-                                      o.group.id == selectedGroupId ? 1.4 : 1,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    o.group.id == selectedGroupId
-                                        ? Icons.radio_button_checked
-                                        : Icons.radio_button_unchecked,
-                                    size: 22,
-                                    color: o.group.id == selectedGroupId
-                                        ? cs.primary
-                                        : ctx.inkSubtle,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          o.group.name,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 1),
-                                        Text(
-                                          '${course.isPersonal ? '${o.centerName} · ' : ''}'
-                                          '${!o.group.hasCourse ? 'курс не привязан' : o.group.courseId == course.id ? 'этот курс уже привязан' : 'сейчас: ${o.group.course}'}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: ctx.inkSubtle,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (o.group.id == selectedGroupId)
-                                    Icon(Icons.check,
-                                        size: 20, color: cs.primary),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  if (oldTitle != null) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: ctx.warningBg,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.warning_amber_rounded,
-                              size: 16, color: ctx.warningFg),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Курс «$oldTitle» будет откреплён. Собственные материалы и результаты группы сохранятся.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: ctx.warningFg,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    key: const Key('att-go'),
-                    onPressed: saving || picked == null
-                        ? null
-                        : () async {
-                            setSheet(() => saving = true);
-                            try {
-                              if (app.session?.tenantId != picked.centerId) {
-                                await app.switchTeacherCenter(picked.centerId);
-                              }
-                              await app.setGroupCourse(
-                                groupId: picked.group.id,
-                                courseId: course.id,
-                              );
-                              if (!ctx.mounted) return;
-                              messenger.showSnackBar(SnackBar(
-                                content: Text(
-                                    'Курс «${course.title}» привязан к группе «${picked.group.name}»'),
-                              ));
-                              Navigator.pop(ctx, picked.group.id);
-                            } catch (e) {
-                              if (!ctx.mounted) return;
-                              setSheet(() => saving = false);
-                              messenger.showSnackBar(SnackBar(
-                                  content: Text(formatUserError(e, s))));
-                            }
-                          },
-                    child:
-                        Text(oldTitle != null ? 'Заменить курс' : 'Привязать'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    ),
+  return pushInTab<int>(
+    context,
+    (_) => CourseAttachScreen(appState: app, course: course),
   );
 }
 

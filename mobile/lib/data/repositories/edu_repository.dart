@@ -9,6 +9,8 @@ import '../models/material_content_models.dart';
 import '../models/material_models.dart';
 import '../models/role_models.dart';
 import '../models/salary_models.dart';
+import '../models/salary_statement_models.dart';
+import '../models/teacher_chat_models.dart';
 
 /// Контракт доступа к данным мобильного приложения «Линия».
 /// Реализован двумя провайдерами: MockEduRepository (локальный stateful mock) и HttpEduRepository (Go REST API).
@@ -239,6 +241,18 @@ abstract class EduRepository {
     required String token,
   });
 
+  /// Ручные записи центра в ведомости преподавателя за месяц: премии, авансы,
+  /// штрафы (всегда с причиной; не удаляются и не правятся, отмена — сторно).
+  /// Бэкенд пока не отдаёт: `ApiException.notAvailable`.
+  /// REST (план): GET /centers/:id/salary/adjustments?teacherId&year&month.
+  Future<List<SalaryAdjustment>> listSalaryAdjustments({
+    required int centerId,
+    required int teacherId,
+    required int year,
+    required int month,
+    required String token,
+  });
+
   // --- Курсы преподавателя, тесты с автопроверкой и ручная проверка ---
   /// Личные курсы преподавателя (не принадлежащие центру).
   Future<List<Course>> listMyCourses({
@@ -280,6 +294,44 @@ abstract class EduRepository {
     required int centerId,
     required String token,
   });
+
+  /// Список чатов преподавателя (родители, группы, администрация центра).
+  /// REST: `GET /teachers/me/chats` (на сервере пока нет, в API-режиме `NOT_AVAILABLE`).
+  Future<List<TeacherChatPreview>> listTeacherChats({
+    required int teacherId,
+    required String token,
+  });
+
+  /// Сообщения чата от старых к новым.
+  /// REST: `GET /teachers/me/chats/{chatId}/messages` (на сервере пока нет, `NOT_AVAILABLE`).
+  Future<List<TeacherChatMessage>> listTeacherChatMessages({
+    required int chatId,
+    required String token,
+  });
+
+  /// Отправляет сообщение. Повтор с тем же [idempotencyKey] не создаёт второе сообщение.
+  /// REST: `POST /teachers/me/chats/{chatId}/messages` с `Idempotency-Key` (сервера пока нет).
+  Future<TeacherChatMessage> sendTeacherChatMessage({
+    required int chatId,
+    required String text,
+    required String idempotencyKey,
+    required String token,
+  });
+
+  /// Отмечает чат прочитанным (счётчик непрочитанных обнуляется).
+  /// REST: `POST /teachers/me/chats/{chatId}/read` (сервера пока нет).
+  Future<void> markTeacherChatRead({
+    required int chatId,
+    required String token,
+  });
+
+  /// Кому можно написать: группы, родители учеников преподавателя (без телефонов), администрация.
+  /// REST: `GET /teachers/me/chat-contacts` (сервера пока нет).
+  Future<List<TeacherChatContact>> listTeacherChatContacts({
+    required int teacherId,
+    required String token,
+  });
+
   /// Очередь ответов, ожидающих ручной проверки преподавателем.
   Future<List<ReviewItem>> listPendingReviews({
     required int teacherId,

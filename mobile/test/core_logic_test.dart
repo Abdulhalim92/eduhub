@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liniya_mobile/features/teacher/journal_comment_screen.dart';
 import 'package:liniya_mobile/app/app.dart';
 import 'package:liniya_mobile/app/widgets.dart';
 import 'package:liniya_mobile/core/error/api_error.dart';
@@ -281,6 +282,13 @@ void main() {
 
   testWidgets('ProfileScreen переключает тему, меняет пароль и управляет сеансами',
       (tester) async {
+    // Высокий экран: список профиля ленивый, нижние строки иначе не строятся.
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
     final state = AppState();
     await state.verifyOtp(
       MockEduRepository.demoPhone,
@@ -543,7 +551,7 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    final openJournal = find.textContaining('Ближайший урок:');
+    final openJournal = find.byKey(const Key('nextLessonButton'));
     await tester.ensureVisible(openJournal);
     await tester.pumpAndSettle();
     await tester.tap(openJournal);
@@ -561,10 +569,26 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Закрыть').last);
     await settleLive(tester);
 
-    // Нажатие на иконку деталей открывает расширенную карточку (ДЗ, теги поведения, сигнал центру)
-    await tester.tap(find.byTooltip('Оценка / Тег / комментарий').first);
+    // «+ Комментарий» открывает экран комментария: теги поведения, оценка, свой текст.
+    await tester.tap(find.text('+ Комментарий').first);
     await settleLive(tester);
+    expect(find.text('Что получилось'), findsOneWidget);
+    expect(find.text('Отлично вёл себя'), findsOneWidget);
     expect(find.text('Мешал на уроке'), findsOneWidget);
+    // Сигнал центру и проверка ДЗ спрятаны в «Дополнительно».
+    final more = find.byKey(const Key('commentMoreOptions'));
+    await tester.scrollUntilVisible(
+      more,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(StudentCommentScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(more);
+    await settleLive(tester);
     final reportSwitch = find.text('Сообщить администрации центра');
     await tester.ensureVisible(reportSwitch);
     expect(reportSwitch, findsOneWidget);
@@ -728,11 +752,11 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    // Прогресс плана дня на экране Сегодня
-    expect(find.textContaining('План дня:'), findsOneWidget);
+    // Герой «Следующий урок» на экране «Мой день»
+    expect(find.byKey(const Key('todayHero')), findsOneWidget);
 
     // Инструмент «Команды» в журнале урока
-    final openJournal = find.textContaining('Ближайший урок:');
+    final openJournal = find.byKey(const Key('nextLessonButton'));
     await tester.ensureVisible(openJournal);
     await tester.pumpAndSettle();
     await tester.tap(openJournal);
@@ -743,6 +767,9 @@ void main() {
     await settleLive(tester);
 
     expect(find.text('Команды'), findsOneWidget);
+    // Чипы инструментов прокручиваются по горизонтали: подводим «Команды» в видимую область.
+    await tester.ensureVisible(find.text('Команды'));
+    await settleLive(tester);
     await tester.tap(find.text('Команды'));
     await settleLive(tester);
     expect(find.text('Деление на команды'), findsOneWidget);
@@ -762,12 +789,16 @@ void main() {
     await tester.tap(closeTeam);
     await settleLive(tester);
 
-    // Выход из журнала и проверка прогноза зарплаты
-    await tester.pageBack();
+    // Выход из журнала и проверка прогноза в «Доходах» (раздел профиля)
+    await tester.tap(find.byKey(const Key('headerBack')));
     await settleLive(tester);
-    await tester.tap(find.text('Зарплата'));
+    await tester.tap(find.byIcon(Icons.person_outline));
     await settleLive(tester);
-    expect(find.text('Прогноз на конец периода', skipOffstage: false), findsOneWidget);
+    await tester.tap(find.byKey(const Key('incomeTile')));
+    await settleLive(tester);
+    // «Доходы» — ведомость за месяц: плашка статуса и блок «Начислено по схемам».
+    expect(find.byKey(const Key('statementStatus')), findsOneWidget);
+    expect(find.text('Начислено по схемам'), findsWidgets);
   });
 
   testWidgets('Student upgrades: рейтинг группы, фильтр ДЗ, сертификат бейджа и QR приза',

@@ -13,6 +13,19 @@ DateTime slotStart(LessonSlot s) {
 DateTime slotEnd(LessonSlot s) =>
     slotStart(s).add(Duration(minutes: s.durationMin));
 
+/// Время окончания занятия `HH:MM` из `startTime` и длительности в минутах.
+String slotEndTime(String startTime, int durationMin) {
+  final parts = startTime.split(':');
+  if (parts.length != 2) return '';
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  if (h == null || m == null) return '';
+  final total = h * 60 + m + durationMin;
+  final eh = ((total ~/ 60) % 24).toString().padLeft(2, '0');
+  final em = (total % 60).toString().padLeft(2, '0');
+  return '$eh:$em';
+}
+
 /// Урок, который идёт сейчас: начат («Начать урок»), но не завершён.
 /// Если таких несколько, берётся начатый раньше.
 LessonSlot? inProgressSlot(List<LessonSlot> slots) {
@@ -201,3 +214,25 @@ SchedulePeriodSummary summarizeCenterSchedule(List<CenterLessonSlot> items) {
   );
 }
 
+/// Статус занятия для плитки расписания (эскиз Schedule).
+enum ScheduleSlotStatus {
+  /// Проведён.
+  conducted,
+
+  /// Урок идёт сейчас (нажато «Начать урок»).
+  inProgress,
+
+  /// Время вышло, а занятие не проведено и не отмечено.
+  unmarked,
+
+  /// Ещё впереди.
+  upcoming,
+}
+
+ScheduleSlotStatus scheduleSlotStatus(LessonSlot slot, DateTime now) {
+  if (slot.isConducted) return ScheduleSlotStatus.conducted;
+  if (slot.isInProgress) return ScheduleSlotStatus.inProgress;
+  return slotEnd(slot).isBefore(now)
+      ? ScheduleSlotStatus.unmarked
+      : ScheduleSlotStatus.upcoming;
+}

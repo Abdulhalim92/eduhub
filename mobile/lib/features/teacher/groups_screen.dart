@@ -10,9 +10,18 @@ import '../../data/models/role_models.dart';
 import '../../data/models/teaching_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
+import '../../core/journal/group_stats.dart';
 import 'center_switcher.dart';
+import 'group_card.dart';
 import 'group_course_widgets.dart';
+import 'group_detail_widgets.dart';
+import 'group_gradebook_screen.dart';
 import 'group_points_batch_sheet.dart';
+import 'lesson_journal_screen.dart';
+import 'student_card_screen.dart';
+import 'teacher_header_parts.dart';
+import 'teacher_search_field.dart';
 import 'teacher_tabs.dart';
 
 /// Вкладка «Группы»: назначенные группы и замены, поиск, ростер (без телефонов/долгов), бюджет баллов и материалы (LRN-TCH-030, LRN-TCH-040).
@@ -87,20 +96,30 @@ class _GroupsScreenState extends State<GroupsScreen> {
   Future<void> _open(int centerId, TeacherGroup g) async {
     final app = widget.appState;
     if (centerId == _currentId) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => GroupDetailScreen(appState: app, group: g, shell: widget.shell),
-        ),
+      await pushInTab<void>(
+        context,
+        (_) => GroupDetailScreen(appState: app, group: g, shell: widget.shell),
       );
       return;
     }
-    // Смена центра пересобирает оболочку и этот экран: навигатор берём заранее.
+    // Смена центра пересобирает оболочку и этот экран: навигатор и контроллер
+    // вкладок берём заранее; карточка открывается во вкладке новой оболочки,
+    // поэтому нижнее меню остаётся видно.
     final nav = Navigator.of(context, rootNavigator: true);
+    final shell = widget.shell;
     await switchCenterWithFeedback(context, app, centerId);
     if (app.session?.tenantId != centerId) return;
-    await nav.push(MaterialPageRoute<void>(
-      builder: (_) => GroupDetailScreen(appState: app, group: g, shell: widget.shell),
-    ));
+    // Новая оболочка подключает контроллер вкладок в первом кадре.
+    await WidgetsBinding.instance.endOfFrame;
+    shell?.goTo(kTeacherTabGroups);
+    GroupDetailScreen detail() =>
+        GroupDetailScreen(appState: app, group: g, shell: shell);
+    final pushed = shell?.push<void>((_) => detail());
+    if (pushed != null) {
+      await pushed;
+      return;
+    }
+    await nav.push(MaterialPageRoute<void>(builder: (_) => detail()));
   }
 
   @override
@@ -125,312 +144,156 @@ class _GroupsScreenState extends State<GroupsScreen> {
             (_centerId == null || c.centerId == _centerId))
           c.centerName,
     ];
+    final sessionCenter = widget.appState.session?.tenantName ?? '';
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        await widget.appState.refreshTeacherWorkspace();
-        if (!_isCurrent) await _loadAcross(force: true);
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (centers.length > 1) ...[
-            DropdownButtonFormField<int?>(
-              key: const Key('groupsCenterFilter'),
-              initialValue: _centerId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.apartment_outlined),
-                isDense: true,
-              ),
-              items: [
-                DropdownMenuItem<int?>(
-                    value: null, child: Text(s.allMyCenters)),
-                for (final c in centers)
-                  DropdownMenuItem<int?>(
-                    value: c.tenantId,
-                    child: Text(c.tenantName, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: _pickCenter,
-            ),
-            const SizedBox(height: 10),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LiniyaMintHeader(
+          title: s.tabGroups,
+          subtitleWidget: TeacherCenterSubtitle(appState: widget.appState),
+          actions: [
+            TeacherHeaderActions(
+                appState: widget.appState, shell: widget.shell),
           ],
-          TextField(
+          extra: TeacherSearchField(
+            hint: s.groupsSearchHint,
             onChanged: (v) => setState(() => _query = v),
-            decoration: const InputDecoration(
-              hintText: 'Поиск по группе, курсу или филиалу',
-              prefixIcon: Icon(Icons.search),
-            ),
           ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await widget.appState.refreshTeacherWorkspace();
+              if (!_isCurrent) await _loadAcross(force: true);
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
               children: [
-                _filterChip('Все (${rows.length})', 'all'),
-                const SizedBox(width: 8),
-                _filterChip(
-                  'Основные (${rows.where((r) => !r.group.isSubstitution).length})',
-                  'own',
-                ),
-                const SizedBox(width: 8),
-                _filterChip(
-                  'Замены (${rows.where((r) => r.group.isSubstitution).length})',
-                  'sub',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (failed.isNotEmpty) ...[
-            Text(
-              s.groupsLoadFailed(failed.join(', ')),
-              key: const Key('groupsLoadFailed'),
-              style: TextStyle(color: context.dangerFg, fontSize: 13),
-            ),
-            TextButton(
-              onPressed: () => _loadAcross(force: true),
-              child: Text(s.retry),
-            ),
-          ],
-          if (_loading && !_isCurrent && _across == null)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (filtered.isEmpty)
-            EmptyStateIllustration(
-              title: 'Группы не найдены',
-              subtitle: rows.isEmpty
-                  ? 'Учебный центр ещё не назначил вам группы.'
-                  : 'Попробуйте сбросить фильтр или изменить запрос.',
-            )
-          else ...[
-            () {
-              final totalStudents = filtered.fold<int>(
-                  0, (sum, r) => sum + r.group.membersCount);
-              final subCount =
-                  filtered.where((r) => r.group.isSubstitution).length;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Container(
-                  key: const Key('groupsSummaryBar'),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: context.altSurface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: context.hairline),
-                  ),
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        '${filtered.length} ${s.tr3('групп', 'гурӯҳ', 'groups')}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: context.ink,
-                          fontFeatures: LiniyaType.tabular,
-                        ),
-                      ),
-                      Text(
-                        '$totalStudents ${s.tr3('учеников', 'донишҷӯ', 'students')}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: context.inkSubtle,
-                          fontFeatures: LiniyaType.tabular,
-                        ),
-                      ),
-                      if (subCount > 0)
-                        Text(
-                          '$subCount ${s.tr3('замен', 'иваз', 'subs')}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: context.warningFg,
-                            fontFeatures: LiniyaType.tabular,
-                          ),
+                if (centers.length > 1) ...[
+                  DropdownButtonFormField<int?>(
+                    key: const Key('groupsCenterFilter'),
+                    initialValue: _centerId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.apartment_outlined),
+                      isDense: true,
+                    ),
+                    items: [
+                      DropdownMenuItem<int?>(
+                          value: null, child: Text(s.allMyCenters)),
+                      for (final c in centers)
+                        DropdownMenuItem<int?>(
+                          value: c.tenantId,
+                          child: Text(c.tenantName,
+                              overflow: TextOverflow.ellipsis),
                         ),
                     ],
+                    onChanged: _pickCenter,
                   ),
-                ),
-              );
-            }(),
-            PaginatedSection<({int centerId, String centerName, TeacherGroup group})>(
-              items: filtered,
-              resetKey: '$_filter|${_query.trim()}|$_centerId',
-              itemBuilder: (context, r, _) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _buildGroupCard(
-                  context,
-                  r.group,
-                  centerId: r.centerId,
-                  centerName: _centerId == null ? r.centerName : null,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _filterChip(String label, String value) {
-    final cs = Theme.of(context).colorScheme;
-    final selected = _filter == value;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? cs.onPrimary : cs.onSurface,
-        ),
-      ),
-      selected: selected,
-      selectedColor: cs.primary,
-      backgroundColor: cs.surface,
-      showCheckmark: false,
-      onSelected: (_) => setState(() => _filter = value),
-    );
-  }
-
-  Widget _buildGroupCard(BuildContext context, TeacherGroup g,
-      {required int centerId, String? centerName}) {
-    final cs = Theme.of(context).colorScheme;
-    final occupancy =
-        g.capacity > 0 ? (g.membersCount / g.capacity).clamp(0.0, 1.0) : 0.0;
-
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(LiniyaRadii.card),
-        onTap: () => _open(centerId, g),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SubjectBadge(subject: '${g.course} ${g.name}', size: 44),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 10),
+                ],
+                LiniyaPillChipRow(chips: [
+                  LiniyaPillChip(
+                    key: const Key('groupsFilter-all'),
+                    label: s.groupsFilterAll(rows.length),
+                    selected: _filter == 'all',
+                    onTap: () => setState(() => _filter = 'all'),
+                  ),
+                  LiniyaPillChip(
+                    key: const Key('groupsFilter-own'),
+                    label: s.groupsFilterOwn(
+                        rows.where((r) => !r.group.isSubstitution).length),
+                    selected: _filter == 'own',
+                    onTap: () => setState(() => _filter = 'own'),
+                  ),
+                  LiniyaPillChip(
+                    key: const Key('groupsFilter-sub'),
+                    label: s.groupsFilterSub(
+                        rows.where((r) => r.group.isSubstitution).length),
+                    selected: _filter == 'sub',
+                    onTap: () => setState(() => _filter = 'sub'),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            g.name,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: cs.onSurface,
-                            ),
-                          ),
+                    Expanded(
+                      child: Text(
+                        s.groupsMineTitle(filtered.length),
+                        key: const Key('groupsMineTitle'),
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: context.ink,
                         ),
-                        if (g.isSubstitution)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.warningBg,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Замена',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: context.warningFg,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      centerName == null
-                          ? '${g.course} · ${g.branch}'
-                          : '$centerName · ${g.course} · ${g.branch}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.inkSubtle,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _pill(
-                          context,
-                          Icons.schedule,
-                          '${g.scheduleLabel} · ${g.startTime}–${g.endTime}',
-                        ),
-                        _pill(
-                          context,
-                          Icons.people_outline,
-                          '${g.membersCount}/${g.capacity}',
-                        ),
-                        _pill(
-                          context,
-                          Icons.grade_outlined,
-                          '${g.gradeScale}-бал.',
-                        ),
-                      ],
+                    Text(
+                      _centerId == null
+                          ? s.allMyCenters
+                          : (_isCurrent
+                              ? sessionCenter
+                              : (centers
+                                      .where((c) => c.tenantId == _centerId)
+                                      .map((c) => c.tenantName)
+                                      .firstOrNull ??
+                                  '')),
+                      style: TextStyle(fontSize: 13, color: context.inkSubtle),
                     ),
-                    const SizedBox(height: 8),
-                    LiniyaProgressBar(value: occupancy, height: 8),
                   ],
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right,
-                color: context.inkSubtle,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _pill(BuildContext context, IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: context.altSurface,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: context.hairline,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 14,
-            color: context.infoFg,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: context.ink,
+                const SizedBox(height: 10),
+                if (failed.isNotEmpty) ...[
+                  Text(
+                    s.groupsLoadFailed(failed.join(', ')),
+                    key: const Key('groupsLoadFailed'),
+                    style: TextStyle(color: context.dangerFg, fontSize: 13),
+                  ),
+                  TextButton(
+                    onPressed: () => _loadAcross(force: true),
+                    child: Text(s.retry),
+                  ),
+                ],
+                if (_loading && !_isCurrent && _across == null)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (filtered.isEmpty)
+                  EmptyState(
+                    key: const Key('groupsEmpty'),
+                    scene:
+                        rows.isEmpty ? EmptyScene.book : EmptyScene.magnifier,
+                    title: s.groupsNotFound,
+                    hint:
+                        rows.isEmpty ? s.groupsNoneAssigned : s.groupsTryReset,
+                  )
+                else ...[
+                  PaginatedSection<
+                      ({int centerId, String centerName, TeacherGroup group})>(
+                    items: filtered,
+                    resetKey: '$_filter|${_query.trim()}|$_centerId',
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, r, _) => TeacherGroupCard(
+                      appState: widget.appState,
+                      group: r.group,
+                      centerName: _centerId == null ? r.centerName : null,
+                      showAttendance: r.centerId == _currentId,
+                      onTap: () => _open(r.centerId, r.group),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    s.groupsFooter,
+                    style: TextStyle(fontSize: 12, color: context.inkSubtle),
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -459,10 +322,84 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   bool _loading = true;
   String? _loadError;
 
+  /// Проведённые занятия группы для посещаемости учеников; null — ещё грузятся
+  /// или не загрузились ([_historyFailed]).
+  List<LessonDetail>? _history;
+  bool _historyFailed = false;
+  bool _openingJournal = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory({bool force = false}) async {
+    try {
+      final h =
+          await widget.appState.loadGroupHistory(widget.group.id, force: force);
+      if (!mounted) return;
+      setState(() {
+        _history = h;
+        _historyFailed = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _historyFailed = true);
+    }
+  }
+
+  /// Журнал ближайшего занятия группы (идущего, сегодняшнего или последнего).
+  Future<void> _openJournal(TeacherGroup g) async {
+    final s = L10n.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final slot = pickJournalSlot(widget.appState.slots, g.id, DateTime.now());
+    if (slot == null) {
+      messenger
+          .showSnackBar(SnackBar(content: Text(s.groupNoLessonForJournal)));
+      return;
+    }
+    setState(() => _openingJournal = true);
+    try {
+      final detail = await widget.appState.openOrLoadLesson(slot);
+      if (!mounted) return;
+      await pushInTab<void>(
+        context,
+        (_) => LessonJournalScreen(
+          appState: widget.appState,
+          initialDetail: detail,
+          groupName: slot.groupName,
+          courseName: slot.courseName,
+          gradeScale: g.gradeScale,
+        ),
+      );
+      if (mounted) _loadHistory(force: true);
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text(formatUserError(e, widget.appState.strings))));
+    } finally {
+      if (mounted) setState(() => _openingJournal = false);
+    }
+  }
+
+  void _openGradebook(TeacherGroup g) {
+    pushInTab<void>(
+      context,
+      (_) => GroupGradebookScreen(
+          appState: widget.appState, group: g, history: _history),
+    );
+  }
+
+  void _openStudent(TeacherGroup g, GroupStudent st) {
+    pushInTab<void>(
+      context,
+      (_) => StudentCardScreen(
+        appState: widget.appState,
+        group: g,
+        student: st,
+        history: _history,
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -792,528 +729,494 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         : 0.0;
 
     return Scaffold(
-      appBar: AppBar(title: Text(g.name)),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  HeroImageBanner(
-                    imageAsset:
-                        LiniyaAssets.coverForCourse('${g.course} ${g.name}'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LiniyaMintHeader(
+            title: g.name,
+            subtitle:
+                s.groupSubtitle(widget.appState.session?.tenantName ?? ''),
+            onBack: () => Navigator.of(context).maybePop(),
+            extra: GroupHeaderInfo(group: g),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    onRefresh: () async {
+                      await _load();
+                      await _loadHistory(force: true);
+                    },
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                g.course,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                        GroupActionButtons(
+                          busy: _openingJournal,
+                          onOpenJournal: () => _openJournal(g),
+                          onOpenGrades: () => _openGradebook(g),
+                        ),
+                        if (_loadError != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: context.dangerBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: context.dangerFg.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.error_outline,
+                                  color: context.dangerFg,
                                 ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${g.gradeScale}-балльная шкала',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _loadError!,
+                                    style: TextStyle(
+                                      color: context.dangerFg,
+                                      fontSize: 13,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                TextButton(
+                                  onPressed: _load,
+                                  child: Text(s.retry),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${g.branch} · ${g.scheduleLabel}, ${g.startTime}–${g.endTime}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: LiniyaColors.slate200,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: StatKpiTile(
-                                icon: Icons.people_outline,
-                                value: '${g.membersCount}/${g.capacity}',
-                                label: 'Учеников в группе',
-                              ),
-                            ),
-                            const SizedBox.shrink(),
-                            Expanded(
-                              child: StatKpiTile(
-                                icon: Icons.stars_outlined,
-                                value: _budget != null
-                                    ? '${_budget!.remaining}'
-                                    : '—',
-                                label: 'Остаток баллов',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_loadError != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: context.dangerBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: context.dangerFg.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: context.dangerFg,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _loadError!,
-                              style: TextStyle(
-                                color: context.dangerFg,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _load,
-                            child: Text(s.retry),
                           ),
                         ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  GroupCourseCard(appState: widget.appState, group: g),
-                  const SizedBox(height: 14),
-                  SegmentedButton<int>(
-                    segments: [
-                      ButtonSegment<int>(
-                        value: 0,
-                        icon: const Icon(Icons.people_outline, size: 17),
-                        label: Text(
-                          s.tr3('Ученики', 'Донишҷӯён', 'Students'),
-                          key: const Key('group-segment-roster'),
+                        const SizedBox(height: 14),
+                        GroupCourseCard(appState: widget.appState, group: g),
+                        const SizedBox(height: 14),
+                        SegmentedButton<int>(
+                          segments: [
+                            ButtonSegment<int>(
+                              value: 0,
+                              icon: const Icon(Icons.people_outline, size: 17),
+                              label: Text(
+                                s.tr3('Ученики', 'Донишҷӯён', 'Students'),
+                                key: const Key('group-segment-roster'),
+                              ),
+                            ),
+                            ButtonSegment<int>(
+                              value: 1,
+                              icon: const Icon(Icons.menu_book_outlined,
+                                  size: 17),
+                              label: Text(
+                                s.tr3('Уроки и ДЗ', 'Мавод ва ДЗ',
+                                    'Materials & HW'),
+                                key: const Key('group-segment-work'),
+                              ),
+                            ),
+                            ButtonSegment<int>(
+                              value: 2,
+                              icon: const Icon(Icons.dynamic_feed_outlined,
+                                  size: 17),
+                              label: Text(
+                                s.tr3('Лента', 'Лента', 'Stories'),
+                                key: const Key('group-segment-stories'),
+                              ),
+                            ),
+                          ],
+                          selected: {_section},
+                          onSelectionChanged: (sel) =>
+                              setState(() => _section = sel.first),
                         ),
-                      ),
-                      ButtonSegment<int>(
-                        value: 1,
-                        icon: const Icon(Icons.menu_book_outlined, size: 17),
-                        label: Text(
-                          s.tr3('Уроки и ДЗ', 'Мавод ва ДЗ', 'Materials & HW'),
-                          key: const Key('group-segment-work'),
-                        ),
-                      ),
-                      ButtonSegment<int>(
-                        value: 2,
-                        icon: const Icon(Icons.dynamic_feed_outlined, size: 17),
-                        label: Text(
-                          s.tr3('Лента', 'Лента', 'Stories'),
-                          key: const Key('group-segment-stories'),
-                        ),
-                      ),
-                    ],
-                    selected: {_section},
-                    onSelectionChanged: (sel) =>
-                        setState(() => _section = sel.first),
-                  ),
-                  if (_section == 0) ...[
-                    if (_budget != null) ...[
-                      const SizedBox(height: 12),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        if (_section == 0) ...[
+                          if (_budget != null) ...[
+                            const SizedBox(height: 12),
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            '${s.budgetLabel} (${_budget!.period == 'week' ? 'неделя' : 'месяц'})',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w700,
+                                              color: cs.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          '${_budget!.remaining} / ${_budget!.amount}',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            color: context.successFg,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(5),
+                                      child: LinearProgressIndicator(
+                                        value: budgetRatio,
+                                        minHeight: 8,
+                                        backgroundColor: context.hairline,
+                                        color: context.accent,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Потрачено: ${_budget!.spent} б. · Остаток: ${_budget!.remaining} б.',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: context.inkSubtle,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: OutlinedButton.icon(
+                                        key: const Key('batchGrantButton'),
+                                        onPressed: g.students.isEmpty ||
+                                                _budget!.remaining <= 0
+                                            ? null
+                                            : _grantBatchSheet,
+                                        icon: const Icon(
+                                            Icons.groups_2_outlined,
+                                            size: 18),
+                                        label: Text(s.batchGrantAction),
+                                      ),
+                                    ),
+                                    if (_budget!.remaining <= 0)
+                                      Text(
+                                        s.limitExhausted,
+                                        key: const Key('limitExhausted'),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: context.dangerFg,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          Row(
                             children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '${s.budgetLabel} (${_budget!.period == 'week' ? 'неделя' : 'месяц'})',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: cs.onSurface,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_budget!.remaining} / ${_budget!.amount}',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: context.successFg,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(5),
-                                child: LinearProgressIndicator(
-                                  value: budgetRatio,
-                                  minHeight: 8,
-                                  backgroundColor: context.hairline,
-                                  color: context.accent,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Потрачено: ${_budget!.spent} б. · Остаток: ${_budget!.remaining} б.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.inkSubtle,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: OutlinedButton.icon(
-                                  key: const Key('batchGrantButton'),
-                                  onPressed: g.students.isEmpty ||
-                                          _budget!.remaining <= 0
-                                      ? null
-                                      : _grantBatchSheet,
-                                  icon: const Icon(Icons.groups_2_outlined,
-                                      size: 18),
-                                  label: Text(s.batchGrantAction),
-                                ),
-                              ),
-                              if (_budget!.remaining <= 0)
-                                Text(
-                                  s.limitExhausted,
-                                  key: const Key('limitExhausted'),
+                              Expanded(
+                                child: Text(
+                                  s.studentsHeader(g.students.length),
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    color: context.dangerFg,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: cs.onSurface,
                                   ),
                                 ),
+                              ),
+                              Text(
+                                s.attendancePeriodNote,
+                                style: TextStyle(
+                                    fontSize: 13, color: context.inkSubtle),
+                              ),
                             ],
                           ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    Text(
-                      '${s.groupStudents} (${g.students.length})',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      s.privacyHint,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.inkSubtle,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: PaginatedSection(
-                          items: g.students,
-                          resetKey: g.id,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, student, _) => ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: context.infoBg,
-                              child: Text(
-                                student.name.isNotEmpty ? student.name[0] : '?',
-                                style: TextStyle(
-                                  color: context.infoFg,
-                                  fontWeight: FontWeight.w700,
+                          if (_historyFailed) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    s.historyLoadFailed,
+                                    key: const Key('groupHistoryFailed'),
+                                    style: TextStyle(
+                                        fontSize: 12, color: context.dangerFg),
+                                  ),
                                 ),
-                              ),
+                                TextButton(
+                                  onPressed: () => _loadHistory(force: true),
+                                  child: Text(s.retry),
+                                ),
+                              ],
                             ),
-                            title: Text(
-                              student.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            subtitle: Text(
-                              'Баланс: ${student.coin} б.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: context.successFg,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            trailing: IconButton(
-                              onPressed: () => _grantPointsSheet(student),
-                              tooltip: s.grantPoints,
-                              icon: Icon(
-                                Icons.stars_rounded,
-                                color: context.accent,
-                              ),
+                          ],
+                          const SizedBox(height: 4),
+                          Text(
+                            s.privacyHint,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.inkSubtle,
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'История начисления баллов',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Card(
-                      child: _transactions.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text(
-                                'Начислений баллов по этой группе пока не было',
-                                style: TextStyle(color: context.inkSubtle),
-                              ),
-                            )
-                          : Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8),
-                              child: PaginatedSection(
-                                items: _transactions,
-                                resetKey: g.id,
-                                separatorBuilder: (_, __) =>
-                                    const Divider(height: 1),
-                                itemBuilder: (context, tx, _) => ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor: context.successBg,
-                                    child: Icon(
-                                      Icons.add_task,
-                                      color: context.successFg,
-                                      size: 18,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    tx.studentName,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    tx.reason,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  trailing: Text(
-                                    '+${tx.amount} б.',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: context.successFg,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                          const SizedBox(height: 8),
+                          PaginatedSection<GroupStudent>(
+                            items: g.students,
+                            resetKey: g.id,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, student, _) =>
+                                GroupRosterRow(
+                              student: student,
+                              attendancePct:
+                                  rosterAttendance(_history, student),
+                              onTap: () => _openStudent(g, student),
+                              onGrantPoints: () => _grantPointsSheet(student),
                             ),
-                    ),
-                  ] else if (_section == 1) ...[
-                    const SizedBox(height: 12),
-                    GroupMaterialsLink(
-                      groupName: g.name,
-                      course: g.course,
-                      hasCourse: g.hasCourse,
-                      onOpen: widget.shell == null ? null : () => _openGroupMaterials(g),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      s.homeworkCheckTitle,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Builder(
-                      builder: (_) {
-                        final hws = widget.appState.homeworks
-                            .where((h) => h.groupId == g.id)
-                            .toList();
-                        if (hws.isEmpty) {
-                          return const Card(
-                            child: Padding(
-                              padding: EdgeInsets.all(14),
-                              child: Text('Сданных домашних заданий пока нет.'),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'История начисления баллов',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurface,
                             ),
-                          );
-                        }
-                        return Column(
-                          children: hws.map((hw) {
-                            final statusLabel = switch (hw.status) {
-                              'submitted' => 'Сдано на проверку',
-                              'graded' => 'Оценка: ${hw.grade ?? '-'}',
-                              'needs_revision' => 'На доработке',
-                              _ => 'Назначено',
-                            };
-                            final badgeBg = switch (hw.status) {
-                              'submitted' => context.warningBg,
-                              'graded' => context.successBg,
-                              'needs_revision' => context.dangerBg,
-                              _ => context.altSurface,
-                            };
-                            final badgeFg = switch (hw.status) {
-                              'submitted' => context.warningFg,
-                              'graded' => context.successFg,
-                              'needs_revision' => context.dangerFg,
-                              _ => context.inkSubtle,
-                            };
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Card(
-                                child: ListTile(
-                                  title: Text(
-                                    '${hw.studentName} · ${hw.topic}',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
+                          ),
+                          const SizedBox(height: 8),
+                          Card(
+                            child: _transactions.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Text(
+                                      'Начислений баллов по этой группе пока не было',
+                                      style:
+                                          TextStyle(color: context.inkSubtle),
                                     ),
-                                  ),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const SizedBox(height: 3),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 2,
+                                  )
+                                : Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    child: PaginatedSection(
+                                      items: _transactions,
+                                      resetKey: g.id,
+                                      separatorBuilder: (_, __) =>
+                                          const Divider(height: 1),
+                                      itemBuilder: (context, tx, _) => ListTile(
+                                        leading: CircleAvatar(
+                                          backgroundColor: context.successBg,
+                                          child: Icon(
+                                            Icons.add_task,
+                                            color: context.successFg,
+                                            size: 18,
+                                          ),
                                         ),
-                                        decoration: BoxDecoration(
-                                          color: badgeBg,
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                        title: Text(
+                                          tx.studentName,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
-                                        child: Text(
-                                          statusLabel,
+                                        subtitle: Text(
+                                          tx.reason,
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                        trailing: Text(
+                                          '+${tx.amount} б.',
                                           style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: badgeFg,
+                                            fontWeight: FontWeight.w800,
+                                            color: context.successFg,
                                           ),
                                         ),
                                       ),
-                                      if (hw.answerText.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          hw.answerText,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  trailing: OutlinedButton(
-                                    onPressed: () =>
-                                        _openReviewHomeworkDialog(hw),
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(0, 34),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10),
                                     ),
+                                  ),
+                          ),
+                        ] else if (_section == 1) ...[
+                          const SizedBox(height: 12),
+                          GroupMaterialsLink(
+                            groupName: g.name,
+                            course: g.course,
+                            hasCourse: g.hasCourse,
+                            onOpen: widget.shell == null
+                                ? null
+                                : () => _openGroupMaterials(g),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            s.homeworkCheckTitle,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: cs.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Builder(
+                            builder: (_) {
+                              final hws = widget.appState.homeworks
+                                  .where((h) => h.groupId == g.id)
+                                  .toList();
+                              if (hws.isEmpty) {
+                                return const Card(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(14),
                                     child: Text(
-                                      hw.status == 'graded'
-                                          ? 'Изменить'
-                                          : 'Проверить',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
+                                        'Сданных домашних заданий пока нет.'),
                                   ),
+                                );
+                              }
+                              return Column(
+                                children: hws.map((hw) {
+                                  final statusLabel = switch (hw.status) {
+                                    'submitted' => 'Сдано на проверку',
+                                    'graded' => 'Оценка: ${hw.grade ?? '-'}',
+                                    'needs_revision' => 'На доработке',
+                                    _ => 'Назначено',
+                                  };
+                                  final badgeBg = switch (hw.status) {
+                                    'submitted' => context.warningBg,
+                                    'graded' => context.successBg,
+                                    'needs_revision' => context.dangerBg,
+                                    _ => context.altSurface,
+                                  };
+                                  final badgeFg = switch (hw.status) {
+                                    'submitted' => context.warningFg,
+                                    'graded' => context.successFg,
+                                    'needs_revision' => context.dangerFg,
+                                    _ => context.inkSubtle,
+                                  };
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Card(
+                                      child: ListTile(
+                                        title: Text(
+                                          '${hw.studentName} · ${hw.topic}',
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        subtitle: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const SizedBox(height: 3),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 8,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: badgeBg,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                statusLabel,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: badgeFg,
+                                                ),
+                                              ),
+                                            ),
+                                            if (hw.answerText.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                hw.answerText,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                    fontSize: 12),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        trailing: OutlinedButton(
+                                          onPressed: () =>
+                                              _openReviewHomeworkDialog(hw),
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(0, 34),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10),
+                                          ),
+                                          child: Text(
+                                            hw.status == 'graded'
+                                                ? 'Изменить'
+                                                : 'Проверить',
+                                            style:
+                                                const TextStyle(fontSize: 12),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              );
+                            },
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                s.classStoryTitle,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onSurface,
                                 ),
                               ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          s.classStoryTitle,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
+                              TextButton.icon(
+                                onPressed: _openPublishStoryDialog,
+                                icon: const Icon(Icons.add_comment_outlined,
+                                    size: 18),
+                                label: const Text('Опубликовать'),
+                              ),
+                            ],
                           ),
-                        ),
-                        TextButton.icon(
-                          onPressed: _openPublishStoryDialog,
-                          icon:
-                              const Icon(Icons.add_comment_outlined, size: 18),
-                          label: const Text('Опубликовать'),
-                        ),
+                          const SizedBox(height: 6),
+                          Builder(
+                            builder: (_) {
+                              final stories = widget.appState.classStories
+                                  .where((p) => p.groupId == g.id)
+                                  .toList();
+                              if (stories.isEmpty) {
+                                return const Card(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(14),
+                                    child: Text(
+                                        'Историй урока по этой группе пока нет.'),
+                                  ),
+                                );
+                              }
+                              return Column(
+                                children: stories
+                                    .map(
+                                      (p) => Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 8),
+                                        child: ClassStoryCard(
+                                          post: p,
+                                          onToggleLike: () async {
+                                            await widget.appState
+                                                .toggleStoryReaction(p.id);
+                                            if (mounted) setState(() {});
+                                          },
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              );
+                            },
+                          ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Builder(
-                      builder: (_) {
-                        final stories = widget.appState.classStories
-                            .where((p) => p.groupId == g.id)
-                            .toList();
-                        if (stories.isEmpty) {
-                          return const Card(
-                            child: Padding(
-                              padding: EdgeInsets.all(14),
-                              child:
-                                  Text('Историй урока по этой группе пока нет.'),
-                            ),
-                          );
-                        }
-                        return Column(
-                          children: stories
-                              .map(
-                                (p) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: ClassStoryCard(
-                                    post: p,
-                                    onToggleLike: () async {
-                                      await widget.appState
-                                          .toggleStoryReaction(p.id);
-                                      if (mounted) setState(() {});
-                                    },
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

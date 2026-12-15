@@ -6,7 +6,10 @@ import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
+import '../teacher/salary_income_screen.dart';
+import '../teacher/teacher_profile_view.dart';
 import '../teacher/workplaces_screen.dart';
 import 'notifications_sheet.dart';
 import 'profile_avatar.dart';
@@ -324,6 +327,39 @@ class ProfileScreen extends StatelessWidget {
     ctrl.dispose();
   }
 
+  Widget _passwordBanner(BuildContext context, AppStrings s) {
+    return Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: context.warningBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: context.warningFg.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: context.warningFg),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Рекомендуется сменить временный пароль',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: context.warningFg,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _openChangePasswordDialog(context),
+                  child: Text(s.changePassword),
+                ),
+              ],
+            ),
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -338,6 +374,18 @@ class ProfileScreen extends StatelessWidget {
     final unread = appState.unreadNotificationsCount;
     final cs = Theme.of(context).colorScheme;
     final displayName = appState.effectiveName;
+
+    if (sess.role == 'teacher') {
+      return TeacherProfileView(
+        appState: appState,
+        shell: shell,
+        banner: sess.mustChangePassword ? _passwordBanner(context, s) : null,
+        infoCard: _buildInfoCard(context, s),
+        onChangePassword: () => _openChangePasswordDialog(context),
+        onSessions: () => _openSessionsSheet(context),
+        onDataSource: () => _openDataSourceDialog(context),
+      );
+    }
 
     final invites = appState.pendingStaffInvitationsCount;
     return ListView(
@@ -427,36 +475,7 @@ class ProfileScreen extends StatelessWidget {
         ..._buildStudentStudyCard(context, s),
         if (sess.mustChangePassword) ...[
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: context.warningBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: context.warningFg.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.warning_amber_rounded, color: context.warningFg),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Рекомендуется сменить временный пароль',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: context.warningFg,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _openChangePasswordDialog(context),
-                  child: Text(s.changePassword),
-                ),
-              ],
-            ),
-          ),
+          _passwordBanner(context, s),
         ],
         const SizedBox(height: 14),
         Card(
@@ -486,6 +505,19 @@ class ProfileScreen extends StatelessWidget {
               ),
               const Divider(height: 1),
               if (sess.role == 'teacher') ...[
+                ListTile(
+                  key: const Key('incomeTile'),
+                  leading: Icon(Icons.account_balance_wallet_outlined,
+                      color: cs.primary),
+                  title: Text(s.incomeTitle),
+                  subtitle: Text(s.incomeSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => SalaryIncomeScreen(appState: appState),
+                  )),
+                ),
+                const Divider(height: 1),
                 WorkplacesEntryTile(appState: appState),
                 const Divider(height: 1),
               ],

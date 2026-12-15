@@ -579,7 +579,7 @@ Future<ContentItem?> addQuizToTopic(
       // Новый тест создаётся в курсе: берём первый личный курс (выбор курса — в «Мои курсы»).
       final personal = courses.where((c) => c.isPersonal).toList();
       final course = personal.isEmpty ? courses.first : personal.first;
-      await pushFullScreen<bool>(
+      await pushInTab<bool>(
         context,
         (_) => QuizBuilderScreen(appState: app, course: course),
       );

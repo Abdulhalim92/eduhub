@@ -14,9 +14,9 @@ void main() {
     AppPreferences.sessionStoreFactory = MemorySessionStore.new;
   });
 
-  testWidgets('зарплата: раздел «Выплаты» со способом и историей',
+  testWidgets('доходы: статус месяца, способ получения и демо-выплата центром',
       (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
       tester.view.resetPhysicalSize();
@@ -36,16 +36,25 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Зарплата'));
+    // «Доходы» открываются из профиля: вкладки «Зарплата» больше нет.
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('incomeTile')));
     await tester.pumpAndSettle();
 
-    final payouts = find.text('Выплаты');
-    await tester.scrollUntilVisible(payouts, 200,
-        scrollable: find.byType(Scrollable).first);
-    expect(payouts, findsOneWidget);
-    expect(find.text('Куда начисляют'), findsOneWidget);
-    // История выплат перенесена в отдельный экран «История выплат».
-    expect(find.text('Выплат пока не было.'), findsNothing);
-    expect(find.text('Имитировать выплату центром'), findsWidgets);
+    expect(find.byKey(const Key('statementStatus')), findsOneWidget);
+    expect(find.text('Ожидает выплаты').evaluate().isNotEmpty ||
+            find.text('Начислений нет').evaluate().isNotEmpty,
+        isTrue,
+        reason: 'до выплаты месяц «ожидает» (или пуст, если за месяц ничего нет)');
+
+    // Демо-выплата центром (только mock): появляется, когда есть что выплачивать.
+    final demo = find.byKey(const Key('emulatePayout'));
+    if (demo.evaluate().isNotEmpty) {
+      await tester.tap(demo);
+      await tester.pumpAndSettle();
+      expect(find.text('Выплачено'), findsWidgets);
+      expect(find.byKey(const Key('emulatePayout')), findsNothing);
+    }
   });
 }

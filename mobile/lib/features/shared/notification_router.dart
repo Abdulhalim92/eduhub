@@ -8,8 +8,24 @@ import '../../state/app_state.dart';
 import '../teacher/groups_screen.dart';
 import '../teacher/lesson_journal_screen.dart';
 import '../teacher/review_queue_screen.dart';
+import '../teacher/salary_income_screen.dart';
 import '../teacher/teacher_tabs.dart';
 import 'staff_invitations_screen.dart';
+
+/// Открывает экран внутри вкладки оболочки (нижнее меню остаётся видно); если
+/// оболочки нет (тесты, нестандартный вход) — поверх переданного навигатора.
+Future<void> _open<T>(
+  TabbedShellController? shell,
+  NavigatorState navigator,
+  WidgetBuilder builder,
+) async {
+  final pushed = shell?.push<T>(builder);
+  if (pushed != null) {
+    await pushed;
+    return;
+  }
+  await navigator.push(MaterialPageRoute<T>(builder: builder));
+}
 
 /// Переход по нажатию на уведомление (SYS-NTF-010).
 ///
@@ -70,24 +86,36 @@ Future<void> openNotificationTarget({
       case 'materials':
         shell?.goTo(kTeacherTabMaterials);
       case 'salary':
-        shell?.goTo(kTeacherTabSalary);
+        // Зарплата — раздел «Доходы» в профиле: открываем профиль и экран доходов.
+        shell?.goTo(kTeacherTabProfile);
+        await _open<void>(
+          shell,
+          navigator,
+          (_) => SalaryIncomeScreen(appState: app),
+        );
       case 'group':
         final matched = app.groups.where((g) => g.id == n.targetId);
         if (matched.isEmpty) {
           say(strings.notificationTargetGone);
           return;
         }
-        await navigator.push(MaterialPageRoute<void>(
-          builder: (_) => GroupDetailScreen(
+        shell?.goTo(kTeacherTabGroups);
+        await _open<void>(
+          shell,
+          navigator,
+          (_) => GroupDetailScreen(
             appState: app,
             group: matched.first,
             shell: shell,
           ),
-        ));
+        );
       case 'review_queue':
-        await navigator.push(MaterialPageRoute<void>(
-          builder: (_) => ReviewQueueScreen(appState: app),
-        ));
+        shell?.goTo(kTeacherTabToday);
+        await _open<void>(
+          shell,
+          navigator,
+          (_) => ReviewQueueScreen(appState: app),
+        );
       case 'lesson':
         final id = n.targetId;
         if (id == null) {
@@ -97,15 +125,18 @@ Future<void> openNotificationTarget({
         final detail = await app.loadLessonDetail(id);
         final matched = app.groups.where((g) => g.id == detail.lesson.groupId);
         final group = matched.isNotEmpty ? matched.first : null;
-        await navigator.push(MaterialPageRoute<void>(
-          builder: (_) => LessonJournalScreen(
+        shell?.goTo(kTeacherTabToday);
+        await _open<void>(
+          shell,
+          navigator,
+          (_) => LessonJournalScreen(
             appState: app,
             initialDetail: detail,
             groupName: group?.name ?? '',
             courseName: group?.course ?? '',
             gradeScale: group?.gradeScale ?? 5,
           ),
-        ));
+        );
       default:
         break;
     }
