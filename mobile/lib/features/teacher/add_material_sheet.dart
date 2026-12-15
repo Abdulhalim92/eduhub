@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/design.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/course_models.dart';
 import '../../data/models/material_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
-import 'materials_edu_style.dart';
+import 'materials_form_screen.dart';
 
 class _MatTypeSpec {
   const _MatTypeSpec(this.type, this.label, this.icon, this.placeholder);
@@ -37,9 +40,10 @@ const List<_MatTypeSpec> _kMatTypes = [
       MaterialUiType.link, 'Ссылка', Icons.link, 'Справочник по теме'),
 ];
 
-/// Двухшаговый конструктор «Добавить материал» (9 типов) по прототипу:
-/// работает как для урока в группе ([topic]), так и для урока курса ([course], [sectionId], [lesson]).
-/// Возвращает `true`, если элемент был успешно добавлен.
+/// Экран «Новый материал» (9 типов чипами) по эскизу `MaterialNew`: работает как
+/// для урока в группе ([topic]), так и для урока курса ([course], [sectionId],
+/// [lesson]). Открывается внутри вкладки (нижнее меню видно). Возвращает `true`,
+/// если элемент был успешно добавлен.
 Future<bool?> showAddMaterialSheet(
   BuildContext context,
   AppState app, {
@@ -52,12 +56,9 @@ Future<bool?> showAddMaterialSheet(
     topic != null || (course != null && sectionId != null && lesson != null),
     'Specify either topic or (course, sectionId, lesson)',
   );
-  return showModalBottomSheet<bool>(
-    context: context,
-    useRootNavigator: true,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (_) => _AddMaterialSheet(
+  return pushInTab<bool>(
+    context,
+    (_) => _AddMaterialSheet(
       app: app,
       topic: topic,
       course: course,
@@ -87,7 +88,7 @@ class _AddMaterialSheet extends StatefulWidget {
 }
 
 class _AddMaterialSheetState extends State<_AddMaterialSheet> {
-  MaterialUiType? _selected;
+  MaterialUiType _selected = MaterialUiType.note;
   QuizSelectionMode _quizMode = QuizSelectionMode.fixed;
 
   final _title = TextEditingController();
@@ -118,7 +119,6 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
   Future<void> _save() async {
     final s = L10n.of(context);
     final type = _selected;
-    if (type == null) return;
     final title = _title.text.trim();
     if (title.isEmpty) {
       setState(() => _error = 'Укажите название');
@@ -276,264 +276,182 @@ class _AddMaterialSheetState extends State<_AddMaterialSheet> {
     }
   }
 
+  String _typeLabel(AppStrings s, MaterialUiType t) => switch (t) {
+        MaterialUiType.note => s.tr3('Конспект', 'Конспект', 'Notes'),
+        MaterialUiType.video => s.tr3('Видео', 'Видео', 'Video'),
+        MaterialUiType.homework =>
+          s.tr3('Домашнее задание', 'Вазифаи хонагӣ', 'Homework'),
+        MaterialUiType.quiz => s.tr3('Тест', 'Санҷиш', 'Test'),
+        MaterialUiType.practice =>
+          s.tr3('Практика на уроке', 'Амалиёт дар дарс', 'In-class practice'),
+        MaterialUiType.pdf =>
+          s.tr3('PDF-документ', 'Ҳуҷҷати PDF', 'PDF document'),
+        MaterialUiType.slides =>
+          s.tr3('Презентация', 'Тақдимот', 'Presentation'),
+        MaterialUiType.audio => s.tr3('Аудио', 'Аудио', 'Audio'),
+        MaterialUiType.link => s.tr3('Ссылка', 'Истинод', 'Link'),
+      };
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-        ),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(18, 4, 18, 18 + bottomInset),
-          child: _selected == null ? _buildGrid(context, cs) : _buildForm(context, cs),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGrid(BuildContext context, ColorScheme cs) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Добавить материал',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _whereSubtitle,
-          style: TextStyle(fontSize: 12.5, color: context.inkSubtle),
-        ),
-        const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.05,
-          children: [
-            for (final spec in _kMatTypes)
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  key: ValueKey('am-type-${spec.type.name}'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => setState(() {
-                    _selected = spec.type;
-                    _error = null;
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                    decoration: EduStyle.cardDecoration(context, radius: 14),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: context.infoBg,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(spec.icon, size: 19, color: cs.primary),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          spec.label,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onSurface,
-                            height: 1.15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
+    final s = L10n.of(context);
+    final spec = _kMatTypes.firstWhere((e) => e.type == _selected);
+    final t = _selected;
+    return MaterialsFormScreen(
+      title: s.matNewMaterial,
+      subtitle: _whereSubtitle,
+      actions: [
+        LiniyaButton(
+          key: const Key('am-save'),
+          label: _saving ? s.matSaving : s.matPublish,
+          icon: Icons.check,
+          expanded: true,
+          loading: _saving,
+          onPressed: _saving ? null : _save,
         ),
       ],
-    );
-  }
-
-  Widget _buildForm(BuildContext context, ColorScheme cs) {
-    final spec = _kMatTypes.firstWhere((e) => e.type == _selected);
-    final t = _selected!;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        MaterialsFieldLabel(s.matMaterialType),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: Text(
-                spec.label,
-                style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            for (final sp in _kMatTypes)
+              LiniyaPillChip(
+                key: ValueKey('am-type-${sp.type.name}'),
+                label: _typeLabel(s, sp.type),
+                icon: sp.icon,
+                selected: _selected == sp.type,
+                onTap: _saving
+                    ? null
+                    : () => setState(() {
+                          _selected = sp.type;
+                          _error = null;
+                        }),
               ),
-            ),
-            TextButton.icon(
-              key: const Key('am-back'),
-              onPressed: _saving
-                  ? null
-                  : () => setState(() {
-                        _selected = null;
-                        _error = null;
-                      }),
-              icon: const Icon(Icons.chevron_left, size: 18),
-              label: const Text('Тип'),
-            ),
           ],
         ),
-        Text(
-          _whereSubtitle,
-          style: TextStyle(fontSize: 12.5, color: context.inkSubtle),
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
+        MaterialsFieldLabel(s.matFilterName),
         TextField(
           key: const Key('am-title'),
           controller: _title,
-          autofocus: true,
           decoration: InputDecoration(
-            labelText: 'Название',
             hintText: spec.placeholder,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
-        const SizedBox(height: 10),
-        if (t == MaterialUiType.note)
-          TextField(
-            key: const Key('am-text'),
-            controller: _text,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: 'Текст конспекта',
-              hintText: 'Главное по теме на одном экране',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          )
-        else if (t == MaterialUiType.video) ...[
-          TextField(
-            key: const Key('am-url'),
-            controller: _url,
-            decoration: InputDecoration(
-              labelText: 'Ссылка на видео',
-              hintText: 'https://…',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('am-dur'),
-            controller: _dur,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Длительность, мин',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ] else if (t == MaterialUiType.homework ||
-            t == MaterialUiType.practice) ...[
-          TextField(
-            key: const Key('am-text'),
-            controller: _text,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: 'Условие задания',
-              hintText: 'Что нужно сделать и как сдать',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          if (t == MaterialUiType.homework) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Срок сдачи задаётся в группе.',
-              style: TextStyle(fontSize: 12, color: context.inkSubtle),
-            ),
-          ],
-        ] else if (t == MaterialUiType.quiz) ...[
-          TextField(
-            key: const Key('am-bank'),
-            controller: _bank,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: 'Вопросов в банке',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Набор',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: context.inkSubtle,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<QuizSelectionMode>(
-            segments: const [
-              ButtonSegment(
-                value: QuizSelectionMode.fixed,
-                label: Text('Фиксированный'),
-              ),
-              ButtonSegment(
-                value: QuizSelectionMode.random,
-                label: Text('Случайные 10'),
-              ),
-            ],
-            selected: {_quizMode},
-            onSelectionChanged: (v) => setState(() => _quizMode = v.first),
-          ),
-        ] else if (t == MaterialUiType.link)
-          TextField(
-            key: const Key('am-url'),
-            controller: _url,
-            decoration: InputDecoration(
-              labelText: 'Ссылка',
-              hintText: 'https://…',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          )
-        else
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: context.infoBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              'Файл прикрепляется после сохранения — в прототипе не выбирается.',
-              style: TextStyle(fontSize: 12.5, color: context.infoFg),
-            ),
-          ),
+        const SizedBox(height: 12),
+        ..._typeFields(context, t),
         if (_error != null) ...[
           const SizedBox(height: 10),
           Text(_error!, style: TextStyle(color: context.dangerFg, fontSize: 13)),
         ],
         const SizedBox(height: 14),
-        FilledButton(
-          key: const Key('am-save'),
-          onPressed: _saving ? null : _save,
-          child: Text(_saving ? 'Сохранение…' : 'Добавить'),
-        ),
+        MaterialsNote(text: s.matMaterialOwnership),
       ],
     );
+  }
+
+  /// Поля, зависящие от типа материала. Ключи и подписи прежние.
+  List<Widget> _typeFields(BuildContext context, MaterialUiType t) {
+    InputDecoration deco(String label, {String? hint}) => InputDecoration(
+          labelText: label,
+          hintText: hint,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        );
+    if (t == MaterialUiType.note) {
+      return [
+        TextField(
+          key: const Key('am-text'),
+          controller: _text,
+          maxLines: 3,
+          decoration:
+              deco('Текст конспекта', hint: 'Главное по теме на одном экране'),
+        ),
+      ];
+    }
+    if (t == MaterialUiType.video) {
+      return [
+        TextField(
+          key: const Key('am-url'),
+          controller: _url,
+          decoration: deco('Ссылка на видео', hint: 'https://…'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          key: const Key('am-dur'),
+          controller: _dur,
+          keyboardType: TextInputType.number,
+          decoration: deco('Длительность, мин'),
+        ),
+      ];
+    }
+    if (t == MaterialUiType.homework || t == MaterialUiType.practice) {
+      return [
+        TextField(
+          key: const Key('am-text'),
+          controller: _text,
+          maxLines: 3,
+          decoration:
+              deco('Условие задания', hint: 'Что нужно сделать и как сдать'),
+        ),
+        if (t == MaterialUiType.homework) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Срок сдачи задаётся в группе.',
+            style: TextStyle(fontSize: 12, color: context.inkSubtle),
+          ),
+        ],
+      ];
+    }
+    if (t == MaterialUiType.quiz) {
+      return [
+        TextField(
+          key: const Key('am-bank'),
+          controller: _bank,
+          keyboardType: TextInputType.number,
+          decoration: deco('Вопросов в банке'),
+        ),
+        const SizedBox(height: 10),
+        const MaterialsFieldLabel('Набор'),
+        SegmentedButton<QuizSelectionMode>(
+          segments: const [
+            ButtonSegment(
+              value: QuizSelectionMode.fixed,
+              label: Text('Фиксированный'),
+            ),
+            ButtonSegment(
+              value: QuizSelectionMode.random,
+              label: Text('Случайные 10'),
+            ),
+          ],
+          selected: {_quizMode},
+          onSelectionChanged: (v) => setState(() => _quizMode = v.first),
+        ),
+      ];
+    }
+    if (t == MaterialUiType.link) {
+      return [
+        TextField(
+          key: const Key('am-url'),
+          controller: _url,
+          decoration: deco('Ссылка', hint: 'https://…'),
+        ),
+      ];
+    }
+    return [
+      Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: context.infoBg,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          'Файл прикрепляется после сохранения — в прототипе не выбирается.',
+          style: TextStyle(fontSize: 12.5, color: context.infoFg),
+        ),
+      ),
+    ];
   }
 }

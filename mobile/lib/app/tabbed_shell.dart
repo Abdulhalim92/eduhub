@@ -25,6 +25,39 @@ Future<T?> pushFullScreen<T>(BuildContext context, WidgetBuilder builder) {
       .push<T>(MaterialPageRoute<T>(builder: builder));
 }
 
+/// Открывает экран внутри навигатора текущей вкладки: нижнее меню остаётся
+/// видно. Так открываются все экраны кабинета преподавателя; без [TabbedShell]
+/// выше по дереву поведение совпадает с обычным `Navigator.push`.
+Future<T?> pushInTab<T>(BuildContext context, WidgetBuilder builder) {
+  return Navigator.of(context).push<T>(MaterialPageRoute<T>(builder: builder));
+}
+
+/// Даёт экранам вкладки доступ к переключению вкладок без явной передачи
+/// контроллера (например, «Написать родителю» на итоговом экране урока).
+class TabbedShellScope extends InheritedWidget {
+  const TabbedShellScope({
+    super.key,
+    required this.goTo,
+    required this.controller,
+    required super.child,
+  });
+
+  /// Переключить активную вкладку.
+  final void Function(int index) goTo;
+
+  /// Контроллер оболочки. Переживает пересборку оболочки (смену центра), если
+  /// его передали в [TabbedShell.controller]: экран, который сам меняет центр,
+  /// берёт его заранее и после смены открывает следующий экран во вкладке
+  /// новой оболочки.
+  final TabbedShellController controller;
+
+  static TabbedShellScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TabbedShellScope>();
+
+  @override
+  bool updateShouldNotify(TabbedShellScope old) => false;
+}
+
 /// Императивное переключение вкладок [TabbedShell] изнутри вкладки
 /// (например, кнопка «К оплатам» на экране ребёнка у родителя).
 class TabbedShellController {
@@ -35,6 +68,12 @@ class TabbedShellController {
 
   /// Активная вкладка или null, пока [TabbedShell] не смонтирован.
   int? get index => _state?._index;
+
+  /// Открывает экран в навигаторе активной вкладки (меню остаётся видно).
+  /// Возвращает null, если [TabbedShell] не смонтирован.
+  Future<T?>? push<T>(WidgetBuilder builder) =>
+      _state?._keys[_state!._index].currentState
+          ?.push<T>(MaterialPageRoute<T>(builder: builder));
 }
 
 /// Нижнее меню с отдельным вложенным Navigator у каждой вкладки.
@@ -58,9 +97,15 @@ class TabbedShell extends StatefulWidget {
     this.overlay,
     this.controller,
     this.initialIndex = 0,
+    this.resetOnSelect = false,
   });
 
   final List<TabbedShellTab> tabs;
+
+  /// Нажатие на пункт меню всегда открывает главную страницу вкладки: открытая
+  /// ранее вложенная история вкладки сбрасывается. По умолчанию история
+  /// сохраняется при переключении (как у остальных ролей).
+  final bool resetOnSelect;
   final PreferredSizeWidget? Function(BuildContext context, int index)
       rootAppBarBuilder;
   final Widget? floatingActionButton;
@@ -105,6 +150,13 @@ class _TabbedShellState extends State<TabbedShell> {
   late final List<GlobalKey<NavigatorState>> _keys;
   late final List<int> _depth;
   late final List<_DepthObserver> _observers;
+
+  /// Собственный контроллер, если снаружи не передали.
+  TabbedShellController? _ownController;
+
+  TabbedShellController get _controller =>
+      widget.controller ??
+      (_ownController ??= TabbedShellController().._state = this);
 
   @override
   void initState() {
@@ -156,6 +208,11 @@ class _TabbedShellState extends State<TabbedShell> {
       _keys[i].currentState?.popUntil((r) => r.isFirst);
       return;
     }
+    // Режим «пункт меню = главная страница вкладки»: при переходе на другую
+    // вкладку её вложенные экраны закрываются без анимации.
+    if (widget.resetOnSelect) {
+      _keys[i].currentState?.popUntil((r) => r.isFirst);
+    }
     setState(() => _index = i);
   }
 
@@ -182,42 +239,46 @@ class _TabbedShellState extends State<TabbedShell> {
         if (didPop) return;
         _onBack();
       },
-      child: AdaptiveScaffoldShell(
-        appBar: _atRoot ? widget.rootAppBarBuilder(context, _index) : null,
-        body: Stack(
-          children: [
-            Positioned.fill(
-              child: TabTransitionFrame(
-                tabIndex: _index,
-                child: IndexedStack(
-                  index: _index,
-                  children: [
-                    for (var i = 0; i < widget.tabs.length; i++)
-                      Navigator(
-                        key: _keys[i],
-                        observers: [_observers[i]],
-                        onGenerateRoute: (_) => MaterialPageRoute<void>(
-                          settings: const RouteSettings(name: '/'),
-                          builder: widget.tabs[i].rootBuilder,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (widget.overlay != null)
+      child: TabbedShellScope(
+        goTo: _select,
+        controller: _controller,
+        child: AdaptiveScaffoldShell(
+          appBar: _atRoot ? widget.rootAppBarBuilder(context, _index) : null,
+          body: Stack(
+            children: [
               Positioned.fill(
-                child: Material(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  child: widget.overlay,
+                child: TabTransitionFrame(
+                  tabIndex: _index,
+                  child: IndexedStack(
+                    index: _index,
+                    children: [
+                      for (var i = 0; i < widget.tabs.length; i++)
+                        Navigator(
+                          key: _keys[i],
+                          observers: [_observers[i]],
+                          onGenerateRoute: (_) => MaterialPageRoute<void>(
+                            settings: const RouteSettings(name: '/'),
+                            builder: widget.tabs[i].rootBuilder,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-          ],
+              if (widget.overlay != null)
+                Positioned.fill(
+                  child: Material(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: widget.overlay,
+                  ),
+                ),
+            ],
+          ),
+          selectedIndex: _index,
+          onDestinationSelected: _select,
+          destinations: [for (final t in widget.tabs) t.destination],
+          floatingActionButton: widget.floatingActionButton,
         ),
-        selectedIndex: _index,
-        onDestinationSelected: _select,
-        destinations: [for (final t in widget.tabs) t.destination],
-        floatingActionButton: widget.floatingActionButton,
       ),
     );
   }

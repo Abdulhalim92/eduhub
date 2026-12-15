@@ -45,6 +45,7 @@ Map<int, List<SalaryAccrual>> buildSeedAccruals(
               : back >= 1
                   ? SalaryAccrual.postedStatus
                   : SalaryAccrual.accruedStatus,
+          substitution: id % 17 == 0,
         ));
         i++;
       }

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/design.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/models/journal_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_profile_strings.dart';
 import '../../state/app_state.dart';
 import '../shared/staff_invitations_screen.dart';
 import 'center_switcher.dart';
@@ -39,63 +42,89 @@ class _WorkplacesScreenState extends State<WorkplacesScreen> {
     final invites = widget.appState.pendingStaffInvitationsCount;
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.workplacesTitle)),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (invites > 0) ...[
-              Card(
-                key: const Key('workplacesInvitationBanner'),
-                color: context.infoBg,
-                child: ListTile(
-                  leading: Icon(Icons.mark_email_unread_outlined,
-                      color: context.infoFg),
-                  title: Text(
-                    s.newStaffInvitationBanner(invites),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: context.infoFg,
-                    ),
-                  ),
-                  trailing: Icon(Icons.chevron_right, color: context.infoFg),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          StaffInvitationsScreen(appState: widget.appState),
-                    ),
-                  ),
-                ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LiniyaMintHeader(
+            title: s.centersAndRoles,
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          Expanded(child: _list(context, s, centers, currentId, invites)),
+        ],
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context, AppStrings s, List<Membership> centers,
+      int? currentId, int invites) {
+    final memberships = widget.appState.session?.memberships ?? const [];
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          if (invites > 0) ...[
+            LiniyaRowCard(
+              key: const Key('workplacesInvitationBanner'),
+              title: s.newStaffInvitationBanner(invites),
+              background: context.infoBg,
+              leading: LiniyaIconBox(
+                icon: Icons.mark_email_unread_outlined,
+                background: Theme.of(context).colorScheme.surface,
+                foreground: context.infoFg,
               ),
-              const SizedBox(height: 12),
-            ],
-            if (centers.isEmpty)
-              EmptyStateIllustration(
-                title: s.workplacesTitle,
-                subtitle: s.workplacesEmpty,
-              )
-            else ...[
+              onTap: () => pushInTab<void>(
+                context,
+                (_) => StaffInvitationsScreen(
+                    appState: widget.appState, mint: true),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (centers.isEmpty)
+            EmptyStateIllustration(
+              title: s.workplacesTitle,
+              subtitle: s.workplacesEmpty,
+            )
+          else ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                s.myCentersCount(centers.length),
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: context.ink),
+              ),
+            ),
+            for (final m in centers)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Text(
-                  s.workplacesCount(centers.length),
-                  style: TextStyle(color: context.inkSubtle),
+                child: _WorkplaceCard(
+                  key: ValueKey('wp-${m.tenantId}-$_epoch'),
+                  appState: widget.appState,
+                  membership: m,
+                  roles: {
+                    for (final x in memberships)
+                      if (x.tenantId == m.tenantId) s.roleName(x.role),
+                  }.join(', '),
+                  isCurrent: m.tenantId == currentId,
                 ),
               ),
-              for (final m in centers)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _WorkplaceCard(
-                    key: ValueKey('wp-${m.tenantId}-$_epoch'),
-                    appState: widget.appState,
-                    membership: m,
-                    isCurrent: m.tenantId == currentId,
-                  ),
-                ),
+            Text(s.switchRoleNote,
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, color: context.inkSubtle)),
+            if (memberships.length > 1) ...[
+              const SizedBox(height: 12),
+              LiniyaButton.secondary(
+                key: const Key('switchWorkRole'),
+                label: s.switchWorkRole,
+                expanded: true,
+                onPressed: widget.appState.beginMembershipSwitch,
+              ),
             ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -106,11 +135,15 @@ class _WorkplaceCard extends StatefulWidget {
     super.key,
     required this.appState,
     required this.membership,
+    required this.roles,
     required this.isCurrent,
   });
 
   final AppState appState;
   final Membership membership;
+
+  /// Роли аккаунта в этом центре через запятую.
+  final String roles;
   final bool isCurrent;
 
   @override
@@ -129,32 +162,19 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    final cs = Theme.of(context).colorScheme;
     final m = widget.membership;
     final currentGroups = widget.isCurrent ? widget.appState.groups.length : 0;
     return Card(
       child: ExpansionTile(
         shape: const Border(),
         collapsedShape: const Border(),
-        leading: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: widget.isCurrent ? context.infoBg : context.altSurface,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(
-            Icons.apartment_outlined,
-            size: 20,
-            color: widget.isCurrent ? cs.primary : context.inkSubtle,
-          ),
-        ),
+        leading: LiniyaAvatar(name: m.tenantName, size: 44),
         title: Text(m.tenantName,
             style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Wrap(
           spacing: 6,
           children: [
-            Text(s.roleName(m.role)),
+            Text(widget.roles.isEmpty ? s.roleName(m.role) : widget.roles),
             if (widget.isCurrent)
               Text(
                 currentGroups > 0
@@ -167,6 +187,10 @@ class _WorkplaceCardState extends State<_WorkplaceCard> {
               ),
           ],
         ),
+        trailing: widget.isCurrent
+            ? StatusPill(
+                status: LiniyaStatus.success, label: s.centerActivePill)
+            : null,
         onExpansionChanged: (open) {
           if (open && _branches == null) _load();
         },

@@ -43,7 +43,7 @@ class _DayLessonsScreenState extends State<DayLessonsScreen> {
       final matched = widget.appState.groups.where((g) => g.id == slot.groupId);
       final group = matched.isNotEmpty ? matched.first : null;
       if (!mounted) return;
-      await pushFullScreen<void>(
+      await pushInTab<void>(
         context,
         (_) => LessonJournalScreen(
           appState: widget.appState,

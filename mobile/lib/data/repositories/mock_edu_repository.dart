@@ -10,15 +10,19 @@ import '../models/material_content_models.dart';
 import '../models/material_models.dart';
 import '../models/role_models.dart';
 import '../models/salary_models.dart';
+import '../models/salary_statement_models.dart';
+import '../models/teacher_chat_models.dart';
 import 'edu_repository.dart';
 import 'mock_payment_api.dart';
 import 'mock_payment_store.dart';
 import 'mock_material_content_store.dart';
+import 'mock_seed_adjustments.dart';
 import 'mock_seed_family.dart';
 import 'mock_seed_groups.dart';
 import 'mock_seed_lessons.dart';
 import 'mock_seed_salary.dart';
 import 'mock_seed_tests.dart';
+import 'mock_seed_teacher_chats.dart';
 import 'mock_material_data.dart';
 import 'mock_teaching_data.dart';
 
@@ -3200,6 +3204,25 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     return payout;
   }
 
+  @override
+  Future<List<SalaryAdjustment>> listSalaryAdjustments({
+    required int centerId,
+    required int teacherId,
+    required int year,
+    required int month,
+    required String token,
+  }) async =>
+      [
+        for (final a in buildSeedAdjustments(
+          DateTime.now(),
+          centerId,
+          (y, m) => (_accrualsByCenter[centerId] ?? const <SalaryAccrual>[])
+              .where((x) => x.at.year == y && x.at.month == m)
+              .fold<int>(0, (sum, x) => sum + x.amountDirams),
+        ))
+          if (a.date.year == year && a.date.month == month) a,
+      ];
+
   // --- Материалы (данные: MockMaterialStore) ---
 
   @override
@@ -3561,6 +3584,48 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     required String token,
   }) async =>
       _courses.setArchived(courseId: courseId, archived: archived);
+
+  @override
+  Future<List<TeacherChatPreview>> listTeacherChats({
+    required int teacherId,
+    required String token,
+  }) async =>
+      _teacherChats.previews();
+
+  /// История чатов хранится в памяти экземпляра репозитория.
+  late final MockTeacherChatStore _teacherChats = MockTeacherChatStore(
+    groups: () => [for (final l in _groupsByCenter.values) ...l],
+  );
+
+  @override
+  Future<List<TeacherChatMessage>> listTeacherChatMessages({
+    required int chatId,
+    required String token,
+  }) async =>
+      _teacherChats.messages(chatId);
+
+  @override
+  Future<TeacherChatMessage> sendTeacherChatMessage({
+    required int chatId,
+    required String text,
+    required String idempotencyKey,
+    required String token,
+  }) async =>
+      _teacherChats.send(chatId, text, idempotencyKey);
+
+  @override
+  Future<void> markTeacherChatRead({
+    required int chatId,
+    required String token,
+  }) async =>
+      _teacherChats.markRead(chatId);
+
+  @override
+  Future<List<TeacherChatContact>> listTeacherChatContacts({
+    required int teacherId,
+    required String token,
+  }) async =>
+      _teacherChats.contacts();
 
   @override
   Future<List<ReviewItem>> listPendingReviews({

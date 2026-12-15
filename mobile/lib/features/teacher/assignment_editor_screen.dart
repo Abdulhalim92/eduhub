@@ -5,8 +5,8 @@ import '../../data/models/material_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
 
-/// Редактор задания (практика на уроке или домашнее). Открывается на весь экран
-/// (`pushFullScreen`): в нём несохранённый ввод, поэтому нижнее меню скрыто и «Назад» спрашивает.
+/// Редактор задания (практика на уроке или домашнее). Открывается в навигаторе
+/// вкладки (`pushInTab`): нижнее меню остаётся видно, а «Назад» с правками спрашивает.
 /// Возвращает сохранённый [ContentItem] либо null.
 class AssignmentEditorScreen extends StatefulWidget {
   const AssignmentEditorScreen({

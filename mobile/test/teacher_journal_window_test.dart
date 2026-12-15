@@ -5,6 +5,7 @@ import 'package:liniya_mobile/core/storage/app_preferences.dart';
 import 'package:liniya_mobile/core/storage/session_store.dart';
 import 'package:liniya_mobile/data/models/auth_models.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
+import 'package:liniya_mobile/features/teacher/lesson_finish_screen.dart';
 import 'package:liniya_mobile/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -29,7 +30,7 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    final openJournal = find.textContaining('Ближайший урок:');
+    final openJournal = find.byKey(const Key('nextLessonButton'));
     await tester.ensureVisible(openJournal);
     await tester.pumpAndSettle();
     await tester.tap(openJournal);
@@ -71,7 +72,7 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    final openJournal = find.textContaining('Ближайший урок:');
+    final openJournal = find.byKey(const Key('nextLessonButton'));
     await tester.ensureVisible(openJournal);
     await tester.pumpAndSettle();
     await tester.tap(openJournal);
@@ -86,11 +87,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Урок идёт: таймер «прошло / план» и кнопка «Закончить урок».
+    // Урок идёт: таймер-пилюля в шапке и кнопка «Закончить урок» внизу.
     expect(find.byKey(const Key('lessonTimerPanel')), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('lessonTimerText'))).data,
-      contains(' / '),
+      matches(RegExp(r'^\d\d:\d\d:\d\d$')),
+      reason: 'в пилюле шапки идёт время от «Начать урок»',
     );
     expect(find.byKey(const Key('finishLesson')), findsOneWidget);
 
@@ -100,6 +102,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.textContaining('Присутствуют:'), findsOneWidget);
+    // В сводке перед завершением денег нет.
+    expect(find.textContaining('начисление'), findsNothing);
+    expect(find.textContaining(' с.'), findsNothing);
 
     await tester.tap(find.descendant(
       of: find.byType(AlertDialog),
@@ -111,6 +116,11 @@ void main() {
 
     expect(find.byKey(const Key('lessonTimerPanel')), findsNothing);
     expect(find.byKey(const Key('finishLesson')), findsNothing);
-    expect(find.textContaining('Урок проведён'), findsWidgets);
+    // Вместо журнала открывается экран итогов: длительность, посещаемость, без денег.
+    expect(find.byType(LessonFinishScreen), findsOneWidget);
+    expect(find.byKey(const Key('finishTitle')), findsOneWidget);
+    expect(find.byKey(const Key('finishDuration')), findsOneWidget);
+    expect(find.textContaining('начисл', findRichText: true), findsNothing);
+    expect(find.textContaining(' с.'), findsNothing);
   });
 }

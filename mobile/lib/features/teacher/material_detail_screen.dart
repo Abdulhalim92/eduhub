@@ -64,7 +64,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
   Future<void> _edit() async {
     final d = _detail;
     if (d == null) return;
-    final v = await pushFullScreen<MaterialVersion>(
+    final v = await pushInTab<MaterialVersion>(
       context,
       (_) => MaterialEditScreen(
           appState: widget.appState, detail: d, pickFile: widget.pickFile),

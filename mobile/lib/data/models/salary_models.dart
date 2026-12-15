@@ -46,6 +46,7 @@ class SalaryAccrual {
     this.course = '',
     this.branch = '',
     this.status = accruedStatus,
+    this.substitution = false,
   });
 
   static const accruedStatus = 'accrued'; // начислено
@@ -63,6 +64,9 @@ class SalaryAccrual {
   /// Бэкенд пока отдаёт только detail; пустая строка — «не указано».
   final String course;
   final String branch;
+
+  /// Занятие проведено на замене: оплата по схеме заменяющего (CTR-PAY-020).
+  final bool substitution;
   final int amountDirams;
   final String schemeType;
   final String detail;
@@ -80,6 +84,7 @@ class SalaryAccrual {
       course: (json['course'] ?? '').toString(),
       branch: (json['branch'] ?? '').toString(),
       status: (json['status'] ?? accruedStatus).toString(),
+      substitution: json['substitution'] == true,
     );
   }
 }

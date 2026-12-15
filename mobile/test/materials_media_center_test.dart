@@ -106,6 +106,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('media-video')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('filters-show')));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Видео: '), findsWidgets);
       expect(find.textContaining('Учебник: '), findsNothing);
       expect(find.textContaining('Презентация: '), findsNothing);

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/design.dart';
 import '../../app/design/paginated_list.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/error/api_error.dart';
@@ -8,9 +10,12 @@ import '../../core/error/error_formatter.dart';
 import '../../data/models/course_models.dart';
 import '../../data/models/journal_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
 import 'center_switcher.dart';
+import 'course_create_screen.dart';
 import 'course_detail_screen.dart';
+import 'course_library_card.dart';
 import 'group_course_widgets.dart';
 import 'materials_edu_style.dart';
 import 'review_queue_screen.dart';
@@ -83,16 +88,15 @@ class TransferBadge extends StatelessWidget {
   }
 }
 
-/// Открывает форму создания личного курса; возвращает созданный курс или null.
+/// Открывает экран создания личного курса внутри вкладки; возвращает созданный
+/// курс или null.
 Future<Course?> showCreateCourseSheet(
   BuildContext context,
   AppState appState,
 ) {
-  return showModalBottomSheet<Course>(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    builder: (_) => _CreateCourseSheet(appState: appState),
+  return pushInTab<Course>(
+    context,
+    (_) => CourseCreateScreen(appState: appState),
   );
 }
 
@@ -112,9 +116,7 @@ class CourseLibraryView extends StatefulWidget {
     this.mode = LibraryMode.mine,
     this.embedded = true,
     this.onReloadSignal,
-    this.headerTop,
-    this.useEduGridHeader = false,
-    this.eduGridColors,
+    this.headerBuilder,
     this.onCourseAttached,
   });
 
@@ -122,9 +124,10 @@ class CourseLibraryView extends StatefulWidget {
   final LibraryMode mode;
   final bool embedded;
   final ValueNotifier<int>? onReloadSignal;
-  final Widget? headerTop;
-  final bool useEduGridHeader;
-  final List<Color>? eduGridColors;
+
+  /// Оборачивает блок поиска и фильтров в шапку экрана (мятная шапка вкладки
+  /// «Материалы»). Без неё блок рисуется простой панелью на поверхности.
+  final Widget Function(Widget controls)? headerBuilder;
   final void Function(int groupId)? onCourseAttached;
 
   @override
@@ -229,19 +232,18 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
   }
 
   Future<void> _openCourse(Course c) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CourseDetailScreen(
-          appState: widget.appState,
-          course: c,
-          onTagTap: (tag) {
-            setState(() {
-              _searchCtrl.text = tag;
-              _search = tag;
-            });
-          },
-          onAttachedGroup: widget.onCourseAttached,
-        ),
+    await pushInTab<void>(
+      context,
+      (_) => CourseDetailScreen(
+        appState: widget.appState,
+        course: c,
+        onTagTap: (tag) {
+          setState(() {
+            _searchCtrl.text = tag;
+            _search = tag;
+          });
+        },
+        onAttachedGroup: widget.onCourseAttached,
       ),
     );
     if (mounted) _load();
@@ -281,6 +283,9 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
         _allGroups.isNotEmpty ? _allGroups : widget.appState.groups;
     return pool.any((g) => g.courseId == c.id);
   }
+
+  bool _allowedBadge(Course c) =>
+      widget.mode == LibraryMode.catalog && !c.isMineInCenter && c.allowed;
 
   bool _isShared(Course c) => widget.mode == LibraryMode.mine
       ? c.transfers.isNotEmpty
@@ -401,7 +406,6 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
 
   void _openPreview(Course c) {
     final s = L10n.of(context);
-    final cs = Theme.of(context).colorScheme;
     final tags = c.tags.isNotEmpty
         ? c.tags
         : <String>[
@@ -425,21 +429,11 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: SizedBox(
-                    height: 96,
-                    child: Image.asset(
-                      EduStyle.courseCoverAsset(c),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: ctx.infoBg,
-                        alignment: Alignment.center,
-                        child: Icon(Icons.menu_book_outlined,
-                            size: 32, color: cs.primary),
-                      ),
-                    ),
-                  ),
+                CourseCover(
+                  asset: courseCoverPath(c),
+                  width: double.infinity,
+                  height: 96,
+                  radius: 14,
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -803,335 +797,304 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
 
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(
-        color: widget.useEduGridHeader
-            ? EduStyle.controlBorder(context)
-            : context.hairline,
-      ),
+      borderSide: BorderSide(color: EduStyle.controlBorder(context)),
     );
 
-    final headerContent = Padding(
-      padding: EdgeInsets.fromLTRB(16, widget.headerTop != null ? 10 : 8, 16, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.headerTop != null) ...[
-            widget.headerTop!,
-            const SizedBox(height: 10),
-          ],
-          if (widget.mode == LibraryMode.catalog && centers.length > 1) ...[
-            Row(
-              children: [
-                Icon(Icons.apartment_outlined,
-                    size: 16, color: context.inkSubtle),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    s.tr3(
-                      'Центр «$activeCenterName»',
-                      'Маркази «$activeCenterName»',
-                      'Center "$activeCenterName"',
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: context.inkSubtle,
-                    ),
-                  ),
-                ),
-                InkWell(
-                  key: const Key('catalog-change-center'),
-                  borderRadius: BorderRadius.circular(6),
-                  onTap: () =>
-                      showCenterSwitcherSheet(context, widget.appState),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
-                      s.tr3('Сменить', 'Иваз', 'Switch'),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: cs.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-          ],
-          if (widget.mode == LibraryMode.catalog) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8, left: 2),
-              child: Text(
-                s.tr3(
-                  'Показаны курсы, которые центр разрешил вам использовать',
-                  'Курсҳое нишон дода мешаванд, ки марказ иҷозат додааст',
-                  'Showing courses approved for you by the center',
-                ),
-                style: TextStyle(fontSize: 12, color: context.inkSubtle),
-              ),
-            ),
-          ],
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.mode == LibraryMode.catalog && centers.length > 1) ...[
           Row(
             children: [
+              Icon(Icons.apartment_outlined,
+                  size: 16, color: context.inkSubtle),
+              const SizedBox(width: 6),
               Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: TextField(
-                    key: const Key('lib-search-field'),
-                    controller: _searchCtrl,
-                    onChanged: (v) => setState(() => _search = v),
-                    decoration: InputDecoration(
-                      hintText: s.tr3(
-                        'Название, предмет, автор',
-                        'Ном, фан, муаллиф',
-                        'Title, subject, author',
-                      ),
-                      filled: true,
-                      fillColor: widget.useEduGridHeader
-                          ? EduStyle.controlFill(context)
-                          : null,
-                      border: fieldBorder,
-                      enabledBorder: fieldBorder,
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: cs.primary, width: 1.6),
-                      ),
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _search.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(() => _search = '');
-                              },
-                            )
-                          : null,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                    ),
+                child: Text(
+                  s.tr3(
+                    'Центр «$activeCenterName»',
+                    'Маркази «$activeCenterName»',
+                    'Center "$activeCenterName"',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.inkSubtle,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Material(
-                color: _filterCount > 0
-                    ? context.infoBg
-                    : (widget.useEduGridHeader
-                        ? EduStyle.controlFill(context)
-                        : cs.surface),
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  key: const Key('lib-filters-btn'),
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _openFiltersSheet(s),
-                  child: Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 11),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: _filterCount > 0
-                            ? cs.primary.withValues(alpha: 0.45)
-                            : (widget.useEduGridHeader
-                                ? EduStyle.controlBorder(context)
-                                : context.hairline),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(
-                              Icons.tune,
-                              size: 17,
-                              color:
-                                  _filterCount > 0 ? context.infoFg : cs.onSurface,
-                            ),
-                            if (_filterCount > 0)
-                              Positioned(
-                                key: const Key('lib-filters-count'),
-                                top: -6,
-                                right: -7,
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                      minWidth: 16, minHeight: 16),
-                                  padding:
-                                      const EdgeInsets.symmetric(horizontal: 3),
-                                  decoration: BoxDecoration(
-                                    color: cs.primary,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    '$_filterCount',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: cs.onPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          s.tr3('Фильтры', 'Филтрҳо', 'Filters'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: _filterCount > 0
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            color: _filterCount > 0
-                                ? context.infoFg
-                                : cs.onSurface,
-                          ),
-                        ),
-                      ],
+              InkWell(
+                key: const Key('catalog-change-center'),
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => showCenterSwitcherSheet(context, widget.appState),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Text(
+                    s.tr3('Сменить', 'Иваз', 'Switch'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: cs.primary,
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          if (_filterCount > 0 || _search.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (_subject != null)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(_subject!,
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _subject = null),
+          const SizedBox(height: 6),
+        ],
+        if (widget.mode == LibraryMode.catalog) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8, left: 2),
+            child: Text(
+              s.matCatalogNote,
+              key: const Key('catalog-readonly-note'),
+              style: TextStyle(fontSize: 12, color: context.onHeaderMuted),
+            ),
+          ),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 40,
+                child: TextField(
+                  key: const Key('lib-search-field'),
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _search = v),
+                  decoration: InputDecoration(
+                    hintText: s.matCourseSearchHint,
+                    filled: true,
+                    fillColor: EduStyle.controlFill(context),
+                    border: fieldBorder,
+                    enabledBorder: fieldBorder,
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: cs.primary, width: 1.6),
                     ),
-                  if (_level != null)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(courseLevelLabel(s, _level!),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _level = null),
-                    ),
-                  if (_onlyFav)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(
-                          s.tr3('Избранные', 'Дӯстдоштаҳо', 'Favorites'),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _onlyFav = false),
-                    ),
-                  if (_onlyAttached)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(
-                          s.tr3('Прикреплён к группе', 'Ба гурӯҳ пайваст',
-                              'Attached'),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _onlyAttached = false),
-                    ),
-                  if (_onlyShared)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(
-                          s.tr3('Передан в центр', 'Ба марказ', 'Shared'),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _onlyShared = false),
-                    ),
-                  if (widget.mode == LibraryMode.mine && _onlyArchive)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(
-                          s.tr3('Архив', 'Бойгонӣ', 'Archive'),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _onlyArchive = false),
-                    ),
-                  if (widget.mode == LibraryMode.catalog && _onlyCopies)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(
-                          s.tr3('Мои копии', 'Нусхаҳои ман', 'My copies'),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () => setState(() => _onlyCopies = false),
-                    ),
-                  if (_sort != LibrarySort.recent)
-                    InputChip(
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: context.infoBg,
-                      label: Text(
-                          _sort == LibrarySort.az
-                              ? 'А–Я'
-                              : s.tr3('По числу элементов',
-                                  'Аз рӯи шумораи унсурҳо', 'By items'),
-                          style:
-                              TextStyle(fontSize: 11.5, color: context.infoFg)),
-                      onDeleted: () =>
-                          setState(() => _sort = LibrarySort.recent),
-                    ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: _resetFilters,
-                    child: Text(s.resetFilters),
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    suffixIcon: _search.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _search = '');
+                            },
+                          )
+                        : null,
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
-                ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Material(
+              color: _filterCount > 0
+                  ? context.infoBg
+                  : EduStyle.controlFill(context),
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                key: const Key('lib-filters-btn'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _openFiltersSheet(s),
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: _filterCount > 0
+                          ? cs.primary.withValues(alpha: 0.45)
+                          : EduStyle.controlBorder(context),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            Icons.tune,
+                            size: 17,
+                            color: _filterCount > 0
+                                ? context.infoFg
+                                : cs.onSurface,
+                          ),
+                          if (_filterCount > 0)
+                            Positioned(
+                              key: const Key('lib-filters-count'),
+                              top: -6,
+                              right: -7,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                    minWidth: 16, minHeight: 16),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 3),
+                                decoration: BoxDecoration(
+                                  color: cs.primary,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '$_filterCount',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        s.matFiltersLabel,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: _filterCount > 0
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color:
+                              _filterCount > 0 ? context.infoFg : cs.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
+        ),
+        if (_filterCount > 0 || _search.trim().isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_subject != null)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(_subject!,
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _subject = null),
+                  ),
+                if (_level != null)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(courseLevelLabel(s, _level!),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _level = null),
+                  ),
+                if (_onlyFav)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(s.tr3('Избранные', 'Дӯстдоштаҳо', 'Favorites'),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _onlyFav = false),
+                  ),
+                if (_onlyAttached)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(
+                        s.tr3('Прикреплён к группе', 'Ба гурӯҳ пайваст',
+                            'Attached'),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _onlyAttached = false),
+                  ),
+                if (_onlyShared)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(s.tr3('Передан в центр', 'Ба марказ', 'Shared'),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _onlyShared = false),
+                  ),
+                if (widget.mode == LibraryMode.mine && _onlyArchive)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(s.tr3('Архив', 'Бойгонӣ', 'Archive'),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _onlyArchive = false),
+                  ),
+                if (widget.mode == LibraryMode.catalog && _onlyCopies)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(s.tr3('Мои копии', 'Нусхаҳои ман', 'My copies'),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _onlyCopies = false),
+                  ),
+                if (_sort != LibrarySort.recent)
+                  InputChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    backgroundColor: context.infoBg,
+                    label: Text(
+                        _sort == LibrarySort.az
+                            ? 'А–Я'
+                            : s.tr3('По числу элементов',
+                                'Аз рӯи шумораи унсурҳо', 'By items'),
+                        style:
+                            TextStyle(fontSize: 11.5, color: context.infoFg)),
+                    onDeleted: () => setState(() => _sort = LibrarySort.recent),
+                  ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: _resetFilters,
+                  child: Text(s.resetFilters),
+                ),
+              ],
+            ),
+          ),
         ],
-      ),
+      ],
     );
 
     return Column(
       children: [
-        if (widget.useEduGridHeader)
-          EduGridBackdrop(
-            colors: widget.eduGridColors,
-            showBottomBorder: true,
-            child: headerContent,
-          )
+        if (widget.headerBuilder != null)
+          widget.headerBuilder!(controls)
         else
           DecoratedBox(
             decoration: BoxDecoration(
               color: cs.surface,
               border: Border(bottom: BorderSide(color: context.hairline)),
             ),
-            child: headerContent,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: controls,
+            ),
           ),
         Expanded(
           child: RefreshIndicator(
@@ -1212,10 +1175,11 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
                     for (final c in favCourses)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: _CourseCard(
+                        child: CourseLibraryCard(
                           course: c,
                           attachedGroups: _attachedGroupNames(c),
                           favorite: true,
+                          allowedBadge: _allowedBadge(c),
                           onToggleFavorite: () => _toggleFav(c),
                           onPreview: () => _openPreview(c),
                           onTagTap: _applyTagFilter,
@@ -1242,10 +1206,11 @@ class _CourseLibraryViewState extends State<CourseLibraryView> {
                           '${widget.mode.name}|$_centerId|$_search|${_sort.name}|$_subject|$_level|$_onlyFav|$_onlyAttached|$_onlyShared|$_onlyArchive|$_onlyCopies|${otherCourses.length}',
                       itemBuilder: (context, c, _) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: _CourseCard(
+                        child: CourseLibraryCard(
                           course: c,
                           attachedGroups: _attachedGroupNames(c),
                           favorite: _favIds.contains(c.id),
+                          allowedBadge: _allowedBadge(c),
                           onToggleFavorite: () => _toggleFav(c),
                           onPreview: () => _openPreview(c),
                           onTagTap: _applyTagFilter,
@@ -1443,358 +1408,11 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                   resetKey: '$_showCenter|$_centerId',
                   itemBuilder: (context, c, _) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: _CourseCard(
+                    child: CourseLibraryCard(
                         course: c, onTap: () => _openCourse(c)),
                   ),
                 ),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CourseCard extends StatelessWidget {
-  const _CourseCard({
-    required this.course,
-    required this.onTap,
-    this.attachedGroups = const [],
-    this.favorite = false,
-    this.onToggleFavorite,
-    this.onPreview,
-    this.onTagTap,
-  });
-
-  final Course course;
-  final VoidCallback onTap;
-  final List<String> attachedGroups;
-  final bool favorite;
-  final VoidCallback? onToggleFavorite;
-  final VoidCallback? onPreview;
-  final void Function(String tag)? onTagTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = L10n.of(context);
-    final rawTags = course.tags.isNotEmpty
-        ? course.tags
-        : <String>[
-            if (course.subject.trim().isNotEmpty) course.subject.trim(),
-            courseLevelLabel(s, course.level),
-          ];
-    final shownTags = rawTags.take(3).toList(growable: false);
-    final extraTags = rawTags.length - shownTags.length;
-    final lessonsCnt = course.lessonCount;
-    final itemsCnt = course.itemCount;
-    final testsCnt = course.tests.length;
-    final statsLabel = s.tr3(
-      '$lessonsCnt ${EduStyle.plural(lessonsCnt, 'урок', 'урока', 'уроков')} · $itemsCnt эл. · $testsCnt ${EduStyle.plural(testsCnt, 'тест', 'теста', 'тестов')}',
-      '$lessonsCnt дарс · $itemsCnt унс. · $testsCnt санҷиш',
-      '$lessonsCnt lessons · $itemsCnt items · $testsCnt tests',
-    );
-    return DecoratedBox(
-      decoration: EduStyle.cardDecoration(context),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(LiniyaRadii.card),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(LiniyaRadii.card),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: Image.asset(
-                      EduStyle.courseCoverAsset(course),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: context.infoBg,
-                        alignment: Alignment.center,
-                        child: Icon(Icons.menu_book_outlined,
-                            size: 24, color: context.infoFg),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        course.title,
-                        style: const TextStyle(
-                            fontSize: 14.5, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${course.subject} · ${courseLevelLabel(s, course.level)}',
-                        style:
-                            TextStyle(fontSize: 12.5, color: context.inkSubtle),
-                      ),
-                      Text(
-                        s.courseAuthor(course.authorName),
-                        style: TextStyle(fontSize: 12, color: context.inkSubtle),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          for (final t in course.transfers)
-                            TransferBadge(
-                              text: s.transferredToCenter(t.centerName),
-                              icon: Icons.send_rounded,
-                            ),
-                          if (!course.isPersonal && course.transferStatus != null)
-                            TransferBadge(
-                              text: course.isMineInCenter
-                                  ? s.tr3('моя копия в центре',
-                                      'нусхаи ман дар марказ', 'my center copy')
-                                  : s.transferredFromTeacher,
-                              icon: Icons.person_outline,
-                            ),
-                          for (final gName in attachedGroups)
-                            TransferBadge(
-                              text: s.tr3('группа: $gName', 'гурӯҳ: $gName',
-                                  'group: $gName'),
-                              icon: Icons.groups_outlined,
-                              backgroundColor: context.infoBg,
-                              foregroundColor: context.infoFg,
-                            ),
-                          if (course.archived)
-                            TransferBadge(
-                              text: s.tr3('В архиве', 'Дар бойгонӣ', 'Archived'),
-                              icon: Icons.archive_outlined,
-                              backgroundColor: context.hairline,
-                              foregroundColor: context.inkSubtle,
-                            ),
-                          LayoutBuilder(
-                            builder: (ctx, c) {
-                              final stats = Text(
-                                statsLabel,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontSize: 12, color: context.inkSubtle),
-                              );
-                              return Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.menu_book_outlined,
-                                      size: 13, color: context.inkSubtle),
-                                  const SizedBox(width: 4),
-                                  if (c.hasBoundedWidth)
-                                    Flexible(child: stats)
-                                  else
-                                    stats,
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                      if (onTagTap != null && shownTags.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 5,
-                          runSpacing: 4,
-                          children: [
-                            for (final tag in shownTags)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(7),
-                                onTap: () => onTagTap!(tag),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: EduStyle.courseTagBg(context),
-                                    borderRadius: BorderRadius.circular(7),
-                                  ),
-                                  child: Text(
-                                    tag,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: EduStyle.courseTagFg(context),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (extraTags > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: context.hairline,
-                                  borderRadius: BorderRadius.circular(7),
-                                ),
-                                child: Text(
-                                  '+$extraTags',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.inkSubtle,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (onToggleFavorite != null || onPreview != null)
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (onToggleFavorite != null)
-                        IconButton(
-                          key: ValueKey('course-fav-${course.id}'),
-                          onPressed: onToggleFavorite,
-                          visualDensity: VisualDensity.compact,
-                          constraints:
-                              const BoxConstraints(minWidth: 34, minHeight: 34),
-                          padding: EdgeInsets.zero,
-                          icon: Icon(
-                            favorite ? Icons.star : Icons.star_border,
-                            size: 20,
-                            color: EduStyle.starColor(context, active: favorite),
-                          ),
-                        ),
-                      if (onPreview != null)
-                        IconButton(
-                          key: ValueKey('course-preview-${course.id}'),
-                          onPressed: onPreview,
-                          visualDensity: VisualDensity.compact,
-                          constraints:
-                              const BoxConstraints(minWidth: 34, minHeight: 34),
-                          padding: EdgeInsets.zero,
-                          icon: Icon(
-                            Icons.visibility_outlined,
-                            size: 20,
-                            color: context.inkSubtle,
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CreateCourseSheet extends StatefulWidget {
-  const _CreateCourseSheet({required this.appState});
-
-  final AppState appState;
-
-  @override
-  State<_CreateCourseSheet> createState() => _CreateCourseSheetState();
-}
-
-class _CreateCourseSheetState extends State<_CreateCourseSheet> {
-  final _title = TextEditingController();
-  final _desc = TextEditingController();
-  final _subject = TextEditingController();
-  String _level = 'beginner';
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _desc.dispose();
-    _subject.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final s = L10n.of(context);
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final c = await widget.appState.createCourse(
-        title: _title.text,
-        description: _desc.text,
-        subject: _subject.text,
-        level: _level,
-      );
-      if (mounted) Navigator.pop(context, c);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = formatUserError(e, s);
-          _saving = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = L10n.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(s.createCourse,
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _title,
-              decoration: InputDecoration(labelText: s.courseTitleLabel),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _subject,
-              decoration: InputDecoration(labelText: s.courseSubjectLabel),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _desc,
-              maxLines: 3,
-              decoration: InputDecoration(labelText: s.courseDescriptionLabel),
-            ),
-            const SizedBox(height: 10),
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(value: 'beginner', label: Text(s.levelBeginner)),
-                ButtonSegment(
-                    value: 'intermediate', label: Text(s.levelIntermediate)),
-                ButtonSegment(value: 'advanced', label: Text(s.levelAdvanced)),
-              ],
-              selected: {_level},
-              onSelectionChanged: (v) => setState(() => _level = v.first),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: context.dangerFg)),
-            ],
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(s.save),
-            ),
           ],
         ),
       ),

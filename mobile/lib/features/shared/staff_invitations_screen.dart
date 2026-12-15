@@ -7,15 +7,23 @@ import '../../app/widgets.dart';
 import '../../core/error/error_formatter.dart';
 import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_profile_strings.dart';
 import '../../state/app_state.dart';
 
 /// Приглашения в штат центров (CTR-STF-010, SYS-ACC-040, BR-041).
 /// Приглашение привязано к аккаунту, а не к роли: родителя или преподавателя могут
 /// позвать кассиром или администратором в другой центр.
 class StaffInvitationsScreen extends StatefulWidget {
-  const StaffInvitationsScreen({super.key, required this.appState});
+  const StaffInvitationsScreen({
+    super.key,
+    required this.appState,
+    this.mint = false,
+  });
 
   final AppState appState;
+
+  /// Оформление кабинета преподавателя: мятная шапка вместо `AppBar`.
+  final bool mint;
 
   @override
   State<StaffInvitationsScreen> createState() => _StaffInvitationsScreenState();
@@ -117,9 +125,7 @@ class _StaffInvitationsScreenState extends State<StaffInvitationsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(s.staffInvitationsTitle)),
-      body: AnimatedBuilder(
+    final body = AnimatedBuilder(
         animation: widget.appState,
         builder: (context, _) {
           final all = widget.appState.staffInvitations;
@@ -191,10 +197,32 @@ class _StaffInvitationsScreenState extends State<StaffInvitationsScreen> {
                     ),
                   ),
                 ],
+                if (widget.mint) ...[
+                  const SizedBox(height: 16),
+                  Text(s.invitationsRightsNote,
+                      style: TextStyle(fontSize: 12, color: context.inkSubtle)),
+                ],
               ],
             ),
           );
         },
+      );
+    if (!widget.mint) {
+      return Scaffold(
+        appBar: AppBar(title: Text(s.staffInvitationsTitle)),
+        body: body,
+      );
+    }
+    return Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LiniyaMintHeader(
+            title: s.staffInvitationsTitle,
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          Expanded(child: body),
+        ],
       ),
     );
   }

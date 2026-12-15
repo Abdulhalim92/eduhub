@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liniya_mobile/app/app.dart';
+import 'package:liniya_mobile/app/design/design.dart';
 import 'package:liniya_mobile/core/journal/schedule_logic.dart';
 import 'package:liniya_mobile/core/money/dirams.dart';
 import 'package:liniya_mobile/core/storage/app_preferences.dart';
@@ -11,10 +12,9 @@ import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
 import 'package:liniya_mobile/features/shared/profile_screen.dart';
 import 'package:liniya_mobile/features/shared/staff_invitations_screen.dart';
 import 'package:liniya_mobile/features/teacher/course_detail_screen.dart';
-import 'package:liniya_mobile/features/teacher/materials_edu_style.dart';
 import 'package:liniya_mobile/features/teacher/materials_screen.dart';
 import 'package:liniya_mobile/features/teacher/review_queue_screen.dart';
-import 'package:liniya_mobile/features/teacher/salary_month_screen.dart';
+import 'package:liniya_mobile/features/teacher/salary_income_screen.dart';
 import 'package:liniya_mobile/features/teacher/schedule_calendar_screen.dart';
 import 'package:liniya_mobile/features/teacher/teacher_shell.dart';
 import 'package:liniya_mobile/features/teacher/workplaces_screen.dart';
@@ -51,14 +51,14 @@ void main() {
         home: Scaffold(body: child),
       );
 
-  testWidgets('TodayScreen: KPI «Проведено» считает только сегодня, «Ведомость» — этот месяц и ведёт в SalaryMonthScreen',
+  testWidgets(
+      '«Мой день»: плитки считают уроки сегодня, учеников и начислено за месяц; плитка дохода ведёт в «Доходы»',
       (tester) async {
     phone(tester);
     final state = await teacherState();
     final now = DateTime.now();
     final todayIso = isoDate(now);
-    final todayConductedCount =
-        state.slots.where((s) => s.date == todayIso && s.isConducted).length;
+    final todaySlots = state.slots.where((s) => s.date == todayIso).toList();
     final thisMonthDirams = state.accruals
         .where((a) => a.at.year == now.year && a.at.month == now.month)
         .fold<int>(0, (sum, a) => sum + a.amountDirams);
@@ -66,18 +66,20 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    final doneKpi = find.byKey(const Key('kpiTodayDone'));
-    expect(doneKpi, findsOneWidget);
-    expect(
-      find.descendant(of: doneKpi, matching: find.text('$todayConductedCount')),
-      findsOneWidget,
-    );
-
-    final salaryKpi = find.byKey(const Key('kpiMonthSalary'));
-    expect(salaryKpi, findsOneWidget);
+    final lessonsKpi = find.byKey(const Key('kpiTodayLessons'));
+    expect(lessonsKpi, findsOneWidget);
     expect(
       find.descendant(
-        of: salaryKpi,
+          of: lessonsKpi, matching: find.text('${todaySlots.length}')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('kpiTodayStudents')), findsOneWidget);
+
+    final incomeKpi = find.byKey(const Key('kpiMonthSalary'));
+    expect(incomeKpi, findsOneWidget);
+    expect(
+      find.descendant(
+        of: incomeKpi,
         matching: find.text(
           Dirams.format(thisMonthDirams, currencyLabel: state.strings.somoniShort),
         ),
@@ -85,9 +87,10 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(salaryKpi);
+    await tester.tap(incomeKpi);
     await tester.pumpAndSettle();
-    expect(find.byType(SalaryMonthScreen), findsOneWidget);
+    expect(find.byType(SalaryIncomeScreen), findsOneWidget);
+    expect(find.text('Доходы'), findsWidgets);
   });
 
   testWidgets('ScheduleCalendarScreen: полоса недели фильтрует по дню, таймлайн недели и сводка работают',
@@ -168,7 +171,7 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    final openJournal = find.textContaining('Ближайший урок:');
+    final openJournal = find.byKey(const Key('nextLessonButton'));
     await tester.ensureVisible(openJournal);
     await tester.pumpAndSettle();
     await tester.tap(openJournal);
@@ -199,30 +202,46 @@ void main() {
     expect(find.byKey(const Key('batchSubmit')), findsNothing);
   });
 
-  testWidgets('TodayScreen: быстрая панель действий открывает очередь проверки и гид преподавателя',
+  testWidgets(
+      '«Мой день»: гид преподавателя и карточка «На проверке» в блоке «Требует внимания»',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     final state = await teacherState();
+    final pending = await state.listPendingReviews();
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('todayQuickActions')), findsOneWidget);
+    final scrollable = find.byType(Scrollable).first;
+    final reviewCard = find.byKey(const Key('todayReviewQueue'));
+    if (pending.isEmpty) {
+      expect(reviewCard, findsNothing);
+    } else {
+      await tester.scrollUntilVisible(reviewCard, 200, scrollable: scrollable);
+      await tester.ensureVisible(reviewCard);
+      await tester.pumpAndSettle();
+      await tester.tap(reviewCard);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReviewQueueScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.byKey(const Key('teacherQuickGuide')));
+    final guide = find.byKey(const Key('teacherQuickGuide'));
+    await tester.scrollUntilVisible(guide, 200, scrollable: scrollable);
+    await tester.ensureVisible(guide);
     await tester.pumpAndSettle();
-    expect(find.text('Как работать в кабинете'), findsOneWidget);
+    await tester.tap(guide);
+    await tester.pumpAndSettle();
+    expect(find.text('Понятно'), findsOneWidget);
     await tester.tap(find.text('Понятно'));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const Key('todayReviewQueue')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ReviewQueueScreen), findsOneWidget);
   });
 
-  testWidgets('MaterialsScreen: компактная кнопка «Фильтры» открывает sheet и применяет фильтр статуса',
+  testWidgets(
+      'MaterialsScreen: компактная кнопка «Фильтры» открывает экран фильтров и применяет фильтр статуса',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -234,12 +253,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key('materials-filters-btn')));
     await tester.pumpAndSettle();
-    expect(find.text('Фильтры материалов'), findsOneWidget);
+    expect(find.text('Фильтры'), findsWidgets);
+    expect(find.text('Материалы группы'), findsOneWidget);
 
-    await tester.tap(find.descendant(
-      of: find.byType(BottomSheet),
-      matching: find.text(state.strings.publishStatusLabel('draft')),
-    ));
+    await tester.tap(find.byKey(const ValueKey('status-draft')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('filters-show')));
     await tester.pumpAndSettle();
 
     expect(
@@ -327,7 +346,7 @@ void main() {
     expect(find.byKey(const Key('am-type-homework')), findsOneWidget);
     expect(find.byKey(const Key('add-topic')), findsNothing,
         reason: 'добавление прямо в выбранную тему не спрашивает «Новую тему»');
-    await tester.tapAt(const Offset(10, 10));
+    await tester.tap(find.byKey(const Key('headerBack')));
     await tester.pumpAndSettle();
 
     await tester.tap(topicCard.first);
@@ -417,9 +436,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TeacherShell), findsOneWidget);
-    // AppBar flexibleSpace + шапка «Занятия» используют EduGridBackdrop; FAB только на «Мои курсы».
-    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
-    expect(find.byType(EduFab), findsNothing);
+    // Мятная шапка с тетрадной сеткой; на «Занятиях» FAB «+ Материал».
+    expect(find.byType(LiniyaMintHeader), findsOneWidget);
+    expect(find.byType(LiniyaGridBackdrop), findsOneWidget);
+    expect(find.byKey(const Key('materials-add-material')), findsOneWidget);
 
     // Номер темы (зелёный квадрат 24×24 слева от заголовка).
     final topicCard = find.byWidgetPredicate(
@@ -433,11 +453,12 @@ void main() {
     final topicId = int.parse(firstTopicKey.replaceFirst('topic-toggle-', ''));
     expect(find.byKey(ValueKey('topic-order-$topicId')), findsOneWidget);
 
-    // Переключение на «Мои курсы»: EduGridBackdrop и EduFab активны, фильтр показывает компактный счётчик.
+    // Переключение на «Мои курсы»: мятная шапка сохраняется, FAB «Создать курс», фильтр показывает компактный счётчик.
     await tester.tap(find.byKey(const Key('materials-tab-mine')));
     await tester.pumpAndSettle();
-    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
-    expect(find.byType(EduFab), findsOneWidget);
+    expect(find.byType(LiniyaMintHeader), findsOneWidget);
+    expect(find.byKey(const Key('materials-add-course')), findsOneWidget);
+    expect(find.byKey(const Key('materials-add-material')), findsNothing);
 
     // Кликабельный тег курса подставляет тег в поиск, а фильтр уровня из шторки обновляет счётчик.
     await tester.tap(find.text('Python').first);
@@ -470,7 +491,8 @@ void main() {
     // В «Каталоге центра» превью курса предлагает сразу прикрепить его к группе.
     await tester.tap(find.byKey(const Key('materials-tab-catalog')));
     await tester.pumpAndSettle();
-    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
+    expect(find.byType(LiniyaMintHeader), findsOneWidget);
+    expect(find.byKey(const Key('catalog-readonly-note')), findsOneWidget);
 
     final previewButtons = find.byWidgetPredicate(
       (w) =>
@@ -508,9 +530,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(EduGridBackdrop), findsAtLeastNWidgets(2));
+    expect(find.byType(LiniyaMintHeader), findsOneWidget);
     expect(find.byKey(const Key('courseDetailCover')), findsOneWidget);
-    expect(find.text(courses.first.title), findsOneWidget);
+    expect(find.text(courses.first.title), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

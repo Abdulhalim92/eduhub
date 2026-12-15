@@ -179,6 +179,14 @@ void main() {
     }
 
     Future<void> openCalendar(WidgetTester tester) async {
+      // На узком экране ссылка «Всё расписание» может быть ниже первого экрана.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('openCalendar')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.byKey(const Key('openCalendar')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('openCalendar')));
       await tester.pumpAndSettle();
     }
@@ -229,7 +237,12 @@ void main() {
       await tester.tap(find.text(name).last);
       await tester.pumpAndSettle();
       final expected = all.where((e) => e.centerId == only).length;
-      expect(find.byType(Card), findsNWidgets(expected.clamp(0, 10)));
+      expect(
+        find.byWidgetPredicate((w) =>
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('scheduleTile-')),
+        findsNWidgets(expected.clamp(0, 10)),
+      );
 
       // Следующая неделя: заголовок меняется, «Сегодня» возвращает.
       await tester.tap(find.byKey(const Key('periodNext')));
@@ -339,8 +352,16 @@ void main() {
       expect(inProgressSlot(state.slots), isNotNull);
       expect(find.byKey(const Key('runningLessonButton')), findsOneWidget);
       expect(find.byKey(const Key('nextLessonButton')), findsNothing,
-          reason: 'пока урок идёт, «Ближайший урок» не показываем');
-      expect(find.textContaining('Урок идёт: ${planned.groupName}'), findsOneWidget);
+          reason:
+              'пока урок идёт, кнопка «Начать урок» ближайшего урока не показывается');
+      expect(find.text('Вернуться к уроку'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('todayHero')),
+          matching: find.text(planned.groupName),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

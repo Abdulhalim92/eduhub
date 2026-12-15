@@ -9,7 +9,7 @@ import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
 import 'package:liniya_mobile/features/shared/notification_router.dart';
 import 'package:liniya_mobile/features/shared/staff_invitations_screen.dart';
 import 'package:liniya_mobile/features/teacher/groups_screen.dart';
-import 'package:liniya_mobile/features/teacher/salary_screen.dart';
+import 'package:liniya_mobile/features/teacher/salary_income_screen.dart';
 import 'package:liniya_mobile/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,18 +78,18 @@ void main() {
         reason: 'приглашение из чужого центра не переключает центр');
   });
 
-  testWidgets('зарплата: тап переключает вкладку «Зарплата»', (tester) async {
+  testWidgets('зарплата: тап открывает «Доходы» (ведомость) в профиле', (tester) async {
     tallScreen(tester);
     final state = await teacherState();
     final n = pick(state, 'salary', centerId: 1);
 
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
-    expect(find.byType(SalaryScreen), findsNothing, reason: 'до тапа открыта вкладка «Сегодня»');
+    expect(find.byType(SalaryIncomeScreen), findsNothing, reason: 'до тапа открыта вкладка «Сегодня»');
     await openSheet(tester);
     await tapNotification(tester, n);
 
-    expect(find.byType(SalaryScreen), findsOneWidget);
+    expect(find.byType(SalaryIncomeScreen), findsOneWidget);
   });
 
   testWidgets('группа: тап открывает карточку группы', (tester) async {

@@ -8,6 +8,7 @@ import '../../data/models/profile_models.dart';
 import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
+import '../notifications/teacher_notification_prefs.dart';
 import 'session_store.dart';
 
 /// Безопасное локальное хранилище настроек, сессии и локальных отметок (SharedPreferences).
@@ -34,6 +35,7 @@ class AppPreferences {
   static const _kLessonDraftPrefix = 'liniya_journal_draft_';
   static const _kProfilePrefix = 'liniya_profile_';
   static const _kPayoutPrefix = 'liniya_payout_method_';
+  static const _kTeacherNotifPrefix = 'liniya_teacher_notif_';
   static const _kStudentBonusXpPrefix = 'liniya_student_bonus_xp_';
 
   Future<SharedPreferences?> _prefs() async {
@@ -217,6 +219,30 @@ class AppPreferences {
       // Повреждённое значение — вернём null (способ по умолчанию).
     }
     return null;
+  }
+
+  /// Настройки уведомлений преподавателя — локально по аккаунту.
+  Future<void> saveTeacherNotificationPrefs(
+      int accountId, TeacherNotificationPrefs prefs) async {
+    final p = await _prefs();
+    await p?.setString(
+        '$_kTeacherNotifPrefix$accountId', jsonEncode(prefs.toJson()));
+  }
+
+  Future<TeacherNotificationPrefs> loadTeacherNotificationPrefs(
+      int accountId) async {
+    final p = await _prefs();
+    final raw = p?.getString('$_kTeacherNotifPrefix$accountId');
+    if (raw == null || raw.isEmpty) return const TeacherNotificationPrefs();
+    try {
+      final map = jsonDecode(raw);
+      if (map is Map<String, dynamic>) {
+        return TeacherNotificationPrefs.fromJson(map);
+      }
+    } catch (_) {
+      // Повреждённое значение — настройки по умолчанию.
+    }
+    return const TeacherNotificationPrefs();
   }
 
   /// Локально начисленные XP ученика (квизы, материалы, домашние задания).

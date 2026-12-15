@@ -369,6 +369,8 @@ void main() {
       await tester.tap(find.byKey(const Key('materials-filters-btn')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('view-all')));
+      await tester.tap(find.byKey(const Key('filters-show')));
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('paginatorCaption')), findsOneWidget,
           reason: 'постраничная подпись «1–10 из N»');
@@ -377,6 +379,8 @@ void main() {
       await tester.tap(find.byKey(const Key('materials-filters-btn')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('view-byLesson')));
+      await tester.tap(find.byKey(const Key('filters-show')));
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(
         find.byWidgetPredicate((w) =>
@@ -389,6 +393,8 @@ void main() {
       await tester.tap(find.byKey(const Key('materials-filters-btn')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('view-all')));
+      await tester.tap(find.byKey(const Key('filters-show')));
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('section-quiz')));
@@ -518,7 +524,7 @@ void main() {
       final state = await teacher(_NoMaterialsRepo());
       await tester.pumpWidget(host(state, MaterialsScreen(appState: state)));
       await tester.pumpAndSettle();
-      expect(find.text('Материалы'), findsOneWidget);
+      expect(find.text('Материалы'), findsWidgets);
       expect(find.text(state.strings.featureNotAvailable), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -600,7 +606,8 @@ void main() {
       await tester.tap(find.byKey(const Key('am-type-homework')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Python Junior A2'), findsWidgets);
-      await tester.tapAt(const Offset(10, 10));
+      // Форма — экран вкладки: закрываем кнопкой «назад» в шапке.
+      await tester.tap(find.byKey(const Key('headerBack')));
       await tester.pumpAndSettle();
 
       // 2. В разделе Тесты переключаем на группу 11 (Алгебра 9-класс Профи) через dropdown: тесты группы 10 не видны.

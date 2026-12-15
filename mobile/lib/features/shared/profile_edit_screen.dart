@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/design/mint_header.dart';
+import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
+import '../../core/salary/payout_mask.dart';
 import '../../data/models/profile_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
-import '../teacher/salary_payout_section.dart'
-    show channelLabel, showPayoutMethodSheet;
+import '../teacher/payout_method_screen.dart';
+import '../teacher/salary_payout_section.dart' show channelLabel;
 import 'profile_avatar.dart';
 
 /// Экран редактирования профиля: аватар (фото или пресет), имя и контактная
@@ -246,11 +249,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-              s.tr3('Редактировать профиль', 'Таҳрири профил', 'Edit profile')),
-        ),
-        body: AbsorbPointer(
+        // Кабинет преподавателя: мятная шапка вместо `AppBar` (эскиз ProfileEdit).
+        appBar: _isTeacher
+            ? null
+            : AppBar(
+                title: Text(s.tr3('Редактировать профиль', 'Таҳрири профил',
+                    'Edit profile')),
+              ),
+        body: _frame(s, AbsorbPointer(
           absorbing: !canEdit,
           child: Form(
             key: _formKey,
@@ -518,8 +524,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                             key: const Key('payoutMethodTile'),
                             contentPadding: EdgeInsets.zero,
                             title: Text(
-                              m.needsRequisites && m.requisites.isNotEmpty
-                                  ? '${channelLabel(s, m.channel)} · ${m.requisites}'
+                              m.needsRequisites &&
+                                      maskRequisites(m.requisites).isNotEmpty
+                                  ? '${channelLabel(s, m.channel)} · ${maskRequisites(m.requisites)}'
                                   : channelLabel(s, m.channel),
                               style: const TextStyle(
                                   fontWeight: FontWeight.w700, fontSize: 14),
@@ -529,8 +536,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                                 'Маркази таълимӣ маошро ба куҷо мегузаронад',
                                 'Where the center pays your salary')),
                             trailing: TextButton(
-                              onPressed: () => showPayoutMethodSheet(
-                                  context, widget.appState),
+                              onPressed: () => pushInTab<void>(
+                                  context,
+                                  (_) => PayoutMethodScreen(
+                                      appState: widget.appState)),
                               child:
                                   Text(s.tr3('Изменить', 'Тағйир', 'Change')),
                             ),
@@ -560,8 +569,24 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               ],
             ),
           ),
-        ),
+        )),
       ),
+    );
+  }
+
+  /// Для преподавателя форму оборачивает мятная шапка, для остальных — как есть.
+  Widget _frame(AppStrings s, Widget form) {
+    if (!_isTeacher) return form;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LiniyaMintHeader(
+          title: s.tr3('Редактирование профиля', 'Таҳрири профил',
+              'Edit profile'),
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        Expanded(child: form),
+      ],
     );
   }
 

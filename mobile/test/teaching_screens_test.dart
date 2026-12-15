@@ -37,8 +37,8 @@ Future<AppState> teacherState({MockEduRepository? repo}) async {
   return state;
 }
 
-Widget host(AppState s, Widget child) =>
-    MaterialApp(home: L10n(strings: s.strings, child: child));
+Widget host(AppState s, Widget child) => MaterialApp(
+    builder: (_, w) => L10n(strings: s.strings, child: w!), home: child);
 
 void main() {
   setUp(() {
@@ -350,7 +350,7 @@ void main() {
         host(state, QuizBuilderScreen(appState: state, course: course)));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.widgetWithText(TextField, 'Название теста'), 'Мини-тест');
+    await tester.enterText(find.byKey(const Key('quiz-title')), 'Мини-тест');
     await tester.tap(find.text('Добавить вопрос'));
     await tester.pumpAndSettle();
     expect(find.text('Развёрнутый ответ (вручную)'), findsNothing,
@@ -395,10 +395,10 @@ void main() {
     state.setLocale(AppLocale.tg);
     await tester.pumpWidget(host(state, WorkplacesScreen(appState: state)));
     await tester.pumpAndSettle();
-    expect(find.text('Ман дар куҷо кор мекунам'), findsOneWidget);
+    expect(find.text('Марказҳо ва нақшҳо'), findsOneWidget);
     state.setLocale(AppLocale.en);
     await tester.pumpWidget(host(state, WorkplacesScreen(appState: state)));
     await tester.pumpAndSettle();
-    expect(find.text('Where I work'), findsOneWidget);
+    expect(find.text('Centers and roles'), findsOneWidget);
   });
 }

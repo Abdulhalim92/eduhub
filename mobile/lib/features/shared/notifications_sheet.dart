@@ -15,6 +15,8 @@ Future<void> showNotificationsSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    // Поверх всей оболочки: открывается и с корня вкладки, и из шапки оболочки.
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(

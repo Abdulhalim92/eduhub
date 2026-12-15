@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../core/money/dirams.dart';
+import '../../core/salary/payout_mask.dart';
 import '../../data/models/salary_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_state.dart';
@@ -316,7 +317,7 @@ class _PayoutMethodSheetState extends State<_PayoutMethodSheet> {
                 context,
                 TeacherPayoutMethod(
                   channel: _channel,
-                  requisites: _needsReq ? _req.text.trim() : '',
+                  requisites: _needsReq ? maskRequisites(_req.text) : '',
                 ),
               );
             },

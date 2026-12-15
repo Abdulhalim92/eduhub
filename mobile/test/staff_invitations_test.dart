@@ -42,11 +42,12 @@ void main() {
   Future<void> openProfileInvitations(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('invitationBanner')));
+    await tester.tap(find.byKey(const Key('invitationsTile')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('профиль: баннер с числом приглашений открывает список', (tester) async {
+  testWidgets('профиль: строка с бейджем числа приглашений открывает список', (tester) async {
+    tallScreen(tester);
     final state = await teacherState();
     final n = state.pendingStaffInvitationsCount;
     expect(n, greaterThan(0));
@@ -56,8 +57,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
 
-    expect(find.text(state.strings.newStaffInvitationBanner(n)), findsOneWidget);
-    await tester.tap(find.byKey(const Key('invitationBanner')));
+    expect(find.byKey(const Key('invitationsBadge')), findsOneWidget);
+    expect(find.text('$n'), findsWidgets, reason: 'бейдж с числом приглашений');
+    await tester.tap(find.byKey(const Key('invitationsTile')));
     await tester.pumpAndSettle();
 
     expect(find.text('Приглашения в сотрудники'), findsOneWidget);

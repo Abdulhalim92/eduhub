@@ -7,6 +7,7 @@ import '../core/error/error_formatter.dart';
 import '../core/net/network_error.dart';
 import '../core/outbox/outbox.dart';
 import '../core/grading/quiz_models.dart';
+import '../core/notifications/teacher_notification_prefs.dart';
 import '../core/storage/app_preferences.dart';
 import '../data/models/auth_models.dart';
 import '../data/models/course_models.dart';
@@ -16,6 +17,8 @@ import '../data/models/material_models.dart';
 import '../data/models/profile_models.dart';
 import '../data/models/role_models.dart';
 import '../data/models/salary_models.dart';
+import '../data/models/salary_statement_models.dart';
+import '../data/models/teacher_chat_models.dart';
 import '../data/repositories/edu_repository.dart';
 import '../data/repositories/http_edu_repository.dart';
 import '../data/repositories/mock_edu_repository.dart';
@@ -472,6 +475,46 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  static String _isoDay(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// Начисления текущего центра за календарный месяц (для ведомости).
+  Future<List<SalaryAccrual>> listSalaryAccrualsForMonth(int year, int month) {
+    return _repo.listSalaryAccruals(
+      centerId: _centerId,
+      teacherId: _teacherId,
+      fromDate: _isoDay(DateTime(year, month, 1)),
+      toDate: _isoDay(DateTime(year, month + 1, 0)),
+      token: _token,
+    );
+  }
+
+  /// Ручные записи центра (премии, авансы, штрафы) за месяц текущего центра.
+  /// В режиме API — `ApiException.notAvailable`.
+  Future<List<SalaryAdjustment>> listSalaryAdjustments(int year, int month) {
+    return _repo.listSalaryAdjustments(
+      centerId: _centerId,
+      teacherId: _teacherId,
+      year: year,
+      month: month,
+      token: _token,
+    );
+  }
+
+  /// Настройки уведомлений преподавателя (локально, по аккаунту).
+  Future<TeacherNotificationPrefs> loadTeacherNotificationPrefs() async {
+    final sess = _session;
+    if (sess == null) return const TeacherNotificationPrefs();
+    return _prefs.loadTeacherNotificationPrefs(sess.accountId);
+  }
+
+  Future<void> saveTeacherNotificationPrefs(
+      TeacherNotificationPrefs prefs) async {
+    final sess = _session;
+    if (sess == null) return;
+    await _prefs.saveTeacherNotificationPrefs(sess.accountId, prefs);
+  }
+
   /// Демо-выплата центром за период текущим способом преподавателя.
   Future<SalaryPayout> emulateTeacherPayout({
     required String periodLabel,
@@ -694,6 +737,7 @@ class AppState extends ChangeNotifier {
     _teacherDataError = null;
     // Явное обновление (pull-to-refresh, после проведения занятия): кросс-центровой кеш тоже сбрасываем.
     teaching.clear();
+    _historyCache.clear();
     notifyListeners();
 
     try {
@@ -848,6 +892,7 @@ class AppState extends ChangeNotifier {
         idempotencyKey: key,
       );
       await _prefs.clearJournalDraft(lessonId);
+      _historyCache.clear();
       return AttendanceSaveResult(detail: updated);
     } catch (e) {
       final queued = isNetworkError(e) &&
@@ -1110,6 +1155,84 @@ class AppState extends ChangeNotifier {
   Future<Course> transferCourseToCenter(int courseId, int centerId) =>
       _repo.transferCourseToCenter(
           courseId: courseId, centerId: centerId, token: _token);
+
+  Future<List<TeacherChatPreview>> listTeacherChats() =>
+      _repo.listTeacherChats(teacherId: _teacherId, token: _token);
+
+  /// Растёт после отправки сообщения и отметки прочтения: список чатов и бейдж
+  /// вкладки перечитывают данные, даже если переписка открыта поверх другого экрана.
+  final ValueNotifier<int> teacherChatsRevision = ValueNotifier<int>(0);
+
+  Future<List<TeacherChatMessage>> listTeacherChatMessages(int chatId) =>
+      _repo.listTeacherChatMessages(chatId: chatId, token: _token);
+
+  /// Отправка с ключом идемпотентности: повтор с тем же ключом не дублирует сообщение.
+  Future<TeacherChatMessage> sendTeacherChatMessage(
+    int chatId,
+    String text, {
+    required String idempotencyKey,
+  }) async {
+    final msg = await _repo.sendTeacherChatMessage(
+      chatId: chatId,
+      text: text,
+      idempotencyKey: idempotencyKey,
+      token: _token,
+    );
+    teacherChatsRevision.value++;
+    return msg;
+  }
+
+  Future<void> markTeacherChatRead(int chatId) async {
+    await _repo.markTeacherChatRead(chatId: chatId, token: _token);
+    teacherChatsRevision.value++;
+  }
+
+  Future<List<TeacherChatContact>> listTeacherChatContacts() =>
+      _repo.listTeacherChatContacts(teacherId: _teacherId, token: _token);
+
+  /// Кеш истории групп текущего центра: один запрос на группу, пока данные не
+  /// сброшены (обновление кабинета, отметка занятия). Ключ — центр и группа.
+  final Map<String, Future<List<LessonDetail>>> _historyCache = {};
+
+  /// Проведённые занятия группы за последние [weeks] недель с отметками учеников
+  /// (посещаемость и оценки для карточек группы и ученика). Использует
+  /// существующие `listScheduleSlots` и `getLesson`; от старых к новым.
+  /// Ошибка остаётся в кеше до [force] или сброса: экран показывает повтор.
+  Future<List<LessonDetail>> loadGroupHistory(int groupId,
+      {int weeks = 8, bool force = false}) {
+    final key = '$_centerId|$groupId|$weeks';
+    if (force) _historyCache.remove(key);
+    return _historyCache.putIfAbsent(
+        key, () => _fetchGroupHistory(groupId, weeks));
+  }
+
+  Future<List<LessonDetail>> _fetchGroupHistory(int groupId, int weeks) async {
+    final now = DateTime.now();
+    final slots = await _repo.listScheduleSlots(
+      centerId: _centerId,
+      teacherId: _teacherId,
+      fromDate: _fmtDate(now.subtract(Duration(days: weeks * 7))),
+      toDate: _fmtDate(now),
+      token: _token,
+    );
+    final ids = <int>{
+      for (final sl in slots)
+        if (sl.groupId == groupId && sl.isConducted && sl.lessonId != null)
+          sl.lessonId!,
+    };
+    final details = await Future.wait([
+      for (final id in ids)
+        _repo.getLesson(centerId: _centerId, lessonId: id, token: _token),
+    ]);
+    details.sort((a, b) {
+      final byDate = a.lesson.date.compareTo(b.lesson.date);
+      return byDate != 0 ? byDate : a.lesson.id.compareTo(b.lesson.id);
+    });
+    return details;
+  }
+
+  /// Сбрасывает кеш истории групп (после отметок занятия).
+  void invalidateGroupHistory() => _historyCache.clear();
 
   Future<List<ReviewItem>> listPendingReviews() =>
       _repo.listPendingReviews(teacherId: _teacherId, token: _token);
@@ -1888,6 +2011,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _reloadScheduleOnly() async {
+    _historyCache.clear();
     final now = DateTime.now();
     _slots = await _repo.listScheduleSlots(
       centerId: _centerId,

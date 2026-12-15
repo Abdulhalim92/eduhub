@@ -15,6 +15,8 @@ import '../models/material_content_models.dart';
 import '../models/material_models.dart';
 import '../models/role_models.dart';
 import '../models/salary_models.dart';
+import '../models/salary_statement_models.dart';
+import '../models/teacher_chat_models.dart';
 import 'api_mappers.dart';
 import 'edu_repository.dart';
 
@@ -899,6 +901,16 @@ class HttpEduRepository implements EduRepository {
   }) async =>
       throw ApiException.notAvailable('выплата зарплаты');
 
+  @override
+  Future<List<SalaryAdjustment>> listSalaryAdjustments({
+    required int centerId,
+    required int teacherId,
+    required int year,
+    required int month,
+    required String token,
+  }) async =>
+      throw ApiException.notAvailable('ручные записи центра в ведомости');
+
   // --- Курсы преподавателя: эндпоинтов в backend/ пока нет (ТЗ: Q по каталогу курсов) ---
 
   @override
@@ -950,6 +962,34 @@ class HttpEduRepository implements EduRepository {
     required String token,
   }) async =>
       throw ApiException.notAvailable('передача курса в центр');
+
+  @override
+  Future<List<TeacherChatPreview>> listTeacherChats(
+          {required int teacherId, required String token}) async =>
+      throw ApiException.notAvailable('чаты преподавателя');
+
+  @override
+  Future<List<TeacherChatMessage>> listTeacherChatMessages(
+          {required int chatId, required String token}) async =>
+      throw ApiException.notAvailable('чаты преподавателя');
+
+  @override
+  Future<TeacherChatMessage> sendTeacherChatMessage(
+          {required int chatId,
+          required String text,
+          required String idempotencyKey,
+          required String token}) async =>
+      throw ApiException.notAvailable('чаты преподавателя');
+
+  @override
+  Future<void> markTeacherChatRead(
+          {required int chatId, required String token}) async =>
+      throw ApiException.notAvailable('чаты преподавателя');
+
+  @override
+  Future<List<TeacherChatContact>> listTeacherChatContacts(
+          {required int teacherId, required String token}) async =>
+      throw ApiException.notAvailable('чаты преподавателя');
 
   @override
   Future<List<ReviewItem>> listPendingReviews(

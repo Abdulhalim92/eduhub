@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../app/design/paginator.dart';
+import '../../app/design/design.dart';
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart' hide showAddMaterialSheet;
@@ -13,6 +13,7 @@ import '../../data/models/journal_models.dart';
 import '../../data/models/material_content_models.dart';
 import '../../data/models/material_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
 import 'add_material_sheet.dart';
 import 'assignment_editor_screen.dart';
@@ -22,16 +23,18 @@ import 'item_detail_screen.dart';
 import 'material_edit_screen.dart';
 import 'materials_dialogs.dart';
 import 'materials_edu_style.dart';
+import 'materials_fab.dart';
+import 'materials_filters_screen.dart';
+import 'materials_group_controls.dart';
 import 'materials_item_tile.dart';
 import 'my_courses_screen.dart';
 import 'quiz_settings_sheets.dart';
 import 'student_preview_screen.dart';
+import 'teacher_header_parts.dart';
 
 enum _MaterialsTab { groups, mine, catalog }
 
 enum _TopicAction { add, copyToGroup, preview }
-
-const int _allGroupsValue = -1;
 
 /// Вкладка «Материалы» (вариант 2 прототипа):
 /// единый 3-вкладочный переключатель («Занятия» | «Мои курсы» | «Каталог центра»),
@@ -42,11 +45,15 @@ class MaterialsScreen extends StatefulWidget {
     required this.appState,
     this.pageSize = kPageSize,
     this.embeddedInShell = false,
+    this.shell,
   });
 
   final AppState appState;
   final int pageSize;
   final bool embeddedInShell;
+
+  /// Контроллер вкладок оболочки: нужен колокольчику в шапке для переходов из уведомлений.
+  final TabbedShellController? shell;
 
   @override
   State<MaterialsScreen> createState() => _MaterialsScreenState();
@@ -252,9 +259,9 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
 
   /// Переключает тип контента; для «ДЗ» и «Тесты» автоматически подставляет
   /// последнюю выбранную группу или первую активную, чтобы избежать экрана-заглушки.
-  void _selectKind(ContentKind? kind) {
+  void _selectKind(ContentKind? kind, {MaterialMedia? media}) {
     if (kind == null) {
-      _setQuery(_query.copyWith(clearKind: true));
+      _setQuery(_query.copyWith(clearKind: true, clearMedia: true));
       return;
     }
     final needsGroup =
@@ -266,7 +273,12 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
       resolvedGroupId = hasLast ? _lastGroupId : _app.groups.first.id;
       _lastGroupId = resolvedGroupId;
     }
-    _setQuery(_query.copyWith(kind: kind, groupId: resolvedGroupId));
+    _setQuery(_query.copyWith(
+      kind: kind,
+      groupId: resolvedGroupId,
+      media: media,
+      clearMedia: media == null,
+    ));
   }
 
   void _selectGroup(int? groupId) {
@@ -401,14 +413,14 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
       case ItemAction.edit:
         ContentItem? saved;
         if (item.kind == ContentKind.assignment) {
-          saved = await pushFullScreen<ContentItem>(
+          saved = await pushInTab<ContentItem>(
               context,
               (_) => AssignmentEditorScreen(
                   appState: _app, topic: e.topic, existing: item));
         } else if (item.kind == ContentKind.material) {
           final d = await _guard(() => _app.materials.detail(item.id));
           if (d == null || !mounted) return;
-          final v = await pushFullScreen<MaterialVersion>(
+          final v = await pushInTab<MaterialVersion>(
               context, (_) => MaterialEditScreen(appState: _app, detail: d));
           if (v != null) saved = item;
         }
@@ -455,26 +467,100 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
 
   // --- построение ---
 
+  /// Мятная шапка вкладки: заголовок, центр, колокольчик, сегмент-вкладки и
+  /// панель управления текущей вкладки ([controls]).
+  Widget _header(AppStrings s, Widget controls) {
+    final tabs = LiniyaSegmentTabs(
+      labels: [s.matTabLessons, s.matTabMyCourses, s.matTabCatalog],
+      selected: _tab.index,
+      tabKeys: const [
+        Key('materials-tab-groups'),
+        Key('materials-tab-mine'),
+        Key('materials-tab-catalog'),
+      ],
+      onChanged: (i) {
+        final target = _MaterialsTab.values[i];
+        if (_tab != target) setState(() => _tab = target);
+      },
+    );
+    return LiniyaMintHeader(
+      title: s.tabMaterials,
+      subtitleWidget: TeacherCenterSubtitle(appState: _app),
+      actions: [TeacherHeaderActions(appState: _app, shell: widget.shell)],
+      extra: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [tabs, const SizedBox(height: 10), controls],
+      ),
+    );
+  }
+
+  /// Кнопка «+ Материал»: добавляет материал в урок выбранной группы.
+  Future<void> _addMaterialToLesson() async {
+    final s = L10n.of(context);
+    final topics = _query.groupId == null
+        ? _topics
+        : _topics.where((t) => t.groupId == _query.groupId).toList();
+    final topic = await pickTopicForNewMaterial(context, topics);
+    if (topic == null) {
+      if (mounted && topics.isEmpty) _snack(s.contentEmpty);
+      return;
+    }
+    if (!mounted) return;
+    await _onTopicAction(topic, _TopicAction.add);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final isGroups = _tab == _MaterialsTab.groups;
-    final gridContinuation = widget.embeddedInShell
-        ? EduStyle.headerContinuationGradient(context)
-        : null;
+    final fab = switch (_tab) {
+      _MaterialsTab.mine => EduFab(
+          key: const Key('materials-add-course'),
+          onPressed: _createCourse,
+          label: s.createCourse,
+        ),
+      _MaterialsTab.groups => EduFab(
+          key: const Key('materials-add-material'),
+          onPressed: _addMaterialToLesson,
+          label: s.kindMaterial,
+        ),
+      _MaterialsTab.catalog => null,
+    };
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: _tab == _MaterialsTab.mine
-          ? EduFab(
-              key: const Key('materials-add-course'),
-              onPressed: _createCourse,
-              label: s.createCourse,
-            )
-          : null,
+      floatingActionButton: fab,
       body: isGroups
           ? Column(
               children: [
-                _topHeader(s),
+                _header(
+                  s,
+                  MaterialsGroupControls(
+                    groups: _app.groups,
+                    query: _query,
+                    onQuery: _setQuery,
+                    onGroup: _selectGroup,
+                    onKind: _selectKind,
+                    searchController: _search,
+                    searchOpen: _searchOpen,
+                    onToggleSearch: _toggleSearch,
+                    onSearchChanged: (v) {
+                      setState(() {});
+                      _onSearch(v);
+                    },
+                    onSearchClear: () {
+                      _search.clear();
+                      setState(() {});
+                      _setQuery(_query.copyWith(search: ''));
+                    },
+                    onOpenFilters: _openFilters,
+                    onResetAll: () {
+                      _search.clear();
+                      _setQuery(_query.groupId != null
+                          ? ContentQuery(groupId: _query.groupId)
+                          : const ContentQuery());
+                    },
+                  ),
+                ),
                 PageLoadingBar(active: _pageLoading),
                 Expanded(
                   child: RefreshIndicator(
@@ -490,9 +576,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                   ? LibraryMode.mine
                   : LibraryMode.catalog,
               onReloadSignal: _libraryReload,
-              headerTop: _workspaceSwitcher(s),
-              useEduGridHeader: true,
-              eduGridColors: gridContinuation,
+              headerBuilder: (controls) => _header(s, controls),
               onCourseAttached: (groupId) {
                 setState(() => _tab = _MaterialsTab.groups);
                 _selectGroup(groupId);
@@ -501,670 +585,22 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     );
   }
 
-  Widget _topHeader(AppStrings s) {
-    final cs = Theme.of(context).colorScheme;
-    final groups = _app.groups;
-    final statusActive = _query.status != null;
-    final mediaActive = _query.media != null;
-    final viewActive = _query.view != ContentView.byGroup;
-    final filterCount =
-        (statusActive ? 1 : 0) + (mediaActive ? 1 : 0) + (viewActive ? 1 : 0);
-    final selectedGroup = _query.groupId == null
-        ? null
-        : groups.where((g) => g.id == _query.groupId).firstOrNull;
-    final groupLabel = selectedGroup?.name ??
-        s.tr3('Все группы', 'Ҳама гурӯҳҳо', 'All groups');
-    final searchBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: EduStyle.controlBorder(context)),
-    );
-
-    return EduGridBackdrop(
-      colors: widget.embeddedInShell
-          ? EduStyle.headerContinuationGradient(context)
-          : null,
-      showBottomBorder: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _workspaceSwitcher(s),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: PopupMenuButton<int>(
-                    key: const Key('materials-group-dropdown'),
-                    initialValue: _query.groupId ?? _allGroupsValue,
-                    onSelected: (v) =>
-                        _selectGroup(v == _allGroupsValue ? null : v),
-                    position: PopupMenuPosition.under,
-                    offset: const Offset(0, 6),
-                    itemBuilder: (ctx) => [
-                      PopupMenuItem<int>(
-                        key: const Key('group-opt-all'),
-                        value: _allGroupsValue,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                s.tr3(
-                                    'Все группы', 'Ҳама гурӯҳҳо', 'All groups'),
-                                style: TextStyle(
-                                  fontWeight: _query.groupId == null
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: _query.groupId == null
-                                      ? cs.primary
-                                      : cs.onSurface,
-                                ),
-                              ),
-                            ),
-                            if (_query.groupId == null)
-                              Icon(Icons.check, size: 18, color: cs.primary),
-                          ],
-                        ),
-                      ),
-                      for (final g in groups)
-                        PopupMenuItem<int>(
-                          key: ValueKey('group-opt-${g.id}'),
-                          value: g.id,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  g.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: _query.groupId == g.id
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: _query.groupId == g.id
-                                        ? cs.primary
-                                        : cs.onSurface,
-                                  ),
-                                ),
-                              ),
-                              if (_query.groupId == g.id)
-                                Icon(Icons.check, size: 18, color: cs.primary),
-                            ],
-                          ),
-                        ),
-                    ],
-                    child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
-                      decoration: BoxDecoration(
-                        color: context.isDark
-                            ? LiniyaColors.darkSurface
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _query.groupId != null
-                              ? cs.primary
-                              : (context.isDark
-                                  ? LiniyaColors.darkBorder
-                                  : LiniyaColors.slate200),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              groupLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
-                              ),
-                            ),
-                          ),
-                          Icon(Icons.arrow_drop_down,
-                              size: 22, color: context.inkSubtle),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Material(
-                  color: _searchOpen
-                      ? context.infoBg
-                      : EduStyle.controlFill(context),
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    key: const Key('materials-search-toggle'),
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: _toggleSearch,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _searchOpen
-                              ? cs.primary
-                              : EduStyle.controlBorder(context),
-                          width: _searchOpen ? 1.4 : 1,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.search,
-                        size: 20,
-                        color: _searchOpen ? cs.primary : cs.onSurface,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Material(
-                      color: filterCount > 0
-                          ? context.infoBg
-                          : EduStyle.controlFill(context),
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
-                        key: const Key('materials-filters-btn'),
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () => _openFiltersSheet(s),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: filterCount > 0
-                                  ? cs.primary
-                                  : EduStyle.controlBorder(context),
-                              width: filterCount > 0 ? 1.4 : 1,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.tune,
-                            size: 20,
-                            color: filterCount > 0 ? cs.primary : cs.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (filterCount > 0)
-                      Positioned(
-                        key: const Key('materials-filters-count'),
-                        top: -5,
-                        right: -5,
-                        child: IgnorePointer(
-                          child: Container(
-                            constraints: const BoxConstraints(
-                                minWidth: 17, minHeight: 17),
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: cs.primary,
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '$filterCount',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: cs.onPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: _searchOpen
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SizedBox(
-                        height: 40,
-                        child: TextField(
-                          key: const Key('materials-search-field'),
-                          controller: _search,
-                          onChanged: (v) {
-                            setState(() {});
-                            _onSearch(v);
-                          },
-                          decoration: InputDecoration(
-                            hintText: s.contentSearchHint,
-                            filled: true,
-                            fillColor: EduStyle.controlFill(context),
-                            border: searchBorder,
-                            enabledBorder: searchBorder,
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide:
-                                  BorderSide(color: cs.primary, width: 1.6),
-                            ),
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            suffixIcon: _search.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.close, size: 18),
-                                    onPressed: () {
-                                      _search.clear();
-                                      setState(() {});
-                                      _setQuery(_query.copyWith(search: ''));
-                                    },
-                                  )
-                                : null,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                          ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _sectionChip(s, null, s.tr3('Все', 'Ҳама', 'All'),
-                        Icons.apps_outlined),
-                    const SizedBox(width: 6),
-                    _sectionChip(
-                      s,
-                      ContentKind.material,
-                      s.kindLabel(ContentKind.material),
-                      Icons.folder_copy_outlined,
-                    ),
-                    const SizedBox(width: 6),
-                    _sectionChip(
-                      s,
-                      ContentKind.assignment,
-                      s.kindLabel(ContentKind.assignment),
-                      Icons.assignment_outlined,
-                    ),
-                    const SizedBox(width: 6),
-                    _sectionChip(
-                      s,
-                      ContentKind.quiz,
-                      s.kindLabel(ContentKind.quiz),
-                      Icons.quiz_outlined,
-                    ),
-                  ],
-                ),
-              ),
-              if (statusActive ||
-                  mediaActive ||
-                  viewActive ||
-                  _query.kind != null ||
-                  _query.search.trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (viewActive)
-                        InputChip(
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: context.infoBg,
-                          label: Text(
-                            _query.view == ContentView.byLesson
-                                ? s.tr3('По датам', 'Аз рӯи санаҳо', 'By date')
-                                : s.tr3('Списком', 'Рӯйхат', 'Flat list'),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: context.infoFg,
-                            ),
-                          ),
-                          onDeleted: () => _setQuery(
-                              _query.copyWith(view: ContentView.byGroup)),
-                        ),
-                      if (mediaActive)
-                        InputChip(
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: context.infoBg,
-                          label: Text(
-                            _query.media == MaterialMedia.video
-                                ? s.mediaVideo
-                                : s.mediaText,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: context.infoFg,
-                            ),
-                          ),
-                          onDeleted: () =>
-                              _setQuery(_query.copyWith(clearMedia: true)),
-                        ),
-                      if (statusActive)
-                        InputChip(
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          backgroundColor: context.infoBg,
-                          label: Text(
-                            s.publishStatusLabel(_query.status!.name),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: context.infoFg,
-                            ),
-                          ),
-                          onDeleted: () =>
-                              _setQuery(_query.copyWith(clearStatus: true)),
-                        ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () {
-                          _search.clear();
-                          _setQuery(_query.groupId != null
-                              ? ContentQuery(groupId: _query.groupId)
-                              : const ContentQuery());
-                        },
-                        child: Text(s.resetFilters),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-          ],
-        ),
+  /// Экран «Фильтры»: изменения применяются кнопкой «Показать».
+  Future<void> _openFilters() async {
+    final q = await pushInTab<ContentQuery>(
+      context,
+      (_) => MaterialsFiltersScreen(
+        query: _query,
+        groups: _app.groups,
+        fallbackGroupId: _lastGroupId,
       ),
     );
-  }
-
-  Widget _workspaceSwitcher(AppStrings s) {
-    final cs = Theme.of(context).colorScheme;
-    final dark = context.isDark;
-    Widget tab({
-      required Key key,
-      required String label,
-      required _MaterialsTab target,
-    }) {
-      final selected = _tab == target;
-      return Expanded(
-        child: InkWell(
-          key: key,
-          borderRadius: BorderRadius.circular(10),
-          onTap: () {
-            if (_tab != target) setState(() => _tab = target);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
-            decoration: BoxDecoration(
-              color: selected ? cs.surface : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: (dark ? Colors.black : LiniyaColors.heading)
-                            .withValues(alpha: 0.08),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: selected ? cs.primary : context.inkSubtle,
-              ),
-            ),
-          ),
-        ),
-      );
+    if (q == null || !mounted) return;
+    _search.text = q.search;
+    if (q.search.isNotEmpty && !_searchOpen) {
+      setState(() => _searchOpen = true);
     }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: dark
-            ? LiniyaColors.darkSurface.withValues(alpha: 0.55)
-            : Colors.white.withValues(alpha: 0.52),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        children: [
-          tab(
-            key: const Key('materials-tab-groups'),
-            label: s.tr3('Занятия', 'Дарсҳо', 'Lessons'),
-            target: _MaterialsTab.groups,
-          ),
-          tab(
-            key: const Key('materials-tab-mine'),
-            label: s.tr3('Мои курсы', 'Курсҳои ман', 'My courses'),
-            target: _MaterialsTab.mine,
-          ),
-          tab(
-            key: const Key('materials-tab-catalog'),
-            label: s.tr3('Каталог центра', 'Феҳристи марказ', 'Center catalog'),
-            target: _MaterialsTab.catalog,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionChip(
-      AppStrings s, ContentKind? kind, String label, IconData icon) {
-    final cs = Theme.of(context).colorScheme;
-    final selected = _query.kind == kind;
-    return ChoiceChip(
-      key: ValueKey('section-${kind?.name ?? 'all'}'),
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      avatar: Icon(icon,
-          size: 15, color: selected ? cs.onPrimary : context.inkSubtle),
-      label: Text(label, style: const TextStyle(fontSize: 12.5)),
-      selected: selected,
-      showCheckmark: false,
-      selectedColor: cs.primary,
-      backgroundColor: EduStyle.controlFill(context),
-      side: BorderSide(
-        color: selected ? cs.primary : EduStyle.controlBorder(context),
-      ),
-      labelStyle: TextStyle(
-        color: selected ? cs.onPrimary : context.ink,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-      ),
-      onSelected: (_) => _selectKind(kind),
-    );
-  }
-
-  void _openFiltersSheet(AppStrings s) {
-    final cs = Theme.of(context).colorScheme;
-    final hasExtraFilters = _query.status != null ||
-        _query.media != null ||
-        _query.view != ContentView.byGroup;
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      s.tr3('Фильтры материалов', 'Филтрҳои мавод',
-                          'Content filters'),
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                  ),
-                  if (hasExtraFilters)
-                    TextButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _setQuery(_query.copyWith(
-                          view: ContentView.byGroup,
-                          clearStatus: true,
-                          clearMedia: true,
-                        ));
-                      },
-                      child: Text(s.resetFilters),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                s.tr3('Группировка', 'Гурӯҳбандӣ', 'Grouping'),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: ctx.inkSubtle,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    key: const Key('view-byGroup'),
-                    label: Text(s.tr3('По разделам курса',
-                        'Аз рӯи бахшҳои курс', 'By course sections')),
-                    selected: _query.view == ContentView.byGroup,
-                    onSelected: (_) {
-                      Navigator.pop(ctx);
-                      _setQuery(_query.copyWith(view: ContentView.byGroup));
-                    },
-                  ),
-                  ChoiceChip(
-                    key: const Key('view-byLesson'),
-                    label: Text(s.tr3('По датам', 'Аз рӯи санаҳо', 'By date')),
-                    selected: _query.view == ContentView.byLesson,
-                    onSelected: (_) {
-                      Navigator.pop(ctx);
-                      _setQuery(_query.copyWith(view: ContentView.byLesson));
-                    },
-                  ),
-                  ChoiceChip(
-                    key: const Key('view-all'),
-                    label: Text(s.tr3('Списком', 'Рӯйхат', 'Flat list')),
-                    selected: _query.view == ContentView.all,
-                    onSelected: (_) {
-                      Navigator.pop(ctx);
-                      _setQuery(_query.copyWith(view: ContentView.all));
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                s.tr3('Формат материалов', 'Шакли мавод', 'Material format'),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: ctx.inkSubtle,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final m in <MaterialMedia?>[
-                    null,
-                    MaterialMedia.text,
-                    MaterialMedia.video,
-                  ])
-                    ChoiceChip(
-                      key: ValueKey('media-${m?.name ?? 'all'}'),
-                      label: Text(
-                        switch (m) {
-                          null => s.mediaAll,
-                          MaterialMedia.text => s.mediaText,
-                          MaterialMedia.video => s.mediaVideo,
-                        },
-                      ),
-                      selected: _query.media == m,
-                      onSelected: (_) {
-                        Navigator.pop(ctx);
-                        if (m == null) {
-                          _setQuery(_query.copyWith(clearMedia: true));
-                        } else {
-                          _setQuery(_query.copyWith(
-                            kind: ContentKind.material,
-                            media: m,
-                          ));
-                        }
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                s.statusFilterLabel,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: ctx.inkSubtle,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    label: Text(s.all),
-                    selected: _query.status == null,
-                    onSelected: (_) {
-                      Navigator.pop(ctx);
-                      _setQuery(_query.copyWith(clearStatus: true));
-                    },
-                  ),
-                  for (final st in PublishStatus.values)
-                    ChoiceChip(
-                      label: Text(s.publishStatusLabel(st.name)),
-                      selected: _query.status == st,
-                      onSelected: (_) {
-                        Navigator.pop(ctx);
-                        _setQuery(_query.copyWith(status: st));
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    _setQuery(q);
   }
 
   Course? _courseById(int? id) {

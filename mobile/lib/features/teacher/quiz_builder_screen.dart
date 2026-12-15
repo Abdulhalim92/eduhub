@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../app/design/design.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../core/grading/quiz_grader.dart';
 import '../../core/grading/quiz_models.dart';
 import '../../data/models/course_models.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
+import 'materials_edu_style.dart';
+import 'materials_form_screen.dart';
 
 /// Подпись типа вопроса.
 String quizTypeLabel(AppStrings s, QuizQuestionType t) => switch (t) {
@@ -187,58 +191,82 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(s.createTest)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          TextField(
-            controller: _title,
-            decoration: InputDecoration(labelText: s.testTitleLabel),
-          ),
-          const SizedBox(height: 12),
-          Text(s.gradingModeLabel,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          SegmentedButton<GradingMode>(
-            segments: [
-              ButtonSegment(value: GradingMode.auto, label: Text(s.gradingAuto)),
-              ButtonSegment(
-                  value: GradingMode.manual, label: Text(s.gradingManual)),
-              ButtonSegment(value: GradingMode.mixed, label: Text(s.gradingMixed)),
-            ],
-            selected: {_mode},
-            onSelectionChanged: (v) => setState(() => _mode = v.first),
-          ),
-          const SizedBox(height: 6),
-          Text(s.gradingModeHint(_mode),
-              style:
-                  TextStyle(fontSize: 12, color: context.inkSubtle)),
-          const SizedBox(height: 12),
-          for (var i = 0; i < _drafts.length; i++) _questionCard(s, i),
-          OutlinedButton.icon(
-            onPressed: _addQuestion,
-            icon: const Icon(Icons.add),
-            label: Text(s.addQuizQuestion),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: TextStyle(color: context.dangerFg)),
+    return MaterialsFormScreen(
+      title: s.createTest,
+      subtitle: widget.course.title,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      actions: [
+        LiniyaButton(
+          key: const Key('quiz-save'),
+          label: s.saveTest,
+          icon: Icons.check,
+          expanded: true,
+          loading: _saving,
+          onPressed: _save,
+        ),
+      ],
+      children: [
+        MaterialsFieldLabel(s.testTitleLabel),
+        TextField(
+          key: const Key('quiz-title'),
+          controller: _title,
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            EduBadge(
+              text: s.matQuizAutoGrade,
+              icon: Icons.bolt_outlined,
+              backgroundColor: context.successBg,
+              foregroundColor: context.successFg,
+            ),
+            EduBadge(
+              text: s.matQuizScoreToJournal,
+              icon: Icons.menu_book_outlined,
+              backgroundColor: context.infoBg,
+              foregroundColor: context.infoFg,
+            ),
           ],
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(s.saveTest),
-          ),
+        ),
+        const SizedBox(height: 12),
+        MaterialsFieldLabel(s.gradingModeLabel),
+        SegmentedButton<GradingMode>(
+          segments: [
+            ButtonSegment(value: GradingMode.auto, label: Text(s.gradingAuto)),
+            ButtonSegment(
+                value: GradingMode.manual, label: Text(s.gradingManual)),
+            ButtonSegment(
+                value: GradingMode.mixed, label: Text(s.gradingMixed)),
+          ],
+          selected: {_mode},
+          onSelectionChanged: (v) => setState(() => _mode = v.first),
+        ),
+        const SizedBox(height: 6),
+        Text(s.gradingModeHint(_mode),
+            style: TextStyle(fontSize: 12, color: context.inkSubtle)),
+        const SizedBox(height: 12),
+        for (var i = 0; i < _drafts.length; i++) _questionCard(s, i),
+        OutlinedButton.icon(
+          key: const Key('quiz-add-question'),
+          onPressed: _addQuestion,
+          icon: const Icon(Icons.add),
+          label: Text(s.addQuizQuestion),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          Text(_error!, style: TextStyle(color: context.dangerFg)),
         ],
-      ),
+      ],
     );
   }
 
   Widget _questionCard(AppStrings s, int i) {
     final d = _drafts[i];
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 10),
+      decoration: EduStyle.cardDecoration(context),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -246,8 +274,26 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
           children: [
             Row(
               children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${i + 1}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text('${i + 1}. ${quizTypeLabel(s, d.type)}',
+                  child: Text(quizTypeLabel(s, d.type),
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
                 IconButton(
