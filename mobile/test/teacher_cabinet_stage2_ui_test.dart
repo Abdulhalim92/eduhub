@@ -78,10 +78,12 @@ void main() {
       s.tabGroups,
       s.tabChats,
       s.tabMaterials,
-      s.tabProfile
+      s.incomeTitle
     ]) {
       expect(find.text(label), findsWidgets, reason: label);
     }
+    expect(find.text(s.tabProfile), findsNothing,
+        reason: 'профиль не вкладка: открывается по аватару');
     expect(find.byKey(const Key('chatsTabBadge')), findsOneWidget);
 
     await tester.tap(find.text(s.tabChats).last);

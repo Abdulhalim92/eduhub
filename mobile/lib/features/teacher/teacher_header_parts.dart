@@ -9,18 +9,24 @@ import '../../state/app_state.dart';
 import '../shared/notifications_sheet.dart';
 import 'center_switcher.dart';
 import 'schedule_calendar_screen.dart';
+import 'teacher_profile_button.dart';
 
 /// Действия справа в мятной шапке: «в очереди N» (офлайн), индикатор загрузки
-/// кабинета и колокольчик уведомлений со счётчиком. Слушает [AppState].
+/// кабинета, календарь, колокольчик уведомлений со счётчиком и аватар (вход в
+/// профиль, [showProfile]). Слушает [AppState].
 class TeacherHeaderActions extends StatelessWidget {
   const TeacherHeaderActions({
     super.key,
     required this.appState,
     this.shell,
+    this.showProfile = true,
   });
 
   final AppState appState;
   final TabbedShellController? shell;
+
+  /// Кнопка-аватар профиля; на самом экране профиля она не нужна.
+  final bool showProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -35,14 +41,23 @@ class TeacherHeaderActions extends StatelessWidget {
               message: s.pendingOpsTooltip,
               child: Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: ActionChip(
-                  key: const Key('headerOutbox'),
-                  avatar: const Icon(Icons.cloud_upload_outlined, size: 16),
-                  label: Text(
-                    s.pendingOpsLabel(appState.pendingOutboxCount),
-                    style: const TextStyle(fontSize: 12),
+                // Компактно (значок и число), чтобы три значка шапки помещались
+                // на 360 px; полная подпись «В очереди: N» — в семантике.
+                child: Semantics(
+                  button: true,
+                  label: s.pendingOpsLabel(appState.pendingOutboxCount),
+                  excludeSemantics: true,
+                  child: ActionChip(
+                    key: const Key('headerOutbox'),
+                    avatar: const Icon(Icons.cloud_upload_outlined, size: 16),
+                    label: Text(
+                      '${appState.pendingOutboxCount}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    onPressed: appState.flushOutbox,
                   ),
-                  onPressed: appState.flushOutbox,
                 ),
               ),
             ),
@@ -76,6 +91,10 @@ class TeacherHeaderActions extends StatelessWidget {
             onPressed: () =>
                 showNotificationsSheet(context, appState, shell: shell),
           ),
+          if (showProfile) ...[
+            const SizedBox(width: 8),
+            TeacherProfileButton(appState: appState, shell: shell),
+          ],
         ],
       ),
     );

@@ -62,17 +62,20 @@ class _HeaderGridPainter extends CustomPainter {
 }
 
 /// Круглая кнопка на мятной шапке (42 px, полупрозрачно-белая): «назад»,
-/// колокольчик и т.п. [badge] > 0 рисует счётчик в углу.
+/// колокольчик и т.п. [badge] > 0 рисует счётчик в углу. Вместо значка можно
+/// передать [child] (например, аватар): он занимает круг 42 px целиком.
 class LiniyaHeaderButton extends StatelessWidget {
   const LiniyaHeaderButton({
     super.key,
-    required this.icon,
+    this.icon,
+    this.child,
     required this.semanticLabel,
     required this.onPressed,
     this.badge = 0,
-  });
+  }) : assert(icon != null || child != null);
 
-  final IconData icon;
+  final IconData? icon;
+  final Widget? child;
   final String semanticLabel;
   final VoidCallback? onPressed;
   final int badge;
@@ -105,7 +108,8 @@ class LiniyaHeaderButton extends StatelessWidget {
                   child: SizedBox(
                     width: 42,
                     height: 42,
-                    child: Icon(icon, size: 22, color: context.onHeader),
+                    child: child ??
+                        Icon(icon, size: 22, color: context.onHeader),
                   ),
                 ),
               ),

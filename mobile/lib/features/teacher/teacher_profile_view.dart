@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../app/design/design.dart';
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
-import '../../core/salary/salary_calc.dart';
 import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/teacher_profile_strings.dart';
@@ -11,9 +10,6 @@ import '../../state/app_state.dart';
 import '../shared/profile_avatar.dart';
 import '../shared/profile_edit_screen.dart';
 import '../shared/staff_invitations_screen.dart';
-import 'salary_income_screen.dart';
-import 'salary_payouts_screen.dart';
-import 'salary_statement_blocks.dart';
 import 'teacher_help_screen.dart';
 import 'teacher_header_parts.dart';
 import 'teacher_logout_screen.dart';
@@ -21,15 +17,17 @@ import 'teacher_notification_settings_screen.dart';
 import 'teacher_profile_parts.dart';
 import 'workplaces_screen.dart';
 
-/// Вкладка «Профиль» кабинета преподавателя (эскиз Profile): мятная шапка с
-/// аватаром и именем, плитки группы / ученики / оценка родителей, карточка
-/// «Доходы · месяц», блок «Аккаунт», язык и тема, выход. Все вложенные экраны
-/// открываются внутри вкладки: нижнее меню остаётся видно.
+/// Профиль преподавателя (эскиз Profile): мятная шапка с кнопкой «назад»,
+/// аватаром и именем, плитки группы / ученики / оценка родителей, блок
+/// «Аккаунт», язык и тема, выход. Открывается по аватару в шапке вкладок; все
+/// вложенные экраны открываются внутри вкладки: нижнее меню остаётся видно.
+/// Доходы здесь больше не показываются: это отдельная вкладка «Доходы».
 class TeacherProfileView extends StatefulWidget {
   const TeacherProfileView({
     super.key,
     required this.appState,
     this.shell,
+    this.showBack = false,
     this.banner,
     this.infoCard = const [],
     this.onChangePassword,
@@ -39,6 +37,9 @@ class TeacherProfileView extends StatefulWidget {
 
   final AppState appState;
   final TabbedShellController? shell;
+
+  /// Кнопка «назад» в шапке (профиль открыт поверх вкладки).
+  final bool showBack;
 
   /// Предупреждение «смените временный пароль», если нужно.
   final Widget? banner;
@@ -55,40 +56,7 @@ class TeacherProfileView extends StatefulWidget {
 }
 
 class _TeacherProfileViewState extends State<TeacherProfileView> {
-  CenterForecast? _forecast;
-  int _request = 0;
-
   AppState get _app => widget.appState;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadForecast();
-  }
-
-  /// Прогноз месяца по текущему центру; без него карточка показывает только начисленное.
-  Future<void> _loadForecast() async {
-    final ticket = ++_request;
-    final centerId = _app.session?.tenantId;
-    try {
-      final f = await _app.teaching.monthForecast();
-      if (!mounted || ticket != _request) return;
-      CenterForecast? mine;
-      for (final c in f.centers) {
-        if (c.centerId == centerId) mine = c;
-      }
-      setState(() => _forecast = mine);
-    } catch (_) {
-      // Прогноз — дополнение: без него показываем начисленное.
-    }
-  }
-
-  int get _accruedThisMonth {
-    final now = DateTime.now();
-    return _app.accruals
-        .where((a) => a.at.year == now.year && a.at.month == now.month)
-        .fold<int>(0, (sum, a) => sum + a.amountDirams);
-  }
 
   void _open(WidgetBuilder b) => pushInTab<void>(context, b);
 
@@ -102,7 +70,6 @@ class _TeacherProfileViewState extends State<TeacherProfileView> {
     final name =
         _app.effectiveName.isNotEmpty ? _app.effectiveName : sess.phone;
     final students = _app.groups.fold<int>(0, (n, g) => n + g.students.length);
-    final now = DateTime.now();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,7 +77,14 @@ class _TeacherProfileViewState extends State<TeacherProfileView> {
         LiniyaMintHeader(
           title: s.tabProfile,
           subtitleWidget: TeacherCenterSubtitle(appState: _app),
-          actions: [TeacherHeaderActions(appState: _app, shell: widget.shell)],
+          onBack: widget.showBack ? () => Navigator.of(context).maybePop() : null,
+          actions: [
+            TeacherHeaderActions(
+              appState: _app,
+              shell: widget.shell,
+              showProfile: false,
+            ),
+          ],
           extra: _hero(s, sess, name),
         ),
         Expanded(
@@ -152,7 +126,6 @@ class _TeacherProfileViewState extends State<TeacherProfileView> {
                 ],
               ),
               const SizedBox(height: 12),
-              _incomeCard(s, now),
               if (widget.infoCard.isNotEmpty) ...widget.infoCard,
               const SizedBox(height: 8),
               ProfileSectionTitle(s.accountSection),
@@ -295,85 +268,6 @@ class _TeacherProfileViewState extends State<TeacherProfileView> {
           onPressed: () => _open((_) => ProfileEditScreen(appState: _app)),
         ),
       ],
-    );
-  }
-
-  Widget _incomeCard(AppStrings s, DateTime now) {
-    final accrued = _accruedThisMonth;
-    final f = _forecast;
-    final estimate = f?.estimatedTotalDirams ?? 0;
-    final progress = estimate > 0 ? accrued / estimate : 0.0;
-    return LiniyaCard(
-      key: const Key('profileIncomeCard'),
-      radius: 24,
-      color: context.successBg.withValues(alpha: 0.45),
-      borderColor: context.accent.withValues(alpha: 0.25),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            key: const Key('incomeTile'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => _open((_) => SalaryIncomeScreen(appState: _app)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.incomeCardTitle(now.month),
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: context.successFg)),
-                Text(statementMoney(s, accrued),
-                    key: const Key('profileIncomeAmount'),
-                    style: TextStyle(
-                        fontSize: 32,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: context.successFg,
-                        fontFeatures: LiniyaType.tabular)),
-                Text(s.incomePaidAtMonthEnd,
-                    style: TextStyle(fontSize: 13, color: context.inkSubtle)),
-                if (f != null && estimate > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    s.incomeForecastLine(
-                        statementMoney(s, estimate), f.conductedLessons),
-                    key: const Key('profileIncomeForecast'),
-                    style: TextStyle(fontSize: 13, color: context.inkSubtle),
-                  ),
-                  const SizedBox(height: 8),
-                  LiniyaProgressBar(value: progress, height: 8),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: LiniyaButton.secondary(
-                  key: const Key('openStatement'),
-                  label: s.statementButton,
-                  expanded: true,
-                  onPressed: () =>
-                      _open((_) => SalaryIncomeScreen(appState: _app)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LiniyaButton.secondary(
-                  key: const Key('openPayoutHistory'),
-                  label: s.salaryHistoryTitle,
-                  expanded: true,
-                  onPressed: () =>
-                      _open((_) => SalaryPayoutsScreen(appState: _app)),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 

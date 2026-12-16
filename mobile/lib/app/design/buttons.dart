@@ -5,12 +5,13 @@ import '../theme.dart';
 /// Вид кнопки «Линии».
 enum LiniyaButtonKind { primary, secondary, accent, destructive, text }
 
-/// Единая кнопка приложения: основная, вторичная (тональная), акцентная
+/// Единая кнопка приложения: основная, вторичная (контурная), акцентная
 /// (баллы и награды), опасная и текстовая.
 ///
 /// * плоская: без теней; нажатие — лёгкое сжатие за ~100 мс (без анимации,
 ///   если в системе отключены анимации);
-/// * вторичная — контурная на поверхности; янтарная «accent» только для
+/// * вторичная — заливка цвета поверхности и рамка 1.5 px цвета бренда, чтобы
+///   не сливаться с мятными карточками и фоном; янтарная «accent» только для
 ///   баллов и наград;
 /// * состояние загрузки блокирует нажатие и показывает индикатор;
 /// * минимальная высота 48, кольцо фокуса для клавиатуры и switch-управления.
@@ -73,10 +74,13 @@ class LiniyaButton extends StatefulWidget {
 }
 
 class _ButtonColors {
-  const _ButtonColors(this.bg, this.fg);
+  const _ButtonColors(this.bg, this.fg, {this.border});
 
   final Color bg;
   final Color fg;
+
+  /// Рамка (только у вторичной кнопки).
+  final Color? border;
 }
 
 class _LiniyaButtonState extends State<LiniyaButton> {
@@ -95,9 +99,10 @@ class _LiniyaButtonState extends State<LiniyaButton> {
       case LiniyaButtonKind.secondary:
         return dark
             ? const _ButtonColors(
-                LiniyaColors.darkInfoBg, LiniyaColors.darkInfoFg)
-            : const _ButtonColors(
-                LiniyaColors.brandSubtle, LiniyaColors.brandDark);
+                LiniyaColors.darkSurface, LiniyaColors.darkBrand,
+                border: LiniyaColors.darkBrand)
+            : const _ButtonColors(LiniyaColors.surface, LiniyaColors.brand,
+                border: LiniyaColors.brand);
       case LiniyaButtonKind.accent:
         return const _ButtonColors(
             LiniyaColors.accent300, LiniyaColors.accent700);
@@ -118,6 +123,9 @@ class _LiniyaButtonState extends State<LiniyaButton> {
     final bg = _enabled ? c.bg : c.bg.withValues(alpha: 0.45);
     final fg = _enabled ? c.fg : c.fg.withValues(alpha: 0.6);
     final down = _pressed && _enabled;
+    final border = c.border == null
+        ? null
+        : (_enabled ? c.border! : c.border!.withValues(alpha: 0.45));
 
     final content = Row(
       mainAxisSize: widget.expanded ? MainAxisSize.max : MainAxisSize.min,
@@ -164,7 +172,9 @@ class _LiniyaButtonState extends State<LiniyaButton> {
                   ? BorderSide(
                       color: dark ? Colors.white : LiniyaColors.heading,
                       width: 2)
-                  : BorderSide.none,
+                  : (border == null
+                      ? BorderSide.none
+                      : BorderSide(color: border, width: 1.5)),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(

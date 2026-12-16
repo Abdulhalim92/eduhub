@@ -305,7 +305,7 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Профиль'));
+    await tester.tap(find.byKey(const Key('headerProfile')));
     await tester.pumpAndSettle();
 
     // Баннер приглашений сверху сдвигает переключатель темы: подтягиваем во вьюпорт.
@@ -789,12 +789,10 @@ void main() {
     await tester.tap(closeTeam);
     await settleLive(tester);
 
-    // Выход из журнала и проверка прогноза в «Доходах» (раздел профиля)
+    // Выход из журнала и проверка прогноза во вкладке «Доходы»
     await tester.tap(find.byKey(const Key('headerBack')));
     await settleLive(tester);
-    await tester.tap(find.byIcon(Icons.person_outline));
-    await settleLive(tester);
-    await tester.tap(find.byKey(const Key('incomeTile')));
+    await tester.tap(find.byIcon(Icons.payments_outlined));
     await settleLive(tester);
     // «Доходы» — ведомость за месяц: плашка статуса и блок «Начислено по схемам».
     expect(find.byKey(const Key('statementStatus')), findsOneWidget);

@@ -331,6 +331,8 @@ extension TeacherCabinetStrings on AppStrings {
       tr3('Открыть журнал', 'Кушодани журнал', 'Open the journal');
 
   /// Короткая подпись кнопки на карточке группы: помещается в одну строку на 360 px.
+  String studentPointsLine(int n) =>
+      tr3('Баллы: $n', 'Баллҳо: $n', 'Points: $n');
   String get groupJournalShort => tr3('Журнал', 'Журнал', 'Journal');
 
   // --- Группы ---

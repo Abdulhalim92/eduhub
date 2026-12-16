@@ -142,11 +142,32 @@ class _OverdrawnRepo extends MockEduRepository {
   }
 }
 
+/// Нет ни выплат, ни начислений: история пуста.
 class _EmptyPayoutsRepo extends MockEduRepository {
   @override
   Future<List<SalaryPayout>> listTeacherPayouts({
     required int centerId,
     required int teacherId,
+    required String token,
+  }) async =>
+      const [];
+
+  @override
+  Future<List<SalaryAccrual>> listSalaryAccruals({
+    required int centerId,
+    required int teacherId,
+    String? fromDate,
+    String? toDate,
+    required String token,
+  }) async =>
+      const [];
+
+  @override
+  Future<List<SalaryAdjustment>> listSalaryAdjustments({
+    required int centerId,
+    required int teacherId,
+    required int year,
+    required int month,
     required String token,
   }) async =>
       const [];
@@ -191,7 +212,7 @@ void main() {
       final state = await teacherState();
       await tester.pumpWidget(LiniyaApp(appState: state));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(find.byKey(const Key('headerProfile')));
       await tester.pumpAndSettle();
 
       expect(find.text('Профиль'), findsWidgets);
@@ -209,10 +230,14 @@ void main() {
               of: find.byKey(const Key('profileStatRating')),
               matching: find.text('—')),
           findsOneWidget);
-      expect(find.byKey(const Key('profileIncomeCard')), findsOneWidget);
-      expect(find.text('Центр выплачивает в конце месяца'), findsOneWidget);
-      expect(find.text('Ведомость'), findsOneWidget);
-      expect(find.text('История выплат'), findsOneWidget);
+      // Доходы вынесены во вкладку: в профиле карточки и кнопок ведомости нет.
+      expect(find.byKey(const Key('profileIncomeCard')), findsNothing);
+      expect(find.byKey(const Key('incomeTile')), findsNothing);
+      expect(find.byKey(const Key('openStatement')), findsNothing);
+      expect(find.byKey(const Key('openPayoutHistory')), findsNothing);
+      expect(find.text('Центр выплачивает в конце месяца'), findsNothing);
+      // Профиль открыт обычным экраном: «назад» есть, меню видно.
+      expect(find.byKey(const Key('headerBack')), findsOneWidget);
       for (final t in [
         'Аккаунт',
         'Центры и роли',
@@ -235,12 +260,11 @@ void main() {
       final state = await teacherState();
       await tester.pumpWidget(LiniyaApp(appState: state));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('incomeTile')));
+      await tester.tap(find.byIcon(Icons.payments_outlined));
       await tester.pumpAndSettle();
       expect(find.byType(SalaryIncomeScreen), findsOneWidget);
+      expect(find.byKey(const Key('headerBack')), findsNothing,
+          reason: 'вкладка «Доходы» без «назад»');
       expect(find.byKey(const Key('statementStatus')), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.text('Зарплата'), findsNothing);
@@ -264,11 +288,11 @@ void main() {
       state.setLocale(AppLocale.en);
       await tester.pumpWidget(LiniyaApp(appState: state));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(find.byKey(const Key('headerProfile')));
       await tester.pumpAndSettle();
       expect(find.text('Account'), findsOneWidget);
       expect(find.text('Centers and roles'), findsOneWidget);
-      expect(find.text('Payout history'), findsOneWidget);
+      expect(find.text('Payout history'), findsNothing);
     });
 
     testWidgets('выход: «Остаться» возвращает, «Выйти» завершает сеанс',
@@ -277,7 +301,7 @@ void main() {
       final state = await teacherState();
       await tester.pumpWidget(LiniyaApp(appState: state));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(find.byKey(const Key('headerProfile')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('logoutButton')));
@@ -428,14 +452,24 @@ void main() {
       expect(find.text('Выплаты центра'), findsOneWidget);
       final row = find.byKey(Key('payoutMonth-${p.year}-${p.month}'));
       expect(row, findsOneWidget);
-      expect(find.text('выплачено'), findsWidgets);
+      expect(find.byKey(Key('payoutStatus-${p.year}-${p.month}')), findsOneWidget);
       expect(find.textContaining('наличными в центре'), findsWidgets);
-      expect(find.textContaining('сторно'), findsNothing,
-          reason: 'подпись про сторно — на экране ведомости');
+      expect(find.byKey(const Key('payoutsImmutable')), findsOneWidget);
+      expect(find.textContaining('сторно'), findsOneWidget,
+          reason: 'подпись про сторно сохранена и на экране истории');
 
-      await tester.tap(row);
+      // Строка раскрывается в разбивку; ведомость открывается кнопкой.
+      expect(find.byKey(Key('payoutDetails-${p.year}-${p.month}')), findsNothing);
+      await tester.tap(find.byKey(Key('payoutToggle-${p.year}-${p.month}')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('payoutDetails-${p.year}-${p.month}')), findsOneWidget);
+      final open = find.byKey(Key('payoutOpenStatement-${p.year}-${p.month}'));
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
       await tester.pumpAndSettle();
       expect(find.byType(SalaryIncomeScreen), findsOneWidget);
+      expect(find.byKey(const Key('headerBack')), findsOneWidget);
     });
 
     testWidgets('способ «на карту •• 4417»: полный номер не показывается',

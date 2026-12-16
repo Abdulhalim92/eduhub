@@ -86,13 +86,14 @@ Future<void> openNotificationTarget({
       case 'materials':
         shell?.goTo(kTeacherTabMaterials);
       case 'salary':
-        // Зарплата — раздел «Доходы» в профиле: открываем профиль и экран доходов.
-        shell?.goTo(kTeacherTabProfile);
-        await _open<void>(
-          shell,
-          navigator,
-          (_) => SalaryIncomeScreen(appState: app),
-        );
+        // Зарплата — вкладка «Доходы» (ведомость текущего месяца).
+        if (shell != null) {
+          shell.goTo(kTeacherTabIncome);
+        } else {
+          await navigator.push(MaterialPageRoute<void>(
+            builder: (_) => SalaryIncomeScreen(appState: app),
+          ));
+        }
       case 'group':
         final matched = app.groups.where((g) => g.id == n.targetId);
         if (matched.isEmpty) {

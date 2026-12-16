@@ -251,12 +251,16 @@ class StatementAdjustmentsSection extends StatelessWidget {
     super.key,
     required this.statement,
     this.unavailable = false,
+    this.showNoPenaltiesNote = true,
   });
 
   final SalaryStatement statement;
 
   /// Режим API: сервер ручных записей не отдаёт.
   final bool unavailable;
+
+  /// Строка «Штрафов нет» привязана к одному месяцу; для периода её скрывают.
+  final bool showNoPenaltiesNote;
 
   @override
   Widget build(BuildContext context) {
@@ -318,7 +322,7 @@ class StatementAdjustmentsSection extends StatelessWidget {
                 ),
               ),
             ),
-          if (items.isNotEmpty && !hasPenalty)
+          if (showNoPenaltiesNote && items.isNotEmpty && !hasPenalty)
             LiniyaRowCard(
               key: const Key('noPenalties'),
               title: s.noPenaltiesTitle,

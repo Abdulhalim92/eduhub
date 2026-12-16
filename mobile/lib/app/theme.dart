@@ -145,6 +145,23 @@ class LiniyaColors {
 
   // --- Янтарь для полос статуса «опоздал» и обводок ---
   static const Color amberStripe = Color(0xFFD49A1F);
+
+  // --- Диаграммы доходов: различимые оттенки для светлой и тёмной темы ---
+  // Данные не кодируются одним цветом: в каждой диаграмме есть подписи.
+  static const Color chartFixed = Color(0xFF158051);
+  static const Color chartPerHead = Color(0xFF3B6FB6);
+  static const Color chartRevShare = Color(0xFFD97706);
+  static const Color chartSubstitution = Color(0xFF7E57B5);
+  static const Color chartOther = Color(0xFF5D7366);
+  static const Color chartBonus = Color(0xFFB83B73);
+  static const Color chartMonthBar = Color(0xFFA7C2B3);
+  static const Color darkChartFixed = Color(0xFF4FC38A);
+  static const Color darkChartPerHead = Color(0xFF7FAEE8);
+  static const Color darkChartRevShare = Color(0xFFF2B35C);
+  static const Color darkChartSubstitution = Color(0xFFB99BE6);
+  static const Color darkChartOther = Color(0xFF96ADA0);
+  static const Color darkChartBonus = Color(0xFFEE8DB5);
+  static const Color darkChartMonthBar = Color(0xFF3F5A4B);
 }
 
 /// Пара «фон / буквы» цветного аватара по имени.
@@ -387,6 +404,23 @@ extension LiniyaThemeColors on BuildContext {
   Color get blueBg => isDark ? LiniyaColors.darkBlueBg : LiniyaColors.blue50;
   Color get blueFg => isDark ? LiniyaColors.darkBlueFg : LiniyaColors.blue700;
 
+  /// Цвета диаграмм доходов (см. `LiniyaColors.chart*`).
+  Color get chartFixed =>
+      isDark ? LiniyaColors.darkChartFixed : LiniyaColors.chartFixed;
+  Color get chartPerHead =>
+      isDark ? LiniyaColors.darkChartPerHead : LiniyaColors.chartPerHead;
+  Color get chartRevShare =>
+      isDark ? LiniyaColors.darkChartRevShare : LiniyaColors.chartRevShare;
+  Color get chartSubstitution => isDark
+      ? LiniyaColors.darkChartSubstitution
+      : LiniyaColors.chartSubstitution;
+  Color get chartOther =>
+      isDark ? LiniyaColors.darkChartOther : LiniyaColors.chartOther;
+  Color get chartBonus =>
+      isDark ? LiniyaColors.darkChartBonus : LiniyaColors.chartBonus;
+  Color get chartMonthBar =>
+      isDark ? LiniyaColors.darkChartMonthBar : LiniyaColors.chartMonthBar;
+
   Color get infoBg =>
       isDark ? LiniyaColors.darkInfoBg : LiniyaColors.brandSubtle;
   Color get infoFg =>
@@ -447,7 +481,6 @@ ThemeData _build({required bool dark}) {
   final tonalBg = dark
       ? LiniyaColors.darkInfoBg.withValues(alpha: 0.72)
       : LiniyaColors.brandSubtle;
-  final tonalFg = dark ? LiniyaColors.darkInfoFg : LiniyaColors.brandDark;
 
   final base = ThemeData(
     useMaterial3: true,
@@ -477,7 +510,10 @@ ThemeData _build({required bool dark}) {
     if (states.contains(WidgetState.focused)) {
       return BorderSide(color: primary, width: 2);
     }
-    return BorderSide(color: hairline);
+    if (states.contains(WidgetState.disabled)) {
+      return BorderSide(color: primary.withValues(alpha: 0.45), width: 1.5);
+    }
+    return BorderSide(color: primary, width: 1.5);
   });
 
   // Мягкий отклик нажатия.
@@ -596,11 +632,12 @@ ThemeData _build({required bool dark}) {
             labelLarge.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
       ).copyWith(overlayColor: pressedOverlay),
     ),
-    // Вторичная кнопка: мягкая мятная тональная подложка вместо жёсткой рамки.
+    // Вторичная кнопка: поверхность и рамка 1.5 px цвета бренда (как
+    // `LiniyaButton.secondary`), чтобы не сливаться с мятными карточками.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: tonalFg,
-        backgroundColor: tonalBg.withValues(alpha: 0.72),
+        foregroundColor: primary,
+        backgroundColor: surface,
         minimumSize: const Size(48, 50),
         padding: const EdgeInsets.symmetric(horizontal: 18),
         shape: _buttonShape,

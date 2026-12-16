@@ -2,23 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
-import '../../app/widgets.dart';
-import '../../data/models/auth_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/teacher_cabinet_strings.dart';
 import '../../state/app_state.dart';
-import '../shared/notifications_sheet.dart';
-import '../shared/profile_screen.dart';
 import '../../core/chat/teacher_chat_logic.dart';
-import 'center_switcher.dart';
 import 'chats_screen.dart';
 import 'groups_screen.dart';
 import 'materials_screen.dart';
-import 'teacher_tabs.dart';
+import 'salary_income_screen.dart';
 import 'today_screen.dart';
 
 /// Главный контейнер контура Преподавателя: «Мой день», «Группы», «Чаты»,
-/// «Материалы», «Профиль» + Центр уведомлений.
+/// «Материалы», «Доходы» + Центр уведомлений. Профиль открывается по аватару
+/// в шапке вкладок.
 class TeacherShell extends StatefulWidget {
   const TeacherShell({super.key, required this.appState});
 
@@ -70,127 +66,6 @@ class _TeacherShellState extends State<TeacherShell> {
   WidgetBuilder _root(Widget Function() screen) =>
       (_) => AnimatedBuilder(animation: _app, builder: (_, __) => screen());
 
-  PreferredSizeWidget? _appBar(BuildContext context, int index) {
-    final s = L10n.of(context);
-    final sess = _app.session!;
-    // Все вкладки («Мой день», «Группы», «Чаты», «Материалы», «Профиль») рисуют
-    // собственную мятную шапку внутри экрана.
-    if (index == kTeacherTabToday ||
-        index == kTeacherTabGroups ||
-        index == kTeacherTabChats ||
-        index == kTeacherTabMaterials ||
-        index == kTeacherTabProfile) {
-      return null;
-    }
-    final titles = {
-      kTeacherTabProfile: s.tabProfile,
-    };
-    return AppBar(
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            titles[index] ?? '',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-          _centerLine(context, s, sess),
-        ],
-      ),
-      actions: [
-        if (_app.pendingOutboxCount > 0)
-          Tooltip(
-            message: s.pendingOpsTooltip,
-            child: TextButton.icon(
-              onPressed: _app.flushOutbox,
-              style: TextButton.styleFrom(
-                foregroundColor: context.onHeader,
-                minimumSize: const Size(40, 36),
-              ),
-              icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-              label: Text(
-                s.pendingOpsLabel(_app.pendingOutboxCount),
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ),
-        NotificationsBellButton(
-          appState: _app,
-          onOpen: () => showNotificationsSheet(context, _app, shell: _shell),
-        ),
-        if (_app.isLoadingTeacherData)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: context.onHeader,
-                ),
-              ),
-            ),
-          )
-        else
-          IconButton(
-            onPressed: _app.refreshTeacherWorkspace,
-            icon: const Icon(Icons.refresh),
-            tooltip: s.retry,
-          ),
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: TextButton(
-            onPressed: _app.toggleLocale,
-            style: TextButton.styleFrom(
-              foregroundColor: context.onHeader,
-              minimumSize: const Size(40, 36),
-            ),
-            child: Text(
-              switch (_app.locale) {
-                AppLocale.ru => 'RU',
-                AppLocale.tg => 'TJ',
-                AppLocale.en => 'EN',
-              },
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Подзаголовок шапки. Если центров несколько, название центра — кнопка выбора центра.
-  Widget _centerLine(BuildContext context, AppStrings s, MobileSession sess) {
-    final style = TextStyle(
-      fontSize: 12,
-      color: context.onHeaderMuted,
-      fontWeight: FontWeight.w400,
-    );
-    final multi = _app.centersForRole('teacher').length > 1;
-    if (!multi) {
-      return Text('${sess.tenantName} · ${s.roleName(sess.role)}', style: style);
-    }
-    return InkWell(
-      key: const Key('centerSwitcher'),
-      onTap: () => showCenterSwitcherSheet(context, _app),
-      borderRadius: BorderRadius.circular(6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(
-            child: Text(
-              '${sess.tenantName} · ${s.roleName(sess.role)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
-          ),
-          Icon(Icons.arrow_drop_down, size: 18, color: context.onHeaderMuted),
-        ],
-      ),
-    );
-  }
-
   Widget? _errorOverlay(AppStrings s) {
     if (_app.teacherDataError == null || _app.groups.isNotEmpty) return null;
     return Center(
@@ -229,7 +104,8 @@ class _TeacherShellState extends State<TeacherShell> {
       key: ValueKey('teacher-$tenant'),
       initialIndex: _resumeTab,
       resetOnSelect: true,
-      rootAppBarBuilder: _appBar,
+      // Все вкладки рисуют собственную мятную шапку внутри экрана.
+      rootAppBarBuilder: (_, __) => null,
       controller: _shell,
       overlay: _errorOverlay(s),
       tabs: [
@@ -275,11 +151,15 @@ class _TeacherShellState extends State<TeacherShell> {
         ),
         TabbedShellTab(
           destination: NavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: s.tabProfile,
+            icon: const Icon(Icons.payments_outlined),
+            selectedIcon: const Icon(Icons.payments),
+            label: s.incomeTitle,
           ),
-          rootBuilder: _root(() => ProfileScreen(appState: _app, shell: _shell)),
+          rootBuilder: _root(() => SalaryIncomeScreen(
+                appState: _app,
+                asTab: true,
+                shell: _shell,
+              )),
         ),
       ],
     );

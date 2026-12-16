@@ -40,7 +40,7 @@ void main() {
   }
 
   Future<void> openProfileInvitations(WidgetTester tester) async {
-    await tester.tap(find.byIcon(Icons.person_outline).last);
+    await tester.tap(find.byKey(const Key('headerProfile')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('invitationsTile')));
     await tester.pumpAndSettle();
@@ -54,7 +54,7 @@ void main() {
 
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline).last);
+    await tester.tap(find.byKey(const Key('headerProfile')));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('invitationsBadge')), findsOneWidget);

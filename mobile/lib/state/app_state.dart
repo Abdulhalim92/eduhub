@@ -478,10 +478,12 @@ class AppState extends ChangeNotifier {
   static String _isoDay(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  /// Начисления текущего центра за календарный месяц (для ведомости).
-  Future<List<SalaryAccrual>> listSalaryAccrualsForMonth(int year, int month) {
+  /// Начисления за календарный месяц (для ведомости): текущего центра или
+  /// [centerId], если он задан (фильтр «Центр» во вкладке «Доходы»).
+  Future<List<SalaryAccrual>> listSalaryAccrualsForMonth(int year, int month,
+      {int? centerId}) {
     return _repo.listSalaryAccruals(
-      centerId: _centerId,
+      centerId: centerId ?? _centerId,
       teacherId: _teacherId,
       fromDate: _isoDay(DateTime(year, month, 1)),
       toDate: _isoDay(DateTime(year, month + 1, 0)),
@@ -489,11 +491,12 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// Ручные записи центра (премии, авансы, штрафы) за месяц текущего центра.
-  /// В режиме API — `ApiException.notAvailable`.
-  Future<List<SalaryAdjustment>> listSalaryAdjustments(int year, int month) {
+  /// Ручные записи центра (премии, авансы, штрафы) за месяц: текущего центра
+  /// или [centerId], если он задан. В режиме API — `ApiException.notAvailable`.
+  Future<List<SalaryAdjustment>> listSalaryAdjustments(int year, int month,
+      {int? centerId}) {
     return _repo.listSalaryAdjustments(
-      centerId: _centerId,
+      centerId: centerId ?? _centerId,
       teacherId: _teacherId,
       year: year,
       month: month,

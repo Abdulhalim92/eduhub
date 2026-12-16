@@ -5,39 +5,74 @@ import '../../app/tabbed_shell.dart';
 import '../../app/theme.dart';
 import '../../core/error/error_formatter.dart';
 import '../../core/salary/payout_status.dart';
-import '../../data/models/salary_statement_models.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/teacher_cabinet_strings.dart';
 import '../../l10n/teacher_profile_strings.dart';
 import '../../state/app_state.dart';
 import '../../state/salary_statement_loader.dart';
-import 'payout_method_screen.dart';
-import 'salary_accruals_screen.dart';
-import 'salary_scheme_screen.dart';
+import 'income_tab_view.dart';
 import 'salary_statement_blocks.dart';
+import 'statement_shared_parts.dart';
 
 /// «Доходы»: ведомость преподавателя за месяц (CTR-PAY-030): итог к выплате,
 /// статус месяца, начислено по схемам, ручные записи центра и таблица итога.
 /// Без [year] и [month] показывает текущий месяц; из «Истории выплат» открывается
-/// ведомость прошлого месяца. Все деньги — целые дирамы. Центр выплачивает
-/// зарплату в конце месяца: на экране завершения урока денег нет.
-class SalaryIncomeScreen extends StatefulWidget {
+/// ведомость прошлого месяца ([centerId] — центр строки истории; без него —
+/// текущий центр). Все деньги — целые дирамы. Центр выплачивает зарплату в
+/// конце месяца: на экране завершения урока денег нет.
+///
+/// С [asTab] экран служит корнем вкладки «Доходы»: без кнопки «назад», с
+/// календарём, колокольчиком и аватаром в шапке, фильтрами по периоду, центру,
+/// группе и схеме и диаграммами (см. [IncomeTabView]).
+class SalaryIncomeScreen extends StatelessWidget {
   const SalaryIncomeScreen({
     super.key,
     required this.appState,
     this.year,
     this.month,
+    this.centerId,
+    this.asTab = false,
+    this.shell,
   });
 
   final AppState appState;
   final int? year;
   final int? month;
+  final int? centerId;
+  final bool asTab;
+  final TabbedShellController? shell;
 
   @override
-  State<SalaryIncomeScreen> createState() => _SalaryIncomeScreenState();
+  Widget build(BuildContext context) {
+    if (asTab) return IncomeTabView(appState: appState, shell: shell);
+    return _StatementMonthScreen(
+      appState: appState,
+      year: year,
+      month: month,
+      centerId: centerId,
+    );
+  }
 }
 
-class _SalaryIncomeScreenState extends State<SalaryIncomeScreen> {
+/// Ведомость одного месяца с кнопкой «назад» (не вкладка).
+class _StatementMonthScreen extends StatefulWidget {
+  const _StatementMonthScreen({
+    required this.appState,
+    this.year,
+    this.month,
+    this.centerId,
+  });
+
+  final AppState appState;
+  final int? year;
+  final int? month;
+  final int? centerId;
+
+  @override
+  State<_StatementMonthScreen> createState() => _SalaryIncomeScreenState();
+}
+
+class _SalaryIncomeScreenState extends State<_StatementMonthScreen> {
   SalaryStatementData? _data;
   Object? _error;
   bool _loading = true;
@@ -62,7 +97,7 @@ class _SalaryIncomeScreenState extends State<SalaryIncomeScreen> {
     });
     try {
       final data = await loadSalaryStatement(widget.appState,
-          year: _year, month: _month);
+          year: _year, month: _month, centerId: widget.centerId);
       if (!mounted || ticket != _request) return;
       setState(() => _data = data);
     } catch (e) {
@@ -105,58 +140,12 @@ class _SalaryIncomeScreenState extends State<SalaryIncomeScreen> {
                 ? s.incomeHeaderSub(_month, _year)
                 : s.statementArchiveSub(_month, _year),
             onBack: () => Navigator.of(context).maybePop(),
-            extra: data == null ? null : _hero(s, data.statement),
+            extra:
+                data == null ? null : StatementHero(statement: data.statement),
           ),
           Expanded(child: _body(s, data)),
         ],
       ),
-    );
-  }
-
-  Widget _hero(AppStrings s, SalaryStatement st) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(s.statementHeaderTitle(_month, _year),
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: context.successFg)),
-        Text(statementMoney(s, st.payableDirams),
-            key: const Key('statementPayable'),
-            style: TextStyle(
-                fontSize: 36,
-                height: 1.15,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1,
-                color: context.successFg,
-                fontFeatures: LiniyaType.tabular)),
-        Text(
-          s.payableBreakdown(
-            accrued: statementMoney(s, st.accruedDirams),
-            bonus: st.bonusDirams,
-            advance: st.advanceDirams,
-            penalty: st.penaltyDirams,
-            money: (d) => statementMoney(s, d),
-          ),
-          style:
-              TextStyle(fontSize: 13, height: 1.35, color: context.inkSubtle),
-        ),
-        if (st.overdrawnDirams > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              s.overdrawnNote(statementMoney(s, st.netDirams),
-                  statementMoney(s, st.overdrawnDirams)),
-              key: const Key('statementOverdrawnNote'),
-              style: TextStyle(
-                  fontSize: 13,
-                  height: 1.35,
-                  fontWeight: FontWeight.w700,
-                  color: context.dangerFg),
-            ),
-          ),
-      ],
     );
   }
 
@@ -197,39 +186,8 @@ class _SalaryIncomeScreenState extends State<SalaryIncomeScreen> {
           const SizedBox(height: 16),
           StatementTotalsTable(statement: st),
           const SizedBox(height: 16),
-          if (_isCurrent) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: LiniyaButton.secondary(
-                    key: const Key('openScheme'),
-                    label: s.schemeButton,
-                    expanded: true,
-                    onPressed: () => pushInTab<void>(context,
-                        (_) => SalarySchemeScreen(appState: widget.appState)),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: LiniyaButton.secondary(
-                    key: const Key('openPayoutMethod'),
-                    label: s.payoutMethodButton,
-                    expanded: true,
-                    onPressed: () => pushInTab<void>(context,
-                        (_) => PayoutMethodScreen(appState: widget.appState)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-          ],
-          LiniyaButton.text(
-            key: const Key('openAccrualsByLesson'),
-            label: s.accrualsByLessonButton,
-            expanded: true,
-            onPressed: () => pushInTab<void>(context,
-                (_) => SalaryAccrualsScreen(appState: widget.appState)),
-          ),
+          StatementActionButtons(
+              appState: widget.appState, showMainActions: _isCurrent),
           if (canSimulate) ...[
             const SizedBox(height: 4),
             LiniyaButton.text(
