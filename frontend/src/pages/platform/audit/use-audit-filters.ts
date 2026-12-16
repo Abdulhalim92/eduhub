@@ -1,6 +1,6 @@
 /* Фильтры журнала в адресе: поиск, действие, тип объекта, период, страница. */
 import { PAGE_SIZE } from '@/lib/pager'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetAuditQuery } from './api/auditApi'
 
 export const ENTITY_TYPES = ['', 'center', 'plan', 'course', 'sms-package'] as const

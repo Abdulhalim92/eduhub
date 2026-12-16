@@ -5,10 +5,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { Panel } from '@/components/Panel'
-import { Person } from '@/components/Person'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Panel } from '@/global/components/Panel'
+import { Person } from '@/global/components/Person'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
-import { formatDay } from '@/lib/format'
+import { formatDay, formatPhone } from '@/lib/format'
 import { UserStatusBadge } from '@/features/cabinet/UserStatusBadge'
 import { useRemoveGroupStudentMutation } from '../../api/groupsApi'
 import type { GroupDetail, GroupStudent } from '../../api/types'
@@ -37,7 +37,7 @@ export function Students({ data }: { data: GroupDetail }) {
 
   const columns: Column<GroupStudent>[] = [
     { key: 'name', header: t('users.columns.name'), card: 'title', cell: s => <Person name={s.name} /> },
-    { key: 'phone', header: t('users.columns.phone'), className: 'tabular-nums text-slate-600', cell: s => s.phone },
+    { key: 'phone', header: t('users.columns.phone'), className: 'tabular-nums text-slate-600', cell: s => formatPhone(s.phone) },
     { key: 'joined', header: t('groups.page.joined'), className: 'text-slate-500', cell: s => formatDay(s.joinedAt) },
     { key: 'status', header: t('users.columns.status'), cell: s => <UserStatusBadge status={s.status} /> },
   ]

@@ -3,7 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { QueryError } from '@/components/QueryError'
+import { QueryError } from '@/global/components/QueryError'
 import { cn } from '@/lib/utils'
 import { INTEGRATION_KINDS, useGetIntegrationsQuery, useSetIntegrationMutation, type IntegrationKind } from './api/integrationsApi'
 

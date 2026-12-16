@@ -5,15 +5,16 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
-import { StatusBadge } from '@/components/StatusBadge'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { formatDay } from '@/lib/format'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useAssignDiscountMutation, useAssignFamilyDiscountMutation, useGetDiscountRulesQuery, useGetStudentDiscountsQuery, useRevokeDiscountMutation } from './api/discountsApi'
 import { ruleUntil, ruleValue } from './rule-value'
+import { FormSelect } from '@/global/components/Select'
 
 export type DiscountTarget = { centerId: number; studentId: number; name: string }
 
@@ -35,7 +36,7 @@ function Body({ target, onClose }: { target: DiscountTarget; onClose: () => void
   const [assignFamily, af] = useAssignFamilyDiscountMutation()
   const [revoke] = useRevokeDiscountMutation()
   const [family, setFamily] = useState(false)
-  const { register, handleSubmit, setError, clearErrors, formState, reset } = useForm({ defaultValues: { ruleId: '', reason: '' } })
+  const { control, register, handleSubmit, setError, clearErrors, formState, reset } = useForm({ defaultValues: { ruleId: '', reason: '' } })
   const e = formState.errors
 
   const onSubmit = handleSubmit(async v => {
@@ -81,14 +82,14 @@ function Body({ target, onClose }: { target: DiscountTarget; onClose: () => void
       </ul>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 border-t border-slate-100 pt-4">
         <Field label={t('discounts.student.rule')} htmlFor="sd-rule" required error={e.ruleId?.message}>
-          <select className={inputClass(e.ruleId)} {...fieldAria('sd-rule', e.ruleId?.message)} {...register('ruleId', { onChange: () => clearErrors('ruleId') })}>
+          <FormSelect control={control} name="ruleId" {...fieldAria('sd-rule', e.ruleId?.message)} onValueChange={() => clearErrors('ruleId')}>
             <option value="">{rules.length ? t('discounts.student.chooseRule') : t('discounts.student.noRules')}</option>
             {rules.map(r => (
               <option key={r.id} value={r.id}>
                 {r.name} · {ruleValue(r)}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field label={t('users.reason')} htmlFor="sd-reason" required error={e.reason?.message}>
           <input placeholder={t('discounts.student.reasonPlaceholder')} className={inputClass(e.reason)} {...fieldAria('sd-reason', e.reason?.message)} {...register('reason', { onChange: () => clearErrors('reason') })} />

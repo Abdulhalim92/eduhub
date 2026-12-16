@@ -1,7 +1,7 @@
 /* «Биллинг SMS» (PLT-SMS-010…030): каталог пакетов, начисление пакета центру, история продаж. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Packages } from './components/Packages'
 import { Filters } from './Filters'
 import { Header } from './Header'

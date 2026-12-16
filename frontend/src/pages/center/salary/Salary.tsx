@@ -1,25 +1,29 @@
-/* «Зарплата» (CTR-PAY): схемы расчёта преподавателей и ведомость начислений за месяц.
-   Начисления создаёт сервер при проведении занятия; ручных начислений и выплат на сервере нет. */
+/* «Зарплата» (CTR-PAY): схемы расчёта преподавателей, начисления за месяц и ведомость к выплате
+   с ручными записями (аванс, штраф, премия) и отметкой выплаты. Начисления создаёт сервер при проведении занятия. */
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect } from '@/components/filters'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
-import { StatTile } from '@/components/StatTile'
+import { FilterChip, FilterSelect } from '@/global/components/filters'
+import { MonthPicker } from '@/global/components/MonthPicker'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
+import { StatTile } from '@/global/components/StatTile'
 import { Button } from '@/components/ui/button'
 import { useGetGroupDirectoryQuery } from '@/features/cabinet/api/directoryApi'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useNames } from '@/features/cabinet/use-names'
 import { formatMoney } from '@/lib/format'
-import { currentPeriod, periodLabel } from '@/lib/period'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { currentPeriod, isPeriod, periodLabel } from '@/lib/period'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetAccrualsQuery, useGetSchemesQuery, useGetTeachersQuery } from './api/salaryApi'
 import { AccrualsList } from './components/AccrualsList'
+import { EntryDialog } from './components/EntryDialog'
+import { PayrollTab } from './components/PayrollTab'
 import { SchemeDialog, type SchemeDialogState } from './components/SchemeDialog'
 import { SchemesList } from './components/SchemesList'
+import { filterLabelClass } from '@/global/components/form-styles'
 
-const TABS = ['schemes', 'accruals'] as const
+const TABS = ['schemes', 'accruals', 'payroll'] as const
 
 /** Первый и последний день месяца «YYYY-MM» для фильтра ведомости. */
 const monthRange = (period: string) => {
@@ -32,7 +36,7 @@ export function Salary() {
   const { t } = useTranslation()
   const { center } = useCabinet()
   const names = useNames()
-  const f = useUrlFilters({ tab: 'schemes', period: currentPeriod(), teacher: '' }, { tab: TABS })
+  const f = useUrlFilters({ tab: 'schemes', period: currentPeriod(), teacher: '' }, { tab: TABS, period: isPeriod })
   const tab = f.values.tab as (typeof TABS)[number]
   const centerId = center?.id ?? 0
   const teacherId = Number(f.values.teacher) || undefined
@@ -41,6 +45,8 @@ export function Salary() {
   const schemes = useGetSchemesQuery({ centerId, teacherId }, { skip: !center || tab !== 'schemes' })
   const accruals = useGetAccrualsQuery({ centerId, teacherId, ...monthRange(f.values.period) }, { skip: !center || tab !== 'accruals' })
   const [dialog, setDialog] = useState<SchemeDialogState | null>(null)
+  const [entryOpen, setEntryOpen] = useState(false)
+  const monthly = tab !== 'schemes'
   const writable = center?.status === 'active'
 
   const teacherName = (id: number) => teachers.find(x => x.id === id)?.name ?? names.staff(id)
@@ -48,12 +54,18 @@ export function Salary() {
   const total = (accruals.data ?? []).reduce((sum, a) => sum + a.amount, 0)
   const reset = f.isFiltered(['teacher']) ? () => f.reset(['teacher']) : undefined
 
-  const header = writable && tab === 'schemes' && (
-    <Button size="lg" onClick={() => setDialog({ teacherId })}>
-      <Plus aria-hidden />
-      {t('salary.add')}
-    </Button>
-  )
+  const header =
+    writable && tab === 'schemes' ? (
+      <Button size="lg" onClick={() => setDialog({ teacherId })}>
+        <Plus aria-hidden />
+        {t('salary.add')}
+      </Button>
+    ) : writable && tab === 'payroll' ? (
+      <Button size="lg" onClick={() => setEntryOpen(true)}>
+        <Plus aria-hidden />
+        {t('salary.entries.add')}
+      </Button>
+    ) : null
 
   return (
     <Page title={t('salary.title')} subtitle={t('salary.subtitle')} actions={header}>
@@ -74,10 +86,10 @@ export function Salary() {
               </option>
             ))}
           </FilterSelect>
-          {tab === 'accruals' && (
-            <label className="flex items-center gap-2 text-xs text-slate-500">
+          {monthly && (
+            <label className={filterLabelClass}>
               {t('charges.fields.period')}
-              <input type="month" value={f.values.period} onChange={e => f.set('period', e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs" />
+              <MonthPicker value={f.values.period} onChange={v => f.set('period', v)} className="w-full sm:w-44" aria-label={t('charges.fields.period')} />
             </label>
           )}
         </div>
@@ -108,6 +120,18 @@ export function Salary() {
           <p className="text-[11px] text-slate-500">{t('salary.accrualsNote')}</p>
         </>
       )}
+      {center && tab === 'payroll' && (
+        <PayrollTab
+          centerId={centerId}
+          period={f.values.period}
+          range={monthRange(f.values.period)}
+          teacherId={teacherId}
+          teacher={teacherName}
+          writable={!!writable}
+          emptyReset={reset}
+        />
+      )}
+      {center && <EntryDialog open={entryOpen} centerId={centerId} teachers={teachers} teacherId={teacherId} period={f.values.period} onClose={() => setEntryOpen(false)} />}
       {center && <SchemeDialog state={dialog} centerId={centerId} teachers={teachers} groups={groups} teacher={teacherName} group={groupName} onClose={() => setDialog(null)} />}
     </Page>
   )

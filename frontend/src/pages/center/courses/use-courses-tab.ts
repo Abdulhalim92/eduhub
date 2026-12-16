@@ -1,5 +1,5 @@
 /* Вкладка раздела в адресе (?tab=): «Мои методики», «Каталог», «Заявки», «Мои курсы». */
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 
 export const TABS = ['methods', 'catalog', 'requests', 'own'] as const
 export type CoursesTab = (typeof TABS)[number]

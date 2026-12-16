@@ -1,6 +1,6 @@
 /* Фильтры расписания: филиал, преподаватель, «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterSelect } from '@/components/filters'
+import { FilterSelect } from '@/global/components/filters'
 import { useSchedule, type ScheduleFilters } from './use-schedule-filters'
 
 export function Filters({ filters: f }: { filters: ScheduleFilters }) {

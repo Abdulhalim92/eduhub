@@ -3,13 +3,14 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCreateOwnCourseMutation } from '../api/coursesApi'
 import type { OwnCoursePayload } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 type Props = { open: boolean; centerId: number; search: string; directions: string[]; onClose: () => void }
 
@@ -26,7 +27,7 @@ export function CreateOwnDialog({ open, centerId, search, directions, onClose }:
 function CreateForm({ centerId, search, directions, busy, create, onClose }: Omit<Props, 'open'> & { busy: boolean; create: ReturnType<typeof useCreateOwnCourseMutation>[0] }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm<OwnCoursePayload>({ defaultValues: { title: '', direction: directions[0] ?? '', description: '' } })
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm<OwnCoursePayload>({ defaultValues: { title: '', direction: directions[0] ?? '', description: '' } })
   const e = formState.errors
   const onSubmit = handleSubmit(async v => {
     const res = await submitForm(
@@ -45,13 +46,13 @@ function CreateForm({ centerId, search, directions, busy, create, onClose }: Omi
         <input className={inputClass(e.title)} {...fieldAria('own-title', e.title?.message)} {...register('title', { onChange: () => clearErrors('title') })} />
       </Field>
       <Field label={t('marketplace.fields.direction')} htmlFor="own-direction" required error={e.direction?.message}>
-        <select className={inputClass(e.direction)} {...fieldAria('own-direction', e.direction?.message)} {...register('direction', { onChange: () => clearErrors('direction') })}>
+        <FormSelect control={control} name="direction" {...fieldAria('own-direction', e.direction?.message)} onValueChange={() => clearErrors('direction')}>
           {directions.map(d => (
             <option key={d} value={d}>
               {d}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <Field label={t('course.edit.description')} htmlFor="own-description" hint={t('course.edit.descriptionHint')} error={e.description?.message}>
         <textarea rows={4} className={inputClass(e.description)} {...fieldAria('own-description', e.description?.message, true)} {...register('description', { onChange: () => clearErrors('description') })} />

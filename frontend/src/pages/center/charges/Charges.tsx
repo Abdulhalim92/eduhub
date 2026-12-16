@@ -3,26 +3,28 @@
 import { ArrowRightLeft, Coins, PencilLine, Plus, RefreshCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FilterChip } from '@/components/filters'
-import { Page } from '@/components/Page'
-import { Pager } from '@/components/Pager'
-import { Panel } from '@/components/Panel'
-import type { RowAction } from '@/components/RowActions'
-import { StatTile } from '@/components/StatTile'
-import { StatusBadge } from '@/components/StatusBadge'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { FilterChip } from '@/global/components/filters'
+import { MonthPicker } from '@/global/components/MonthPicker'
+import { Page } from '@/global/components/Page'
+import { Pager } from '@/global/components/Pager'
+import { Panel } from '@/global/components/Panel'
+import type { RowAction } from '@/global/components/RowActions'
+import { StatTile } from '@/global/components/StatTile'
+import { StatusBadge } from '@/global/components/StatusBadge'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useNames } from '@/features/cabinet/use-names'
 import { formatMoney } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import { currentPeriod, periodLabel } from '@/lib/period'
-import { paginate, useUrlFilters } from '@/lib/use-url-filters'
+import { currentPeriod, isPeriod, periodLabel } from '@/lib/period'
+import { paginate, useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetChargesQuery } from './api/chargesApi'
 import type { Charge } from './api/types'
 import { ChargeDialogs, type ChargeDialog } from './components/ChargeDialogs'
 import { Debtors } from './components/Debtors'
+import { filterLabelClass } from '@/global/components/form-styles'
 
 const TABS = ['month', 'debtors'] as const
 
@@ -30,7 +32,7 @@ export function Charges() {
   const { t } = useTranslation()
   const { center } = useCabinet()
   const names = useNames()
-  const f = useUrlFilters({ period: currentPeriod(), tab: 'month' }, { tab: TABS })
+  const f = useUrlFilters({ period: currentPeriod(), tab: 'month' }, { tab: TABS, period: isPeriod })
   const tab = f.values.tab as (typeof TABS)[number]
   const query = useGetChargesQuery({ centerId: center?.id ?? 0, period: f.values.period }, { skip: !center || tab !== 'month' })
   const [dialog, setDialog] = useState<ChargeDialog | null>(null)
@@ -160,14 +162,9 @@ export function Charges() {
           </div>
           <Panel className="flex min-h-80 flex-col overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
-              <label className="flex items-center gap-2 text-xs text-slate-500">
+              <label className={filterLabelClass}>
                 {t('charges.fields.period')}
-                <input
-                  type="month"
-                  value={f.values.period}
-                  onChange={e => f.set('period', e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs"
-                />
+                <MonthPicker value={f.values.period} onChange={v => f.set('period', v)} className="w-full sm:w-44" aria-label={t('charges.fields.period')} />
               </label>
             </div>
             <div className="flex-1">

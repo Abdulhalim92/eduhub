@@ -1,6 +1,6 @@
 /* Фильтр очереди в адресе: статус заявки (по умолчанию — на рассмотрении) и страница. */
 import { PAGE_SIZE } from '@/lib/pager'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetConnectRequestsQuery } from './api/requestsApi'
 import type { ConnectRequestsQuery } from './api/types'
 

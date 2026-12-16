@@ -1,5 +1,5 @@
 /* Фильтры каталога в адресе: поиск, направление, статус, страница (9 карточек, PLT-MKT-010). Смена фильтра — на первую страницу. */
-import { paginate, useUrlFilters } from '@/lib/use-url-filters'
+import { paginate, useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetCoursesQuery } from './api/marketplaceApi'
 import type { CoursesQuery } from './api/types'
 

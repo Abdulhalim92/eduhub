@@ -1,9 +1,9 @@
 /* Записи журнала: время, кто, IP и устройство, действие, объект, «Было → Стало», причина. Страницы — на сервере. */
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
-import { Pager } from '@/components/Pager'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Pager } from '@/global/components/Pager'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import type { AuditEntry } from './api/types'
 import { Change } from './components/Change'

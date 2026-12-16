@@ -2,8 +2,8 @@
    центр создаётся с администратором и временным паролем (PLT-CTR-020) — или отклоняет с причиной. */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import type { ConnectRequest } from './api/types'
 import { ApproveDialog } from './components/ApproveDialog'
 import { DeclineDialog } from './components/DeclineDialog'

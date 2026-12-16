@@ -1,8 +1,8 @@
 /* «Профиль центра» (CTR-PRF-010): витрина выбранного центра. Только отображение: деньги и тариф меняет платформа (BR-022). */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useGetProfileQuery } from './api/profileApi'
 import { Balance } from './components/Balance'

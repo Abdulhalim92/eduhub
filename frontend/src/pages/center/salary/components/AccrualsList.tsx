@@ -1,7 +1,7 @@
 /* Ведомость начислений: дата занятия, преподаватель, схема, расчёт, сумма. Начисления создаёт сервер при проведении занятия. */
 import { useTranslation } from 'react-i18next'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import type { SalaryAccrual } from '../api/types'
 

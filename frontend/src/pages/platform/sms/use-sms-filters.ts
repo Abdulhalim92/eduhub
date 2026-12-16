@@ -1,6 +1,6 @@
 /* Фильтры истории продаж в адресе: поиск, пакет, статус, страница. Страницы — на сервере. */
 import { PAGE_SIZE } from '@/lib/pager'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetSmsSalesQuery } from './api/smsBillingApi'
 import type { SaleStatus } from './api/types'
 

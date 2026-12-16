@@ -1,8 +1,8 @@
 /* Каталог пакетов (PLT-SMS-010): размер, цена, описание, продано и скольким центрам; «Изменить» — цена и описание с причиной. */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { Button } from '@/components/ui/button'
 import type { SmsPackage } from '@/features/sms/api/types'
 import { formatMoney, formatNumber } from '@/lib/format'

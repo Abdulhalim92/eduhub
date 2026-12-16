@@ -2,13 +2,14 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { useCreateDiscountRuleMutation } from '@/features/discounts/api/discountsApi'
 import type { DiscountKind } from '@/features/discounts/api/types'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
+import { FormSelect } from '@/global/components/Select'
 
 type Values = { name: string; kind: DiscountKind; percent: string; amount: string; validUntil: string }
 
@@ -42,6 +43,7 @@ function RuleForm({ centerId, busy, create, onClose }: { centerId: number; busy:
     onClose()
   })
   const reg = (k: keyof Values) => ({ className: inputClass(e[k]), ...fieldAria(`dr-${k}`, e[k]?.message), ...register(k, { onChange: () => clearErrors(k) }) })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`dr-${k}`, e[k]?.message) })
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label={t('discounts.fields.name')} htmlFor="dr-name" required error={e.name?.message}>
@@ -49,10 +51,10 @@ function RuleForm({ centerId, busy, create, onClose }: { centerId: number; busy:
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label={t('discounts.fields.kind')} htmlFor="dr-kind" required error={e.kind?.message}>
-          <select {...reg('kind')}>
+          <FormSelect {...sel('kind')}>
             <option value="percent">{t('discounts.kinds.percent')}</option>
             <option value="fixed">{t('discounts.kinds.fixed')}</option>
-          </select>
+          </FormSelect>
         </Field>
         {kind === 'percent' ? (
           <Field label={t('discounts.fields.percent')} htmlFor="dr-percent" required error={e.percent?.message}>

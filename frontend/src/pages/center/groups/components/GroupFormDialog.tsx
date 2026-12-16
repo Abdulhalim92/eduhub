@@ -4,13 +4,14 @@ import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCreateGroupMutation, useUpdateGroupMutation } from '../api/groupsApi'
 import type { Group, GroupInput, GroupOptions } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 type Props = { open: boolean; centerId: number; options: GroupOptions; group?: Group; onClose: () => void }
 
@@ -69,7 +70,7 @@ type FormProps = { options: GroupOptions; group?: Group; busy: boolean; onCancel
 
 function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormProps) {
   const { t } = useTranslation()
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm<Values>({ defaultValues: defaults(o, group) })
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm<Values>({ defaultValues: defaults(o, group) })
   const e = formState.errors
   // филиал группы мог пропасть из справочника — оставляем его в списке, чтобы правка не меняла филиал молча
   const branches = group && !o.branches.includes(group.branch) ? [group.branch, ...o.branches] : o.branches
@@ -88,6 +89,7 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
     </Field>
   )
   const reg = (key: keyof Values, hint = false) => ({ className: inputClass(e[key]), ...fieldAria(`grp-${key}`, e[key]?.message, hint), ...register(key, { onChange: () => clearErrors(key) }) })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`grp-${k}`, e[k]?.message) })
   const input = (key: keyof Values, label: string, props: { type?: string; placeholder?: string; required?: boolean; hint?: string } = {}) =>
     field(key, label, <input type={props.type ?? 'text'} placeholder={props.placeholder} inputMode={props.type === 'number' ? 'numeric' : undefined} {...reg(key, !!props.hint)} />, props)
 
@@ -99,40 +101,40 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
         {field(
           'branch',
           t('groups.form.branch'),
-          <select {...reg('branch')}>
+          <FormSelect {...sel('branch')}>
             {branches.map(b => (
               <option key={b} value={b}>
                 {b}
               </option>
             ))}
-          </select>,
+          </FormSelect>,
           { required: true },
         )}
       </div>
       {field(
         'teacherId',
         t('groups.form.teacher'),
-        <select {...reg('teacherId')}>
+        <FormSelect {...sel('teacherId')}>
           <option value="">{t('groups.form.choose')}</option>
           {o.teachers.map(x => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>
           ))}
-        </select>,
+        </FormSelect>,
         { required: true },
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {field(
           'schedule',
           t('groups.form.schedule'),
-          <select {...reg('schedule')}>
+          <FormSelect {...sel('schedule')}>
             {o.schedules.map(s => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
-          </select>,
+          </FormSelect>,
           { required: true },
         )}
         {input('startTime', t('groups.form.startTime'), { placeholder: '18:00', required: true })}
@@ -144,13 +146,13 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
         {field(
           'examDay',
           t('groups.form.examDay'),
-          <select {...reg('examDay')}>
+          <FormSelect {...sel('examDay')}>
             {o.days.map((d, i) => (
               <option key={d} value={i}>
                 {d}
               </option>
             ))}
-          </select>,
+          </FormSelect>,
         )}
         {input('examPoints', t('groups.form.examPoints'), { type: 'number' })}
       </div>
@@ -166,10 +168,10 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
         field(
           'status',
           t('groups.form.status'),
-          <select {...reg('status')}>
+          <FormSelect {...sel('status')}>
             <option value="active">{t('groups.status.active')}</option>
             <option value="archived">{t('groups.status.archived')}</option>
-          </select>,
+          </FormSelect>,
         )}
       <FormFooter busy={busy} onCancel={onCancel} submit={group ? t('groups.form.save') : t('groups.form.add')} />
     </form>

@@ -12,6 +12,7 @@ import { assetUrl } from '@/lib/assets'
 import { AppShell } from '../shared/AppShell'
 import { Header } from '../shared/Header'
 import { Sidebar, SidebarLink, SidebarUser } from '../shared/Sidebar'
+import { Select } from '@/global/components/Select'
 
 export function CenterLayout() {
   return (
@@ -123,7 +124,7 @@ function CenterSidebar() {
 function CenterHeader() {
   const { t } = useTranslation()
   const screen = useScreen()
-  const { center, centers, switchCenter, error, retry } = useCabinet()
+  const { center, centers, switchCenter, error, retry, search } = useCabinet()
   return (
     <Header
       actions={
@@ -135,26 +136,44 @@ function CenterHeader() {
           // переключатель центра: список — GET /cabinet/centers; доступ к данным центра проверяет сервер
           <label className="flex min-w-0 items-center gap-3">
             <span className="hidden text-[11px] whitespace-nowrap text-slate-400 md:inline">{t('layout.demoCenter')}</span>
-            <select
+            <Select
+              size="sm"
               aria-label={t('layout.centerSwitcher')}
-              value={center?.id ?? ''}
-              onChange={e => switchCenter(Number(e.target.value))}
-              className="max-w-36 cursor-pointer truncate rounded-lg sm:max-w-64 border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 focus:outline-none"
+              value={center ? String(center.id) : ''}
+              onChange={v => switchCenter(Number(v))}
+              className="w-40 bg-slate-50 hover:bg-slate-100 sm:w-64"
             >
               {centers.map(c => (
                 <option key={c.id} value={c.id}>
                   {t('layout.centerOption', { name: c.name, city: c.city })}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null
       }
     >
-      {/* заголовок экрана (h1) — в <Page> самого экрана; здесь только название раздела, как в кабинете платформы */}
-      <span aria-current="page" className="truncate text-base font-extrabold tracking-tight text-heading sm:text-lg">
-        {screen ? t(screen.title) : ''}
-      </span>
+      {/* цепочка, как в кабинете платформы: крупный заголовок (h1) — в <Page> самого экрана, здесь он не дублируется.
+          На телефоне — только текущий экран: начало цепочки не помещается */}
+      <nav aria-label={t('layout.breadcrumbs')} className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap text-slate-500">
+        <span className="hidden items-center gap-2 sm:flex">
+          {t('layout.centerCabinet')}
+          {screen?.parent && (
+            <>
+              <span className="text-slate-300" aria-hidden>/</span>
+              <Link to={screen.parent.to + search} className="transition hover:text-brand">
+                {t(screen.parent.title)}
+              </Link>
+            </>
+          )}
+          {screen && <span className="text-slate-300" aria-hidden>/</span>}
+        </span>
+        {screen && (
+          <span aria-current="page" className="truncate font-semibold text-slate-900">
+            {t(screen.title)}
+          </span>
+        )}
+      </nav>
     </Header>
   )
 }

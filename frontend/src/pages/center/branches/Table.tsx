@@ -2,8 +2,8 @@
    Возвращённую — «Исправить и отправить»; остальные открываются для просмотра. */
 import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { formatDay } from '@/lib/format'
 import type { BranchesResponse, BranchRequest } from './api/types'

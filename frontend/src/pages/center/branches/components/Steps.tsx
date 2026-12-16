@@ -1,6 +1,6 @@
 /* «Как это работает»: заявка → модерация → публикация на карте. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
+import { Panel } from '@/global/components/Panel'
 
 export function Steps() {
   const { t } = useTranslation()

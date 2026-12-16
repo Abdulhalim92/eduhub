@@ -1,8 +1,8 @@
 /* Курсы центра: купленные методики (BR-014) и собственные курсы (BR-016) с обложками. */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useGetCenterCoursesQuery } from '@/features/cabinet/api/cabinetApi'
 import { assetUrl } from '@/lib/assets'

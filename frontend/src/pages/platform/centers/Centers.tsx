@@ -1,7 +1,7 @@
 /* «Все центры» (PLT-CTR-010): реестр учебных центров — плитки, фильтры, таблица, страницы. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Tiles } from './components/Tiles'
 import { Filters } from './Filters'
 import { Header } from './Header'

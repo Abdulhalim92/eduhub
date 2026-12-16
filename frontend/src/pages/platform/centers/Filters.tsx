@@ -4,7 +4,7 @@ import type { CenterFilter } from './api/types'
 import type { Attention } from '@/pages/platform/home/api/types'
 import { useGetDictionariesQuery } from '@/features/dictionaries/api/dictionariesApi'
 import { useGetAttentionQuery } from '@/pages/platform/home/api/homeApi'
-import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
+import { FilterChip, FilterSelect, SearchInput } from '@/global/components/filters'
 import { CENTER_FILTERS, type useCentersFilters } from './use-centers-filters'
 
 /** Счётчик чипа из сводки сервера. */

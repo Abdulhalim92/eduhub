@@ -2,7 +2,7 @@
    /platform/… — кабинет платформы, /center/… — кабинет центра. Пока экран не перенесён, на его месте ScreenPlaceholder. */
 import type { ComponentType } from 'react'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
-import { ScreenPlaceholder } from '@/components/ScreenPlaceholder'
+import { ScreenPlaceholder } from '@/global/components/ScreenPlaceholder'
 import { CabinetIndexRedirect, CenterLayout } from '@/layouts/center/CenterLayout'
 import { PlatformLayout } from '@/layouts/platform/PlatformLayout'
 import { Login } from '@/pages/auth/login/Login'

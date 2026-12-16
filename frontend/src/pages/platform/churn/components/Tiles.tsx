@@ -1,6 +1,6 @@
 /* Плитки: в зоне риска (доля от активных), высокий риск, выручка под угрозой, без менеджера. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { useChurnList, type ChurnFilters } from '../use-churn-filters'
 

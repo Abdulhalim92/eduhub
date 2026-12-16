@@ -2,13 +2,13 @@
 import { MessageSquarePlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Field } from '@/components/Field'
-import { inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { CenterDto } from '@/features/centers/api/types'
 import { SmsAccrueDialog } from '@/features/sms/SmsAccrueDialog'
 import { useGetCentersQuery } from '@/pages/platform/centers/api/centersApi'
+import { Select } from '@/global/components/Select'
 
 export function Header() {
   const { t } = useTranslation()
@@ -31,14 +31,14 @@ export function Header() {
             <DialogDescription>{t('smsBilling.pickText')}</DialogDescription>
           </DialogHeader>
           <Field label={t('smsBilling.pickCenter')} htmlFor="sms-center">
-            <select id="sms-center" value={centerId} onChange={e => setCenterId(e.target.value)} className={inputClass()}>
+            <Select id="sms-center" value={centerId} onChange={setCenterId}>
               <option value="">{data ? t('smsBilling.pickPlaceholder') : t('smsBilling.pickLoading')}</option>
               {centers.map(c => (
                 <option key={c.id} value={c.id}>
                   {c.name} · {c.city}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <DialogFooter>
             <Button variant="outline" size="lg" onClick={() => setPicking(false)}>

@@ -1,6 +1,6 @@
 /* Быстрые фильтры со счётчиками (Все / Без менеджера / Связались) и уровень риска; «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect } from '@/components/filters'
+import { FilterChip, FilterSelect } from '@/global/components/filters'
 import { CHIPS, LEVELS, useChurnList, type ChurnFilters } from './use-churn-filters'
 
 export function Filters({ filters: f }: { filters: ChurnFilters }) {

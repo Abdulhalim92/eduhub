@@ -1,6 +1,6 @@
 /* Баланс на платформе, доступно к расходу (считает сервер), остаток SMS. Овердрафт отключён (Q-002): списание ниже нуля запрещено. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 
 export function Tiles({ balance, available, sms }: { balance: number; available: number; sms: number }) {

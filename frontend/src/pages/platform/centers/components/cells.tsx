@@ -1,8 +1,8 @@
 /* Ячейки реестра центров: одно и то же содержимое в таблице и в карточке на узком экране.
    Все признаки — из DTO (isExpiring, financeStatus, staffPct …): правила живут в api, экран их не пересчитывает. */
 import { useTranslation } from 'react-i18next'
-import { ProgressBar } from '@/components/ProgressBar'
-import { StatusBadge } from '@/components/StatusBadge'
+import { ProgressBar } from '@/global/components/ProgressBar'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { CenterDto } from '@/features/centers/api/types'
 import { CenterStatusBadge } from '@/features/centers/CenterStatusBadge'
 import { expiryLabel } from '@/features/centers/expiry-label'

@@ -1,7 +1,7 @@
 /* Временная заглушка экрана: показывает, из какого файла прототипа экран будет перенесён. Удаляется вместе с последним перенесённым экраном. */
 import { useTranslation } from 'react-i18next'
 import { useScreen } from '@/app/route-handle'
-import { Page } from '@/components/Page'
+import { Page } from '@/global/components/Page'
 
 export function ScreenPlaceholder() {
   const { t } = useTranslation()

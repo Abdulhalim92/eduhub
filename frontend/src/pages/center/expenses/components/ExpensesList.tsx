@@ -1,9 +1,9 @@
 /* Расходы за месяц: дата, категория, сумма, комментарий, статус (сторнирован — с причиной). Действие — сторно. */
 import { Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/StatusBadge'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { StatusBadge } from '@/global/components/StatusBadge'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { formatDay, formatMoney } from '@/lib/format'
 import type { Expense } from '../api/types'
 

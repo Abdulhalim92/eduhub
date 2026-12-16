@@ -1,6 +1,6 @@
 /* Поиск по центру, сотруднику и причине; действие, тип объекта, период; «Сбросить фильтры» (PLT-AUD-020). */
 import { useTranslation } from 'react-i18next'
-import { FilterSelect, SearchInput } from '@/components/filters'
+import { FilterSelect, SearchInput } from '@/global/components/filters'
 import { actionLabel } from './components/labels'
 import { ENTITY_TYPES, PERIODS, useAudit, type AuditFilters } from './use-audit-filters'
 

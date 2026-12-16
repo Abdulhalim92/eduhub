@@ -3,7 +3,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QueryError } from '@/components/QueryError'
+import { QueryError } from '@/global/components/QueryError'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useGetInvoiceQuery } from '@/features/billing/api/billingApi'

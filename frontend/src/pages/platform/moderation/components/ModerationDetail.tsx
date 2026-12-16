@@ -5,9 +5,9 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { CatalogDesc, ModerationDecision, ModerationRequest } from '@/pages/platform/moderation/api/types'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { formatDay } from '@/lib/format'
+import { formatDay, formatPhone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DESC_MIN, distanceM, formatCoord, GPS_MISMATCH_M, publishBlockers } from '@/pages/platform/moderation/geo'
 import { ModerationMap } from './ModerationMap'
@@ -181,7 +181,7 @@ function Checks({ r, editable, onDesc }: { r: ModerationRequest; editable: boole
         <Mark ok={!!r.phone} />
         <div className="text-xs text-slate-700">
           <span className="font-semibold text-slate-800">{t('moderation.phone')}</span>
-          <span className="ml-1.5 text-slate-500">{r.phone || t('moderation.phoneNone')}</span>
+          <span className="ml-1.5 text-slate-500">{(r.phone && formatPhone(r.phone)) || t('moderation.phoneNone')}</span>
         </div>
       </div>
     </section>

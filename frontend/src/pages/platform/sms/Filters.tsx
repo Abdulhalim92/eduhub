@@ -1,6 +1,6 @@
 /* Фильтры истории продаж: поиск по центру или номеру, пакет, статус со счётчиками, «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
+import { FilterChip, FilterSelect, SearchInput } from '@/global/components/filters'
 import { formatNumber } from '@/lib/format'
 import { useGetSmsCatalogQuery } from './api/smsBillingApi'
 import { STATUSES, useSales, type SmsFilters } from './use-sms-filters'
