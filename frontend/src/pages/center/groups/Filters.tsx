@@ -1,6 +1,6 @@
 /* Фильтры: курс, филиал, преподаватель, статус, «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterSelect } from '@/components/filters'
+import { FilterSelect } from '@/global/components/filters'
 import { useGroups, type GroupsFilters } from './use-groups-filters'
 
 export function Filters({ filters: f }: { filters: GroupsFilters }) {

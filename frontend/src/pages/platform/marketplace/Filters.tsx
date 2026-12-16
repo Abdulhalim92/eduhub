@@ -1,6 +1,6 @@
 /* Фильтры каталога: поиск по названию, направление, статус, «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
+import { FilterChip, FilterSelect, SearchInput } from '@/global/components/filters'
 import { STATUSES, useCourses, type MarketplaceFilters } from './use-marketplace-filters'
 
 export function Filters({ filters: f }: { filters: MarketplaceFilters }) {

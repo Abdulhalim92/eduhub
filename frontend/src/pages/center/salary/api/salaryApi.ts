@@ -1,7 +1,7 @@
-/* «Зарплата сотрудников»: схемы расчёта (по умолчанию и для группы) и ведомость начислений за проведённые занятия.
-   Ручных начислений и выплат на сервере нет. */
+/* «Зарплата сотрудников»: схемы расчёта (по умолчанию и для группы), начисления за проведённые занятия,
+   ручные записи (аванс, штраф, премия) и отметки выплаты. Записи и выплаты меняют отчёт о прибыли (тег Profit). */
 import { baseApi } from '@/api/baseApi'
-import type { SalaryAccrual, SalaryScheme, SchemeInput, Teacher } from './types'
+import type { SalaryAccrual, SalaryEntry, SalaryEntryInput, SalaryPayout, SalaryScheme, SchemeInput, Teacher } from './types'
 
 export const salaryApi = baseApi.injectEndpoints({
   endpoints: build => ({
@@ -24,7 +24,34 @@ export const salaryApi = baseApi.injectEndpoints({
       transformResponse: (r: SalaryAccrual[] | null) => r ?? [],
       providesTags: ['Salary'],
     }),
+    getEntries: build.query<SalaryEntry[], { centerId: number; period: string; teacherId?: number }>({
+      query: ({ centerId, period, teacherId }) => ({ url: `/centers/${centerId}/salary/entries`, params: { period, ...(teacherId ? { teacherId } : {}) } }),
+      transformResponse: (r: SalaryEntry[] | null) => r ?? [],
+      providesTags: ['Salary'],
+    }),
+    createEntry: build.mutation<SalaryEntry, { centerId: number } & SalaryEntryInput>({
+      query: ({ centerId, ...body }) => ({ url: `/centers/${centerId}/salary/entries`, method: 'POST', body }),
+      invalidatesTags: ['Salary', 'Profit'],
+    }),
+    getPayouts: build.query<SalaryPayout[], { centerId: number; period: string; teacherId?: number }>({
+      query: ({ centerId, period, teacherId }) => ({ url: `/centers/${centerId}/salary/payouts`, params: { period, ...(teacherId ? { teacherId } : {}) } }),
+      transformResponse: (r: SalaryPayout[] | null) => r ?? [],
+      providesTags: ['Salary'],
+    }),
+    markPayout: build.mutation<SalaryPayout, { centerId: number; teacherId: number; period: string }>({
+      query: ({ centerId, ...body }) => ({ url: `/centers/${centerId}/salary/payouts`, method: 'POST', body }),
+      invalidatesTags: ['Salary', 'Profit'],
+    }),
   }),
 })
 
-export const { useGetTeachersQuery, useGetSchemesQuery, useSaveSchemeMutation, useGetAccrualsQuery } = salaryApi
+export const {
+  useGetTeachersQuery,
+  useGetSchemesQuery,
+  useSaveSchemeMutation,
+  useGetAccrualsQuery,
+  useGetEntriesQuery,
+  useCreateEntryMutation,
+  useGetPayoutsQuery,
+  useMarkPayoutMutation,
+} = salaryApi

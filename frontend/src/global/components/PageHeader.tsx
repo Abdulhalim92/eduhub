@@ -8,7 +8,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         <h1 className="text-xl font-extrabold tracking-tight text-heading sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
+      {/* на телефоне кнопки растягиваются на всю ширину (в том числе внутри обёртки; по две в ряд, если помещаются) — не висят «лесенкой» слева */}
+      {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3 max-sm:*:grow max-sm:[&_[data-slot=button]]:grow">{actions}</div>}
     </div>
   )
 }

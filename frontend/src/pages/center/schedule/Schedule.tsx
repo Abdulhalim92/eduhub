@@ -1,8 +1,8 @@
 /* «Расписание» (CTR-SCH-010): занятия активных групп по дням недели. Дни и время меняются в карточке группы; архивные группы не показываются. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { Week } from './components/Week'
 import { Filters } from './Filters'
 import { Header } from './Header'

@@ -1,6 +1,6 @@
 /* Ячейки «Истекающих подписок»: одно и то же содержимое в таблице и в карточке на узком экране. */
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { CenterDto } from '@/features/centers/api/types'
 import { expiryLabel } from '@/features/centers/expiry-label'
 import { formatDayFromNow } from '@/lib/format'

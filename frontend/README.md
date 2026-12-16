@@ -58,5 +58,7 @@ npm run build                   # tsc -b + сборка в dist/
 
 - `src/pages/<раздел>/<экран>/` — экран: `<Экран>.tsx` (компоновка), `Header.tsx`, `Filters.tsx`, `Table.tsx`, `components/` (части только этого экрана), `api/<экран>Api.ts` + `api/types.ts`.
 - `src/features/` — общие бизнес-блоки со своим api (финансы, счета, смена тарифа, SMS, центры, доступ, поддержка, кабинет, курс).
-- `src/components/` — общий UI: `Page`, `table/DataTable`, `FormDialog`, фильтры, плитки.
+- `src/global/components/` — общий UI: `Page`, `table/DataTable`, `FormDialog`, фильтры, плитки, `MonthPicker` (выбор месяца на Ant Design).
+- `src/global/hooks/` — общие хуки: `useDebounce`, `useUrlFilters`, `useMediaQuery`.
+- `src/components/ui/` — примитивы shadcn/ui (не править вручную без нужды).
 - `src/api/baseApi.ts` — один `createApi`; экраны добавляют endpoints через `injectEndpoints`. Ошибка сервера приводится к `{code, message, fields}`.

@@ -15,3 +15,8 @@ const dateTimeFmt = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2
 export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso))
 /** Дата через N дней от сегодня (N < 0 — в прошлом): «5 декабря». */
 export const formatDayFromNow = (days: number) => dayFmt.format(new Date(Date.now() + days * 864e5))
+/** Номер Таджикистана в одном виде: «+992 91 221 37 47» (сервер хранит и «+992912213747», и с пробелами). Иной номер — как есть. */
+export const formatPhone = (phone: string) => {
+  const d = phone.replace(/\D/g, '')
+  return d.length === 12 && d.startsWith('992') ? `+992 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : phone
+}

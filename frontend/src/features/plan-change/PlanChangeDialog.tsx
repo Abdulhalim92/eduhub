@@ -2,29 +2,32 @@
    Тариф не меняется напрямую (BR-001): выставляется счёт, тариф сменится после оплаты. Исключения: бесплатный тариф — сразу;
    «списать с баланса» — сразу с оплатой; «сменить сейчас, оплата позже» — решение SuperAdmin с подтверждением.
    Пока счёт открыт (BR-007), вместо выбора тарифа — действия с этим счётом. Вместимость и прочие правила проверяет сервер (BR-008).
-   Тарифы и открытый счёт — GET /centers/{id}/plan-change; использование лимитов, цена тарифа и баланс — из CenterDto экрана. */
+   Тарифы, лимиты на новом тарифе, баланс после списания, открытый счёт и история смен — GET /centers/{id}/plan-change;
+   текущее использование лимитов, цена тарифа и баланс — из CenterDto экрана. */
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage, isApiError } from '@/api/errors'
 import type { InvoiceDto } from '@/features/billing/api/types'
-import type { CenterDto, UsageItem } from '@/features/centers/api/types'
+import type { CenterDto } from '@/features/centers/api/types'
 import type { PlanChangeInfo, PlanOption } from './api/types'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { usePayOnlineMutation } from '@/features/billing/api/billingApi'
 import { useGetPlanChangeQuery, useRequestPlanChangeMutation } from './api/planChangeApi'
-import { ChoiceCard } from '@/components/ChoiceCard'
-import { Field } from '@/components/Field'
-import { fieldAria, inputClass } from '@/components/form-styles'
-import { QueryError } from '@/components/QueryError'
-import { StatusBadge } from '@/components/StatusBadge'
+import { ChoiceCard } from '@/global/components/ChoiceCard'
+import { Field } from '@/global/components/Field'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
+import { QueryError } from '@/global/components/QueryError'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { CancelInvoiceDialog } from '@/features/billing/CancelInvoiceDialog'
 import { paidMessage } from '@/features/billing/paid-message'
 import { PaymentConfirmDialog } from '@/features/billing/PaymentConfirmDialog'
 import { PayFromBalanceConfirm } from '@/features/finance/PayFromBalanceConfirm'
+import { PlanHistory } from './PlanHistory'
+import { UsageRow } from './UsageRow'
 import { formatDateTime, formatDay, formatMoney } from '@/lib/format'
 import { applyServerErrors } from '@/lib/server-errors'
 import { cn } from '@/lib/utils'
@@ -81,6 +84,7 @@ export function PlanChangeDialog({ center, preset, onClose }: { center: CenterDt
                   onRefresh={() => info.refetch()}
                 />
               )}
+              <PlanHistory items={data.history} />
             </div>
           )}
         </DialogContent>
@@ -89,22 +93,6 @@ export function PlanChangeDialog({ center, preset, onClose }: { center: CenterDt
       <PayFromBalanceConfirm invoice={payInvoice} onClose={() => setPayInvoice(null)} onPaid={onClose} />
       <CancelInvoiceDialog invoice={cancelInvoice} onClose={() => setCancelInvoice(null)} />
     </>
-  )
-}
-
-function UsageRow({ u }: { u: UsageItem }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex items-center gap-3 text-[11px]">
-      <span className="w-28 text-slate-600">{u.label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200" aria-hidden>
-        <div
-          className={cn('h-full', u.pct >= 100 ? 'bg-rose-500' : u.pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}
-          style={{ width: `${Math.min(100, u.pct)}%` }}
-        />
-      </div>
-      <span className="w-28 text-right font-semibold text-slate-700 tabular-nums">{t('planChange.usage', { used: u.used, limit: u.limit, pct: u.pct })}</span>
-    </div>
   )
 }
 
@@ -269,7 +257,8 @@ function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDo
       : payMode === 'defer'
         ? t('planChange.summary.defer', { price: formatMoney(sel.price) })
         : payMode === 'balance'
-          ? t('planChange.summary.balance', { price: formatMoney(sel.price) })
+          ? t('planChange.summary.balance', { price: formatMoney(sel.price) }) +
+            (sel.balanceAfter !== undefined ? ` ${t('planChange.summary.balanceAfter', { after: formatMoney(sel.balanceAfter) })}` : '')
           : t(sel.delta < 0 ? 'planChange.summary.invoiceDown' : 'planChange.summary.invoice', { price: formatMoney(sel.price) })
 
   const submitLabel = !sel
@@ -303,6 +292,16 @@ function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDo
         )}
         {errors.plan && <span role="alert" className="text-[11px] text-rose-600">{errors.plan.message}</span>}
       </fieldset>
+
+      {/* как лягут лимиты центра на выбранном тарифе — до выставления счёта */}
+      {sel?.after?.length ? (
+        <section aria-label={t('planChange.after', { plan: sel.name })} className="flex flex-col gap-2.5">
+          <div className={sectionTitle}>{t('planChange.after', { plan: sel.name })}</div>
+          {sel.after.map(u => (
+            <UsageRow key={u.key} u={u} />
+          ))}
+        </section>
+      ) : null}
 
       <Field label={t('planChange.reason')} htmlFor="pc-reason" required hint={t('planChange.reasonHint')} error={errors.reason?.message}>
         <textarea

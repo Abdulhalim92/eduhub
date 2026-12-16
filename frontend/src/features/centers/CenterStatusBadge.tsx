@@ -1,7 +1,7 @@
 /* Статус центра (прототип: ui.js centerStatus). Правило — из флагов DTO (status, isChurn), не пересчитывается здесь. */
 import { useTranslation } from 'react-i18next'
 import type { CenterDto } from '@/features/centers/api/types'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/global/components/StatusBadge'
 
 export function CenterStatusBadge({ center }: { center: Pick<CenterDto, 'status' | 'isChurn'> }) {
   const { t } = useTranslation()

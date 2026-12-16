@@ -1,6 +1,6 @@
 /* Фильтры реестра счетов в адресе: вкладка статуса, тип счёта, поиск, страница. Список приходит целиком, страницы по 10 — на клиенте. */
 import { PAGE_SIZE } from '@/lib/pager'
-import { paginate, useUrlFilters } from '@/lib/use-url-filters'
+import { paginate, useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetInvoicesQuery } from './api/invoicesApi'
 import type { InvoiceTab, InvoicesQuery } from './api/types'
 

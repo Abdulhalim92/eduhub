@@ -1,7 +1,7 @@
 /* Три ближайших занятия (время, группа, преподаватель, «через 30 мин» / «завтра, 10:00»). */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Panel } from '@/components/Panel'
+import { Panel } from '@/global/components/Panel'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { groupUrl } from '@/features/cabinet/group-url'
 import type { UpcomingLesson } from '../api/types'

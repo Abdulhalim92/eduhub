@@ -3,13 +3,15 @@
    Смена фильтра возвращает на первую страницу (ui-principles). */
 import { useSearchParams } from 'react-router'
 
-export function useUrlFilters<K extends string>(defaults: Record<K, string>, allowed: Partial<Record<K, readonly string[]>> = {}) {
+/** allowed — допустимые значения ключа: список или проверка (например, isPeriod). */
+export function useUrlFilters<K extends string>(defaults: Record<K, string>, allowed: Partial<Record<K, readonly string[] | ((v: string) => boolean)>> = {}) {
   const [params, setParams] = useSearchParams()
   const keys = Object.keys(defaults) as K[]
   const values = Object.fromEntries(
     keys.map(k => {
       const v = params.get(k)
-      const ok = v !== null && v !== '' && (!allowed[k] || allowed[k]!.includes(v))
+      const rule = allowed[k]
+      const ok = v !== null && v !== '' && (!rule || (typeof rule === 'function' ? rule(v) : rule.includes(v)))
       return [k, ok ? v : defaults[k]]
     }),
   ) as Record<K, string>

@@ -1,6 +1,6 @@
 /* «Магазин методик» (PLT-MKT-010): каталог курсов платформы — плитки, фильтры, карточки. Собственные курсы центров сюда не входят (BR-016). */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
+import { Page } from '@/global/components/Page'
 import { Tiles } from './components/Tiles'
 import { Filters } from './Filters'
 import { Grid } from './Grid'

@@ -1,7 +1,7 @@
 /* «Материалы и тесты» (PLT-MKT-090): «Мои методики», «Каталог», «Заявки», «Мои курсы». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip } from '@/components/filters'
-import { Page } from '@/components/Page'
+import { FilterChip } from '@/global/components/filters'
+import { Page } from '@/global/components/Page'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { Catalog } from './components/Catalog'
 import { Methods } from './components/Methods'

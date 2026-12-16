@@ -10,13 +10,14 @@ import { errorMessage } from '@/api/errors'
 import type { CenterApplicationPayload } from '@/pages/auth/api/types'
 import { useGetDictionariesQuery } from '@/features/dictionaries/api/dictionariesApi'
 import { useSubmitApplicationMutation } from '@/pages/auth/api/authApi'
-import { Field } from '@/components/Field'
-import { fieldAria } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { fieldAria } from '@/global/components/form-styles'
 import { Button } from '@/components/ui/button'
 import { applyServerErrors } from '@/lib/server-errors'
 import { authInput } from '@/pages/auth/components/auth-styles'
 import { AuthLayout } from '@/pages/auth/components/AuthLayout'
 import { FormAlert } from '@/pages/auth/components/FormAlert'
+import { FormSelect } from '@/global/components/Select'
 
 const ERROR_ORDER = ['centerName', 'city', 'direction', 'ownerName', 'phone', 'email', 'consent'] as const
 
@@ -57,7 +58,7 @@ function ApplicationForm({ onDone }: { onDone: (d: { id: string; phone: string }
   const dict = useGetDictionariesQuery().data
   const [submitApplication, { isLoading: submitting }] = useSubmitApplicationMutation()
   const [error, setError] = useState('')
-  const { register, handleSubmit, setError: setFieldError, clearErrors, formState } = useForm<CenterApplicationPayload>({
+  const { control, register, handleSubmit, setError: setFieldError, clearErrors, formState } = useForm<CenterApplicationPayload>({
     defaultValues: { centerName: '', city: '', direction: '', ownerName: '', phone: '', email: '', comment: '', consent: false },
   })
   const errors = formState.errors
@@ -81,24 +82,24 @@ function ApplicationForm({ onDone }: { onDone: (d: { id: string; phone: string }
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('auth.register.city')} htmlFor="app-city" required error={errors.city?.message}>
-          <select className={authInput(errors.city)} {...fieldAria('app-city', errors.city?.message)} {...field('city')}>
+          <FormSelect control={control} name="city" onValueChange={() => clearErrors('city')} className="h-auto py-2.5 text-base sm:text-sm" {...fieldAria('app-city', errors.city?.message)}>
             <option value="">{t('auth.register.cityPlaceholder')}</option>
             {dict?.cities.map(c => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field label={t('auth.register.direction')} htmlFor="app-direction" required error={errors.direction?.message}>
-          <select className={authInput(errors.direction)} {...fieldAria('app-direction', errors.direction?.message)} {...field('direction')}>
+          <FormSelect control={control} name="direction" onValueChange={() => clearErrors('direction')} className="h-auto py-2.5 text-base sm:text-sm" {...fieldAria('app-direction', errors.direction?.message)}>
             <option value="">{t('auth.register.directionPlaceholder')}</option>
             {dict?.directions.map(d => (
               <option key={d} value={d}>
                 {d}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
       </div>
       <Field label={t('auth.register.ownerName')} htmlFor="app-ownerName" required error={errors.ownerName?.message}>

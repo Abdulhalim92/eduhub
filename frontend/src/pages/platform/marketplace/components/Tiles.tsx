@@ -1,6 +1,6 @@
 /* Плитки каталога: опубликовано и черновиков, центров-покупателей, выручка, новые заявки центров. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { useCourses, type MarketplaceFilters } from '../use-marketplace-filters'
 

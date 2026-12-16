@@ -2,8 +2,8 @@
    и видит решение модерации. Число заявок ограничено лимитом филиалов тарифа (BR-018). */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useGetBranchesQuery } from './api/branchesApi'
 import type { BranchRequest } from './api/types'

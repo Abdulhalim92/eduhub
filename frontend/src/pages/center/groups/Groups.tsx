@@ -1,7 +1,7 @@
 /* «Группы» (CTR-GRP-010): учебные группы центра — курс, филиал, преподаватель, расписание, места и статус. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Filters } from './Filters'
 import { Header } from './Header'
 import { Table } from './Table'

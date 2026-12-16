@@ -1,13 +1,14 @@
 /* Диалоги страницы курса платформы: причина (отзыв доступа, отказ по заявке), передача курса центру. */
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import type { Course } from '@/features/course/api/types'
 import { useGetCentersQuery } from '@/pages/platform/centers/api/centersApi'
+import { FormSelect } from '@/global/components/Select'
 
 /** Каркас диалога и отправка формы — общие (components/FormDialog, lib/submit-form). */
 const Shell = FormDialog
@@ -92,14 +93,14 @@ function GrantForm({ busy, onClose, onSave }: { busy: boolean; onClose: () => vo
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label={t('course.grant.center')} htmlFor="grant-center" required error={errors.centerId?.message}>
-        <select className={inputClass(errors.centerId)} {...fieldAria('grant-center', errors.centerId?.message)} {...register('centerId', { onChange: () => clearErrors('centerId') })}>
+        <FormSelect control={control} name="centerId" {...fieldAria('grant-center', errors.centerId?.message)} onValueChange={() => clearErrors('centerId')}>
           <option value="">{t('course.grant.pickCenter')}</option>
           {centers.map(c => (
             <option key={c.id} value={c.id}>
               {c.name} · {c.city}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-[11px] font-semibold text-slate-600">{t('course.grant.mode')}</legend>

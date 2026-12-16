@@ -1,8 +1,8 @@
 /* «Сотрудники» (CTR-STF-010): активные сотрудники центра. Число ограничено тарифом (BR-023): лимит, «у лимита»
    и возможность добавить приходят с сервера (meta), экран их не пересчитывает. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { LimitCard } from './components/LimitCard'
 import { Filters } from './Filters'
 import { Header } from './Header'

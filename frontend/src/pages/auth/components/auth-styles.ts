@@ -1,4 +1,4 @@
-import { inputClass } from '@/components/form-styles'
+import { inputClass } from '@/global/components/form-styles'
 import { cn } from '@/lib/utils'
 
 /** Поля страниц входа: 16 px на телефоне — iOS не увеличивает страницу при вводе. */

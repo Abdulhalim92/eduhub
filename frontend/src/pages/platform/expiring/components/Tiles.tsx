@@ -1,6 +1,6 @@
 /* Плитки окна: истекают за 7 дней, всего в окне, сумма продлений, выставлено счетов (и просрочки). */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { useExpiringList, type ExpiringFilters } from '../use-expiring-filters'
 

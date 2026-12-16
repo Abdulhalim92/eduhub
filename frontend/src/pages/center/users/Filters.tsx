@@ -1,6 +1,6 @@
 /* Фильтры: филиал, поиск по имени и телефону, «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterSelect, SearchInput } from '@/components/filters'
+import { FilterSelect, SearchInput } from '@/global/components/filters'
 import { useUsers, type UsersFilters } from './use-users-filters'
 
 export function Filters({ filters: f }: { filters: UsersFilters }) {

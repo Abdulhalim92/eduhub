@@ -1,6 +1,6 @@
 /* Ячейки заявок филиалов: статус, языки описания (заполнено ли от 20 символов). */
 import { useTranslation } from 'react-i18next'
-import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
+import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import { cn } from '@/lib/utils'
 import type { BranchDesc, BranchStatus } from '../api/types'
 

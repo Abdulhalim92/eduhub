@@ -4,14 +4,15 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { CredentialsView } from '@/features/access/CredentialsView'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useApproveConnectRequestMutation } from '../api/requestsApi'
 import type { ApproveInput, ApproveResult, ConnectRequest } from '../api/types'
+import { formatPhone } from '@/lib/format'
 
 export function ApproveDialog({ request, onClose }: { request: ConnectRequest | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -72,7 +73,7 @@ function ApproveForm({ request: r, busy, approve, onDone, onCancel }: FormProps)
       <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px]">
         <dt className="text-slate-500">{t('requests.columns.owner')}</dt>
         <dd className="text-heading">
-          {r.ownerName} · {r.phone}
+          {r.ownerName} · {formatPhone(r.phone)}
         </dd>
         <dt className="text-slate-500">{t('requests.city')}</dt>
         <dd className="text-heading">{[r.city, r.direction].filter(Boolean).join(' · ')}</dd>

@@ -3,16 +3,16 @@ import { KeyRound, UserMinus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
-import { Pager } from '@/components/Pager'
-import { Person } from '@/components/Person'
-import type { RowAction } from '@/components/RowActions'
-import { StatusBadge } from '@/components/StatusBadge'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Pager } from '@/global/components/Pager'
+import { Person } from '@/global/components/Person'
+import type { RowAction } from '@/global/components/RowActions'
+import { StatusBadge } from '@/global/components/StatusBadge'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import type { UserAccessTarget } from '@/features/access/api/types'
 import { UserAccessDialog } from '@/features/access/UserAccessDialog'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
-import { formatDay } from '@/lib/format'
+import { formatDay, formatPhone } from '@/lib/format'
 import type { StaffMember } from './api/types'
 import { DismissDialog, type DismissTarget } from './components/DismissDialog'
 import { useStaff, type StaffFilters } from './use-staff-filters'
@@ -29,7 +29,7 @@ export function Table({ filters: f }: { filters: StaffFilters }) {
   const columns: Column<StaffMember>[] = [
     { key: 'name', header: t('staff.columns.name'), card: 'title', cell: s => <Person name={s.name} /> },
     { key: 'role', header: t('staff.columns.role'), cell: s => <StatusBadge tone={s.role === 'teacher' ? 'indigo' : 'slate'}>{s.roleLabel}</StatusBadge> },
-    { key: 'phone', header: t('staff.columns.phone'), className: 'tabular-nums text-slate-600', cell: s => s.phone },
+    { key: 'phone', header: t('staff.columns.phone'), className: 'tabular-nums text-slate-600', cell: s => formatPhone(s.phone) },
     { key: 'hired', header: t('staff.columns.hired'), className: 'text-slate-500', cell: s => formatDay(s.hiredAt) },
   ]
 
