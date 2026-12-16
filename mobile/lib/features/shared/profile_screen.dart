@@ -18,12 +18,20 @@ import 'staff_invitations_screen.dart';
 
 /// Вкладка «Профиль»: данные аккаунта, тема оформления, безопасность (пароль и сеансы), переключение роли/центра (NFR-CLI-020), язык RU/TJ, режим API.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.appState, this.shell});
+  const ProfileScreen({
+    super.key,
+    required this.appState,
+    this.shell,
+    this.showBack = false,
+  });
 
   final AppState appState;
 
   /// Контроллер вкладок оболочки: нужен, чтобы уведомление могло переключить вкладку.
   final TabbedShellController? shell;
+
+  /// Профиль преподавателя открыт отдельным экраном: в шапке кнопка «назад».
+  final bool showBack;
 
   Future<void> _openChangePasswordDialog(BuildContext context) async {
     final s = L10n.of(context);
@@ -379,6 +387,7 @@ class ProfileScreen extends StatelessWidget {
       return TeacherProfileView(
         appState: appState,
         shell: shell,
+        showBack: showBack,
         banner: sess.mustChangePassword ? _passwordBanner(context, s) : null,
         infoCard: _buildInfoCard(context, s),
         onChangePassword: () => _openChangePasswordDialog(context),

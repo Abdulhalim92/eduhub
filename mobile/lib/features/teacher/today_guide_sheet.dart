@@ -54,9 +54,9 @@ void showTeacherQuickGuide(BuildContext context, AppStrings s) {
         '4. Switch centers & income',
       ),
       body: s.tr3(
-        'Если вы ведёте в нескольких центрах, нажмите на название центра вверху экрана. Начисления и прогнозы — в Профиле, раздел «Доходы».',
-        'Агар дар якчанд марказ кор кунед, ба номи марказ дар боло пахш кунед. Ҳисобкуниҳо дар Профил, бахши «Даромад» аст.',
-        'Tap the center title at the top to switch centers. Accruals and forecasts are in Profile, Income.',
+        'Если вы ведёте в нескольких центрах, нажмите на название центра вверху экрана. Начисления и выплаты — во вкладке «Доходы».',
+        'Агар дар якчанд марказ кор кунед, ба номи марказ дар боло пахш кунед. Ҳисобкуниҳо ва пардохтҳо дар бахши «Даромад» аст.',
+        'Tap the center title at the top to switch centers. Accruals and payouts are in the Income tab.',
       ),
     ),
   ];

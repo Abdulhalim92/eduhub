@@ -17,6 +17,7 @@ import '../shared/staff_invitations_screen.dart';
 import 'lesson_journal_screen.dart';
 import 'review_queue_screen.dart';
 import 'salary_income_screen.dart';
+import 'teacher_tabs.dart';
 import 'schedule_calendar_screen.dart';
 import 'substitution_info_screen.dart';
 import 'teacher_header_parts.dart';
@@ -59,6 +60,20 @@ class _TodayScreenState extends State<TodayScreen> {
   Future<void> _refresh() async {
     await widget.appState.refreshTeacherWorkspace();
     await _loadPendingReviewsCount();
+  }
+
+  /// Плитка «начислено» ведёт на вкладку «Доходы»; без оболочки (тесты) —
+  /// открывает ведомость поверх текущего экрана.
+  void _openIncome() {
+    final shell = widget.shell;
+    if (shell != null) {
+      shell.goTo(kTeacherTabIncome);
+    } else {
+      pushInTab<void>(
+        context,
+        (_) => SalaryIncomeScreen(appState: widget.appState),
+      );
+    }
   }
 
   Future<void> _openSlot(LessonSlot slot) async {
@@ -359,10 +374,7 @@ class _TodayScreenState extends State<TodayScreen> {
               value:
                   Dirams.format(sum.monthDirams, currencyLabel: s.somoniShort),
               label: s.tileAccruedMonth(s.monthShort(now.month)),
-              onTap: () => pushInTab<void>(
-                context,
-                (_) => SalaryIncomeScreen(appState: widget.appState),
-              ),
+              onTap: _openIncome,
             ),
           ),
         ],

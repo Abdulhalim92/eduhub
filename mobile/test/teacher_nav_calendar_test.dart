@@ -7,6 +7,7 @@ import 'package:liniya_mobile/core/storage/session_store.dart';
 import 'package:liniya_mobile/data/models/auth_models.dart';
 import 'package:liniya_mobile/data/repositories/mock_edu_repository.dart';
 import 'package:liniya_mobile/features/teacher/salary_income_screen.dart';
+import 'package:liniya_mobile/features/teacher/salary_scheme_screen.dart';
 import 'package:liniya_mobile/features/teacher/schedule_calendar_screen.dart';
 import 'package:liniya_mobile/l10n/teacher_cabinet_strings.dart';
 import 'package:liniya_mobile/state/app_state.dart';
@@ -67,12 +68,16 @@ void main() {
       state.strings.tabGroups,
       state.strings.tabChats,
       state.strings.tabMaterials,
-      state.strings.tabProfile,
+      state.strings.incomeTitle,
     ]) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('headerCalendar')), findsOneWidget,
           reason: 'календарь рядом с колокольчиком на вкладке $tab');
+      expect(find.byKey(const Key('headerBell')), findsOneWidget,
+          reason: 'колокольчик на вкладке $tab');
+      expect(find.byKey(const Key('headerProfile')), findsOneWidget,
+          reason: 'аватар профиля на вкладке $tab');
     }
 
     await tester.tap(find.byKey(const Key('headerCalendar')));
@@ -82,24 +87,28 @@ void main() {
   });
 
   testWidgets('пункт меню показывает главную страницу вкладки', (tester) async {
-    viewport(tester);
+    tester.view.physicalSize = const Size(390, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final state = await teacherState();
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
     final s = state.strings;
 
-    await tester.tap(find.text(s.tabProfile).last);
+    // «Доходы»: открываем «Схему выплат» внутри вкладки.
+    await tester.tap(find.text(s.incomeTitle).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('incomeTile')).first);
+    await tester.tap(find.byKey(const Key('openScheme')));
     await tester.pumpAndSettle();
-    expect(find.byType(SalaryIncomeScreen), findsOneWidget);
+    expect(find.byType(SalarySchemeScreen), findsOneWidget);
 
     await tester.tap(find.text(s.tabGroups).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(s.tabProfile).last);
+    await tester.tap(find.text(s.incomeTitle).last);
     await tester.pumpAndSettle();
-    expect(find.byType(SalaryIncomeScreen), findsNothing,
+    expect(find.byType(SalarySchemeScreen), findsNothing,
         reason: 'возврат на вкладку открывает её главную страницу');
-    expect(find.byKey(const Key('incomeTile')), findsWidgets);
+    expect(find.byType(SalaryIncomeScreen), findsOneWidget);
+    expect(find.byKey(const Key('openScheme')), findsOneWidget);
   });
 }

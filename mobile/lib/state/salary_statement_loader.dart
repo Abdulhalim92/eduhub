@@ -35,13 +35,16 @@ Future<SalaryStatementData> loadSalaryStatement(
   AppState app, {
   required int year,
   required int month,
+  int? centerId,
 }) async {
-  final accruals = await app.listSalaryAccrualsForMonth(year, month);
+  final accruals =
+      await app.listSalaryAccrualsForMonth(year, month, centerId: centerId);
 
   var adjUnavailable = false;
   var adjustments = const <SalaryAdjustment>[];
   try {
-    adjustments = await app.listSalaryAdjustments(year, month);
+    adjustments =
+        await app.listSalaryAdjustments(year, month, centerId: centerId);
   } catch (e) {
     if (!_isNA(e)) rethrow;
     adjUnavailable = true;
@@ -50,22 +53,22 @@ Future<SalaryStatementData> loadSalaryStatement(
   var payoutsUnavailable = false;
   var payouts = const <SalaryPayout>[];
   try {
-    payouts = await app.listTeacherPayouts();
+    payouts = await app.listTeacherPayouts(centerId: centerId);
   } catch (e) {
     if (!_isNA(e)) rethrow;
     payoutsUnavailable = true;
   }
 
   RateTerms? Function(SalaryAccrual) termsOf = (_) => null;
-  final centerId = app.session?.tenantId;
-  if (centerId != null) {
+  final termsCenter = centerId ?? app.session?.tenantId;
+  if (termsCenter != null) {
     try {
-      final cards = await app.teaching.rateCardsOf(centerId);
-      final groups = await app.teaching.groupsOf(centerId);
+      final cards = await app.teaching.rateCardsOf(termsCenter);
+      final groups = await app.teaching.groupsOf(termsCenter);
       final idByName = {for (final g in groups) g.name: g.id};
       termsOf = (a) => resolveRate(
             cards,
-            centerId: centerId,
+            centerId: termsCenter,
             course: a.course,
             branch: a.branch,
             groupId: idByName[accrualGroupName(a)],

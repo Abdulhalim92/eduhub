@@ -36,10 +36,8 @@ void main() {
     await tester.pumpWidget(LiniyaApp(appState: state));
     await tester.pumpAndSettle();
 
-    // «Доходы» открываются из профиля: вкладки «Зарплата» больше нет.
-    await tester.tap(find.byIcon(Icons.person_outline));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('incomeTile')));
+    // «Доходы» — пятая вкладка нижнего меню.
+    await tester.tap(find.byIcon(Icons.payments_outlined));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('statementStatus')), findsOneWidget);

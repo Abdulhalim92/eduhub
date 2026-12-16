@@ -84,7 +84,7 @@ void main() {
       expect(kTeacherTabGroups, 1);
       expect(kTeacherTabChats, 2);
       expect(kTeacherTabMaterials, 3);
-      expect(kTeacherTabProfile, 4);
+      expect(kTeacherTabIncome, 4);
     });
   });
 

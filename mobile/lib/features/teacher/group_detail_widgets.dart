@@ -165,7 +165,7 @@ class GroupRosterRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Баланс: ${student.coin} б.',
+                  s.studentPointsLine(student.coin),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

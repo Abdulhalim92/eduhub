@@ -3134,34 +3134,75 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
 
   String _periodLabel(DateTime d) => '${_ruMonths[d.month - 1]} ${d.year}';
 
+  /// Ручные записи центра (премии, авансы, штрафы) всех месяцев: единый источник
+  /// для ведомости и для демо-выплат.
+  List<SalaryAdjustment> _seedAdjustmentsOf(int centerId) =>
+      buildSeedAdjustments(
+        DateTime.now(),
+        centerId,
+        (y, m) => (_accrualsByCenter[centerId] ?? const <SalaryAccrual>[])
+            .where((x) => x.at.year == y && x.at.month == m)
+            .fold<int>(0, (sum, x) => sum + x.amountDirams),
+      );
+
+  /// Демо-история выплат, согласованная с ведомостями.
+  ///
+  /// Каждый прошлый месяц с начислениями выплачен ровно на сумму «к выплате»
+  /// этого месяца (начислено + премии − аванс − штрафы, не меньше нуля); один
+  /// месяц (центр 1, прошлый) выплачен частично (около 70%, целыми сомони) для
+  /// демонстрации статуса. Текущий месяц без выплат («ожидает»). Способ
+  /// чередуется: наличными в центре и на карту. Суммы целые, данные
+  /// детерминированы (зависят только от текущей даты и начислений).
   void _seedPayoutsIfNeeded(int teacherId) {
     if (_payoutsSeeded) return;
     _payoutsSeeded = true;
     final now = DateTime.now();
-    // Две предыдущие выплаты (демо-история): наличными в центре.
-    for (var i = 2; i >= 1; i--) {
-      final month = DateTime(now.year, now.month - i, 1);
-      _payouts.add(SalaryPayout(
-        id: _nextPayoutId++,
-        centerId: 1,
-        periodLabel: _periodLabel(month),
-        amountDirams: 240000 + (2 - i) * 15000,
-        channel: PayoutChannel.cashCenter,
-        requisites: '',
-        paidAt: DateTime(month.year, month.month + 1, 5),
-      ));
+    final currentIndex = now.year * 12 + now.month - 1;
+    final centers = _accrualsByCenter.keys.toList()..sort();
+    for (final centerId in centers) {
+      final byMonth = <int, int>{};
+      for (final a in _accrualsByCenter[centerId]!) {
+        final i = a.at.year * 12 + a.at.month - 1;
+        byMonth[i] = (byMonth[i] ?? 0) + a.amountDirams;
+      }
+      final adjustments = _seedAdjustmentsOf(centerId);
+      final months = byMonth.keys.where((i) => i < currentIndex).toList()
+        ..sort();
+      for (final i in months) {
+        final back = currentIndex - i;
+        final month = DateTime(i ~/ 12, i % 12 + 1, 1);
+        var net = byMonth[i]!;
+        for (final adj in adjustments) {
+          if (adj.date.year == month.year && adj.date.month == month.month) {
+            net += adj.signedDirams;
+          }
+        }
+        final payable = net > 0 ? net : 0;
+        if (payable == 0) continue;
+        // Частично выплачен один месяц: прошлый месяц центра 1.
+        final partial = centerId == 1 && back == 1;
+        final amount =
+            partial ? (payable * 70 ~/ 100) ~/ 100 * 100 : payable;
+        if (amount <= 0) continue;
+        // Способ чередуется по месяцам и центрам.
+        final cash = (back + centerId) % 2 == 0;
+        // Карта центра 2 за прошлый месяц — «•••• 4821», остальные — «•• 4417».
+        final requisites =
+            cash ? '' : (centerId == 2 && back == 1 ? '•••• 4821' : '•• 4417');
+        var paidAt = DateTime(month.year, month.month + 1, centerId == 2 ? 7 : 5);
+        final today = DateTime(now.year, now.month, now.day);
+        if (paidAt.isAfter(today)) paidAt = today;
+        _payouts.add(SalaryPayout(
+          id: _nextPayoutId++,
+          centerId: centerId,
+          periodLabel: _periodLabel(month),
+          amountDirams: amount,
+          channel: cash ? PayoutChannel.cashCenter : PayoutChannel.card,
+          requisites: requisites,
+          paidAt: paidAt,
+        ));
+      }
     }
-    // Второй центр преподавателя: выплата картой за прошлый месяц.
-    final last = DateTime(now.year, now.month - 1, 1);
-    _payouts.add(SalaryPayout(
-      id: _nextPayoutId++,
-      centerId: 2,
-      periodLabel: _periodLabel(last),
-      amountDirams: 90000,
-      channel: PayoutChannel.card,
-      requisites: '•••• 4821',
-      paidAt: DateTime(last.year, last.month + 1, 7),
-    ));
   }
 
   @override
@@ -3213,13 +3254,7 @@ class MockEduRepository with MockPaymentApi implements EduRepository {
     required String token,
   }) async =>
       [
-        for (final a in buildSeedAdjustments(
-          DateTime.now(),
-          centerId,
-          (y, m) => (_accrualsByCenter[centerId] ?? const <SalaryAccrual>[])
-              .where((x) => x.at.year == y && x.at.month == m)
-              .fold<int>(0, (sum, x) => sum + x.amountDirams),
-        ))
+        for (final a in _seedAdjustmentsOf(centerId))
           if (a.date.year == year && a.date.month == month) a,
       ];
 
