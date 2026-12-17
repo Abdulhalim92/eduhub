@@ -1,6 +1,6 @@
 /* Вкладки статуса со счётчиками, поиск, тип счёта, «Сбросить фильтры». Счётчики считаются внутри выбранного типа и поиска. */
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
+import { FilterChip, FilterSelect, SearchInput } from '@/global/components/filters'
 import { KINDS, TABS, useInvoices, type BillingFilters } from './use-billing-filters'
 
 export function Filters({ filters: f }: { filters: BillingFilters }) {

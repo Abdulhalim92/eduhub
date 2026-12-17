@@ -1,9 +1,9 @@
 /* Отчёт о прибыли за месяц (CTR-FIN-080): поступления, баллы, расходы, зарплата, прибыль; по способам оплаты;
    несверенные платежи и самосверка (BR-040); возвраты. Все суммы считает сервер. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
-import { StatTile } from '@/components/StatTile'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
+import { StatTile } from '@/global/components/StatTile'
 import { formatDay, formatMoney } from '@/lib/format'
 import { useGetProfitQuery } from '../api/expensesApi'
 

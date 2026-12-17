@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useGetCentersQuery } from '../api/centersApi'
 import type { useCentersFilters } from '../use-centers-filters'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatNumber } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
 

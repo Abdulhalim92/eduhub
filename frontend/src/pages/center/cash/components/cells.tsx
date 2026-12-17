@@ -1,6 +1,6 @@
 /* Ячейки платежей: способ оплаты, статус «Принят / Сверен / Возвращён» (сверка — по reconciledAt с сервера). */
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { Payment } from '../api/types'
 
 export function PaymentStatus({ p }: { p: Payment }) {

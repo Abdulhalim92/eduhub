@@ -1,6 +1,6 @@
 /* Итоги (CTR-COI-010): учеников, остаток баллов, в среднем на ученика, всего выдано, потрачено на оплату, сгорело по сроку. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatNumber } from '@/lib/format'
 import { useAnalytics, type AnalyticsFilters } from '../use-analytics-filters'
 

@@ -1,7 +1,7 @@
 /* «B2B-биллинг и счета» (PLT-BIL-050): плитки, запросы центров на пополнение, вкладки статуса, фильтры и реестр счетов центрам. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Tiles } from './components/Tiles'
 import { TopUpRequests } from './components/TopUpRequests'
 import { Filters } from './Filters'

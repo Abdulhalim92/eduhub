@@ -3,16 +3,17 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ChoiceCard } from '@/components/ChoiceCard'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { ChoiceCard } from '@/global/components/ChoiceCard'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import type { DirectoryGroup } from '@/features/cabinet/api/directoryApi'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useSaveSchemeMutation } from '../api/salaryApi'
 import type { SalaryScheme, SchemeType, Teacher } from '../api/types'
 import { schemeTerms } from './terms'
+import { FormSelect } from '@/global/components/Select'
 
 const TYPES: SchemeType[] = ['fixed', 'perhead', 'revshare']
 
@@ -78,29 +79,30 @@ function SchemeForm({ state, centerId, teachers, groups, onClose }: { state: Sch
     onClose()
   })
   const reg = (k: Key) => ({ className: inputClass(e[k]), ...fieldAria(`sc-${k}`, e[k]?.message), ...register(k, { onChange: () => clearErrors(k) }) })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`sc-${k}`, e[k]?.message) })
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {!s && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('salary.fields.teacher')} htmlFor="sc-teacherId" required error={e.teacherId?.message} hint={active.length ? undefined : t('salary.dialog.noTeachers')}>
-            <select {...reg('teacherId')}>
+            <FormSelect {...sel('teacherId')}>
               {active.map(x => (
                 <option key={x.id} value={x.id}>
                   {x.name}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </Field>
           <Field label={t('salary.fields.group')} htmlFor="sc-groupId" error={e.groupId?.message}>
-            <select {...reg('groupId')}>
+            <FormSelect {...sel('groupId')}>
               <option value="">{t('salary.byDefaultLong')}</option>
               {groups.map(g => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </Field>
         </div>
       )}

@@ -4,11 +4,11 @@ import { Ban, BadgePercent, CircleCheck, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
-import { Pager } from '@/components/Pager'
-import { Person } from '@/components/Person'
-import type { RowAction } from '@/components/RowActions'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Pager } from '@/global/components/Pager'
+import { Person } from '@/global/components/Person'
+import type { RowAction } from '@/global/components/RowActions'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import type { UserAccessTarget } from '@/features/access/api/types'
 import { UserAccessDialog } from '@/features/access/UserAccessDialog'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
@@ -17,6 +17,7 @@ import type { CenterUser } from './api/types'
 import { UserStatusBadge } from '@/features/cabinet/UserStatusBadge'
 import { StatusDialog, type StatusTarget } from './components/StatusDialog'
 import { useUsers, type UsersFilters } from './use-users-filters'
+import { formatPhone } from '@/lib/format'
 
 export function Table({ filters: f }: { filters: UsersFilters }) {
   const { t } = useTranslation()
@@ -30,7 +31,7 @@ export function Table({ filters: f }: { filters: UsersFilters }) {
 
   const columns: Column<CenterUser>[] = [
     { key: 'name', header: t('users.columns.name'), card: 'title', cell: u => <Person name={u.name} /> },
-    { key: 'phone', header: t('users.columns.phone'), className: 'tabular-nums text-slate-600', cell: u => u.phone },
+    { key: 'phone', header: t('users.columns.phone'), className: 'tabular-nums text-slate-600', cell: u => formatPhone(u.phone) },
     { key: 'branch', header: t('users.columns.branch'), className: 'text-slate-500', cell: u => u.branch || '—' },
     { key: 'status', header: t('users.columns.status'), cell: u => <UserStatusBadge status={u.status} /> },
   ]

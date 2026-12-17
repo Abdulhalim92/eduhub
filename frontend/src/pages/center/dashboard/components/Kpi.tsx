@@ -1,6 +1,6 @@
 /* Плитки: ученики (и заблокированные), преподаватели, активные группы, филиалы. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatNumber } from '@/lib/format'
 import type { DashboardKpis } from '../api/types'
 

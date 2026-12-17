@@ -1,6 +1,6 @@
 /* Плитки «Главной» (PLT-DSH-010): центры, активные подписки, выручка по тарифам, остаток SMS — по данным сервера. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { useGetKpiQuery } from '../api/homeApi'
 

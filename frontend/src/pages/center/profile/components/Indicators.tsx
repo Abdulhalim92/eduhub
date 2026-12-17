@@ -1,6 +1,6 @@
 /* Показатели: ученики, сотрудники и лимит по тарифу, филиалы и лимит, остаток SMS. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import type { CenterDto } from '@/features/centers/api/types'
 import { formatNumber } from '@/lib/format'
 import type { ProfileUsage } from '../api/types'

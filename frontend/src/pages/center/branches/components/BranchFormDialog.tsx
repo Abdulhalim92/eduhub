@@ -3,9 +3,9 @@
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { applyServerErrors } from '@/lib/server-errors'
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { useLazyGeocodeQuery, useResubmitBranchMutation, useSubmitBranchMutation } from '../api/branchesApi'
 import type { BranchInput, BranchRequest } from '../api/types'
 import { BranchStatusBadge } from './cells'
+import { FormSelect } from '@/global/components/Select'
 
 type Props = {
   /** null — закрыто; 'new' — новая заявка; заявка — просмотр или исправление. */
@@ -55,7 +56,7 @@ function BranchForm({ request, defaults, cities, busy, onClose, save }: Omit<Pro
   const { t } = useTranslation()
   const readOnly = !!request && request.status !== 'returned'
   const [geocode, geo] = useLazyGeocodeQuery()
-  const { register, handleSubmit, setError, clearErrors, setValue, getValues, formState } = useForm<Values & { gps: string; descRu: string }>({
+  const { control, register, handleSubmit, setError, clearErrors, setValue, getValues, formState } = useForm<Values & { gps: string; descRu: string }>({
     defaultValues: request
       ? { branch: request.branch, city: request.city, district: request.district, address: request.address, phone: request.phone, lat: String(request.gps.lat), lng: String(request.gps.lng), ru: request.desc.ru, tj: request.desc.tj, en: request.desc.en }
       : { branch: '', city: defaults.city || cities[0] || '', district: '', address: '', phone: defaults.phone, lat: '', lng: '', ru: '', tj: '', en: '' },
@@ -70,6 +71,7 @@ function BranchForm({ request, defaults, cities, busy, onClose, save }: Omit<Pro
     ...(errorKey === 'gps' && { 'aria-describedby': msg('gps') ? 'br-gps-error' : undefined }),
     ...register(k, { onChange: () => clearErrors(errorKey) }),
   })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`br-${k}`, e[k]?.message), disabled: readOnly })
   const num = (v: string) => (v.trim() === '' ? null : Number(v))
 
   const locate = async () => {
@@ -121,13 +123,13 @@ function BranchForm({ request, defaults, cities, busy, onClose, save }: Omit<Pro
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label={t('branches.form.city')} htmlFor="br-city" required error={msg('city')}>
-          <select {...reg('city')}>
+          <FormSelect {...sel('city')}>
             {[...new Set([getValues('city'), ...cities])].filter(Boolean).map(c => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field label={t('branches.form.district')} htmlFor="br-district" optional>
           <input placeholder={t('branches.form.districtPlaceholder')} {...reg('district')} />

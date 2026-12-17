@@ -2,14 +2,15 @@
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { formatMoney, todayUtc } from '@/lib/format'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useAddExpenseMutation, useCreateRecurringMutation, useReverseExpenseMutation } from '../api/expensesApi'
 import type { Expense } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 export type ExpenseDialog = { kind: 'add' } | { kind: 'recurring' } | { kind: 'reverse'; expense: Expense }
 
@@ -30,7 +31,7 @@ function ExpenseForm({ centerId, categories, recurring, onClose }: { centerId: n
   const { t } = useTranslation()
   const [add, a] = useAddExpenseMutation()
   const [create, c] = useCreateRecurringMutation()
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm({
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm({
     defaultValues: { category: categories[0] ?? '', amount: '', note: '', spentOn: todayUtc() },
   })
   const e = formState.errors
@@ -46,17 +47,18 @@ function ExpenseForm({ centerId, categories, recurring, onClose }: { centerId: n
     onClose()
   })
   const reg = (k: 'category' | 'amount' | 'note' | 'spentOn') => ({ className: inputClass(e[k]), ...fieldAria(`ex-${k}`, e[k]?.message), ...register(k, { onChange: () => clearErrors(k) }) })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`ex-${k}`, e[k]?.message) })
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-4">
         <Field label={t('expenses.fields.category')} htmlFor="ex-category" required error={e.category?.message}>
-          <select {...reg('category')}>
+          <FormSelect {...sel('category')}>
             {categories.map(k => (
               <option key={k} value={k}>
                 {t(`expenses.categories.${k}`, { defaultValue: k })}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field label={t('expenses.fields.amount')} htmlFor="ex-amount" required error={e.amount?.message}>
           <input type="number" inputMode="numeric" {...reg('amount')} />

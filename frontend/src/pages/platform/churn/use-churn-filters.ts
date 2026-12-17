@@ -1,7 +1,7 @@
 /* Фильтры «Риска оттока» в адресе: быстрый фильтр (уходит на сервер), уровень риска (фильтрует полученный список), страница. */
 import type { RiskLevel } from '@/features/centers/api/types'
 import { PAGE_SIZE } from '@/lib/pager'
-import { paginate, useUrlFilters } from '@/lib/use-url-filters'
+import { paginate, useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetChurnQuery } from './api/churnApi'
 import type { ChurnFilter } from './api/types'
 

@@ -1,11 +1,13 @@
 /* Ячейки «Риска оттока»: одно и то же содержимое в таблице и в карточке. Оценку и уровень риска считает сервер (riskScore, riskLevel). */
 import { useTranslation } from 'react-i18next'
-import { ProgressBar } from '@/components/ProgressBar'
-import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
+import { ProgressBar } from '@/global/components/ProgressBar'
+import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import type { CenterDto, RiskLevel } from '@/features/centers/api/types'
 import { expiryLabel } from '@/features/centers/expiry-label'
 import { useLoginLabel } from '@/features/centers/use-login-label'
 import { cn } from '@/lib/utils'
+import { Select } from '@/global/components/Select'
+import { formatPhone } from '@/lib/format'
 
 const RISK_TONE: Record<RiskLevel, { badge: BadgeTone; bar: string; text: string }> = {
   high: { badge: 'rose', bar: 'bg-rose-500', text: 'text-rose-600' },
@@ -27,7 +29,7 @@ export function CenterInfo({ c }: { c: CenterDto }) {
     <>
       <div className="font-semibold text-heading">{c.name}</div>
       <div className="text-[11px] text-slate-400">
-        {c.owner} · <span className="whitespace-nowrap">{c.phone}</span>
+        {c.owner} · <span className="whitespace-nowrap">{formatPhone(c.phone)}</span>
       </div>
       <Reasons c={c} />
     </>
@@ -68,15 +70,13 @@ export function ManagerSelect({
   const { t } = useTranslation()
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <select
+      <Select
+        size="sm"
         value={c.manager ?? ''}
         disabled={disabled}
         aria-label={t('churn.managerFor', { name: c.name })}
-        onChange={e => onChange(e.target.value || null)}
-        className={cn(
-          'w-full max-w-48 cursor-pointer rounded-xl border bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-brand focus:outline-none disabled:opacity-60',
-          c.manager ? 'border-slate-200' : 'border-rose-300',
-        )}
+        onChange={v => onChange(v || null)}
+        className={cn('max-w-48', !c.manager && 'border-rose-300')}
       >
         <option value="">{t('churn.noManager')}</option>
         {managers.map(m => (
@@ -86,7 +86,7 @@ export function ManagerSelect({
         ))}
         {/* менеджер, которого уже нет в справочнике, — показать, а не подменять */}
         {c.manager && !managers.includes(c.manager) && <option value={c.manager}>{c.manager}</option>}
-      </select>
+      </Select>
       {c.contacted && <StatusBadge tone="emerald">{t('churn.contactedToday')}</StatusBadge>}
     </div>
   )

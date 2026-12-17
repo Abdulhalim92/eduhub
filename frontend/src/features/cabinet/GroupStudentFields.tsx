@@ -1,8 +1,9 @@
 /* Выбор «группа → ученик» для финансовых форм: начисление и долг ведутся на связку «ученик + группа» (BR-028).
    Значения — строки id (пусто — не выбрано); ошибки сервера — под полями groupId / studentId. */
 import { useTranslation } from 'react-i18next'
-import { Field } from '@/components/Field'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { fieldAria } from '@/global/components/form-styles'
+import { Select } from '@/global/components/Select'
 import { useGetGroupDirectoryQuery, useGetGroupStudentsQuery } from './api/directoryApi'
 
 type Props = {
@@ -23,13 +24,12 @@ export function GroupStudentFields({ centerId, groupId, studentId, onGroup, onSt
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label={t('finance2.fields.group')} htmlFor="gs-group" required={groupRequired} error={errors.groupId}>
-        <select
+        <Select
           value={groupId}
-          onChange={e => {
-            onGroup(e.target.value)
+          onChange={v => {
+            onGroup(v)
             onStudent('')
           }}
-          className={inputClass(errors.groupId)}
           {...fieldAria('gs-group', errors.groupId)}
         >
           <option value="">{t('finance2.fields.chooseGroup')}</option>
@@ -38,17 +38,17 @@ export function GroupStudentFields({ centerId, groupId, studentId, onGroup, onSt
               {g.name}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field label={t('finance2.fields.student')} htmlFor="gs-student" required error={errors.studentId}>
-        <select value={studentId} onChange={e => onStudent(e.target.value)} disabled={!groupId} className={inputClass(errors.studentId)} {...fieldAria('gs-student', errors.studentId)}>
+        <Select value={studentId} onChange={onStudent} disabled={!groupId} {...fieldAria('gs-student', errors.studentId)}>
           <option value="">{groupId ? t('finance2.fields.chooseStudent') : t('finance2.fields.groupFirst')}</option>
           {students.map(s => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
     </div>
   )

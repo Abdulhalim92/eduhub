@@ -13,7 +13,8 @@ export function FormDialog({ open, busy, onClose, title, text, locked, children 
       <DialogContent
         className="max-h-[92dvh] overflow-y-auto [--dialog-p:--spacing(6)] sm:max-w-lg"
         showCloseButton={!locked}
-        onInteractOutside={e => locked && e.preventDefault()}
+        // клик в выпадающем календаре (он вне окна, в body) не закрывает диалог
+        onInteractOutside={e => (locked || (e.target as Element | null)?.closest?.('.ant-picker-dropdown')) && e.preventDefault()}
         onEscapeKeyDown={e => locked && e.preventDefault()}
       >
         <DialogHeader>

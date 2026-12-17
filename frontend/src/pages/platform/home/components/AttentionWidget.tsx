@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Attention } from '@/pages/platform/home/api/types'
 import { useGetAttentionQuery } from '../api/homeApi'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { cn } from '@/lib/utils'
 
 type Queue = {

@@ -2,8 +2,8 @@
    Клик по карточке — страница курса; меню — цена, публикация или снятие с публикации. */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { RowActions, type RowAction } from '@/components/RowActions'
-import { StatusBadge } from '@/components/StatusBadge'
+import { RowActions, type RowAction } from '@/global/components/RowActions'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { assetUrl } from '@/lib/assets'
 import { formatMoney } from '@/lib/format'
 import type { Course } from '../api/types'

@@ -1,7 +1,7 @@
 /* Новое подключение: адрес webhook и ключ подписи. Ключ показывается один раз — окно закрывается только кнопкой «Готово». */
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { FormDialog } from '@/components/FormDialog'
+import { FormDialog } from '@/global/components/FormDialog'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import type { Connection } from '../api/types'

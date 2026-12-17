@@ -1,11 +1,12 @@
 /* Приём оплаты (CTR-FIN-020, CTR-FIN-060): ученик и группа, назначение, сумма, способ (касса, терминал, карта, перевод сотруднику),
    скидка баллами. Для перевода сотруднику — номер транзакции, последние 4 цифры карты и дата (BR-033). Проверки — на сервере. */
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { MonthPicker } from '@/global/components/MonthPicker'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { GroupStudentFields } from '@/features/cabinet/GroupStudentFields'
 import { formatMoney, todayUtc } from '@/lib/format'
 import { currentPeriod } from '@/lib/period'
@@ -14,6 +15,7 @@ import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCreatePaymentMutation } from '../api/cashApi'
 import type { PaymentInput } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 const METHODS = ['cash', 'pos', 'card', 'p2p'] as const
 
@@ -72,6 +74,7 @@ function PaymentForm({ centerId, busy, create, onClose }: { centerId: number; bu
     onClose()
   })
   const reg = (k: keyof Values) => ({ className: inputClass(e[k]), ...fieldAria(`pay-${k}`, e[k]?.message), ...register(k, { onChange: () => clearErrors(k) }) })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`pay-${k}`, e[k]?.message) })
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <GroupStudentFields
@@ -91,7 +94,24 @@ function PaymentForm({ centerId, busy, create, onClose }: { centerId: number; bu
           <input {...reg('purpose')} />
         </Field>
         <Field label={t('cash.pay.period')} htmlFor="pay-period" hint={groupId ? t('cash.pay.periodHint') : t('cash.pay.periodNoGroup')} error={e.period?.message}>
-          <input type="month" disabled={!groupId} {...reg('period')} />
+          <Controller
+            control={control}
+            name="period"
+            render={({ field }) => (
+              <MonthPicker
+                value={field.value}
+                onChange={v => {
+                  field.onChange(v)
+                  clearErrors('period')
+                }}
+                disabled={!groupId}
+                size="large"
+                error={!!e.period}
+                className="w-full"
+                {...fieldAria('pay-period', e.period?.message, true)}
+              />
+            )}
+          />
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-4">
@@ -103,13 +123,13 @@ function PaymentForm({ centerId, busy, create, onClose }: { centerId: number; bu
         </Field>
       </div>
       <Field label={t('cash.pay.method')} htmlFor="pay-method" required error={e.method?.message}>
-        <select {...reg('method')}>
+        <FormSelect {...sel('method')}>
           {METHODS.map(m => (
             <option key={m} value={m}>
               {t(`cash.methods.${m}`)}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       {method === 'p2p' && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

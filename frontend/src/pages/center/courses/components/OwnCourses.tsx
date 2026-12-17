@@ -1,7 +1,7 @@
 /* «Мои курсы»: собственные курсы центра (BR-016) — видны только этому центру; программа правится на странице курса. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { useGetCenterCoursesQuery } from '@/features/cabinet/api/cabinetApi'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { CourseTile, TileGrid } from './CourseTile'

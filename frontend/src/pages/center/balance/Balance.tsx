@@ -3,9 +3,9 @@
    касса и платежи учеников сюда не попадают (BR-022). */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useGetSettlementQuery } from './api/balanceApi'

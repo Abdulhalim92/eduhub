@@ -4,25 +4,27 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { FilterChip } from '@/components/filters'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { FilterChip } from '@/global/components/filters'
+import { MonthPicker } from '@/global/components/MonthPicker'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
-import { currentPeriod, periodLabel } from '@/lib/period'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { currentPeriod, isPeriod, periodLabel } from '@/lib/period'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetExpensesQuery, useRunRecurringMutation } from './api/expensesApi'
 import { ExpenseDialogs, type ExpenseDialog } from './components/ExpenseDialogs'
 import { ExpensesList } from './components/ExpensesList'
 import { Profit } from './components/Profit'
 import { RecurringList } from './components/RecurringList'
+import { filterLabelClass } from '@/global/components/form-styles'
 
 const TABS = ['expenses', 'recurring', 'profit'] as const
 
 export function Expenses() {
   const { t } = useTranslation()
   const { center } = useCabinet()
-  const f = useUrlFilters({ tab: 'expenses', period: currentPeriod() }, { tab: TABS })
+  const f = useUrlFilters({ tab: 'expenses', period: currentPeriod() }, { tab: TABS, period: isPeriod })
   const tab = f.values.tab as (typeof TABS)[number]
   const centerId = center?.id ?? 0
   const expenses = useGetExpensesQuery({ centerId, period: f.values.period }, { skip: !center })
@@ -72,9 +74,9 @@ export function Expenses() {
           ))}
         </div>
         {tab !== 'recurring' && (
-          <label className="flex items-center gap-2 text-xs text-slate-500">
+          <label className={filterLabelClass}>
             {t('charges.fields.period')}
-            <input type="month" value={f.values.period} onChange={e => f.set('period', e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs" />
+            <MonthPicker value={f.values.period} onChange={v => f.set('period', v)} className="w-full sm:w-44" aria-label={t('charges.fields.period')} />
           </label>
         )}
       </div>

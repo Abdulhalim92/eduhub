@@ -1,7 +1,7 @@
 /* Ячейки истории продаж: остаток с индикатором («Заканчиваются» при ≤ 10 % — признак low с сервера), статус. */
 import { useTranslation } from 'react-i18next'
-import { ProgressBar } from '@/components/ProgressBar'
-import { StatusBadge } from '@/components/StatusBadge'
+import { ProgressBar } from '@/global/components/ProgressBar'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { SmsSale } from '@/features/sms/api/types'
 import { formatNumber } from '@/lib/format'
 

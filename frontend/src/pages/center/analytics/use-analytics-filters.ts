@@ -1,7 +1,7 @@
 /* Фильтры рейтинга в адресе: группа, поиск, диапазон баллов, страница. Страницы — на сервере. */
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { PAGE_SIZE } from '@/lib/pager'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetAnalyticsQuery } from './api/analyticsApi'
 
 export function useAnalyticsFilters() {

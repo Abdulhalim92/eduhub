@@ -2,9 +2,9 @@
    диалог остаётся открытым (PLT-MKT-030, критерий 3). Общие для платформы и кабинета центра. */
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -19,6 +19,7 @@ import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { cn } from '@/lib/utils'
 import type { Course, MaterialType } from './api/types'
+import { FormSelect } from '@/global/components/Select'
 
 const MATERIAL_TYPES: MaterialType[] = ['plan', 'video', 'pdf', 'slides', 'test']
 
@@ -97,13 +98,13 @@ function MaterialForm({ busy, onClose, onSave }: { busy: boolean; onClose: () =>
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label={t('course.program.materialType')} htmlFor="material-type" required error={errors.type?.message}>
-        <select className={inputClass(errors.type)} {...fieldAria('material-type', errors.type?.message)} {...register('type', { onChange: () => clearErrors('type') })}>
+        <FormSelect control={control} name="type" {...fieldAria('material-type', errors.type?.message)} onValueChange={() => clearErrors('type')}>
           {MATERIAL_TYPES.map(m => (
             <option key={m} value={m}>
               {t(`course.materials.${m}`)}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <Field label={t('course.program.materialName')} htmlFor="material-name" required error={errors.name?.message}>
         <input className={inputClass(errors.name)} {...fieldAria('material-name', errors.name?.message)} {...register('name', { onChange: () => clearErrors('name') })} />
@@ -173,7 +174,7 @@ export function EditCourseDialog({
 
 function EditForm({ course, directions, busy, onClose, onSave }: { course: Course; directions: string[]; busy: boolean; onClose: () => void; onSave: (v: { title: string; direction: string; description: string }) => Promise<unknown> }) {
   const { t } = useTranslation()
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm({ defaultValues: { title: course.title, direction: course.direction, description: course.description } })
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm({ defaultValues: { title: course.title, direction: course.direction, description: course.description } })
   const errors = formState.errors
   const onSubmit = handleSubmit(async v => {
     const ok = await run(() => onSave({ title: v.title.trim(), direction: v.direction, description: v.description.trim() }), e => applyServerErrors(e, setError, ['title', 'direction', 'description']), t('common.saveError'))
@@ -185,13 +186,13 @@ function EditForm({ course, directions, busy, onClose, onSave }: { course: Cours
         <input className={inputClass(errors.title)} {...fieldAria('edit-title', errors.title?.message)} {...register('title', { onChange: () => clearErrors('title') })} />
       </Field>
       <Field label={t('marketplace.fields.direction')} htmlFor="edit-direction" required error={errors.direction?.message}>
-        <select className={inputClass(errors.direction)} {...fieldAria('edit-direction', errors.direction?.message)} {...register('direction', { onChange: () => clearErrors('direction') })}>
+        <FormSelect control={control} name="direction" {...fieldAria('edit-direction', errors.direction?.message)} onValueChange={() => clearErrors('direction')}>
           {[...new Set([course.direction, ...directions])].map(d => (
             <option key={d} value={d}>
               {d}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <Field label={t('course.edit.description')} htmlFor="edit-description" hint={t('course.edit.descriptionHint')} error={errors.description?.message}>
         <textarea rows={5} className={inputClass(errors.description)} {...fieldAria('edit-description', errors.description?.message, true)} {...register('description', { onChange: () => clearErrors('description') })} />

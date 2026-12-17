@@ -1,9 +1,9 @@
 /* Схемы зарплаты: преподаватель, группа (или «по умолчанию»), тип и условия. Действие — изменить условия. */
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/StatusBadge'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { StatusBadge } from '@/global/components/StatusBadge'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import type { SalaryScheme } from '../api/types'
 import { schemeTerms } from './terms'
 

@@ -1,8 +1,8 @@
 /* Лимит сотрудников по тарифу: «14 из 100», метки «У лимита» / «Лимит исчерпан» (BR-021, BR-023), состав по ролям. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { ProgressBar } from '@/components/ProgressBar'
-import { StatusBadge } from '@/components/StatusBadge'
+import { Panel } from '@/global/components/Panel'
+import { ProgressBar } from '@/global/components/ProgressBar'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { StaffResponse } from '../api/types'
 
 export function LimitCard({ data }: { data: StaffResponse }) {

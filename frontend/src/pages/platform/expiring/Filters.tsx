@@ -1,7 +1,7 @@
 /* Фильтры: окно (чипы), тариф (из центров окна), счёт; «Сбросить фильтры». */
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect } from '@/components/filters'
+import { FilterChip, FilterSelect } from '@/global/components/filters'
 import { useExpiringList, WINDOWS, type ExpiringFilters } from './use-expiring-filters'
 
 export function Filters({ filters: f }: { filters: ExpiringFilters }) {

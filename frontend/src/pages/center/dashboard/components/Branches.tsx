@@ -1,8 +1,8 @@
 /* Филиалы со статусом публикации; нет филиалов — пояснение со ссылкой на раздел (CTR-DSH-010, критерий 4). */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Panel } from '@/components/Panel'
-import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
+import { Panel } from '@/global/components/Panel'
+import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import type { DashboardBranch } from '../api/types'
 

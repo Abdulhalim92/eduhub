@@ -1,6 +1,6 @@
 /* Фильтры: поиск по имени, группа, баллы «от — до», «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterSelect, SearchInput } from '@/components/filters'
+import { FilterSelect, SearchInput } from '@/global/components/filters'
 import { useAnalytics, type AnalyticsFilters } from './use-analytics-filters'
 
 export function Filters({ filters: f }: { filters: AnalyticsFilters }) {

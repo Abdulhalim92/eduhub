@@ -1,7 +1,7 @@
 /* Итоги опроса: число ответов, средняя оценка, тревожные сигналы и распределение по звёздам (подписи — числами, не только цветом). */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { StatTile } from '@/components/StatTile'
+import { Panel } from '@/global/components/Panel'
+import { StatTile } from '@/global/components/StatTile'
 import { formatNumber } from '@/lib/format'
 import type { NpsSummary } from '../api/types'
 

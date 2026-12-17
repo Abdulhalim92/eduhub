@@ -13,3 +13,6 @@ export const fieldAria = (id: string, error?: string, hint?: boolean) => ({
   'aria-invalid': error ? true : undefined,
   'aria-describedby': [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined,
 })
+
+/** Подпись поля в панели фильтров: на телефоне — над полем во всю ширину, на широком экране — слева от поля. */
+export const filterLabelClass = 'flex w-full min-w-0 flex-col gap-1 text-xs text-slate-500 sm:w-auto sm:flex-row sm:items-center sm:gap-2'

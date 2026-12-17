@@ -4,14 +4,15 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { CredentialsView } from '@/features/access/CredentialsView'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useAddStaffMutation } from '../api/staffApi'
 import type { AddStaffPayload, AddStaffResult } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 type Props = { open: boolean; centerId: number; roles: Record<string, string>; onClose: () => void }
 
@@ -51,7 +52,7 @@ function AddForm({
 }: Omit<Props, 'open' | 'onClose'> & { busy: boolean; add: ReturnType<typeof useAddStaffMutation>[0]; onCancel: () => void; onAdded: (r: AddStaffResult) => void }) {
   const { t } = useTranslation()
   const firstRole = 'teacher' in roles ? 'teacher' : (Object.keys(roles)[0] ?? '')
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm<AddStaffPayload>({ defaultValues: { name: '', role: firstRole, phone: '', login: '' } })
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm<AddStaffPayload>({ defaultValues: { name: '', role: firstRole, phone: '', login: '' } })
   const e = formState.errors
   const onSubmit = handleSubmit(async v => {
     const res = await submitForm(
@@ -78,13 +79,13 @@ function AddForm({
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       {text('name', t('users.form.name'), t('staff.namePlaceholder'))}
       <Field label={t('staff.role')} htmlFor="stf-role" required error={e.role?.message}>
-        <select className={inputClass(e.role)} {...fieldAria('stf-role', e.role?.message)} {...register('role', { onChange: () => clearErrors('role') })}>
+        <FormSelect control={control} name="role" {...fieldAria('stf-role', e.role?.message)} onValueChange={() => clearErrors('role')}>
           {Object.entries(roles).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       {text('phone', t('users.form.phone'), '+992 90 000 00 00')}
       {text('login', t('userAccess.login'), 'rustam.karimov', t('userAccess.loginHint'))}

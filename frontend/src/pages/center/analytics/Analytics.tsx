@@ -1,7 +1,7 @@
 /* «Аналитика» (CTR-COI-010): итоги и рейтинг учеников по баллам. Только просмотр: баллы начисляют преподаватели и автоправила (BR-030). */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Tiles } from './components/Tiles'
 import { Filters } from './Filters'
 import { Table } from './Table'

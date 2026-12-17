@@ -1,8 +1,8 @@
 /* «Ученики» (CTR-USR-010): список учеников центра. Учеников добавляют и блокируют здесь,
    сотрудников — в разделе «Сотрудники» (их число ограничено тарифом, BR-023). */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Filters } from './Filters'
 import { Header } from './Header'
 import { Table } from './Table'

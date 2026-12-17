@@ -1,8 +1,8 @@
 /* «Мои методики»: курсы, переданные платформой (отозванные не показываются). Курс открывается для просмотра программы;
    если в курсе стало больше уроков, у центра остаётся версия на дату получения (BR-015). */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { useGetCenterCoursesQuery } from '@/features/cabinet/api/cabinetApi'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { formatDay } from '@/lib/format'
