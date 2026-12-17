@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16
+    image: postgres:18
     container_name: eduhub-db
     environment:
       POSTGRES_USER: eduhub
@@ -8,8 +8,9 @@ services:
       POSTGRES_DB: eduhub
     ports:
       - "5433:5432"   # 5432 на хосте занят локальным PostgreSQL
+    # Postgres 18 хранит данные в подкаталоге версии: volume монтируется в /var/lib/postgresql
     volumes:
-      - eduhub_pgdata:/var/lib/postgresql/data
+      - eduhub_pgdata18:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U eduhub -d eduhub"]
       interval: 5s
@@ -17,4 +18,4 @@ services:
       retries: 10
 
 volumes:
-  eduhub_pgdata:
+  eduhub_pgdata18:
