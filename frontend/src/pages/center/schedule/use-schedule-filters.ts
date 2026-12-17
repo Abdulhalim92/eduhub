@@ -1,6 +1,6 @@
 /* Фильтры расписания в адресе: филиал, преподаватель. */
 import { useCabinet } from '@/features/cabinet/cabinet-context'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetScheduleQuery } from './api/scheduleApi'
 
 export function useScheduleFilters() {

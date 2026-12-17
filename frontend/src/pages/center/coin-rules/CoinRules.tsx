@@ -1,8 +1,8 @@
 /* «Автоправила баллов» (CTR-CIN-010): условия, при которых ученик получает баллы. Баллы начисляют только автоправила
    и преподаватели, вручную администратор их не начисляет (BR-030). */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Header } from './Header'
 import { Table } from './Table'
 import { useCoinRulesFilters } from './use-coin-rules-filters'

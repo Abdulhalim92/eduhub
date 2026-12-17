@@ -1,15 +1,15 @@
 /* «Должники» (CTR-ANL-010): ученики с долгом по всем месяцам — общий долг, из него просрочено, неоплаченных начислений.
    Порядок — с сервера; страницы на клиенте. */
 import { useTranslation } from 'react-i18next'
-import { Pager } from '@/components/Pager'
-import { Panel } from '@/components/Panel'
-import { StatTile } from '@/components/StatTile'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Pager } from '@/global/components/Pager'
+import { Panel } from '@/global/components/Panel'
+import { StatTile } from '@/global/components/StatTile'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { useNames } from '@/features/cabinet/use-names'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import { paginate } from '@/lib/use-url-filters'
+import { paginate } from '@/global/hooks/use-url-filters'
 import { useGetDebtorsQuery } from '../api/chargesApi'
 import type { Debtor } from '../api/types'
 

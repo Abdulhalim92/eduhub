@@ -1,6 +1,6 @@
 /* Ячейки реестра счетов: одно и то же содержимое в таблице и в карточке. «Просрочен» — признак открытого счёта (BR-003). */
 import { useTranslation } from 'react-i18next'
-import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
+import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import type { InvoiceDto, InvoiceStatus } from '@/features/billing/api/types'
 import { formatDay, formatMoney } from '@/lib/format'
 

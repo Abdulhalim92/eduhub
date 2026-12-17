@@ -1,8 +1,8 @@
 /* Тариф и лимиты: тариф и цена, срок подписки, три лимита с метками «У лимита» / «Лимит исчерпан» (BR-021), состав сотрудников по ролям. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { ProgressBar } from '@/components/ProgressBar'
-import { StatusBadge } from '@/components/StatusBadge'
+import { Panel } from '@/global/components/Panel'
+import { ProgressBar } from '@/global/components/ProgressBar'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { CenterDto } from '@/features/centers/api/types'
 import { expiryLabel } from '@/features/centers/expiry-label'
 import { formatMoney, formatNumber } from '@/lib/format'

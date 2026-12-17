@@ -3,11 +3,11 @@
    приглушение прежней выдачи при смене фильтра. На узком экране вместо таблицы — карточки из тех же столбцов (ui-principles). */
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Fact, ListEmpty, ListSkeleton } from '@/components/list-states'
-import { QueryError } from '@/components/QueryError'
-import { RowActions, type RowAction } from '@/components/RowActions'
-import { dataTableClass } from '@/components/table-styles'
-import { MQ, useMediaQuery } from '@/lib/use-media-query'
+import { Fact, ListEmpty, ListSkeleton } from '@/global/components/list-states'
+import { QueryError } from '@/global/components/QueryError'
+import { RowActions, type RowAction } from '@/global/components/RowActions'
+import { dataTableClass } from '@/global/components/table-styles'
+import { MQ, useMediaQuery } from '@/global/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 import type { Column } from './types'
 
@@ -64,7 +64,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
 const hasActions = <T,>(p: DataTableProps<T>) => !!p.actions || !!p.primaryAction
 
-const checkbox = 'size-4 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40'
+const checkbox = 'size-5 sm:size-4 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-40'
 
 /** Галочка строки: выбирает только эту строку; клик по ней не открывает строку. */
 function RowCheck<T>({ row, rowKey, selection }: { row: T; rowKey: (row: T) => string | number; selection: Selection<T> }) {

@@ -1,7 +1,7 @@
 /* Неделя: семь колонок на широком экране, столбик дней на телефоне. Сегодня выделено; занятие ведёт на страницу группы. */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Panel } from '@/components/Panel'
+import { Panel } from '@/global/components/Panel'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { cn } from '@/lib/utils'
 import { groupUrl } from '@/features/cabinet/group-url'

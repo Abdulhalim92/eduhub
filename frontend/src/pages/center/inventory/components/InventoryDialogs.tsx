@@ -2,15 +2,16 @@
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { useGetStaffDirectoryQuery } from '@/features/cabinet/api/directoryApi'
 import { GroupStudentFields } from '@/features/cabinet/GroupStudentFields'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCreateAssetMutation, useIssueAssetMutation } from '../api/inventoryApi'
 import type { Asset, HolderKind } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 export type InventoryDialog = { kind: 'create' } | { kind: 'issue'; asset: Asset }
 
@@ -76,10 +77,10 @@ function IssueForm({ centerId, asset, onClose }: { centerId: number; asset: Asse
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label={t('inventory.fields.holderKind')} htmlFor="is-kind" required error={e.holderKind?.message}>
-        <select className={inputClass(e.holderKind)} {...fieldAria('is-kind', e.holderKind?.message)} {...register('holderKind')}>
+        <FormSelect control={control} name="holderKind" {...fieldAria('is-kind', e.holderKind?.message)}>
           <option value="student">{t('inventory.holders.student')}</option>
           <option value="staff">{t('inventory.holders.staff')}</option>
-        </select>
+        </FormSelect>
       </Field>
       {kind === 'student' ? (
         <GroupStudentFields
@@ -95,14 +96,14 @@ function IssueForm({ centerId, asset, onClose }: { centerId: number; asset: Asse
         />
       ) : (
         <Field label={t('inventory.holders.staff')} htmlFor="is-staff" required error={e.staffId?.message}>
-          <select className={inputClass(e.staffId)} {...fieldAria('is-staff', e.staffId?.message)} {...register('staffId', { onChange: () => clearErrors('staffId') })}>
+          <FormSelect control={control} name="staffId" {...fieldAria('is-staff', e.staffId?.message)} onValueChange={() => clearErrors('staffId')}>
             <option value="">{t('inventory.fields.chooseStaff')}</option>
             {staff.map(s => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
       )}
       <Field label={t('inventory.fields.note')} htmlFor="is-note" optional error={e.note?.message}>

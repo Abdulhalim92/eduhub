@@ -1,6 +1,6 @@
 /* Система оценивания группы: дни и время занятий, баллы за ДЗ и посещение в день, день и баллы за экзамен. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
+import { Panel } from '@/global/components/Panel'
 import type { Group, GroupOptions } from '../../api/types'
 
 export function Grading({ g, days }: { g: Group; days: GroupOptions['days'] }) {

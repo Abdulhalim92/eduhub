@@ -1,8 +1,8 @@
 /* Группы с низкой заполненностью (занято меньше половины мест — решает сервер) со ссылкой на страницу группы. */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Panel } from '@/components/Panel'
-import { ProgressBar } from '@/components/ProgressBar'
+import { Panel } from '@/global/components/Panel'
+import { ProgressBar } from '@/global/components/ProgressBar'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { groupUrl } from '@/features/cabinet/group-url'
 import type { LowFillGroup } from '../api/types'

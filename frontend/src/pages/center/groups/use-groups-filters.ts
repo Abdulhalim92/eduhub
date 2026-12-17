@@ -1,7 +1,7 @@
 /* Фильтры списка групп в адресе: курс, филиал, преподаватель, статус, страница. Страницы — на сервере. */
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { PAGE_SIZE } from '@/lib/pager'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetGroupsQuery } from './api/groupsApi'
 
 export const STATUSES = ['', 'active', 'archived'] as const

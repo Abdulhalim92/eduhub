@@ -10,21 +10,21 @@ import type { CenterDto } from '@/features/centers/api/types'
 import type { PlanOption } from '@/features/plan-change/api/types'
 import type { LimitMetric, NearLimitEntry, NearLimitSort, NearLimitStatus } from './api/types'
 import { useGetDictionariesQuery } from '@/features/dictionaries/api/dictionariesApi'
-import { FilterChip, FilterSelect, SearchInput } from '@/components/filters'
-import { ListEmpty, ListSkeleton } from '@/components/list-states'
-import { Page } from '@/components/Page'
-import { Pager } from '@/components/Pager'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
-import { StatTile } from '@/components/StatTile'
-import { StatusBadge } from '@/components/StatusBadge'
+import { FilterChip, FilterSelect, SearchInput } from '@/global/components/filters'
+import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
+import { Page } from '@/global/components/Page'
+import { Pager } from '@/global/components/Pager'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
+import { StatTile } from '@/global/components/StatTile'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useCenterActions } from '@/features/centers/use-center-actions'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatPhone } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import { paginate, useUrlFilters } from '@/lib/use-url-filters'
-import { MQ, useMediaQuery } from '@/lib/use-media-query'
+import { paginate, useUrlFilters } from '@/global/hooks/use-url-filters'
+import { MQ, useMediaQuery } from '@/global/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 import { LIMIT_TONE, limitLevel } from './limit-tone'
 import { useGetNearLimitQuery, useSendOfferMutation } from './api/limitsApi'
@@ -276,7 +276,7 @@ export function Limits() {
                 disabled={!items.length}
                 onChange={e => setChecked(e.target.checked ? new Set(ids) : new Set())}
                 aria-label={t('limits.checkAll')}
-                className="size-4 accent-brand"
+                className="size-5 accent-brand sm:size-4"
               />
               <span>
                 {checked.size ? (
@@ -317,7 +317,7 @@ export function Limits() {
               <SheetDescription>
                 {selected && (
                   <>
-                    {selected.center.city} · {selected.center.owner} · <span className="whitespace-nowrap">{selected.center.phone}</span>
+                    {selected.center.city} · {selected.center.owner} · <span className="whitespace-nowrap">{formatPhone(selected.center.phone)}</span>
                   </>
                 )}
               </SheetDescription>
@@ -361,7 +361,7 @@ function LimitRow({
         checked={checked}
         onChange={ev => onCheck(ev.target.checked)}
         aria-label={t('limits.check', { name: c.name })}
-        className="size-4 shrink-0 accent-brand"
+        className="size-5 shrink-0 accent-brand sm:size-4"
       />
       {/* вся строка — кнопка открытия карточки; чекбокс вне её */}
       <button type="button" onClick={onOpen} aria-label={t('limits.open', { name: c.name })} className="flex min-w-0 flex-1 items-center gap-3 text-left">

@@ -1,7 +1,7 @@
 /* Фильтры «Истекающих подписок» в адресе: окно 7/14/30 дней, тариф, счёт (выставлен / нет), страница.
    Окно уходит на сервер; тариф и счёт фильтруют уже полученный список (он небольшой). */
 import { useGetExpiringQuery } from './api/expiringApi'
-import { paginate, useUrlFilters } from '@/lib/use-url-filters'
+import { paginate, useUrlFilters } from '@/global/hooks/use-url-filters'
 import { PAGE_SIZE } from '@/lib/pager'
 
 export const WINDOWS = ['7', '14', '30'] as const

@@ -1,10 +1,11 @@
 /* Карточка центра: баннер, логотип, название, направление, город, год основания, владелец, телефон, описание, статус. */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
+import { Panel } from '@/global/components/Panel'
 import type { CenterDto } from '@/features/centers/api/types'
 import { CenterStatusBadge } from '@/features/centers/CenterStatusBadge'
 import { assetUrl } from '@/lib/assets'
 import type { CenterProfileInfo } from '../api/types'
+import { formatPhone } from '@/lib/format'
 
 export function Card({ c, p }: { c: CenterDto; p: CenterProfileInfo }) {
   const { t } = useTranslation()
@@ -35,7 +36,7 @@ export function Card({ c, p }: { c: CenterDto; p: CenterProfileInfo }) {
           <Row label={t('profile.city')} value={c.city} />
           <Row label={t('profile.founded')} value={p.foundedYear ? String(p.foundedYear) : '—'} />
           <Row label={t('profile.owner')} value={c.owner} />
-          <Row label={t('profile.phone')} value={c.phone} />
+          <Row label={t('profile.phone')} value={c.phone ? formatPhone(c.phone) : c.phone} />
         </dl>
         {p.description && <p className="text-xs leading-relaxed text-slate-600">{p.description}</p>}
       </div>

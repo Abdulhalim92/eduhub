@@ -2,13 +2,14 @@
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCreateCoinRuleMutation, useUpdateCoinRuleMutation } from '../api/coinRulesApi'
 import type { CoinRule } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 type Props = { open: boolean; centerId: number; scopes: Record<string, string>; rule?: CoinRule; onClose: () => void }
 
@@ -32,7 +33,7 @@ type FormProps = Omit<Props, 'open'> & {
 
 function RuleForm({ centerId, scopes, rule, busy, create, update, onClose }: FormProps) {
   const { t } = useTranslation()
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm({
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm({
     defaultValues: { name: rule?.name ?? '', scope: rule?.scope ?? Object.keys(scopes)[0] ?? '', threshold: String(rule?.threshold ?? 90), coin: String(rule?.coin ?? 30) },
   })
   const e = formState.errors
@@ -48,19 +49,20 @@ function RuleForm({ centerId, scopes, rule, busy, create, update, onClose }: For
     onClose()
   })
   const reg = (k: 'name' | 'scope' | 'threshold' | 'coin') => ({ className: inputClass(e[k]), ...fieldAria(`crl-${k}`, e[k]?.message), ...register(k, { onChange: () => clearErrors(k) }) })
+  const sel = (k: Parameters<typeof reg>[0]) => ({ control, name: k, onValueChange: () => clearErrors(k), ...fieldAria(`crl-${k}`, e[k]?.message) })
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Field label={t('coinRules.form.name')} htmlFor="crl-name" required error={e.name?.message}>
         <input placeholder={t('coinRules.form.namePlaceholder')} {...reg('name')} />
       </Field>
       <Field label={t('coinRules.form.scope')} htmlFor="crl-scope" required error={e.scope?.message}>
-        <select {...reg('scope')}>
+        <FormSelect {...sel('scope')}>
           {Object.entries(scopes).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label={t('coinRules.form.threshold')} htmlFor="crl-threshold" required error={e.threshold?.message}>

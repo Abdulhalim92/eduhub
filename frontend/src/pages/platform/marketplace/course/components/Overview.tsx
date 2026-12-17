@@ -1,7 +1,7 @@
 /* «Обзор» (PLT-MKT-020): описание, состав программы, выручка, готовность к публикации (недостающее — с сервера, BR-013). */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { StatTile } from '@/components/StatTile'
+import { Panel } from '@/global/components/Panel'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 import type { CourseView } from '../api/types'
 

@@ -1,4 +1,5 @@
 import type { InvoiceDto } from '@/features/billing/api/types'
+import type { UsageItem } from '@/features/centers/api/types'
 
 /** Краткие данные центра в ответах смены тарифа. Использование лимитов, цена тарифа и баланс — в CenterDto экрана. */
 export interface PlanCenterBrief {
@@ -23,6 +24,20 @@ export interface PlanOption {
   /** Хватает баланса, чтобы сразу списать оплату (BR-005, овердрафт отключён). */
   payable: boolean
   recommended: boolean
+  /** Использование лимитов центра на этом тарифе. */
+  after?: UsageItem[]
+  /** Баланс на платформе после списания цены этого тарифа. */
+  balanceAfter?: number
+}
+
+/** Запись истории смен тарифа центра (из журнала аудита). */
+export interface PlanHistoryItem {
+  at: string
+  from: string
+  to: string
+  reason: string
+  /** Запланированное понижение: вступит в конце оплаченного периода. */
+  scheduled: boolean
 }
 
 /** GET /centers/{id}/plan-change */
@@ -31,6 +46,7 @@ export interface PlanChangeInfo {
   options: PlanOption[]
   /** Открытый счёт на смену тарифа (BR-007: один на центр); пока он есть, новую смену начать нельзя. */
   pending: InvoiceDto | null
+  history?: PlanHistoryItem[]
 }
 
 export interface PlanChangePayload {

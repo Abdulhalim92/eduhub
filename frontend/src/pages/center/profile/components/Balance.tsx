@@ -2,8 +2,8 @@
    Только отображение: деньги меняет платформа. Операций в ответе нет — ссылка на раздел «Баланс и счета». */
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Panel } from '@/components/Panel'
-import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
+import { Panel } from '@/global/components/Panel'
+import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import type { CenterDto, FinanceStatus } from '@/features/centers/api/types'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { formatDay, formatMoney, formatSignedMoney } from '@/lib/format'

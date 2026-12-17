@@ -1,12 +1,13 @@
 /* Диалоги начислений: начисление вручную, ежемесячное начисление по ценам групп, исправление с причиной,
    оплата месяца баллами, перенос долга в другую группу. Ошибки сервера — под полями. */
 import type { ReactNode } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { MonthPicker } from '@/global/components/MonthPicker'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { useGetGroupDirectoryQuery } from '@/features/cabinet/api/directoryApi'
 import { GroupStudentFields } from '@/features/cabinet/GroupStudentFields'
 import { useNames } from '@/features/cabinet/use-names'
@@ -16,6 +17,7 @@ import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useCorrectChargeMutation, useCreateChargeMutation, useGenerateChargesMutation, usePayWithPointsMutation, useTransferDebtMutation } from '../api/chargesApi'
 import type { Charge } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 export type ChargeDialog = { kind: 'create' } | { kind: 'generate' } | { kind: 'correct' | 'points' | 'transfer'; charge: Charge }
 
@@ -73,7 +75,23 @@ function CreateForm({ centerId, period, onClose }: { centerId: number; period: s
       />
       <div className="grid grid-cols-2 gap-4">
         <Field label={t('charges.fields.period')} htmlFor="ch-period" required error={e.period?.message}>
-          <input type="month" className={inputClass(e.period)} {...fieldAria('ch-period', e.period?.message)} {...register('period')} />
+          <Controller
+            control={control}
+            name="period"
+            render={({ field }) => (
+              <MonthPicker
+                value={field.value}
+                onChange={v => {
+                  field.onChange(v)
+                  clearErrors('period')
+                }}
+                size="large"
+                error={!!e.period}
+                className="w-full"
+                {...fieldAria('ch-period', e.period?.message)}
+              />
+            )}
+          />
         </Field>
         <Num id="ch-amount" label={t('charges.fields.amount')} error={e.amount?.message} reg={register('amount', { onChange: () => clearErrors('amount') })} />
       </div>
@@ -90,7 +108,7 @@ function GenerateForm({ centerId, period, onClose }: { centerId: number; period:
   const [generate, { isLoading }] = useGenerateChargesMutation()
   const groups = useGetGroupDirectoryQuery(centerId).data ?? []
   const noPrice = groups.filter(g => !g.price).length
-  const { register, handleSubmit, setError, formState } = useForm({ defaultValues: { period } })
+  const { control, handleSubmit, setError, clearErrors, formState } = useForm({ defaultValues: { period } })
   const error = formState.errors.period?.message
   const onSubmit = handleSubmit(async v => {
     const res = await submitForm(() => generate({ centerId, period: v.period }).unwrap(), err => applyServerErrors(err, setError, ['period']), t('common.saveError'))
@@ -105,7 +123,23 @@ function GenerateForm({ centerId, period, onClose }: { centerId: number; period:
         {noPrice > 0 && <span className="mt-1 block text-amber-700">{t('charges.dialogs.noPrice', { count: noPrice })}</span>}
       </p>
       <Field label={t('charges.fields.period')} htmlFor="gen-period" required error={error}>
-        <input type="month" className={inputClass(error)} {...fieldAria('gen-period', error)} {...register('period')} />
+        <Controller
+          control={control}
+          name="period"
+          render={({ field }) => (
+            <MonthPicker
+              value={field.value}
+              onChange={v => {
+                field.onChange(v)
+                clearErrors('period')
+              }}
+              size="large"
+              error={!!error}
+              className="w-full"
+              {...fieldAria('gen-period', error)}
+            />
+          )}
+        />
       </Field>
       <FormFooter busy={isLoading} onCancel={onClose} submit={t('charges.dialogs.generateSubmit')} />
     </form>
@@ -166,7 +200,7 @@ function TransferForm({ centerId, charge, onClose }: { centerId: number; charge:
   const { t } = useTranslation()
   const [transfer, { isLoading }] = useTransferDebtMutation()
   const groups = (useGetGroupDirectoryQuery(centerId).data ?? []).filter(g => g.id !== charge.groupId)
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm({ defaultValues: { toGroupId: '' } })
+  const { control, handleSubmit, setError, clearErrors, formState } = useForm({ defaultValues: { toGroupId: '' } })
   const error = formState.errors.toGroupId?.message
   const onSubmit = handleSubmit(async v => {
     const res = await submitForm(
@@ -182,14 +216,14 @@ function TransferForm({ centerId, charge, onClose }: { centerId: number; charge:
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">{t('charges.dialogs.transferNote')}</p>
       <Field label={t('charges.fields.toGroup')} htmlFor="tr-group" required error={error}>
-        <select className={inputClass(error)} {...fieldAria('tr-group', error)} {...register('toGroupId', { onChange: () => clearErrors('toGroupId') })}>
+        <FormSelect control={control} name="toGroupId" {...fieldAria('tr-group', error)} onValueChange={() => clearErrors('toGroupId')}>
           <option value="">{t('finance2.fields.chooseGroup')}</option>
           {groups.map(g => (
             <option key={g.id} value={g.id}>
               {g.name}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <FormFooter busy={isLoading} onCancel={onClose} submit={t('charges.dialogs.transferSubmit')} />
     </form>

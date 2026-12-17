@@ -1,8 +1,8 @@
 /* Журнал последних операций по балансу: дата, операция, сумма, баланс после. Записи неизменяемы (BR-010). */
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Panel } from '@/global/components/Panel'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { formatDateTime, formatMoney, formatSignedMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { SettlementLedgerItem } from '../api/types'

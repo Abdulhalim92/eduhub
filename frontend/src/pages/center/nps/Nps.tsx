@@ -1,28 +1,30 @@
 /* «Отзывы (NPS)»: ежемесячные оценки учеников и родителей и оценки после пробного урока; оценка ≤ 3 — тревожный сигнал. */
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
-import { FilterChip, FilterSelect } from '@/components/filters'
-import { Page } from '@/components/Page'
-import { Pager } from '@/components/Pager'
-import { Panel } from '@/components/Panel'
-import { StatusBadge } from '@/components/StatusBadge'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { FilterChip, FilterSelect } from '@/global/components/filters'
+import { MonthPicker } from '@/global/components/MonthPicker'
+import { Page } from '@/global/components/Page'
+import { Pager } from '@/global/components/Pager'
+import { Panel } from '@/global/components/Panel'
+import { StatusBadge } from '@/global/components/StatusBadge'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useNames } from '@/features/cabinet/use-names'
 import { formatDateTime } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import { periodLabel } from '@/lib/period'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { isPeriod, periodLabel } from '@/lib/period'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetNpsQuery } from './api/npsApi'
 import type { NpsResponse } from './api/types'
 import { Summary } from './components/Summary'
+import { filterLabelClass } from '@/global/components/form-styles'
 
 export function Nps() {
   const { t } = useTranslation()
   const { center } = useCabinet()
   const names = useNames()
-  const f = useUrlFilters({ kind: '', period: '', alertOnly: '' }, { kind: ['', 'monthly', 'trial'], alertOnly: ['', 'true'] })
+  const f = useUrlFilters({ kind: '', period: '', alertOnly: '' }, { kind: ['', 'monthly', 'trial'], alertOnly: ['', 'true'], period: isPeriod })
   const query = useGetNpsQuery({ centerId: center?.id ?? 0, ...f.values, page: f.page, pageSize: PAGE_SIZE }, { skip: !center })
   const data = query.data
 
@@ -56,9 +58,9 @@ export function Nps() {
             <option value="monthly">{t('nps.kinds.monthly')}</option>
             <option value="trial">{t('nps.kinds.trial')}</option>
           </FilterSelect>
-          <label className="flex items-center gap-2 text-xs text-slate-500">
+          <label className={filterLabelClass}>
             {t('charges.fields.period')}
-            <input type="month" value={f.values.period} onChange={e => f.set('period', e.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs" />
+            <MonthPicker value={f.values.period} onChange={v => f.set('period', v)} className="w-full sm:w-44" allowClear aria-label={t('charges.fields.period')} />
           </label>
           <FilterChip active={f.values.alertOnly === 'true'} onClick={() => f.set('alertOnly', f.values.alertOnly ? '' : 'true')}>
             {t('nps.alertOnly')}

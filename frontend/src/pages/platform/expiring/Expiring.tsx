@@ -1,7 +1,7 @@
 /* «Истекающие подписки» (PLT-DSH-030): центры платных тарифов, которым скоро продлевать подписку. */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
 import { Tiles } from './components/Tiles'
 import { Filters } from './Filters'
 import { Header } from './Header'

@@ -1,6 +1,6 @@
 /* Фильтры: роль (чипы со счётчиками), поиск по имени и телефону, «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip, SearchInput } from '@/components/filters'
+import { FilterChip, SearchInput } from '@/global/components/filters'
 import { useStaff, type StaffFilters } from './use-staff-filters'
 
 export function Filters({ filters: f }: { filters: StaffFilters }) {

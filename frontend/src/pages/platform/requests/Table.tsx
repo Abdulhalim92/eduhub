@@ -4,13 +4,13 @@ import { Building2, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { isShowingPrevious } from '@/api/query-state'
-import { Pager } from '@/components/Pager'
-import type { RowAction } from '@/components/RowActions'
-import { StatusBadge, type BadgeTone } from '@/components/StatusBadge'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Pager } from '@/global/components/Pager'
+import type { RowAction } from '@/global/components/RowActions'
+import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import { Button } from '@/components/ui/button'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatPhone } from '@/lib/format'
 import type { ConnectRequest, RequestStatus } from './api/types'
 import { useConnectRequests, type RequestsFilters } from './use-requests-filters'
 
@@ -54,7 +54,7 @@ export function Table({ filters: f, onApprove, onDecline }: Props) {
       cell: r => (
         <>
           <div className="text-heading">{r.ownerName}</div>
-          <div className="text-[11px] text-slate-500">{r.phone}</div>
+          <div className="text-[11px] text-slate-500">{formatPhone(r.phone)}</div>
           {r.email && <div className="text-[11px] break-all text-slate-400">{r.email}</div>}
         </>
       ),

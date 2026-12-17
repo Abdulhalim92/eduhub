@@ -1,8 +1,8 @@
 /* Смена кассы: кто и с какого времени работает, «Открыть смену» / «Закрыть смену». Наличные принимаются в открытую смену. */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { StatusBadge } from '@/components/StatusBadge'
+import { Panel } from '@/global/components/Panel'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { formatDateTime } from '@/lib/format'

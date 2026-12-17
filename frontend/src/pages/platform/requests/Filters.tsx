@@ -1,6 +1,6 @@
 /* Чипы статуса заявки: на рассмотрении, одобрены, отклонены, все; «Сбросить фильтры». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip } from '@/components/filters'
+import { FilterChip } from '@/global/components/filters'
 import { STATUSES, type RequestsFilters } from './use-requests-filters'
 
 export function Filters({ filters: f }: { filters: RequestsFilters }) {

@@ -1,6 +1,6 @@
 /* Ячейки групп: статус, заполненность с меткой «Мало» (lowFill решает сервер), дни и время. */
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/StatusBadge'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import type { Group } from '../api/types'
 
 export function GroupStatusBadge({ status }: { status: Group['status'] }) {

@@ -1,9 +1,12 @@
 /* Элементы панели фильтров реестров: поиск с задержкой, выпадающий список, чип быстрого фильтра. */
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useDebounce } from '@/global/hooks/use-debounce'
+import { filterLabelClass } from './form-styles'
+import { Select } from './Select'
 import { cn } from '@/lib/utils'
 
-/** Поиск: значение уходит наружу через `delay` мс после последнего ввода (не дёргаем api на каждую букву). */
+/** Поиск: значение уходит наружу через `delay` мс после последнего ввода (useDebounce) — не дёргаем api на каждую букву. */
 export function SearchInput({
   value,
   onChange,
@@ -19,29 +22,31 @@ export function SearchInput({
 }) {
   const [text, setText] = useState(value)
   const [seen, setSeen] = useState(value)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
   // значение сменили снаружи (сброс фильтров, переход «назад») — показать его в поле
   if (value !== seen) {
     setSeen(value)
     setText(value)
   }
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const debounced = useDebounce(text, delay)
+  // последние value и onChange — без них в зависимостях эффекта: иначе он срабатывал бы на каждый рендер
+  const latest = useRef({ value, onChange })
+  useEffect(() => {
+    latest.current = { value, onChange }
+  })
+  useEffect(() => {
+    const v = debounced.trim()
+    if (v !== latest.current.value) latest.current.onChange(v)
+  }, [debounced])
 
   return (
-    <div className="relative w-full sm:w-72">
+    <div className="relative w-full sm:w-80">
       <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
       <input
         type="search"
         value={text}
         aria-label={label}
         placeholder={placeholder}
-        onChange={e => {
-          const v = e.target.value
-          setText(v)
-          clearTimeout(timer.current)
-          timer.current = setTimeout(() => onChange(v.trim()), delay)
-        }}
+        onChange={e => setText(e.target.value)}
         className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-xs focus:border-brand focus:bg-white focus:outline-none"
       />
     </div>
@@ -60,15 +65,12 @@ export function FilterSelect({
   children: ReactNode
 }) {
   return (
-    <label className="flex max-w-full min-w-0 items-center gap-2 text-xs text-slate-500">
+    // на телефоне подпись над списком и список во всю ширину — поля фильтров не «пляшут» по ширине
+    <label className={filterLabelClass}>
       <span className="shrink-0">{label}</span>
-      <select
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="min-w-0 cursor-pointer truncate rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-brand focus:outline-none"
-      >
+      <Select size="sm" value={value} onChange={onChange} className="sm:w-auto sm:min-w-40 sm:max-w-64">
         {children}
-      </select>
+      </Select>
     </label>
   )
 }

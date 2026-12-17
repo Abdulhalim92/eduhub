@@ -1,8 +1,8 @@
 /* «Дашборд» кабинета центра (CTR-DSH-010): сводка по выбранному центру. Оплаты учеников сюда не выносятся (BR-022). */
 import { useTranslation } from 'react-i18next'
-import { Page } from '@/components/Page'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
+import { Page } from '@/global/components/Page'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useGetDashboardQuery } from './api/dashboardApi'
 import { Branches } from './components/Branches'

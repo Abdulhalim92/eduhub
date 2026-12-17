@@ -1,9 +1,9 @@
 /* История продаж SMS-пакетов (PLT-SMS-030): центр, пакет, дата, остаток, сумма, статус. Страницы — на сервере. */
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
-import { Pager } from '@/components/Pager'
-import { DataTable } from '@/components/table/DataTable'
-import type { Column } from '@/components/table/types'
+import { Pager } from '@/global/components/Pager'
+import { DataTable } from '@/global/components/table/DataTable'
+import type { Column } from '@/global/components/table/types'
 import type { SmsSale } from '@/features/sms/api/types'
 import { formatDay, formatMoney, formatNumber } from '@/lib/format'
 import { Remaining, SaleCenter, SaleStatus } from './components/cells'

@@ -1,9 +1,9 @@
 /* «Каталог»: опубликованные курсы платформы с ценой и описанием; заявка — на курс, которого у центра нет и по которому нет открытой заявки. */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Panel } from '@/components/Panel'
-import { QueryError } from '@/components/QueryError'
-import { StatusBadge } from '@/components/StatusBadge'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { formatMoney } from '@/lib/format'

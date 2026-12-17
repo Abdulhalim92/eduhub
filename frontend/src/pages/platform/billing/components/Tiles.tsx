@@ -1,6 +1,6 @@
 /* Плитки реестра: ждут оплаты, просрочено, оплачено за 30 дней, всего счетов (по выбранному типу и поиску). */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatMoney, formatNumber } from '@/lib/format'
 import { useInvoices, type BillingFilters } from '../use-billing-filters'
 

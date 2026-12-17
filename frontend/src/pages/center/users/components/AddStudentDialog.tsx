@@ -4,14 +4,15 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Field } from '@/components/Field'
-import { FormDialog, FormFooter } from '@/components/FormDialog'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { FormDialog, FormFooter } from '@/global/components/FormDialog'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { CredentialsView } from '@/features/access/CredentialsView'
 import { applyServerErrors } from '@/lib/server-errors'
 import { submitForm } from '@/lib/submit-form'
 import { useAddStudentMutation } from '../api/usersApi'
 import type { AddStudentResult } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 type Props = { open: boolean; centerId: number; groups: { id: number; name: string }[]; onClose: () => void }
 
@@ -52,7 +53,7 @@ function AddForm({
   onAdded,
 }: Omit<Props, 'open' | 'onClose'> & { busy: boolean; add: ReturnType<typeof useAddStudentMutation>[0]; onCancel: () => void; onAdded: (r: AddStudentResult) => void }) {
   const { t } = useTranslation()
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm<Values>({ defaultValues: { name: '', phone: '', login: '', groupId: '' } })
+  const { control, register, handleSubmit, setError, clearErrors, formState } = useForm<Values>({ defaultValues: { name: '', phone: '', login: '', groupId: '' } })
   const e = formState.errors
   const onSubmit = handleSubmit(async v => {
     const res = await submitForm(
@@ -81,14 +82,14 @@ function AddForm({
       {text('phone', t('users.form.phone'), '+992 90 000 00 00')}
       {text('login', t('userAccess.login'), 'amira.rahimova', t('userAccess.loginHint'))}
       <Field label={t('users.form.group')} htmlFor="stu-groupId" optional error={e.groupId?.message}>
-        <select className={inputClass(e.groupId)} {...fieldAria('stu-groupId', e.groupId?.message)} {...register('groupId', { onChange: () => clearErrors('groupId') })}>
+        <FormSelect control={control} name="groupId" {...fieldAria('stu-groupId', e.groupId?.message)} onValueChange={() => clearErrors('groupId')}>
           <option value="">{t('users.form.noGroup')}</option>
           {groups.map(g => (
             <option key={g.id} value={g.id}>
               {g.name}
             </option>
           ))}
-        </select>
+        </FormSelect>
       </Field>
       <FormFooter busy={busy} onCancel={onCancel} submit={t('users.form.submit')} />
     </form>

@@ -4,8 +4,8 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { Field } from '@/components/Field'
-import { fieldAria, inputClass } from '@/components/form-styles'
+import { Field } from '@/global/components/Field'
+import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatMoney } from '@/lib/format'
@@ -13,6 +13,7 @@ import { applyServerErrors } from '@/lib/server-errors'
 import { cn } from '@/lib/utils'
 import { useCreateCourseMutation, useSetCoursePriceMutation, useUnpublishCourseMutation } from '../api/marketplaceApi'
 import type { Course } from '../api/types'
+import { FormSelect } from '@/global/components/Select'
 
 const num = (s: string) => (s.trim() === '' ? null : Number(s))
 
@@ -58,7 +59,7 @@ export function CreateCourseDialog({
 }) {
   const { t } = useTranslation()
   const [createCourse, { isLoading: busy }] = useCreateCourseMutation()
-  const { register, handleSubmit, setError, clearErrors, formState, reset } = useForm({ defaultValues: { title: '', direction: '', price: '' } })
+  const { control, register, handleSubmit, setError, clearErrors, formState, reset } = useForm({ defaultValues: { title: '', direction: '', price: '' } })
   const errors = formState.errors
   const close = () => {
     reset()
@@ -81,14 +82,14 @@ export function CreateCourseDialog({
           <input className={inputClass(errors.title)} {...fieldAria('course-title', errors.title?.message)} {...register('title', { onChange: () => clearErrors('title') })} />
         </Field>
         <Field label={t('marketplace.fields.direction')} htmlFor="course-direction" required error={errors.direction?.message}>
-          <select className={inputClass(errors.direction)} {...fieldAria('course-direction', errors.direction?.message)} {...register('direction', { onChange: () => clearErrors('direction') })}>
+          <FormSelect control={control} name="direction" {...fieldAria('course-direction', errors.direction?.message)} onValueChange={() => clearErrors('direction')}>
             <option value="">{t('marketplace.fields.directionPlaceholder')}</option>
             {directions.map(d => (
               <option key={d} value={d}>
                 {d}
               </option>
             ))}
-          </select>
+          </FormSelect>
         </Field>
         <Field label={t('marketplace.fields.price')} htmlFor="course-price" required error={errors.price?.message}>
           <input

@@ -1,6 +1,6 @@
 /* Курс и цена в месяц, филиал, преподаватель, период обучения. */
 import { useTranslation } from 'react-i18next'
-import { StatTile } from '@/components/StatTile'
+import { StatTile } from '@/global/components/StatTile'
 import { formatDay, formatMoney } from '@/lib/format'
 import type { Group } from '../../api/types'
 

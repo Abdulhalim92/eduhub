@@ -10,7 +10,7 @@ export function Sidebar({ header, children, footer }: { header: ReactNode; child
   const { t } = useTranslation()
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col justify-between border-r border-sidebar-border bg-sidebar p-4 text-sidebar-foreground">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pr-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pr-1 [&::-webkit-scrollbar-thumb]:bg-white/15 [&::-webkit-scrollbar-thumb:hover]:bg-white/25">
         {header}
         <nav aria-label={t('layout.mainNav')} className="flex flex-col gap-1 text-[13px]">
           {children}

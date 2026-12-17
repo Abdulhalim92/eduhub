@@ -1,7 +1,7 @@
 /* Фильтр правил в адресе: область, страница. */
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { PAGE_SIZE } from '@/lib/pager'
-import { useUrlFilters } from '@/lib/use-url-filters'
+import { useUrlFilters } from '@/global/hooks/use-url-filters'
 import { useGetCoinRulesQuery } from './api/coinRulesApi'
 
 export function useCoinRulesFilters() {
