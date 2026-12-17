@@ -1,0 +1,78 @@
+# Prod-подобный запуск всей платформы: docker compose up -d --build
+# Настройки — в .env в корне (шаблон .env.example).
+name: eduhub
+
+x-backend: &backend
+  image: eduhub-backend:latest
+  environment: &backend-env
+    DATABASE_URL: postgres://eduhub:${POSTGRES_PASSWORD:-eduhub}@db:5432/eduhub?sslmode=disable
+    JWT_SECRET: ${JWT_SECRET:-dev-insecure-secret-change-me}
+    ACQUIRING_MASTER_KEY: ${ACQUIRING_MASTER_KEY:-}
+    APP_ENV: ${APP_ENV:-dev}
+    SEED_ADMIN_LOGIN: ${SEED_ADMIN_LOGIN:-admin}
+    SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-admin12345}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: eduhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-eduhub}
+      POSTGRES_DB: eduhub
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    # Postgres 18 хранит данные в подкаталоге версии, поэтому volume монтируется в /var/lib/postgresql
+    volumes:
+      - eduhub_pgdata18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eduhub -d eduhub"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Разовая задача: миграции и демо-данные (идемпотентно)
+  seed:
+    <<: *backend
+    entrypoint: ["/app/seed"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    build: ./backend
+    entrypoint: ["/app/api"]
+    environment:
+      <<: *backend-env
+      PORT: "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-8080}:8080"
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    entrypoint: ["/app/worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8081}:80"
+    restart: unless-stopped
+
+volumes:
+  eduhub_pgdata18:
