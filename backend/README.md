@@ -29,6 +29,25 @@ go run ./cmd/api                     # сервер на :8080
 > Порт Postgres — **5433** на хосте (5432 часто занят локально установленным PostgreSQL;
 > на Windows `localhost` резолвится в IPv6 и уводит на локальный сервер — используйте `127.0.0.1`).
 
+### Запуск всей платформы в контейнерах
+
+Из корня репозитория (нужен только Docker):
+
+```sh
+cp .env.example .env                 # необязательно: у всех значений есть dev-умолчания
+docker compose up -d --build
+```
+
+Поднимаются `db` (Postgres 18), `seed` (разово: миграции и демо-данные), `api`, `worker` и `web`.
+Веб — http://127.0.0.1:8081 (nginx проксирует `/api/` на `api:8080`), API — http://127.0.0.1:8080,
+Postgres — 127.0.0.1:5433. Порты меняются через `WEB_PORT`, `API_PORT`, `DB_PORT` в `.env`.
+Остановка: `docker compose down` (данные сохраняются в volume `eduhub_pgdata18`; `down -v` удаляет их).
+
+> Postgres 18 хранит данные в подкаталоге версии, поэтому volume монтируется в `/var/lib/postgresql`.
+> Старый volume `eduhub_pgdata` от Postgres 16 новой версией не читается.
+> `backend/docker-compose.yml` поднимает только Postgres 18 для локального `go run`; одновременно
+> с корневым compose его не запускать (общий порт 5433).
+
 ### Проверки
 
 ```sh
