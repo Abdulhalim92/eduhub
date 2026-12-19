@@ -63,11 +63,10 @@ frontend/     веб-фронтенд на React
 mobile/       Flutter-приложение (lib/, test/, assets/)
 docs/
   spec/src/   спецификация в Markdown (источник правды)
-  spec/       Specifikaciya_Liniya_v2_5.docx (выгрузка), archive/ (прежние версии), build/
+  spec/       Specifikaciya_Liniya_v2_5.docx (выгрузка), build/
   tz/         ТЗ на бэкенд
   mobile/     руководство по мобильному приложению
-  analysis/   анализ конкурентов
-  design/     ui-principles.md, mockups/, references/, figma/
+  design/     mockups/, figma/
   frontend-api-gaps.md   расхождения фронтенда и API
 .claude/      настройки агента: rules/, skills/, agents/, hooks/, settings.json
 .mcp.json     MCP-сервер code-review-graph
@@ -91,7 +90,7 @@ CLAUDE.md     инструкции для Claude Code; CLAUDE.local.md — ли�
 
 **ТЗ на бэкенд** (`docs/tz/`, индекс `README.md`) описывает, как реализовать требования: архитектура (модульный монолит, Clean Architecture), модель данных и изоляция по `tenant_id` с RLS, права, деньги, API, аудит и интеграции, тесты и приёмка. `85-traceability.md` связывает требование с модулем бэкенда и этапом, `95-dev-plan.md` задаёт план по этапам. При расхождении правится спецификация, а не ТЗ.
 
-**Оформление экранов** — `docs/design/ui-principles.md`. **Контракт API** — `docs/tz/50-api.md`.
+**Контракт API** — `docs/tz/50-api.md`.
 
 ## Правила проекта
 

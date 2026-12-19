@@ -1,4 +1,4 @@
-/* Шестерёнка «Действия» в строке таблицы (ui-principles: одно главное действие + меню). Пункты — только работающие действия. */
+/* Шестерёнка «Действия» в строке таблицы (одно главное действие + меню). Пункты — только работающие действия. */
 import { ChevronDown, Settings, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
