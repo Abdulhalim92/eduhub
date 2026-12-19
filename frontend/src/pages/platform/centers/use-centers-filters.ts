@@ -42,7 +42,7 @@ export function useCentersFilters() {
   return {
     filters,
     isFiltered: filters.q !== '' || filters.plan !== 'all' || filters.city !== 'all' || filters.filter !== 'all',
-    /** Смена фильтра возвращает выдачу на первую страницу (ui-principles). */
+    /** Смена фильтра возвращает выдачу на первую страницу. */
     setFilter: (key: FilterKey, value: string) => write({ [key]: value, page: 1 }, true),
     /** Переход по страницам попадает в историю браузера; поправка «страница опустела» — нет. */
     setPage: (page: number, opts: { replace?: boolean } = {}) => write({ page }, !!opts.replace),

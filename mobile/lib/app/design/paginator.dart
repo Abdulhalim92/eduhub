@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_strings.dart';
 import '../theme.dart';
 
-/// Размер страницы по `docs/design/ui-principles.md`.
+/// Размер страницы списков.
 const int kPageSize = 10;
 
 /// Число страниц: `ceil(total / pageSize)`; 0 для пустого набора.

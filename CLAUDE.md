@@ -7,9 +7,9 @@
 Платформа «Линия» (Multi-Tenant SaaS для учебных центров). В репозитории пять слоёв: спецификация, ТЗ, Go-бэкенд `backend/`, веб-фронтенд `frontend/` (React, без моков) и мобильное приложение `mobile/` (Flutter, по умолчанию на моках без бэкенда). Прежний HTML-прототип удалён из рабочего дерева (коммит `b0e35c7`), его описания в `docs/` и `.claude/rules/` могут встречаться как историческая справка. Язык интерфейса — русский (в мобильном ещё таджикский и английский), валюта — сомони.
 
 Где что лежит:
-- **Требования** — `docs/spec/src/` (Markdown, источник правды); выгрузка `docs/spec/Specifikaciya_Liniya_v2_5.docx`, прежние версии в `docs/spec/archive/`.
-- **ТЗ на бэкенд** — `docs/tz/` (индекс `README.md`, трассировка `85-traceability.md`); анализ конкурентов — `docs/analysis/competitors.md`. При изменении спецификации обновлять ТЗ и трассировку.
-- **Оформление экранов** — `docs/design/ui-principles.md`; референсы — `docs/design/references/`, макеты — `docs/design/mockups/`.
+- **Требования** — `docs/spec/src/` (Markdown, источник правды); выгрузка `docs/spec/Specifikaciya_Liniya_v2_5.docx`.
+- **ТЗ на бэкенд** — `docs/tz/` (индекс `README.md`, трассировка `85-traceability.md`). При изменении спецификации обновлять ТЗ и трассировку.
+- **Макеты** — `docs/design/mockups/`.
 - **Контракт API** — `docs/tz/50-api.md` и спецификация; расхождения фронтенда с API — `docs/frontend-api-gaps.md`.
 - **Бэкенд на Go** — `backend/` (свой `go.mod`, модульный монолит, Clean Architecture); правила — `.claude/rules/go.md`, `db.md`, `migrations.md`, `security.md`, `architecture.md`, `money.md`; агенты — `.claude/agents/go-*`, `db-*`, `sec-auditor`, `arch-sysdesign`.
 - **Веб-фронтенд** — `frontend/` (React 19 + Vite + RTK Query, `README.md` внутри); данные только с `backend/`.

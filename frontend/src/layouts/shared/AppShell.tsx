@@ -1,6 +1,6 @@
 /* Каркас кабинета: (баннер сверху), сайдбар слева, справа шапка и прокручиваемая область экрана.
    От 1024 px сайдбар постоянный; уже — открывается шторкой из шапки (кнопка меню) и закрывается при переходе.
-   Экран прокручивается целиком (docs/design/ui-principles.md → «Компоновка»). */
+   Экран прокручивается целиком. */
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router'
