@@ -1,5 +1,5 @@
 /* Дизайн-токены «Линии». Единственное место, где задаются цвета: в компонентах только классы Tailwind (bg-brand, text-emerald-800, bg-primary …).
-   Источник — прототип: src/js/tailwind-config.js и src/css/app.css (палитра по референсу docs/design/references/, см. docs/design/ui-principles.md).
+   Источник — прототип: src/js/tailwind-config.js и src/css/app.css.
 
    Два слоя:
    1. Палитра (@theme) — цвета прототипа. Шкалы slate / emerald / indigo / violet переопределены частично, как в прототипе: остальные оттенки — стандартные Tailwind.
