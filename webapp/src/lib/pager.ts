@@ -1,4 +1,4 @@
-/* Пагинация (прототип: components/pager.js). 10 записей на странице — docs/design/ui-principles.md. */
+/* Пагинация (прототип: components/pager.js). 10 записей на странице. */
 export const PAGE_SIZE = 10
 
 export const pageCount = (total: number, size = PAGE_SIZE) => Math.max(1, Math.ceil(total / size))

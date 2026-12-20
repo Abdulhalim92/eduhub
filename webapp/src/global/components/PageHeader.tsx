@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/** Заголовок экрана с подзаголовком и главной кнопкой справа (docs/design/ui-principles.md → «Компоновка»). */
+/** Заголовок экрана с подзаголовком и главной кнопкой справа. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
