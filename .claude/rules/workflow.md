@@ -16,6 +16,7 @@
 |:--|:--|
 | `backend/` | `go build ./...`, `go vet ./...`, `go test ./... -race -count=1`, `golangci-lint run`, `govulncheck ./...` |
 | `frontend/` | `npm run build`, `npm run lint` |
+| `webapp/` | `npm run build`, `npm run lint` |
 | `mobile/` | `flutter test`, `flutter analyze --no-fatal-infos` (новых warning/error нет), `flutter build web` |
 | `docs/` | автоматической проверки нет: ID, ссылки, поля, согласованность спецификации, ТЗ и трассировки сверять вручную |
 
