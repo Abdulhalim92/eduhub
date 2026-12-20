@@ -1,6 +1,6 @@
 /* «Материалы и тесты» (PLT-MKT-090): «Мои методики», «Каталог», «Заявки», «Мои курсы». */
 import { useTranslation } from 'react-i18next'
-import { FilterChip } from '@/global/components/filters'
+import { SegmentedFilter } from '@/global/components/filters'
 import { Page } from '@/global/components/Page'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { Catalog } from './components/Catalog'
@@ -16,13 +16,7 @@ export function Courses() {
   const { tab, setTab } = useCoursesTab()
   return (
     <Page title={t('centerCourses.title')} subtitle={t('centerCourses.subtitle')} actions={<Header />}>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('centerCourses.tabs.label')}>
-        {TABS.map(x => (
-          <FilterChip key={x} active={tab === x} onClick={() => setTab(x)}>
-            {t(`centerCourses.tabs.${x}`)}
-          </FilterChip>
-        ))}
-      </div>
+      <SegmentedFilter label={t('centerCourses.tabs.label')} value={tab} options={TABS.map(x => ({ value: x, label: t(`centerCourses.tabs.${x}`) }))} onChange={x => setTab(x)} />
       {center && tab === 'methods' && <Methods centerId={center.id} />}
       {center && tab === 'catalog' && <Catalog centerId={center.id} />}
       {center && tab === 'requests' && <Requests centerId={center.id} />}

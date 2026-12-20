@@ -18,6 +18,8 @@ type Props = {
   onConfirm: (i: InvoiceDto) => void
   onPayFromBalance: (i: InvoiceDto) => void
   onCancel: (i: InvoiceDto) => void
+  onRemind: (i: InvoiceDto) => void
+  onCopyLink: (link: string) => void
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -29,7 +31,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function InvoiceSheet({ invoiceId, onClose, onConfirm, onPayFromBalance, onCancel }: Props) {
+export function InvoiceSheet({ invoiceId, onClose, onConfirm, onPayFromBalance, onCancel, onRemind, onCopyLink }: Props) {
   const { t } = useTranslation()
   const { data, error, refetch } = useGetInvoiceQuery(invoiceId ?? skipToken)
   const i = data && data.id === invoiceId ? data : undefined
@@ -82,6 +84,14 @@ export function InvoiceSheet({ invoiceId, onClose, onConfirm, onPayFromBalance, 
                   {i.fromBalance?.possible && (
                     <Button variant="outline" onClick={() => onPayFromBalance(i)}>
                       {t('invoices.payFromBalance')}
+                    </Button>
+                  )}
+                  <Button variant="outline" onClick={() => onRemind(i)}>
+                    {t('invoices.remind')}
+                  </Button>
+                  {i.payLink && (
+                    <Button variant="outline" onClick={() => onCopyLink(i.payLink!)}>
+                      {t('invoices.copyLink')}
                     </Button>
                   )}
                   <Button variant="outline" className="text-rose-600" onClick={() => onCancel(i)}>

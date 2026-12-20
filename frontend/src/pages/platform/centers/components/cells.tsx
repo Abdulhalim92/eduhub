@@ -1,100 +1,52 @@
 /* Ячейки реестра центров: одно и то же содержимое в таблице и в карточке на узком экране.
-   Все признаки — из DTO (isExpiring, financeStatus, staffPct …): правила живут в api, экран их не пересчитывает. */
+   В реестре — только главное (центр, тариф, сотрудники, баланс, здоровье); подробности — на странице центра. */
 import { useTranslation } from 'react-i18next'
 import { ProgressBar } from '@/global/components/ProgressBar'
-import { StatusBadge } from '@/global/components/StatusBadge'
 import type { CenterDto } from '@/features/centers/api/types'
-import { CenterStatusBadge } from '@/features/centers/CenterStatusBadge'
-import { expiryLabel } from '@/features/centers/expiry-label'
-import { useLoginLabel } from '@/features/centers/use-login-label'
-import { formatDay, formatMoney, formatNumber } from '@/lib/format'
+import { centerHealth, healthDot } from '@/features/centers/health'
+import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-
 export function NameInfo({ c }: { c: CenterDto }) {
-  const { t } = useTranslation()
-  const loginLabel = useLoginLabel()
-  const pc = c.pendingChange
   return (
     <>
-      <div className="font-semibold text-heading">{c.name}</div>
-      <div className="text-[11px] text-slate-400">{t('centers.row.cityOwner', { city: c.city, owner: c.owner })}</div>
-      <div className="text-[11px] text-slate-400">{t('centers.row.login', { value: loginLabel(c) })}</div>
-      {pc && (
-        <div className={cn('mt-0.5 text-[11px]', pc.deferred && pc.overdue ? 'font-medium text-rose-600' : 'text-amber-600')}>
-          {!pc.deferred
-            ? t('centers.row.planPending', { plan: pc.planName })
-            : pc.overdue
-              ? t('centers.row.planOverdue')
-              : t('centers.row.planDueBy', { date: pc.dueAt ? formatDay(pc.dueAt) : '—' })}
-        </div>
-      )}
+      <div className="text-[13px] font-semibold text-heading">{c.name}</div>
+      <div className="text-[11px] text-slate-400">{c.city}</div>
     </>
   )
 }
 
-export function PlanInfo({ c }: { c: CenterDto }) {
-  const { t } = useTranslation()
-  const branches = c.usage.find(u => u.key === 'branches')
-  return (
-    <>
-      <div className="font-medium text-slate-800">
-        {c.plan}
-        {!c.monthlyPrice && <span className="font-normal text-slate-400"> {t('centers.row.free')}</span>}
-      </div>
-      {branches && <div className="text-[11px] text-slate-400 tabular-nums">{t('centers.row.branches', { used: branches.used, limit: branches.limit })}</div>}
-    </>
-  )
+export function PlanTag({ plan }: { plan: string }) {
+  return <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{plan}</span>
 }
 
 export function StaffInfo({ c }: { c: CenterDto }) {
   const [used, limit] = c.staff
   return (
     <>
-      <div className={cn('font-medium tabular-nums', used >= limit ? 'text-amber-600' : 'text-slate-800')}>
-        {used}/{limit}
+      <div className="text-xs font-semibold text-heading tabular-nums">
+        {used}
+        <span className="font-medium text-slate-400">/{limit}</span>
       </div>
-      <ProgressBar pct={c.staffPct} className="w-20" barClassName={c.staffPct >= 100 ? 'bg-rose-500' : c.staffPct >= 80 ? 'bg-amber-500' : 'bg-brand'} />
+      <ProgressBar pct={c.staffPct} className="w-24" barClassName={c.staffPct >= 100 ? 'bg-rose-500' : c.staffPct >= 80 ? 'bg-amber-500' : 'bg-brand'} />
     </>
-  )
-}
-
-export function SmsInfo({ c }: { c: CenterDto }) {
-  const { t } = useTranslation()
-  return (
-    <span className={cn('tabular-nums', c.smsBalance ? 'text-slate-800' : 'text-slate-400')}>
-      {c.smsBalance ? t('common.count.pcs', { value: formatNumber(c.smsBalance) }) : t('centers.row.smsNone')}
-    </span>
   )
 }
 
 export function BalanceInfo({ c }: { c: CenterDto }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <div className={cn('font-semibold tabular-nums', c.balance < 0 ? 'text-rose-600' : 'text-heading')}>{formatMoney(c.balance)}</div>
-      <div className="text-[11px] text-slate-400">{t('centers.row.available', { value: formatMoney(c.available) })}</div>
-      {c.balance < 0 && (
-        <div className="mt-1.5">
-          <StatusBadge tone="rose" wrap>
-            {t('center.finance.overdraft')}
-          </StatusBadge>
-        </div>
-      )}
-    </>
-  )
+  return <span className={cn('text-xs font-semibold tabular-nums', c.balance < 0 ? 'text-rose-600' : 'text-heading')}>{formatMoney(c.balance)}</span>
 }
 
-export function StatusInfo({ c }: { c: CenterDto }) {
+export function HealthInfo({ c }: { c: CenterDto }) {
   const { t } = useTranslation()
+  const h = centerHealth(t, c)
   return (
-    <>
-      <CenterStatusBadge center={c} />
-      {c.isExpiring && c.expiresIn !== null && (
-        <div className={cn('mt-1 text-[11px]', c.expiresIn <= 3 ? 'text-rose-600' : 'text-amber-600')}>
-          {t('centers.row.subscription', { value: expiryLabel(t, c.expiresIn) })}
-        </div>
-      )}
-    </>
+    <div className="flex items-start gap-2">
+      <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', healthDot[h.tone])} aria-hidden />
+      <div className="min-w-0">
+        <div className="text-xs font-semibold text-heading">{h.label}</div>
+        {h.sub && <div className="text-[11px] text-slate-400">{h.sub}</div>}
+      </div>
+    </div>
   )
 }

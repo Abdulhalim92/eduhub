@@ -1,7 +1,8 @@
 /* «Смена тарифа центра» (PLT-TRF-020/030) — прототип: components/plan-change.js.
    Тариф не меняется напрямую (BR-001): выставляется счёт, тариф сменится после оплаты. Исключения: бесплатный тариф — сразу;
    «списать с баланса» — сразу с оплатой; «сменить сейчас, оплата позже» — решение SuperAdmin с подтверждением.
-   Пока счёт открыт (BR-007), вместо выбора тарифа — действия с этим счётом. Вместимость и прочие правила проверяет сервер (BR-008).
+   Пока счёт открыт (BR-007), вместо выбора тарифа — действия с этим счётом. Тариф меньше использования центра выбрать можно:
+   сверх лимита приостанавливается по BR-044, это нужно подтвердить (BR-008); правила проверяет сервер.
    Тарифы, лимиты на новом тарифе, баланс после списания, открытый счёт и история смен — GET /centers/{id}/plan-change;
    текущее использование лимитов, цена тарифа и баланс — из CenterDto экрана. */
 import { useState } from 'react'
@@ -117,7 +118,7 @@ function CurrentPlan({ c, plan }: { c: CenterDto; plan: string }) {
   )
 }
 
-/** Тариф, в который центр помещается: цена и разница словами, можно ли оплатить с баланса. */
+/** Тариф-кандидат: цена и разница словами, превышения лимитов (если есть), можно ли оплатить с баланса. */
 function OptionCard({ o, checked, onSelect }: { o: PlanOption; checked: boolean; onSelect: () => void }) {
   const { t } = useTranslation()
   return (
@@ -139,6 +140,7 @@ function OptionCard({ o, checked, onSelect }: { o: PlanOption; checked: boolean;
           </span>
         )}
       </span>
+      {!o.fits && o.exceeded?.length ? <span className="mt-1 block text-amber-700">{t('planChange.overLimit', { list: o.exceeded.join('; ') })}</span> : null}
       {o.price > 0 && (
         <span className={cn('mt-1 block', o.payable ? 'text-emerald-700' : 'text-slate-500')}>
           {o.payable ? `✓ ${t('planChange.payableHint')}` : t('planChange.notPayableHint')}
@@ -148,39 +150,30 @@ function OptionCard({ o, checked, onSelect }: { o: PlanOption; checked: boolean;
   )
 }
 
-/** Тарифы, в которые центр не помещается (BR-008): свёрнуты в один блок с короткой причиной — не мешают выбору. */
-function UnfitPlans({ options }: { options: PlanOption[] }) {
+/** Что приостановится на тарифе меньше использования центра (BR-044): порядок, что сохраняется, подтверждение. */
+function SuspensionNote({ o, accepted, onAccept }: { o: PlanOption; accepted: boolean; onAccept: (v: boolean) => void }) {
   const { t } = useTranslation()
-  if (!options.length) return null
+  const over = (o.after ?? []).filter(u => u.used > u.limit)
   return (
-    <details className="group rounded-xl border border-slate-200 bg-slate-50/60 text-[11px]">
-      <summary className="cursor-pointer list-none px-3 py-2.5 font-semibold text-slate-600 select-none">
-        <span className="mr-1.5 inline-block transition group-open:rotate-90" aria-hidden>
-          ›
-        </span>
-        {t('planChange.unfitTitle', { names: options.map(o => o.name).join(', ') })}
-      </summary>
-      <div className="flex flex-col gap-2 border-t border-slate-200 px-3 py-2.5">
-        <p className="text-slate-500">{t('planChange.unfitHint')}</p>
-        <ul className="flex flex-col gap-2">
-          {options.map(o => (
-            <li key={o.id}>
-              <span className="font-semibold text-slate-700">
-                {o.name} · {o.price ? t('planChange.perMonth', { price: formatMoney(o.price) }) : t('planChange.freeCap')}
-              </span>
-              <span className="block text-rose-600">
-                {o.exceeded?.join('; ')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </details>
+    <section aria-label={t('planChange.suspend.title', { plan: o.name })} className="flex flex-col gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
+      <div className="font-bold">{t('planChange.suspend.title', { plan: o.name })}</div>
+      <ul className="flex list-disc flex-col gap-1.5 pl-4 leading-relaxed">
+        {over.map(u => (
+          <li key={u.key}>{t(`planChange.suspend.${u.key}`, { used: u.used, limit: u.limit })}</li>
+        ))}
+        <li>{t('planChange.suspend.students')}</li>
+        <li>{t('planChange.suspend.restore')}</li>
+      </ul>
+      <label className="flex cursor-pointer items-start gap-2.5 border-t border-amber-200 pt-2.5">
+        <input type="checkbox" checked={accepted} onChange={e => onAccept(e.target.checked)} className="mt-0.5 size-4 accent-brand" />
+        <span>{t('planChange.suspend.confirm')}</span>
+      </label>
+    </section>
   )
 }
 
 type PayMode = 'invoice' | 'balance' | 'defer'
-type Form = { plan: string; reason: string; payMode: PayMode; deferConfirmed: boolean; payment: string }
+type Form = { plan: string; reason: string; payMode: PayMode; deferConfirmed: boolean; acceptSuspension: boolean; payment: string }
 
 type PlanFormProps = {
   info: PlanChangeInfo
@@ -196,16 +189,18 @@ type PlanFormProps = {
 function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDone, onRefresh }: PlanFormProps) {
   const { t } = useTranslation()
   const { options } = info
-  const initial = options.find(o => o.id === preset?.planId && o.fits) ?? options.find(o => o.recommended && o.fits) ?? options.find(o => o.fits)
+  const initial = options.find(o => o.id === preset?.planId) ?? options.find(o => o.recommended && o.fits) ?? options.find(o => o.fits)
   const { register, handleSubmit, control, setValue, setError, clearErrors, formState } = useForm<Form>({
-    defaultValues: { plan: initial?.id ?? '', reason: preset?.reason ?? '', payMode: 'invoice', deferConfirmed: false, payment: '' },
+    defaultValues: { plan: initial?.id ?? '', reason: preset?.reason ?? '', payMode: 'invoice', deferConfirmed: false, acceptSuspension: false, payment: '' },
   })
   const errors = formState.errors
-  const [planId, payMode, deferConfirmed] = useWatch({ control, name: ['plan', 'payMode', 'deferConfirmed'] })
+  const [planId, payMode, deferConfirmed, acceptSuspension] = useWatch({ control, name: ['plan', 'payMode', 'deferConfirmed', 'acceptSuspension'] })
   const sel = options.find(o => o.id === planId)
+  const needsAccept = !!sel && !sel.fits
 
   const pickPlan = (o: PlanOption) => {
     setValue('plan', o.id)
+    setValue('acceptSuspension', false)
     clearErrors()
     // бесплатный тариф оплачивать не нужно; «с баланса» — только если хватает
     if (o.price === 0 || (payMode === 'balance' && !o.payable)) {
@@ -231,6 +226,7 @@ function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDo
           payFromBalance: paid && v.payMode === 'balance',
           deferPayment: paid && v.payMode === 'defer',
           deferConfirmed: v.deferConfirmed,
+          acceptSuspension: !sel.fits && v.acceptSuspension,
         },
       }).unwrap()
       const amount = r.invoice ? formatMoney(r.invoice.amount) : ''
@@ -271,27 +267,28 @@ function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDo
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       <fieldset className="flex flex-col gap-2">
         <legend className={cn(sectionTitle, 'mb-2')}>{t('planChange.newPlan')}</legend>
-        {/* сначала то, что можно выбрать; неподходящие — одним свёрнутым блоком ниже */}
         {!options.length ? (
           <p className="text-xs text-slate-500">{t('planChange.noOptions')}</p>
         ) : (
-          <>
-            {options.some(o => o.fits) ? (
-              <div role="radiogroup" aria-label={t('planChange.newPlan')} className="flex flex-col gap-2">
-                {options
-                  .filter(o => o.fits)
-                  .map(o => (
-                    <OptionCard key={o.id} o={o} checked={o.id === planId} onSelect={() => pickPlan(o)} />
-                  ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">{t('planChange.noFitting')}</p>
-            )}
-            <UnfitPlans options={options.filter(o => !o.fits)} />
-          </>
+          <div role="radiogroup" aria-label={t('planChange.newPlan')} className="flex flex-col gap-2">
+            {options.map(o => (
+              <OptionCard key={o.id} o={o} checked={o.id === planId} onSelect={() => pickPlan(o)} />
+            ))}
+          </div>
         )}
         {errors.plan && <span role="alert" className="text-[11px] text-rose-600">{errors.plan.message}</span>}
       </fieldset>
+
+      {sel && needsAccept && (
+        <SuspensionNote
+          o={sel}
+          accepted={acceptSuspension}
+          onAccept={v => {
+            setValue('acceptSuspension', v)
+            clearErrors('plan')
+          }}
+        />
+      )}
 
       {/* как лягут лимиты центра на выбранном тарифе — до выставления счёта */}
       {sel?.after?.length ? (
@@ -355,7 +352,7 @@ function PlanForm({ info, center: c, preset, requestPlanChange, requesting, onDo
         <Button type="button" variant="outline" size="lg" onClick={onDone} disabled={requesting}>
           {t('common.cancel')}
         </Button>
-        <Button type="submit" size="lg" disabled={!sel || requesting}>
+        <Button type="submit" size="lg" disabled={!sel || requesting || (needsAccept && !acceptSuspension)}>
           {requesting ? t('planChange.submit.busy') : submitLabel}
         </Button>
       </DialogFooter>

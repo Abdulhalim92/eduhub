@@ -27,7 +27,12 @@ export function Table({ filters: f }: { filters: StaffFilters }) {
   const writable = center?.status === 'active'
 
   const columns: Column<StaffMember>[] = [
-    { key: 'name', header: t('staff.columns.name'), card: 'title', cell: s => <Person name={s.name} /> },
+    { key: 'name', header: t('staff.columns.name'), card: 'title', cell: s => (
+        <span className="flex items-center gap-2">
+          <Person name={s.name} />
+          {s.status === 'suspended' && <StatusBadge tone="amber">{t('staff.suspended')}</StatusBadge>}
+        </span>
+      ) },
     { key: 'role', header: t('staff.columns.role'), cell: s => <StatusBadge tone={s.role === 'teacher' ? 'indigo' : 'slate'}>{s.roleLabel}</StatusBadge> },
     { key: 'phone', header: t('staff.columns.phone'), className: 'tabular-nums text-slate-600', cell: s => formatPhone(s.phone) },
     { key: 'hired', header: t('staff.columns.hired'), className: 'text-slate-500', cell: s => formatDay(s.hiredAt) },

@@ -1,5 +1,6 @@
-/* История продаж SMS-пакетов (PLT-SMS-030): центр, пакет, дата, остаток, сумма, статус. Страницы — на сервере. */
+/* История продаж SMS-пакетов (PLT-SMS-030): центр, пакет, дата, остаток, сумма, статус. Клик по строке — страница центра. Страницы — на сервере. */
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import { isShowingPrevious } from '@/api/query-state'
 import { Pager } from '@/global/components/Pager'
 import { DataTable } from '@/global/components/table/DataTable'
@@ -13,6 +14,7 @@ export function Table({ filters: f }: { filters: SmsFilters }) {
   const { t } = useTranslation()
   const query = useSales(f)
   const data = query.data
+  const navigate = useNavigate()
 
   const columns: Column<SmsSale>[] = [
     { key: 'center', header: t('smsBilling.columns.center'), card: 'title', className: 'min-w-40 whitespace-normal!', cell: s => <SaleCenter s={s} /> },
@@ -35,6 +37,7 @@ export function Table({ filters: f }: { filters: SmsFilters }) {
           onRetry={query.refetch}
           empty={{ text: t('smsBilling.empty'), onReset: f.isFiltered() ? () => f.reset() : undefined }}
           refreshing={isShowingPrevious(query)}
+          onRowClick={s => navigate(`/platform/centers/${s.centerId}`)}
         />
       </div>
       {data && data.total > 0 && <Pager page={f.page} total={data.total} onPage={f.setPage} />}

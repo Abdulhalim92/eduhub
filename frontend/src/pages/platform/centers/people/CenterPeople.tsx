@@ -3,7 +3,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
-import { FilterChip, SearchInput } from '@/global/components/filters'
+import { SearchInput, SegmentedFilter } from '@/global/components/filters'
 import { Page } from '@/global/components/Page'
 import { Pager } from '@/global/components/Pager'
 import { Panel } from '@/global/components/Panel'
@@ -57,7 +57,7 @@ export function CenterPeople() {
 
   return (
     <Page title={data ? t('people.title', { name: data.center.name }) : t('screens.platform.centerPeople')} subtitle={t('people.subtitle')}>
-      <Link to="/platform/centers" className="inline-flex w-fit items-center gap-2 text-xs font-semibold text-slate-500 hover:text-brand">
+      <Link to={`/platform/centers/${id}`} className="inline-flex w-fit items-center gap-2 text-xs font-semibold text-slate-500 hover:text-brand">
         <ArrowLeft className="size-3.5" aria-hidden />
         {t('people.back')}
       </Link>
@@ -68,13 +68,12 @@ export function CenterPeople() {
       ) : (
         <Panel className="flex min-h-96 flex-col overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('people.tabs')}>
-              {TABS.map(x => (
-                <FilterChip key={x} active={tab === x} onClick={() => f.set('tab', x)}>
-                  {t('people.tabCount', { label: t(`people.sections.${x}`), count: data ? data[x].length : 0 })}
-                </FilterChip>
-              ))}
-            </div>
+            <SegmentedFilter
+              label={t('people.tabs')}
+              value={tab}
+              onChange={v => f.set('tab', v)}
+              options={TABS.map(x => ({ value: x, label: t(`people.sections.${x}`), count: data ? data[x].length : null }))}
+            />
             <SearchInput value={f.values.q} onChange={v => f.set('q', v)} placeholder={t('people.searchPlaceholder')} label={t('people.search')} />
           </div>
           <div className="flex-1">

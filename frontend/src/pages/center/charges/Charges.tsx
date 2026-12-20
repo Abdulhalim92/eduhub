@@ -3,7 +3,7 @@
 import { ArrowRightLeft, Coins, PencilLine, Plus, RefreshCcw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FilterChip } from '@/global/components/filters'
+import { SegmentedFilter } from '@/global/components/filters'
 import { MonthPicker } from '@/global/components/MonthPicker'
 import { Page } from '@/global/components/Page'
 import { Pager } from '@/global/components/Pager'
@@ -15,6 +15,7 @@ import { DataTable } from '@/global/components/table/DataTable'
 import type { Column } from '@/global/components/table/types'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
+import { cabinetHref } from '@/features/cabinet/cabinet-href'
 import { useNames } from '@/features/cabinet/use-names'
 import { formatMoney } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
@@ -30,7 +31,7 @@ const TABS = ['month', 'debtors'] as const
 
 export function Charges() {
   const { t } = useTranslation()
-  const { center } = useCabinet()
+  const { center, search } = useCabinet()
   const names = useNames()
   const f = useUrlFilters({ period: currentPeriod(), tab: 'month' }, { tab: TABS, period: isPeriod })
   const tab = f.values.tab as (typeof TABS)[number]
@@ -139,13 +140,7 @@ export function Charges() {
 
   return (
     <Page title={t('charges.title')} subtitle={t('charges.subtitle')} actions={header}>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('charges.tabs.label')}>
-        {TABS.map(x => (
-          <FilterChip key={x} active={tab === x} onClick={() => f.set('tab', x)}>
-            {t(`charges.tabs.${x}`)}
-          </FilterChip>
-        ))}
-      </div>
+      <SegmentedFilter label={t('charges.tabs.label')} value={tab} options={TABS.map(x => ({ value: x, label: t(`charges.tabs.${x}`) }))} onChange={x => f.set('tab', x)} />
       {tab === 'debtors' && center && <Debtors centerId={center.id} page={f.page} onPage={f.setPage} />}
       {tab === 'month' && (
         <>
@@ -153,6 +148,7 @@ export function Charges() {
             <StatTile label={t('charges.tiles.total')} value={formatMoney(sum('total'))} sub={periodLabel(f.values.period)} />
             <StatTile label={t('charges.tiles.paid')} value={formatMoney(sum('paid'))} sub={t('charges.tiles.paidSub')} />
             <StatTile
+              to={cabinetHref(search, '/center/charges', 'tab=debtors')}
               label={t('charges.tiles.outstanding')}
               value={formatMoney(sum('outstanding'))}
               sub={t('charges.tiles.outstandingSub', {

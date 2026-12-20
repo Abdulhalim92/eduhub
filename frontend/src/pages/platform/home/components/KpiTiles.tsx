@@ -23,13 +23,15 @@ export function KpiTiles() {
       <StatTile
         label={t('home.kpi.centers')}
         value={v(k?.centers)}
+        to="/platform/centers"
         sub={k ? t('home.kpi.centersSub', { count: k.newMonth }) : t('common.loadError')}
         subClassName={k?.newMonth ? POSITIVE : undefined}
       />
-      <StatTile label={t('home.kpi.subscriptions')} value={v(k?.activeSubs)} sub={k ? t('home.kpi.subscriptionsSub', { pct: k.activeSharePct }) : ''} />
-      <StatTile label={t('home.kpi.revenue')} value={k ? formatMoney(k.mrr) : '—'} sub={k ? t('home.kpi.revenueSub', { count: k.paidCenters }) : ''} />
+      <StatTile to="/platform/centers" label={t('home.kpi.subscriptions')} value={v(k?.activeSubs)} sub={k ? t('home.kpi.subscriptionsSub', { pct: k.activeSharePct }) : ''} />
+      <StatTile to="/platform/plans" label={t('home.kpi.revenue')} value={k ? formatMoney(k.mrr) : '—'} sub={k ? t('home.kpi.revenueSub', { count: k.paidCenters }) : ''} />
       <StatTile
         label={t('home.kpi.sms')}
+        to={k?.smsLowPackages ? '/platform/sms?status=low' : '/platform/sms'}
         value={k ? t('common.count.pcs', { value: formatNumber(k.smsLeft) }) : '—'}
         sub={k ? (k.smsLowPackages ? t('home.kpi.smsLow', { count: k.smsLowPackages }) : t('home.kpi.smsOk')) : ''}
         subClassName={k?.smsLowPackages ? 'font-medium text-amber-600' : undefined}
