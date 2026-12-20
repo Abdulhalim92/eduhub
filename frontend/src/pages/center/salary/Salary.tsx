@@ -3,7 +3,7 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect } from '@/global/components/filters'
+import { FilterSelect, SegmentedFilter } from '@/global/components/filters'
 import { MonthPicker } from '@/global/components/MonthPicker'
 import { Page } from '@/global/components/Page'
 import { Panel } from '@/global/components/Panel'
@@ -70,13 +70,7 @@ export function Salary() {
   return (
     <Page title={t('salary.title')} subtitle={t('salary.subtitle')} actions={header}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('salary.tabs.label')}>
-          {TABS.map(x => (
-            <FilterChip key={x} active={tab === x} onClick={() => f.set('tab', x)}>
-              {t(`salary.tabs.${x}`)}
-            </FilterChip>
-          ))}
-        </div>
+        <SegmentedFilter label={t('salary.tabs.label')} value={tab} options={TABS.map(x => ({ value: x, label: t(`salary.tabs.${x}`) }))} onChange={x => f.set('tab', x)} />
         <div className="flex flex-wrap items-center gap-3">
           <FilterSelect label={t('salary.fields.teacher')} value={f.values.teacher} onChange={v => f.set('teacher', v)}>
             <option value="">{t('salary.allTeachers')}</option>

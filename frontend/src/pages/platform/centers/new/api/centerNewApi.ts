@@ -25,7 +25,13 @@ export const centerNewApi = baseApi.injectEndpoints({
       query: body => ({ url: '/centers', method: 'POST', body }),
       invalidatesTags: [...centerListTags, 'CabinetCenters'],
     }),
+    /** Свободно ли название (GET /centers/name-available) — подсказка под полем; окончательно проверяет POST /centers. */
+    checkCenterName: build.query<boolean, string>({
+      query: name => ({ url: '/centers/name-available', params: { name } }),
+      transformResponse: (r: { available: boolean }) => r.available,
+      keepUnusedDataFor: 5,
+    }),
   }),
 })
 
-export const { useConnectCenterMutation } = centerNewApi
+export const { useConnectCenterMutation, useCheckCenterNameQuery } = centerNewApi

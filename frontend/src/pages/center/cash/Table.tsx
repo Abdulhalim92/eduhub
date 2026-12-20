@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { FilterChip } from '@/global/components/filters'
+import { SegmentedFilter } from '@/global/components/filters'
 import { Pager } from '@/global/components/Pager'
 import type { RowAction } from '@/global/components/RowActions'
 import { DataTable } from '@/global/components/table/DataTable'
@@ -93,12 +93,8 @@ export function Table() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-4 sm:px-6" role="group" aria-label={t('cash.columns.status')}>
-        {STATUSES.map(s => (
-          <FilterChip key={s || 'all'} active={f.values.status === s} onClick={() => f.set('status', s)}>
-            {t(`cash.filter.${s || 'all'}`)}
-          </FilterChip>
-        ))}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-4 sm:px-6">
+        <SegmentedFilter label={t('cash.columns.status')} value={f.values.status} options={STATUSES.map(s => ({ value: s, label: t(`cash.filter.${s || 'all'}`) }))} onChange={s => f.set('status', s)} />
       </div>
       <div className="flex-1">
         <DataTable

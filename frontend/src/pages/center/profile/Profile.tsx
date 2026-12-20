@@ -26,13 +26,13 @@ export function Profile() {
         <div className="h-64 animate-pulse rounded-2xl bg-slate-100" aria-busy />
       ) : (
         <>
+          <Card c={data.center} p={data.profile} />
           <Indicators c={data.center} students={data.profile.students} usage={data.usage} />
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <Card c={data.center} p={data.profile} />
-            </div>
-            <div className="flex flex-col gap-5 lg:col-span-5">
               <Plan c={data.center} usage={data.usage} roles={data.profile.staffRoles} />
+            </div>
+            <div className="lg:col-span-5">
               <Balance c={data.center} ledger={data.ledger} />
             </div>
           </div>

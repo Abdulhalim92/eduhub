@@ -2,6 +2,7 @@
 import { Building, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useLogout } from '@/features/auth/use-logout'
 import { getSession } from '@/lib/session'
 import { PLATFORM_NAV } from '@/app/navigation'
 import { useActiveNavPath, useScreen } from '@/app/route-handle'
@@ -20,11 +21,12 @@ function PlatformSidebar() {
   const { t } = useTranslation()
   const activePath = useActiveNavPath()
   const { isOpen, toggle } = useNavGroups(PLATFORM_NAV, activePath)
+  const logout = useLogout()
 
   return (
     <Sidebar
       header={<PlatformLogo />}
-      footer={<SidebarUser name={getSession()?.name ?? ''} role={t('layout.roles.superAdmin')} />}
+      footer={<SidebarUser name={getSession()?.name ?? ''} role={t('layout.roles.superAdmin')} onLogout={logout} />}
     >
       {PLATFORM_NAV.map((g, i) => {
         const open = isOpen(g)

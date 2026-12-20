@@ -1,7 +1,7 @@
-/* Фильтры: окно (чипы), тариф (из центров окна), счёт; «Сбросить фильтры». */
+/* Фильтры: окно (переключатель), тариф (из центров окна), счёт; «Сбросить фильтры». */
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { FilterChip, FilterSelect } from '@/global/components/filters'
+import { FilterSelect, SegmentedFilter } from '@/global/components/filters'
 import { useExpiringList, WINDOWS, type ExpiringFilters } from './use-expiring-filters'
 
 export function Filters({ filters: f }: { filters: ExpiringFilters }) {
@@ -12,13 +12,7 @@ export function Filters({ filters: f }: { filters: ExpiringFilters }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('expiring.window')}>
-        {WINDOWS.map(w => (
-          <FilterChip key={w} active={days === w} onClick={() => f.set('days', w)}>
-            {t('expiring.windowChip', { days: w })}
-          </FilterChip>
-        ))}
-      </div>
+      <SegmentedFilter label={t('expiring.window')} value={days} onChange={v => f.set('days', v)} options={WINDOWS.map(w => ({ value: w, label: t('expiring.windowChip', { days: w }) }))} />
       <FilterSelect label={t('expiring.plan')} value={plan} onChange={v => f.set('plan', v)}>
         <option value="all">{t('expiring.allPlans')}</option>
         {plans.map(p => (

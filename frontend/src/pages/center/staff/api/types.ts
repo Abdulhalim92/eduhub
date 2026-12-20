@@ -9,6 +9,8 @@ export interface StaffMember {
   phone: string
   hiredAt: string
   hasAccess: boolean
+  /** suspended — приостановлен при переходе на «Старт» (BR-044): входить не может, данные сохранены. Поле пока не отдаётся сервером. */
+  status?: 'active' | 'suspended'
 }
 
 /** Использование лимита сотрудников по тарифу (BR-023): canAdd и nearLimit (BR-021) решает сервер. */

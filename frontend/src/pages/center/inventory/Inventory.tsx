@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { FilterChip } from '@/global/components/filters'
+import { SegmentedFilter } from '@/global/components/filters'
 import { Page } from '@/global/components/Page'
 import { Panel } from '@/global/components/Panel'
 import { StatusBadge } from '@/global/components/StatusBadge'
@@ -80,13 +80,7 @@ export function Inventory() {
         )
       }
     >
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('inventory.tabs.label')}>
-        {TABS.map(x => (
-          <FilterChip key={x} active={tab === x} onClick={() => f.set('tab', x)}>
-            {x === 'issued' && issues.data ? t('inventory.tabs.issuedCount', { count: issues.data.length }) : t(`inventory.tabs.${x}`)}
-          </FilterChip>
-        ))}
-      </div>
+      <SegmentedFilter label={t('inventory.tabs.label')} value={tab} options={TABS.map(x => ({ value: x, label: x === 'issued' && issues.data ? t('inventory.tabs.issuedCount', { count: issues.data.length }) : t(`inventory.tabs.${x}`) }))} onChange={x => f.set('tab', x)} />
       <Panel className="overflow-hidden">
         {tab === 'assets' ? (
           <DataTable

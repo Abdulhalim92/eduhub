@@ -5,6 +5,7 @@ import { Panel } from '@/global/components/Panel'
 import { QueryError } from '@/global/components/QueryError'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { useGetCenterCoursesQuery } from '@/features/cabinet/api/cabinetApi'
+import { cabinetHref } from '@/features/cabinet/cabinet-href'
 import { assetUrl } from '@/lib/assets'
 
 type Item = { key: string; id: number; title: string; cover: string; sub: string }
@@ -21,10 +22,15 @@ export function Courses({ centerId }: { centerId: number }) {
     : []
 
   return (
-    <Panel className="flex flex-col gap-3 p-5" aria-labelledby="courses-title">
-      <h2 id="courses-title" className="text-sm font-bold text-heading">
-        {t('profile.courses.title')}
-      </h2>
+    <Panel className="flex flex-col gap-4 p-5 sm:p-6" aria-labelledby="courses-title">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="courses-title" className="text-sm font-bold text-heading">
+          {t('profile.courses.title')}
+        </h2>
+        <Link to={cabinetHref(search, '/center/courses')} className="text-xs font-semibold text-brand hover:underline">
+          {t('profile.courses.all')}
+        </Link>
+      </div>
       {error && !data ? (
         <QueryError error={error} onRetry={() => refetch()} />
       ) : !data ? (
@@ -34,7 +40,7 @@ export function Courses({ centerId }: { centerId: number }) {
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {items.map(c => (
-            <li key={c.key} className="flex items-center gap-3 rounded-xl border border-slate-200 p-2.5">
+            <li key={c.key} className="flex items-center gap-3 rounded-xl border border-slate-200 p-2.5 transition hover:border-brand/30 hover:bg-brand-subtle/40">
               <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-brand-light">
                 {c.cover && <img src={assetUrl(c.cover)} alt="" loading="lazy" className="h-full w-full object-cover" />}
               </div>
