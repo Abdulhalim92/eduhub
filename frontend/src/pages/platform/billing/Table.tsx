@@ -1,13 +1,12 @@
-/* Реестр счетов (PLT-BIL-050). Главное действие открытого счёта — «Подтвердить оплату»; в меню — подробности, списание с баланса,
-   напоминание, ссылка на оплату, отмена. Галочки выбирают только ожидающие оплаты счета — для массового напоминания (PLT-BIL-060). */
-import { BellRing, CircleX, Eye, Link2, Wallet } from 'lucide-react'
+/* Реестр счетов (PLT-BIL-050): центр и номер, назначение, сумма, статус. Главное действие открытого счёта — «Подтвердить оплату»;
+   клик по строке открывает счёт (GET /invoices/{id}) со всеми действиями: списание с баланса, напоминание, ссылка на оплату, отмена.
+   Галочки выбирают только ожидающие оплаты счета — для массового напоминания (PLT-BIL-060). */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
 import { isShowingPrevious } from '@/api/query-state'
 import { Pager } from '@/global/components/Pager'
-import type { RowAction } from '@/global/components/RowActions'
 import { DataTable } from '@/global/components/table/DataTable'
 import type { Column } from '@/global/components/table/types'
 import { Button } from '@/components/ui/button'
@@ -15,9 +14,8 @@ import { CancelInvoiceDialog } from '@/features/billing/CancelInvoiceDialog'
 import { PaymentConfirmDialog } from '@/features/billing/PaymentConfirmDialog'
 import type { InvoiceDto } from '@/features/billing/api/types'
 import { PayFromBalanceConfirm } from '@/features/finance/PayFromBalanceConfirm'
-import { formatMoney } from '@/lib/format'
 import { useRemindInvoicesMutation } from './api/invoicesApi'
-import { AmountCell, InvoiceCell, PaymentCell, PurposeCell, StatusCell } from './components/cells'
+import { AmountCell, InvoiceCell, PurposeCell, StatusCell } from './components/cells'
 import { InvoiceSheet } from './components/InvoiceSheet'
 import { useInvoices, type BillingFilters } from './use-billing-filters'
 
@@ -57,26 +55,7 @@ export function Table({ filters: f }: { filters: BillingFilters }) {
     { key: 'purpose', header: t('invoices.columns.purpose'), className: 'max-w-64 whitespace-normal!', cell: i => <PurposeCell i={i} /> },
     { key: 'amount', header: t('invoices.columns.amount'), align: 'right', cell: i => <AmountCell i={i} /> },
     { key: 'status', header: t('invoices.columns.status'), cell: i => <StatusCell i={i} /> },
-    { key: 'payment', header: t('invoices.columns.payment'), className: 'max-w-48 whitespace-normal!', cell: i => <PaymentCell i={i} /> },
   ]
-
-  const actions = (i: InvoiceDto): RowAction[] => {
-    const open = i.status === 'pending'
-    const items: RowAction[] = [{ label: t('invoices.details'), hint: t('invoices.detailsHint'), icon: Eye, onSelect: () => setOpenId(i.id) }]
-    if (!open) return items
-    if (i.fromBalance)
-      items.push({
-        label: t('invoices.payFromBalance'),
-        hint: i.fromBalance.possible ? t('invoices.payFromBalanceHint', { value: formatMoney(i.fromBalance.available) }) : t('invoices.payFromBalanceNo', { value: formatMoney(i.fromBalance.available) }),
-        icon: Wallet,
-        disabled: !i.fromBalance.possible,
-        onSelect: () => setPayInvoice(i),
-      })
-    items.push({ label: t('invoices.remind'), hint: t('invoices.remindHint'), icon: BellRing, onSelect: () => remind([i.id]) })
-    if (i.payLink) items.push({ label: t('invoices.copyLink'), hint: t('invoices.copyLinkHint'), icon: Link2, onSelect: () => copyLink(i.payLink!) })
-    items.push({ label: t('invoices.cancel'), hint: t('invoices.cancelHint'), icon: CircleX, onSelect: () => setCancelInvoice(i) })
-    return items
-  }
 
   return (
     <>
@@ -109,7 +88,6 @@ export function Table({ filters: f }: { filters: BillingFilters }) {
               </Button>
             ) : null
           }
-          actions={actions}
           onRowClick={i => setOpenId(i.id)}
           refreshing={isShowingPrevious(query)}
           selection={{
@@ -129,6 +107,8 @@ export function Table({ filters: f }: { filters: BillingFilters }) {
         onConfirm={i => setConfirmId(i.id)}
         onPayFromBalance={setPayInvoice}
         onCancel={setCancelInvoice}
+        onRemind={i => remind([i.id])}
+        onCopyLink={copyLink}
       />
       <PaymentConfirmDialog invoiceId={confirmId} onClose={() => setConfirmId(null)} />
       <PayFromBalanceConfirm invoice={payInvoice} onClose={() => setPayInvoice(null)} />

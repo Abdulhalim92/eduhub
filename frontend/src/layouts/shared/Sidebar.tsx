@@ -1,4 +1,5 @@
 /* Тёмный сайдбар (общий для платформы и кабинета центра): шапка, меню, подвал. Цвета — роли --sidebar-* из theme.css. */
+import { LogOut } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -51,16 +52,27 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase()
 
-export function SidebarUser({ name, role }: { name: string; role: string }) {
+/** Кто вошёл и кнопка «Выйти». */
+export function SidebarUser({ name, role, onLogout }: { name: string; role: string; onLogout: () => void }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center gap-2.5 pt-1">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
         {initials(name)}
       </div>
-      <div className="min-w-0 leading-tight">
+      <div className="min-w-0 flex-1 leading-tight">
         <div className="truncate text-xs font-semibold text-white">{name}</div>
         <div className="truncate text-[10px] text-sidebar-muted">{role}</div>
       </div>
+      <button
+        type="button"
+        onClick={onLogout}
+        title={t('layout.logout')}
+        aria-label={t('layout.logout')}
+        className="flex size-8 shrink-0 items-center justify-center rounded-lg text-sidebar-muted transition hover:bg-white/10 hover:text-white"
+      >
+        <LogOut className="size-4" aria-hidden />
+      </button>
     </div>
   )
 }

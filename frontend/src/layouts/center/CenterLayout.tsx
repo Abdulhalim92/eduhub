@@ -8,7 +8,10 @@ import { useActiveNavPath, useScreen } from '@/app/route-handle'
 import { Button } from '@/components/ui/button'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
 import { CabinetProvider } from '@/features/cabinet/CabinetProvider'
+import { useLogout } from '@/features/auth/use-logout'
 import { assetUrl } from '@/lib/assets'
+import { getSession } from '@/lib/session'
+import { useRoleLabel } from '@/pages/auth/login/use-role-label'
 import { AppShell } from '../shared/AppShell'
 import { Header } from '../shared/Header'
 import { Sidebar, SidebarLink, SidebarUser } from '../shared/Sidebar'
@@ -86,6 +89,9 @@ function CenterSidebar() {
   const activePath = useActiveNavPath()
   const { center, search, locked } = useCabinet()
   const nav = locked ? CENTER_NAV.filter(item => item.to === BALANCE_PATH) : CENTER_NAV
+  const logout = useLogout()
+  const roleLabel = useRoleLabel()
+  const session = getSession()
   return (
     <Sidebar
       header={
@@ -110,7 +116,8 @@ function CenterSidebar() {
             <ArrowLeft className="size-4 text-sidebar-muted" aria-hidden />
             {t('layout.toPlatform')}
           </Link>
-          {center && <SidebarUser name={center.owner} role={t('layout.roles.centerOwner')} />}
+          {/* кто вошёл: в режиме поддержки — сотрудник платформы, а не владелец центра */}
+          <SidebarUser name={session?.name || center?.owner || ''} role={session ? roleLabel(session.role) : t('layout.roles.centerOwner')} onLogout={logout} />
         </>
       }
     >

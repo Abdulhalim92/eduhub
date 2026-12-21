@@ -1,0 +1,134 @@
+/* Профиль: кто вошёл, переключение центра и роли (BR-035, BR-040 — человек может быть и учеником, и родителем), язык, выход.
+   Список членств — GET /me; переключение — POST /auth/membership с текущим токеном, новая сессия заменяет прежнюю, кеш данных сбрасывается. */
+import { Check, LogOut } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useDispatch } from 'react-redux'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
+import { baseApi } from '@/api/baseApi'
+import { errorMessage } from '@/api/errors'
+import { homeFor } from '@/app/navigation'
+import type { AppDispatch } from '@/app/store'
+import { Button } from '@/components/ui/button'
+import { LanguageSwitch } from '@/global/components/LanguageSwitch'
+import { Panel } from '@/global/components/Panel'
+import { QueryError } from '@/global/components/QueryError'
+import { formatPhone } from '@/lib/format'
+import { roleLabel } from '@/lib/role'
+import { clearSession, getSession, saveSession } from '@/lib/session'
+import { cn } from '@/lib/utils'
+import { useMeQuery, useSelectMembershipMutation } from '@/pages/auth/api/authApi'
+import type { Membership } from '@/pages/auth/api/types'
+
+export function Profile() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const dispatch = useDispatch<AppDispatch>()
+  const session = getSession()
+  const me = useMeQuery()
+  const [select, selecting] = useSelectMembershipMutation()
+
+  const isCurrent = (m: Membership) => m.tenantId === session?.centerId && m.role === session?.role
+  const pendingKey = selecting.isLoading && selecting.originalArgs ? `${selecting.originalArgs.tenantId}:${selecting.originalArgs.role}` : null
+
+  const switchTo = async (m: Membership) => {
+    try {
+      const r = await select({ tenantId: m.tenantId, role: m.role }).unwrap()
+      saveSession(r.session, r.token, r.refreshToken)
+      // данные прежней роли и центра не должны мелькнуть в новой
+      dispatch(baseApi.util.resetApiState())
+      toast.success(t('profile.switched', { role: roleLabel(t, m.role), center: m.tenantName }))
+      navigate(homeFor(m.role), { replace: true })
+    } catch (e) {
+      toast.error(errorMessage(e, t('common.saveError')))
+    }
+  }
+
+  // кеш данных сбрасывает экран входа: здесь сброс заставил бы профиль перезапросить /me уже без токена
+  const logout = () => {
+    clearSession()
+    navigate('/login', { replace: true })
+  }
+
+  if (!session) return null
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Panel className="p-5">
+        <h2 className="text-sm font-bold text-heading">{t('profile.account')}</h2>
+        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+          <Row label={t('profile.name')} value={me.data?.name ?? session.name} />
+          <Row label={t('profile.phone')} value={formatPhone(me.data?.phone ?? session.login)} />
+          <Row label={t('profile.center')} value={session.centerName} />
+          <Row label={t('profile.role')} value={roleLabel(t, session.role, session.roleLabel)} />
+        </dl>
+      </Panel>
+
+      <Panel className="p-5">
+        <h2 className="text-sm font-bold text-heading">{t('profile.roles')}</h2>
+        <p className="mt-1 text-xs text-slate-500">{t('profile.rolesHint')}</p>
+        {me.error && !me.data ? (
+          <div className="mt-3">
+            <QueryError error={me.error} onRetry={() => me.refetch()} />
+          </div>
+        ) : !me.data ? (
+          <div className="mt-3 h-16 animate-pulse rounded-xl bg-slate-100" aria-busy />
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2">
+            {me.data.memberships.map(m => {
+              const key = `${m.tenantId}:${m.role}`
+              const current = isCurrent(m)
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    disabled={current || selecting.isLoading}
+                    onClick={() => switchTo(m)}
+                    aria-label={current ? undefined : t('profile.switch', { center: m.tenantName, role: roleLabel(t, m.role) })}
+                    aria-current={current ? 'true' : undefined}
+                    className={cn(
+                      'flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition',
+                      current ? 'border-brand/40 bg-brand-subtle' : 'border-slate-200 bg-white hover:border-brand/50 disabled:opacity-60',
+                    )}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-heading">{m.tenantName}</span>
+                      <span className="block text-xs text-slate-500">{roleLabel(t, m.role)}</span>
+                    </span>
+                    {current ? (
+                      <span className="flex items-center gap-1 text-xs font-semibold text-brand">
+                        <Check className="size-4" aria-hidden />
+                        {t('profile.current')}
+                      </span>
+                    ) : (
+                      pendingKey === key && <span className="text-xs text-slate-400">{t('auth.sms.submitting')}</span>
+                    )}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-sm font-bold text-heading">{t('profile.language')}</h2>
+        <LanguageSwitch className="w-full sm:w-auto" />
+      </Panel>
+
+      <Button variant="outline" size="lg" className="w-full text-rose-600 sm:w-auto sm:self-start" onClick={logout}>
+        <LogOut aria-hidden />
+        {t('profile.logout')}
+      </Button>
+    </div>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="truncate font-semibold text-heading">{value || '—'}</dd>
+    </div>
+  )
+}

@@ -7,7 +7,6 @@ import { expiryLabel } from '@/features/centers/expiry-label'
 import { useLoginLabel } from '@/features/centers/use-login-label'
 import { cn } from '@/lib/utils'
 import { Select } from '@/global/components/Select'
-import { formatPhone } from '@/lib/format'
 
 const RISK_TONE: Record<RiskLevel, { badge: BadgeTone; bar: string; text: string }> = {
   high: { badge: 'rose', bar: 'bg-rose-500', text: 'text-rose-600' },
@@ -15,32 +14,21 @@ const RISK_TONE: Record<RiskLevel, { badge: BadgeTone; bar: string; text: string
   low: { badge: 'slate', bar: 'bg-slate-400', text: 'text-slate-500' },
 }
 
-export function Reasons({ c }: { c: CenterDto }) {
+/** Почему центр в зоне риска — одной строкой под последним входом: нет уроков, истекает подписка. */
+export function LastLogin({ c }: { c: CenterDto }) {
   const { t } = useTranslation()
-  const r: string[] = [t('churn.reasons.days', { count: c.loginDays })]
+  const label = useLoginLabel()
+  const r: string[] = []
   if (c.lessons7d === 0) r.push(t('churn.reasons.noLessons'))
   else if (c.lessons7d < 5) r.push(t('churn.reasons.fewLessons'))
   if (c.isExpiring && c.expiresIn !== null) r.push(t('churn.reasons.expiring', { when: expiryLabel(t, c.expiresIn) }))
-  return <div className="mt-1 text-[11px] text-amber-700">{r.join(' · ')}</div>
-}
-
-export function CenterInfo({ c }: { c: CenterDto }) {
   return (
     <>
-      <div className="font-semibold text-heading">{c.name}</div>
-      <div className="text-[11px] text-slate-400">
-        {c.owner} · <span className="whitespace-nowrap">{formatPhone(c.phone)}</span>
-      </div>
-      <Reasons c={c} />
+      <div className="text-xs font-semibold text-amber-700">{label(c)}</div>
+      {r.length > 0 && <div className="text-[11px] text-slate-400">{r.join(' · ')}</div>}
     </>
   )
 }
-
-export function LastLogin({ c }: { c: CenterDto }) {
-  const label = useLoginLabel()
-  return <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-amber-700">{label(c)}</span>
-}
-
 export function RiskInfo({ c }: { c: CenterDto }) {
   const { t } = useTranslation()
   if (!c.riskLevel) return <span className="text-slate-400">—</span>
@@ -69,7 +57,8 @@ export function ManagerSelect({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    // выбор менеджера не открывает страницу центра
+    <div className="flex flex-col items-start gap-1.5" onClick={e => e.stopPropagation()}>
       <Select
         size="sm"
         value={c.manager ?? ''}

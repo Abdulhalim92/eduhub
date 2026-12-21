@@ -6,6 +6,7 @@ import { Panel } from '@/global/components/Panel'
 import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import type { CenterDto, FinanceStatus } from '@/features/centers/api/types'
 import { useCabinet } from '@/features/cabinet/cabinet-context'
+import { cabinetHref } from '@/features/cabinet/cabinet-href'
 import { formatDay, formatMoney, formatSignedMoney } from '@/lib/format'
 import type { ProfileLedgerItem } from '../api/types'
 import { cn } from '@/lib/utils'
@@ -16,32 +17,34 @@ export function Balance({ c, ledger }: { c: CenterDto; ledger: ProfileLedgerItem
   const { t } = useTranslation()
   const { search } = useCabinet()
   return (
-    <Panel className="flex flex-col gap-4 p-5" aria-labelledby="balance-title">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="balance-title" className="text-sm font-bold text-heading">
-          {t('profile.balance.title')}
-        </h2>
+    <Panel className="flex h-full flex-col gap-5 p-5 sm:p-6" aria-labelledby="balance-title">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div className="text-[11px] font-semibold tracking-wide text-table-head-text uppercase">{t('profile.balance.title')}</div>
+          <div id="balance-title" className={cn('mt-1 text-2xl font-extrabold tabular-nums', c.balance < 0 ? 'text-rose-600' : 'text-heading')}>
+            {formatMoney(c.balance)}
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500">{t('profile.balance.availableLine', { value: formatMoney(c.available) })}</div>
+        </div>
         <StatusBadge tone={TONE[c.financeStatus]}>{t(`profile.balance.status.${c.financeStatus}`)}</StatusBadge>
       </div>
-      <dl className="grid grid-cols-2 gap-3 text-xs">
-        <Amount label={t('profile.balance.balance')} value={formatMoney(c.balance)} negative={c.balance < 0} />
-        <Amount label={t('profile.balance.available')} value={formatMoney(c.available)} />
-      </dl>
-      <div className="border-t border-slate-100 pt-3">
-        <h3 className="mb-2 text-xs font-semibold text-slate-500">{t('profile.balance.ledger')}</h3>
+      <div className="flex flex-1 flex-col border-t border-slate-100 pt-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold text-slate-500">{t('profile.balance.ledger')}</h3>
+          <Link to={cabinetHref(search, '/center/balance')} className="text-xs font-semibold text-brand hover:underline">
+            {t('profile.balance.all')}
+          </Link>
+        </div>
         {ledger === null ? (
           <p className="text-xs text-slate-500">
-            {t('profile.balance.ledgerElsewhere')}{' '}
-            <Link to={`/center/balance${search}`} className="font-semibold text-brand hover:underline">
-              {t('profile.balance.ledgerLink')}
-            </Link>
+            {t('profile.balance.ledgerElsewhere')}
           </p>
         ) : ledger.length === 0 ? (
           <p className="text-xs text-slate-400">{t('profile.balance.ledgerEmpty')}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-slate-100">
             {ledger.map((e, i) => (
-              <li key={`${e.at}-${i}`} className="flex items-start justify-between gap-3 text-xs">
+              <li key={`${e.at}-${i}`} className="flex items-start justify-between gap-3 py-2 text-xs first:pt-0">
                 <div className="min-w-0">
                   <div className="font-medium text-heading">{t(`finance.types.${e.type}`)}</div>
                   <div className="truncate text-[11px] text-slate-500">
@@ -59,11 +62,3 @@ export function Balance({ c, ledger }: { c: CenterDto; ledger: ProfileLedgerItem
   )
 }
 
-function Amount({ label, value, negative }: { label: string; value: string; negative?: boolean }) {
-  return (
-    <div>
-      <dt className="text-[11px] text-slate-500">{label}</dt>
-      <dd className={cn('mt-1 text-sm font-bold tabular-nums', negative ? 'text-rose-600' : 'text-heading')}>{value}</dd>
-    </div>
-  )
-}

@@ -45,7 +45,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: page(() => import('@/pages/platform/home/Home'), 'Home'), handle: { title: 'screens.platform.home' } satisfies RouteHandle },
       { path: 'centers', lazy: page(() => import('@/pages/platform/centers/Centers'), 'Centers'), handle: { title: 'screens.platform.centers' } satisfies RouteHandle },
-      { path: 'centers/new', lazy: page(() => import('@/pages/platform/centers/new/CenterNew'), 'CenterNew'), handle: { title: 'screens.platform.centerNew' } satisfies RouteHandle },
+      { path: 'centers/new', lazy: page(() => import('@/pages/platform/centers/new/CenterNew'), 'CenterNew'), handle: { title: 'screens.platform.centerNew', parent: centers } satisfies RouteHandle },
+      { path: 'centers/:centerId', lazy: page(() => import('@/pages/platform/centers/center/CenterPage'), 'CenterPage'), handle: { title: 'screens.platform.center', parent: centers } satisfies RouteHandle },
       { path: 'requests', lazy: page(() => import('@/pages/platform/requests/Requests'), 'Requests'), handle: { title: 'screens.platform.requests' } satisfies RouteHandle },
       { path: 'centers/:centerId/people', lazy: page(() => import('@/pages/platform/centers/people/CenterPeople'), 'CenterPeople'), handle: { title: 'screens.platform.centerPeople', parent: centers } satisfies RouteHandle },
       { path: 'moderation', lazy: page(() => import('@/pages/platform/moderation/Moderation'), 'Moderation'), handle: { title: 'screens.platform.moderation' } satisfies RouteHandle },

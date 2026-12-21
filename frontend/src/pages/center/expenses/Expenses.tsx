@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
-import { FilterChip } from '@/global/components/filters'
+import { SegmentedFilter } from '@/global/components/filters'
 import { MonthPicker } from '@/global/components/MonthPicker'
 import { Page } from '@/global/components/Page'
 import { Panel } from '@/global/components/Panel'
@@ -66,13 +66,7 @@ export function Expenses() {
   return (
     <Page title={t('expenses.title')} subtitle={t('expenses.subtitle')} actions={header}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('expenses.tabs.label')}>
-          {TABS.map(x => (
-            <FilterChip key={x} active={tab === x} onClick={() => f.set('tab', x)}>
-              {t(`expenses.tabs.${x}`)}
-            </FilterChip>
-          ))}
-        </div>
+        <SegmentedFilter label={t('expenses.tabs.label')} value={tab} options={TABS.map(x => ({ value: x, label: t(`expenses.tabs.${x}`) }))} onChange={x => f.set('tab', x)} />
         {tab !== 'recurring' && (
           <label className={filterLabelClass}>
             {t('charges.fields.period')}
