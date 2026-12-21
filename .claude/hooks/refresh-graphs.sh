@@ -34,7 +34,11 @@ run() { # run <имя> <команда...>
   NAME=$1; shift
   OUT=$("$@" 2>&1); RC=$?
   if [ $RC -ne 0 ]; then
-    log "FAIL $NAME rc=$RC ($TOOL): $(printf '%s' "$OUT" | tail -n 5 | tr '\n' ' ')"
+    # graphify пишет graph.json и GRAPH_REPORT.md до HTML; лимит HTML (5000 узлов) падает последним и данные не портит.
+    case "$OUT" in
+      *"too large for HTML viz"*) log "INFO $NAME: HTML-визуализация пропущена (граф больше лимита graphify), graph.json и отчёт обновлены" ;;
+      *) log "FAIL $NAME rc=$RC ($TOOL): $(printf '%s' "$OUT" | tail -n 5 | tr '\n' ' ')" ;;
+    esac
   fi
 }
 
