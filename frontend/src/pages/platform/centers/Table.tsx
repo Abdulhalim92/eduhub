@@ -1,27 +1,28 @@
 /* Таблица реестра центров (PLT-CTR-010). От 1280 px — таблица, уже — карточки из тех же столбцов.
-   Главная кнопка строки — «Войти» (режим поддержки), в меню — финансы, пополнение, SMS, тариф, модули. */
+   В строке только главное; клик по строке открывает страницу центра, где собраны подробности и все действия. */
+import { ChevronRight } from 'lucide-react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import { isShowingPrevious } from '@/api/query-state'
 import { Pager } from '@/global/components/Pager'
 import { DataTable } from '@/global/components/table/DataTable'
 import type { Column } from '@/global/components/table/types'
 import type { CenterDto } from '@/features/centers/api/types'
-import { compact, useCenterActions } from '@/features/centers/use-center-actions'
 import { formatNumber } from '@/lib/format'
 import { PAGE_SIZE, pageCount } from '@/lib/pager'
 import { useGetCentersQuery } from './api/centersApi'
-import { BalanceInfo, NameInfo, PlanInfo, SmsInfo, StaffInfo, StatusInfo } from './components/cells'
+import { BalanceInfo, HealthInfo, NameInfo, PlanTag, StaffInfo } from './components/cells'
 import type { useCentersFilters } from './use-centers-filters'
 
 export function Table({ state }: { state: ReturnType<typeof useCentersFilters> }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const { filters, setPage, reset } = state
   const { q, plan, city, filter, page } = filters
   const list = useGetCentersQuery({ q, plan, city, filter, page, pageSize: PAGE_SIZE })
   const data = list.data
   const refreshing = isShowingPrevious(list)
-  const actions = useCenterActions()
 
   // страница опустела (ссылка на 9-ю страницу, центр ушёл из выборки) — показать последнюю существующую
   const lastPage = data ? pageCount(data.total) : 1
@@ -31,13 +32,12 @@ export function Table({ state }: { state: ReturnType<typeof useCentersFilters> }
   }, [pageGone, lastPage, setPage])
 
   const columns: Column<CenterDto>[] = [
-    { key: 'name', header: t('centers.columns.name'), card: 'title', className: 'min-w-36 whitespace-normal!', cell: c => <NameInfo c={c} /> },
-    // «(бесплатно)» переносится на вторую строку — столбец не раздувает таблицу
-    { key: 'plan', header: t('centers.columns.plan'), className: 'max-w-28 whitespace-normal!', cell: c => <PlanInfo c={c} /> },
-    { key: 'staff', header: t('centers.columns.staff'), headerClassName: 'whitespace-normal!', cell: c => <StaffInfo c={c} /> },
-    { key: 'sms', header: t('centers.columns.sms'), align: 'right', headerClassName: 'whitespace-normal!', cell: c => <SmsInfo c={c} /> },
-    { key: 'balance', header: t('centers.columns.balance'), align: 'right', headerClassName: 'whitespace-normal!', cell: c => <BalanceInfo c={c} /> },
-    { key: 'status', header: t('centers.columns.status'), className: 'max-w-32 whitespace-normal!', cell: c => <StatusInfo c={c} /> },
+    { key: 'name', header: t('centers.columns.name'), card: 'title', className: 'min-w-44 whitespace-normal!', cell: c => <NameInfo c={c} /> },
+    { key: 'plan', header: t('centers.columns.plan'), cell: c => <PlanTag plan={c.plan} /> },
+    { key: 'staff', header: t('centers.columns.staff'), cell: c => <StaffInfo c={c} /> },
+    { key: 'balance', header: t('centers.columns.balance'), align: 'right', cell: c => <BalanceInfo c={c} /> },
+    { key: 'health', header: t('centers.columns.health'), className: 'min-w-48 whitespace-normal!', cell: c => <HealthInfo c={c} /> },
+    { key: 'open', header: '', card: 'hidden', className: 'w-10', cell: () => <ChevronRight className="ml-auto size-4 text-slate-300" aria-hidden /> },
   ]
 
   return (
@@ -52,18 +52,14 @@ export function Table({ state }: { state: ReturnType<typeof useCentersFilters> }
           error={list.error}
           onRetry={list.refetch}
           empty={{ text: t('centers.empty'), onReset: reset }}
-          primaryAction={actions.enterButton}
-          actions={c => compact([actions.item.finance(c), actions.item.topUp(c), actions.item.sms(c), actions.item.planChange(c), actions.item.modules(c), actions.item.people(c), actions.item.status(c)])}
+          onRowClick={c => navigate(`/platform/centers/${c.id}`)}
           refreshing={refreshing}
           skeletonRows={6}
-          // ячейки плотнее общего стиля: 8 столбцов должны поместиться на ноутбуке 1280 px
-          className="[&_td]:px-2.5 [&_th]:px-2.5"
         />
       </div>
       {data && (
         <Pager page={page} total={data.total} note={t('centers.platformTotal', { value: formatNumber(data.platformTotal) })} onPage={n => setPage(n)} />
       )}
-      {actions.ui}
     </>
   )
 }

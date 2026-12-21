@@ -1,19 +1,22 @@
 /* Итоги опроса: число ответов, средняя оценка, тревожные сигналы и распределение по звёздам (подписи — числами, не только цветом). */
 import { useTranslation } from 'react-i18next'
 import { Panel } from '@/global/components/Panel'
+import { useCabinet } from '@/features/cabinet/cabinet-context'
+import { cabinetHref } from '@/features/cabinet/cabinet-href'
 import { StatTile } from '@/global/components/StatTile'
 import { formatNumber } from '@/lib/format'
 import type { NpsSummary } from '../api/types'
 
 export function Summary({ s }: { s: NpsSummary }) {
   const { t } = useTranslation()
+  const { search } = useCabinet()
   const max = Math.max(1, ...s.distribution)
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
       <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:col-span-7">
         <StatTile label={t('nps.tiles.count')} value={formatNumber(s.count)} sub={t('nps.tiles.countSub')} />
         <StatTile label={t('nps.tiles.avg')} value={s.count ? s.avgStars.toFixed(1).replace('.', ',') : '—'} sub={t('nps.tiles.avgSub')} />
-        <StatTile label={t('nps.tiles.alerts')} value={formatNumber(s.alertCount)} sub={t('nps.tiles.alertsSub')} valueClassName={s.alertCount ? 'text-rose-600' : undefined} />
+        <StatTile label={t('nps.tiles.alerts')} value={formatNumber(s.alertCount)} sub={t('nps.tiles.alertsSub')} valueClassName={s.alertCount ? 'text-rose-600' : undefined} to={s.alertCount ? cabinetHref(search, '/center/nps', 'alertOnly=true') : undefined} />
       </div>
       <Panel className="flex flex-col gap-2 p-5 lg:col-span-5" aria-labelledby="nps-dist">
         <h2 id="nps-dist" className="text-sm font-bold text-heading">

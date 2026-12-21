@@ -37,22 +37,8 @@ export function StatusCell({ i }: { i: InvoiceDto }) {
         {i.overdue ? t('invoices.overdue', { count: i.daysOverdue }) : t(`invoices.status.${i.status}`)}
       </StatusBadge>
       {i.deferred && i.status === 'pending' && <span className="text-[11px] text-amber-700">{t('invoices.deferred')}</span>}
+      {i.status === 'pending' && !i.overdue && i.dueAt && <span className="text-[11px] text-slate-400">{t('invoices.dueBy', { date: formatDay(i.dueAt) })}</span>}
+      {i.status === 'paid' && i.paidAt && <span className="text-[11px] text-slate-400">{t('invoices.paidOn', { date: formatDay(i.paidAt) })}</span>}
     </div>
   )
-}
-
-/** Оплата: у открытого счёта — срок, у оплаченного — способ, документ и дата, у отменённого — причина. */
-export function PaymentCell({ i }: { i: InvoiceDto }) {
-  const { t } = useTranslation()
-  if (i.status === 'pending') return <span className="text-[11px] text-slate-500">{i.dueAt ? t('invoices.dueBy', { date: formatDay(i.dueAt) }) : '—'}</span>
-  if (i.status === 'paid')
-    return (
-      <>
-        <div className="text-slate-700">{i.method ?? '—'}</div>
-        <div className="text-[11px] text-slate-400">
-          {[i.reference, i.paidAt ? t('invoices.paidOn', { date: formatDay(i.paidAt) }) : ''].filter(Boolean).join(' · ')}
-        </div>
-      </>
-    )
-  return <span className="text-[11px] text-slate-400">{i.reason || '—'}</span>
 }

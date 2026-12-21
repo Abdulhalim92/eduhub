@@ -1,20 +1,20 @@
 /* Таблица «Истекающих подписок» (PLT-DSH-030). Главная кнопка — «Выставить счёт», а если счёт уже есть — «Подтвердить оплату»
-   (после оплаты центр уходит из списка). В меню — напоминание, финансы, смена тарифа. */
-import { Bell } from 'lucide-react'
+   (после оплаты центр уходит из списка). «Напомнить» — в столбце работы с клиентом; остальное — на странице центра (клик по строке). */
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/errors'
 import { isShowingPrevious } from '@/api/query-state'
 import { Pager } from '@/global/components/Pager'
-import type { RowAction } from '@/global/components/RowActions'
 import { DataTable } from '@/global/components/table/DataTable'
 import type { Column } from '@/global/components/table/types'
 import { Button } from '@/components/ui/button'
 import type { CenterDto } from '@/features/centers/api/types'
-import { compact, useCenterActions } from '@/features/centers/use-center-actions'
+import { useCenterActions } from '@/features/centers/use-center-actions'
 import { formatMoney } from '@/lib/format'
 import { useIssueRenewalInvoiceMutation, useRemindCentersMutation } from './api/expiringApi'
-import { CenterInfo, ExpiresInfo, WorkInfo } from './components/cells'
+import { NameInfo, PlanTag } from '@/pages/platform/centers/components/cells'
+import { ExpiresInfo, WorkInfo } from './components/cells'
 import { useExpiringList, type ExpiringFilters } from './use-expiring-filters'
 
 export function Table({ filters: f }: { filters: ExpiringFilters }) {
@@ -22,7 +22,8 @@ export function Table({ filters: f }: { filters: ExpiringFilters }) {
   const { query, page } = useExpiringList(f)
   const data = query.data
   const actions = useCenterActions()
-  const [remindCenters] = useRemindCentersMutation()
+  const navigate = useNavigate()
+  const [remindCenters, remind] = useRemindCentersMutation()
   const [issueRenewalInvoice, issue] = useIssueRenewalInvoiceMutation()
   const issuingId = issue.isLoading ? issue.originalArgs : undefined
   const fail = (e: unknown) => toast.error(errorMessage(e, t('common.saveError')))
@@ -38,11 +39,11 @@ export function Table({ filters: f }: { filters: ExpiringFilters }) {
       .then(r => toast.success(t('expiring.issued', { id: r.invoice ?? '', name: c.name, amount: formatMoney(c.monthlyPrice) })), fail)
 
   const columns: Column<CenterDto>[] = [
-    { key: 'center', header: t('expiring.columns.center'), card: 'title', className: 'min-w-40 whitespace-normal!', cell: c => <CenterInfo c={c} /> },
-    { key: 'plan', header: t('expiring.columns.plan'), cell: c => <span className="font-medium text-slate-800">{c.plan}</span> },
+    { key: 'center', header: t('expiring.columns.center'), card: 'title', className: 'min-w-40 whitespace-normal!', cell: c => <NameInfo c={c} /> },
+    { key: 'plan', header: t('expiring.columns.plan'), cell: c => <PlanTag plan={c.plan} /> },
     { key: 'expires', header: t('expiring.columns.expires'), cell: c => <ExpiresInfo c={c} /> },
     { key: 'amount', header: t('expiring.columns.amount'), align: 'right', cell: c => <span className="font-semibold text-heading tabular-nums">{formatMoney(c.monthlyPrice)}</span> },
-    { key: 'work', header: t('expiring.columns.work'), className: 'max-w-56 whitespace-normal!', cell: c => <WorkInfo c={c} /> },
+    { key: 'work', header: t('expiring.columns.work'), className: 'max-w-56 whitespace-normal!', cell: c => <WorkInfo c={c} onRemind={() => remindOne(c)} reminding={remind.isLoading} /> },
   ]
 
   const primary = (c: CenterDto) =>
@@ -55,13 +56,6 @@ export function Table({ filters: f }: { filters: ExpiringFilters }) {
         {issuingId === c.id ? t('expiring.issuing') : t('expiring.issueInvoice')}
       </Button>
     )
-  const menu = (c: CenterDto): RowAction[] =>
-    compact([
-      { label: t('expiring.remind'), hint: c.reminded ? t('expiring.remindedHint') : t('expiring.remindHint'), icon: Bell, disabled: c.reminded, onSelect: () => remindOne(c) },
-      actions.item.finance(c),
-      actions.item.planChange(c),
-    ])
-
   return (
     <>
       <div className="flex-1">
@@ -74,7 +68,7 @@ export function Table({ filters: f }: { filters: ExpiringFilters }) {
           onRetry={query.refetch}
           empty={listFiltered ? { text: t('expiring.emptyFiltered'), onReset: () => f.reset(['plan', 'inv']) } : { text: t('expiring.emptyWindow') }}
           primaryAction={primary}
-          actions={menu}
+          onRowClick={c => navigate(`/platform/centers/${c.id}`)}
           refreshing={isShowingPrevious(query)}
         />
       </div>
