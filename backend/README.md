@@ -10,7 +10,7 @@ Clean Architecture (handler → service → repository). Реализует ко
 
 ## Стек
 
-- Go 1.26 · Gin (HTTP) · GORM + PostgreSQL 16 · JWT (golang-jwt) · bcrypt
+- Go 1.27 · Gin (HTTP) · GORM + PostgreSQL 18 · JWT (golang-jwt) · bcrypt
 - Миграции — версионированные SQL (`internal/migrate/migrations`, golang-migrate в режиме
   библиотеки, встроены через `embed.FS`; CLI не нужен)
 - Деньги — `int64` в дирамах (1 сомони = 100 дирам), в JSON отдаются целыми сомони
@@ -38,9 +38,10 @@ cp .env.example .env                 # необязательно: у всех �
 docker compose up -d --build
 ```
 
-Поднимаются `db` (Postgres 18), `seed` (разово: миграции и демо-данные), `api`, `worker` и `web`.
-Веб — http://127.0.0.1:8081 (nginx проксирует `/api/` на `api:8080`), API — http://127.0.0.1:8080,
-Postgres — 127.0.0.1:5433. Порты меняются через `WEB_PORT`, `API_PORT`, `DB_PORT` в `.env`.
+Поднимаются `db` (Postgres 18), `seed` (разово: миграции и демо-данные), `api`, `worker`, `web` и `webapp`.
+Кабинеты платформы и центра (`frontend/`) — http://127.0.0.1:8081, Web-приложение преподавателя, ученика и родителя
+(`webapp/`) — http://127.0.0.1:8082; оба через nginx проксируют `/api/` на `api:8080`. API — http://127.0.0.1:8080,
+Postgres — 127.0.0.1:5433. Порты меняются через `WEB_PORT`, `WEBAPP_PORT`, `API_PORT`, `DB_PORT` в `.env`.
 Остановка: `docker compose down` (данные сохраняются в volume `eduhub_pgdata18`; `down -v` удаляет их).
 
 > Postgres 18 хранит данные в подкаталоге версии, поэтому volume монтируется в `/var/lib/postgresql`.
