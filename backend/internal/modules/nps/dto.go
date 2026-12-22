@@ -36,3 +36,8 @@ type ListResponse struct {
 	Summary SummaryDTO    `json:"summary"`
 	Total   int64         `json:"total"`
 }
+
+// StatusDTO — состояние NPS ученика для клиентов /me/*.
+type StatusDTO struct {
+	SubmittedThisMonth bool `json:"submittedThisMonth"`
+}

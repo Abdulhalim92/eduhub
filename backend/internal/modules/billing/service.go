@@ -10,6 +10,7 @@ import (
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/ledger"
+	"github.com/line/eduhub-backend/internal/modules/planlimits"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
@@ -21,8 +22,8 @@ const subscriptionDays = 30 // платный период — 30 дней (BR-0
 
 // payChannels сопоставляет способ оплаты с каналом (как PAY_METHODS в api.js).
 var payChannels = map[string]string{
-	"Безнал (Р/С)":    "bank",
-	"Наличные":        "cash",
+	"Безнал (Р/С)":     "bank",
+	"Наличные":         "cash",
 	"Перевод на карту": "card",
 }
 
@@ -42,13 +43,14 @@ type Service struct {
 	repo           *Repository
 	audit          *audit.Recorder
 	idem           *idempotency.Store
+	limits         *planlimits.Service
 	granter        CourseGranter
 	reminderSender ReminderSender
 }
 
 // NewService создаёт сервис billing.
 func NewService(repo *Repository, rec *audit.Recorder, idem *idempotency.Store) *Service {
-	return &Service{db: repo.DB(), repo: repo, audit: rec, idem: idem}
+	return &Service{db: repo.DB(), repo: repo, audit: rec, idem: idem, limits: planlimits.NewService(rec)}
 }
 
 // SetCourseGranter подключает передачу курсов (вызывается при сборке сервера).
@@ -374,7 +376,7 @@ func (s *Service) applyPaid(ctx context.Context, tx *gorm.DB, inv *Invoice, pay 
 	if inv.Kind == KindCourse && s.granter == nil {
 		return apierr.Conflict("Передача курсов недоступна: модуль маркетплейса не подключён")
 	}
-	if inv.Kind == KindPlanChange && !inv.Deferred {
+	if inv.Kind == KindPlanChange && !inv.Deferred && !inv.AcceptSuspension {
 		if err := s.checkFits(ctx, tx, inv.CenterID, deref(inv.PlanToID)); err != nil {
 			return err
 		}
@@ -387,7 +389,7 @@ func (s *Service) applyPaid(ctx context.Context, tx *gorm.DB, inv *Invoice, pay 
 		return err
 	}
 	prefix := map[string]string{
-		"online": "Оплата получена онлайн, подтверждена платёжным шлюзом: ",
+		"online":  "Оплата получена онлайн, подтверждена платёжным шлюзом: ",
 		"balance": "Оплата списана с баланса на платформе: ",
 		"manual":  "Оплата подтверждена вручную: ",
 	}[pay.Via]
@@ -481,6 +483,9 @@ func (s *Service) applyPlanChangePaid(ctx context.Context, tx *gorm.DB, inv *Inv
 	if err := s.repo.SetCenterPlan(ctx, tx, inv.CenterID, plan.ID, expires); err != nil {
 		return err
 	}
+	if err := s.applyLimits(ctx, tx, actor, inv.CenterID, plan); err != nil {
+		return err
+	}
 	if err := s.repo.CancelPendingRenewals(ctx, tx, inv.CenterID); err != nil {
 		return err
 	}
@@ -504,10 +509,23 @@ func (s *Service) revertDeferred(ctx context.Context, tx *gorm.DB, inv *Invoice,
 	if err := s.repo.SetCenterPlan(ctx, tx, inv.CenterID, prev.ID, inv.PlanFromExpiresAt); err != nil {
 		return err
 	}
+	if err := s.applyLimits(ctx, tx, actor, inv.CenterID, prev); err != nil {
+		return err
+	}
 	return s.audit.Log(ctx, tx, audit.Event{
 		Actor: actor, Action: "plan.changed", EntityType: "center", EntityID: itoa(inv.CenterID),
 		After: map[string]any{"plan": prev.Name}, Reason: "Откат: отсрочённый счёт " + inv.ID + " отменён · " + reason,
 	})
+}
+
+// applyLimits приводит сотрудников и филиалы к лимитам тарифа, вступившего в силу (BR-044).
+// Строка центра уже заблокирована UPDATE смены тарифа в этой же транзакции.
+func (s *Service) applyLimits(ctx context.Context, tx *gorm.DB, actor audit.Actor, centerID int64, p *PlanInfo) error {
+	if _, err := s.limits.ApplyPlanLimits(ctx, tx, actor, centerID,
+		planlimits.Limits{Staff: p.LimitStaff, Branches: p.LimitBranches, StorageGB: p.LimitStorageGB}, planlimits.ReasonChange); err != nil {
+		return fmt.Errorf("применение лимитов тарифа: %w", err)
+	}
+	return nil
 }
 
 // checkFits проверяет, вмещается ли центр в тариф по трём лимитам (BR-008).

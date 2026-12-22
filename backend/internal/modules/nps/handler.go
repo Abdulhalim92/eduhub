@@ -19,6 +19,8 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // Register подключает маршруты NPS.
 func (h *Handler) Register(r gin.IRouter) {
+	r.GET("/me/nps", auth.RequireRole(auth.RoleStudent), h.statusSelf)
+	r.GET("/me/children/:sid/nps", auth.RequireRole(auth.RoleParent), h.statusChild)
 	r.POST("/me/nps", auth.RequireRole(auth.RoleStudent), h.submitSelf)
 	r.POST("/me/children/:sid/nps", auth.RequireRole(auth.RoleParent), h.submitChild)
 	r.GET("/centers/:id/nps", auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin), h.list)
@@ -35,6 +37,30 @@ func (h *Handler) submitSelf(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.SubmitSelf(c.Request.Context(), *p.StudentID, *p.TenantID, req)
+	reply(c, res, err)
+}
+
+func (h *Handler) statusSelf(c *gin.Context) {
+	p, authed := auth.Principal(c)
+	if !authed || p.Role != auth.RoleStudent || p.StudentID == nil || p.TenantID == nil {
+		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Доступ только для ученика"))
+		return
+	}
+	res, err := h.svc.Status(c.Request.Context(), *p.StudentID, *p.TenantID)
+	reply(c, res, err)
+}
+
+func (h *Handler) statusChild(c *gin.Context) {
+	p, authed := auth.Principal(c)
+	if !authed || p.Role != auth.RoleParent || p.AccountID == nil {
+		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Доступ только для родителя"))
+		return
+	}
+	sid, ok := idParam(c, "sid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ChildStatus(c.Request.Context(), *p.AccountID, sid)
 	reply(c, res, err)
 }
 

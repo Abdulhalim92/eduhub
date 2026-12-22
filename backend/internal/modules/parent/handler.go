@@ -55,7 +55,7 @@ func (h *Handler) payChildPoints(c *gin.Context) {
 		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
 		return
 	}
-	res, err := h.svc.PayChildWithPoints(c.Request.Context(), auth.ActorFrom(c), acc, sid, req)
+	res, err := h.svc.PayChildWithPoints(c.Request.Context(), auth.ActorFrom(c), acc, sid, req, c.GetHeader("Idempotency-Key"))
 	reply(c, res, err)
 }
 

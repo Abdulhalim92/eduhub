@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"strings"
@@ -31,11 +33,44 @@ type Service struct {
 	tokens     *TokenService
 	audit      *audit.Recorder
 	bcryptCost int
+
+	dummyHash []byte
+	compare   func(hash, password []byte) error
 }
 
 // NewService создаёт сервис auth.
 func NewService(db *gorm.DB, repo *Repository, tokens *TokenService, rec *audit.Recorder, bcryptCost int) *Service {
-	return &Service{db: db, repo: repo, tokens: tokens, audit: rec, bcryptCost: bcryptCost}
+	return &Service{db: db, repo: repo, tokens: tokens, audit: rec, bcryptCost: bcryptCost,
+		dummyHash: newDummyHash(bcryptCost), compare: bcrypt.CompareHashAndPassword}
+}
+
+// newDummyHash — хеш случайной строки той же стоимости, что и реальные пароли.
+// Нужен, чтобы вход с несуществующим логином занимал столько же времени, сколько с неверным паролем.
+func newDummyHash(cost int) []byte {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return nil
+	}
+	h, err := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(raw)), cost)
+	if err != nil {
+		return nil
+	}
+	return h
+}
+
+// checkPassword сверяет пароль с хешем; при отсутствии хеша (нет такого логина)
+// выполняет сравнение с фиктивным хешем и возвращает false.
+func (s *Service) checkPassword(hash *string, password string) bool {
+	if hash == nil {
+		_ = s.compare(s.dummyHash, []byte(password))
+		return false
+	}
+	return s.compare([]byte(*hash), []byte(password)) == nil
+}
+
+// SetPasswordCompare подменяет функцию сравнения хешей (только для тестов).
+func (s *Service) SetPasswordCompare(fn func(hash, password []byte) error) {
+	s.compare = fn
 }
 
 // HashPassword возвращает bcrypt-хеш (используется сидером и сменой пароля).
@@ -73,8 +108,11 @@ func (s *Service) authenticate(ctx context.Context, login, password string) (*Us
 	if err != nil {
 		return nil, err
 	}
-	ok := u != nil && bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) == nil
-	if !ok {
+	var hash *string
+	if u != nil {
+		hash = &u.PasswordHash
+	}
+	if !s.checkPassword(hash, password) {
 		if err := s.registerFailure(ctx, login, att); err != nil {
 			return nil, err
 		}
@@ -222,8 +260,30 @@ func (s *Service) ResetCenterAdmin(ctx context.Context, actor audit.Actor, cente
 }
 
 // Refresh обменивает refresh-токен на новую пару (POST /auth/refresh).
-func (s *Service) Refresh(refreshToken string) (RefreshResult, error) {
-	access, refresh, err := s.tokens.ReissueFromRefresh(refreshToken)
+func (s *Service) Refresh(ctx context.Context, refreshToken string) (RefreshResult, error) {
+	claims, err := s.tokens.VerifyRefresh(refreshToken)
+	if err != nil {
+		return RefreshResult{}, err
+	}
+	if claims.Typ != "" {
+		revoked, err := s.repo.IsRevoked(ctx, claims.ID)
+		if err != nil {
+			return RefreshResult{}, err
+		}
+		if revoked {
+			return RefreshResult{}, apierr.New(apierr.CodeUnauthorized, "Недействительный токен")
+		}
+	}
+	if claims.StaffID != nil {
+		status, err := s.repo.StaffStatus(ctx, *claims.StaffID)
+		if err != nil {
+			return RefreshResult{}, err
+		}
+		if err := StaffAccessError(status); err != nil {
+			return RefreshResult{}, err
+		}
+	}
+	access, refresh, err := s.tokens.reissue(claims)
 	if err != nil {
 		return RefreshResult{}, err
 	}
@@ -278,4 +338,42 @@ func validateNewPassword(np, current string) error {
 		return apierr.Field("Новый пароль совпадает с текущим", "newPassword", "Придумайте другой пароль")
 	}
 	return nil
+}
+
+// Logout отзывает refresh-токен (POST /auth/logout). Невалидный, истёкший, не-refresh токен и токен
+// старого формата без typ — тихий успех без записи: ответ не раскрывает валидность токена.
+func (s *Service) Logout(ctx context.Context, actor audit.Actor, refreshToken string) error {
+	claims, err := s.tokens.VerifyRefresh(refreshToken)
+	if err != nil || claims.Typ == "" || claims.ID == "" || claims.ExpiresAt == nil {
+		return nil
+	}
+	inserted, err := s.repo.RevokeRefresh(ctx, claims.ID, claims.ExpiresAt.Time)
+	if err != nil || !inserted {
+		return err
+	}
+	if actor.Name == "" {
+		actor.Name = claims.Name
+	}
+	if actor.Role == "" {
+		actor.Role = RoleLabel(claims.Role)
+	}
+	if actor.UID == 0 {
+		actor.UID = claims.UID
+	}
+	if err := s.audit.Log(ctx, s.db, audit.Event{
+		Actor:      actor,
+		Action:     "auth.logout",
+		EntityType: "user",
+		EntityID:   claims.Login,
+		EntityName: claims.Name,
+		Reason:     "Выход из системы",
+	}); err != nil {
+		return err
+	}
+	return nil
+}
+
+// PurgeExpiredRevoked удаляет записи об отозванных токенах, срок которых истёк.
+func (s *Service) PurgeExpiredRevoked(ctx context.Context, now time.Time) (int64, error) {
+	return s.repo.PurgeExpiredRevoked(ctx, now)
 }

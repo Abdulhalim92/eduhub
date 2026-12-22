@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -225,6 +226,9 @@ func (s *Service) Submit(ctx context.Context, actor audit.Actor, centerID int64,
 		}
 		sub := &Submission{CenterID: centerID, SubmittedBy: center.Owner, SubmittedAt: time.Now().UTC(), Status: StatusPending}
 		applyInput(s.geo, sub, in)
+		if sub.BranchID, err = branches.EnsureID(ctx, tx, centerID, sub.Branch); err != nil {
+			return err
+		}
 		if err := s.repo.Create(ctx, tx, sub); err != nil {
 			return err
 		}
@@ -264,6 +268,9 @@ func (s *Service) Resubmit(ctx context.Context, actor audit.Actor, centerID, id 
 			return apierr.Validation("Проверьте данные филиала", fields)
 		}
 		applyInput(s.geo, sub, in)
+		if sub.BranchID, err = branches.EnsureID(ctx, tx, centerID, sub.Branch); err != nil {
+			return err
+		}
 		sub.Status = StatusPending
 		sub.Reason = ""
 		sub.GPSOk = false

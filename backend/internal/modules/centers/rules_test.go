@@ -76,19 +76,74 @@ func TestNearLimit(t *testing.T) {
 	}
 }
 
-func TestRiskScoreAndLevel(t *testing.T) {
-	r := baseRow()
-	r.LastLoginAt = daysAgo(20) // 40 + (20-10)*4 = 80
-	r.Lessons7d = 40
-	r.ExpiresAt = daysAhead(90)
-	if got := riskScore(r); got != 80 {
-		t.Fatalf("riskScore = %d, ожидалось 80", got)
+func TestRiskScoreAt(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	ago := func(d int) *time.Time { t := now.Add(-time.Duration(d) * 24 * time.Hour); return &t }
+	ahead := func(d int) *time.Time { t := now.Add(time.Duration(d) * 24 * time.Hour); return &t }
+	mk := func(login *time.Time, lessons int, exp *time.Time, price, balance int64) Row {
+		r := baseRow()
+		r.LastLoginAt, r.Lessons7d, r.ExpiresAt = login, lessons, exp
+		r.PlanPriceDiram = money.Diram(price)
+		r.BalanceDiram = money.Diram(balance)
+		return r
 	}
-	if riskLevel(80) != "high" {
-		t.Fatal("80 → high")
+	paid := int64(90000)
+	tests := []struct {
+		name string
+		r    Row
+		want int
+	}{
+		{"3 дня — 0", mk(ago(3), 40, nil, paid, 0), 0},
+		{"7 дней", mk(ago(7), 40, nil, paid, 0), 14},
+		{"14 дней", mk(ago(14), 40, nil, paid, 0), 30},
+		{"30 дней", mk(ago(30), 40, nil, paid, 0), 47},
+		{"45 дней", mk(ago(45), 40, nil, paid, 0), 52},
+		{"0 уроков", mk(ago(3), 0, nil, paid, 0), 20},
+		{"3 урока", mk(ago(3), 3, nil, paid, 0), 10},
+		{"4 урока", mk(ago(3), 4, nil, paid, 0), 10},
+		{"5 уроков", mk(ago(3), 5, nil, paid, 0), 0},
+		{"41 урок", mk(ago(3), 41, nil, paid, 0), 0},
+		{"просрочена", mk(ago(3), 40, ago(2), paid, 0), 15},
+		{"истекает через 6", mk(ago(3), 40, ahead(6), paid, 0), 8},
+		{"истекает через 14", mk(ago(3), 40, ahead(14), paid, 0), 8},
+		{"истекает через 15", mk(ago(3), 40, ahead(15), paid, 0), 0},
+		{"через 46", mk(ago(3), 40, ahead(46), paid, 0), 0},
+		{"бесплатный со сроком", mk(ago(3), 40, ago(2), 0, 0), 0},
+		{"минус баланс", mk(ago(3), 40, nil, paid, -25000), 5},
+		{"плюс баланс", mk(ago(3), 40, nil, paid, 12000), 0},
+		{"никогда не входил", mk(nil, 40, nil, paid, 0), 0},
+		{"ограничение 100", mk(ago(400), 0, ago(2), paid, -1), 95 + 0},
+		{"эталон 92", mk(ago(45), 0, ago(1), paid, -25000), 92},
+		{"эталон 68", mk(ago(21), 0, ahead(6), paid, 0), 68},
+		{"эталон 59", mk(ago(18), 3, ahead(3), paid, -15000), 59},
+		{"эталон 53", mk(ago(16), 0, ahead(46), paid, 12000), 53},
+		{"эталон 15", mk(ago(5), 120, ahead(0), paid, 100), 15},
 	}
-	if riskLevel(50) != "medium" || riskLevel(49) != "low" {
-		t.Fatal("границы medium/low неверны")
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := riskScoreAt(tc.r, now); got != tc.want {
+				t.Fatalf("riskScoreAt = %d, ожидалось %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRiskScoreCap(t *testing.T) {
+	// 55 + 20 + 15 + 5 = 95 — предел без входа; 100 недостижимо, но кэп действует.
+	if got := riskScoreAt(Row{Lessons7d: 0}, time.Now()); got > 100 {
+		t.Fatalf("оценка %d > 100", got)
+	}
+}
+
+func TestRiskLevel(t *testing.T) {
+	tests := []struct {
+		score int
+		want  string
+	}{{0, "low"}, {34, "low"}, {35, "medium"}, {59, "medium"}, {60, "high"}, {100, "high"}}
+	for _, tc := range tests {
+		if got := riskLevel(tc.score); got != tc.want {
+			t.Fatalf("riskLevel(%d) = %s, ожидалось %s", tc.score, got, tc.want)
+		}
 	}
 }
 

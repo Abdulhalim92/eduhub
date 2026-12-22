@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
@@ -42,7 +43,7 @@ func (s *Service) spendFIFO(ctx context.Context, tx *gorm.DB, centerID, studentI
 	if amount <= 0 {
 		return nil
 	}
-	lots, err := s.repo.ActiveLotsForUpdate(ctx, tx, centerID, studentID)
+	lots, err := s.repo.ActiveLotsForUpdate(ctx, tx, centerID, studentID, time.Now().UTC())
 	if err != nil {
 		return err
 	}
@@ -155,7 +156,7 @@ type PayPointsRequest struct {
 // PayWithPoints оплачивает начисление месяца баллами (CTR-FIN-030): курс settings.CoinRate фиксируется
 // в записи, баллы списываются FIFO (не выше остатка), сумма деньгами не выше остатка долга. Платёж
 // method='points'. Инициатор — касса/админ (самообслуживание ученика/родителя — шаг 4.4).
-func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID int64, req PayPointsRequest) (PaymentDTO, error) {
+func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID int64, req PayPointsRequest, idemKey string) (PaymentDTO, error) {
 	month, err := parsePeriod(req.Period)
 	if err != nil {
 		return PaymentDTO{}, err
@@ -163,66 +164,62 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 	if req.Points < 1 {
 		return PaymentDTO{}, apierr.Field("Баллов — минимум 1", "points", "Минимум 1")
 	}
-	var out PaymentDTO
-	err = s.db.Transaction(func(tx *gorm.DB) error {
+	scope := "cashier.pay-points:" + itoa(centerID) + ":" + itoa(req.StudentID)
+	return idempotency.Do(ctx, s.db, s.idem, scope, idemKey, func(tx *gorm.DB) (PaymentDTO, error) {
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		if err := writable(center, "оплачивать баллами"); err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, req.StudentID); err != nil {
-			return err
+			return PaymentDTO{}, err
 		} else if !ok {
-			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
+			return PaymentDTO{}, apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
 		}
 		set, err := s.repo.Settings(ctx, tx, centerID)
 		if err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		if set == nil {
 			set = defaultSettings(centerID)
 		}
 		// Курс фиксируется: целое число сомони из баллов (округления нет — требуем кратность курсу).
 		if req.Points%set.CoinRate != 0 {
-			return apierr.Field("Баллы должны быть кратны курсу обмена", "points", "Кратно курсу")
+			return PaymentDTO{}, apierr.Field("Баллы должны быть кратны курсу обмена", "points", "Кратно курсу")
 		}
 		moneyDiram := money.FromSomoni(int64(req.Points / set.CoinRate))
 
 		charge, ok, err := s.repo.FindChargeForUpdate(ctx, tx, centerID, req.StudentID, req.GroupID, month)
 		if err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		if !ok {
-			return apierr.Field("Нет начисления за этот месяц", "period", "Сначала создайте начисление")
+			return PaymentDTO{}, apierr.Field("Нет начисления за этот месяц", "period", "Сначала создайте начисление")
 		}
-		outstanding := charge.TotalDiram - charge.PaidDiram
-		if outstanding < 0 {
-			outstanding = 0
-		}
-		if moneyDiram > outstanding {
-			return apierr.Field("Баллов больше, чем долг за месяц", "points", "Не больше долга")
-		}
-
-		limitDiram := charge.TotalDiram / 2
 		alreadyPoints, err := s.repo.PointsPaidForCharge(ctx, tx, charge.ID)
 		if err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
-		if alreadyPoints+moneyDiram > limitDiram {
-			return apierr.Field("Баллами можно закрыть не более 50% стоимости месяца", "points", "Не больше 50% месяца")
+		debt, halfLeft := pointsHeadroom(charge.TotalDiram, charge.PaidDiram, alreadyPoints)
+		if moneyDiram > debt {
+			return PaymentDTO{}, apierr.Field("Баллов больше, чем долг за месяц", "points", "Не больше долга")
+		}
+
+		if moneyDiram > halfLeft {
+			return PaymentDTO{}, apierr.Field("Баллами можно закрыть не более 50% стоимости месяца", "points", "Не больше 50% месяца")
 		}
 		if err := s.spendFIFO(ctx, tx, centerID, req.StudentID, req.Points); err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		charge.PaidDiram += moneyDiram
 		if err := s.repo.SaveCharge(ctx, tx, charge); err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		receiptNo, err := s.repo.NextReceiptNo(ctx, tx)
 		if err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		chargeID := charge.ID
 		p := &Payment{
@@ -231,7 +228,7 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 			Status: PayPaid, ReceiptNo: receiptNo, RecordedBy: actorUID(actor), ChargeID: &chargeID, CreatedAt: time.Now().UTC(),
 		}
 		if err := s.repo.CreatePayment(ctx, tx, p); err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "payment.points", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
@@ -239,10 +236,38 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 				"amount": moneyDiram.Somoni(), "period": req.Period},
 			Reason: "Оплата начисления баллами",
 		}); err != nil {
-			return err
+			return PaymentDTO{}, err
 		}
-		out = paymentToDTO(p)
-		return nil
+		return paymentToDTO(p), nil
 	})
-	return out, err
+}
+
+// pointsHeadroom — единое правило оплаты баллами: debt — остаток долга месяца, halfLeft — сколько ещё
+// можно закрыть баллами до 50% стоимости месяца (с учётом уже оплаченного баллами). Оба значения >= 0.
+func pointsHeadroom(total, paid, alreadyByPoints money.Diram) (debt, halfLeft money.Diram) {
+	debt = total - paid
+	if debt < 0 {
+		debt = 0
+	}
+	halfLeft = total/2 - alreadyByPoints
+	if halfLeft < 0 {
+		halfLeft = 0
+	}
+	return debt, halfLeft
+}
+
+// maxPointsFor — максимум баллов, который можно применить к начислению сейчас: min(остаток баллов,
+// 50%-лимит, долг), в целых сомони по курсу, округление вниз до кратного курсу.
+func maxPointsFor(balancePoints, coinRate int, total, paid, alreadyByPoints money.Diram) int {
+	if coinRate < 1 || balancePoints < 1 {
+		return 0
+	}
+	debt, halfLeft := pointsHeadroom(total, paid, alreadyByPoints)
+	capDiram := min(debt, halfLeft)
+	byMoney := int64(capDiram/money.FromSomoni(1)) * int64(coinRate)
+	pts := int64(balancePoints)
+	if byMoney < pts {
+		pts = byMoney
+	}
+	return int(pts) / coinRate * coinRate
 }

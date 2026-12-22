@@ -3,6 +3,7 @@ package journal
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
@@ -32,7 +33,16 @@ type CreateTestRequest struct {
 // CreateTest создаёт тест с автопроверкой.
 func (s *Service) CreateTest(ctx context.Context, centerID int64, req CreateTestRequest) (TestDTO, error) {
 	var out TestDTO
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.Transaction(func(tx *gorm.DB) (err error) {
+		out, err = s.createTestTx(ctx, tx, centerID, req)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) createTestTx(ctx context.Context, tx *gorm.DB, centerID int64, req CreateTestRequest) (TestDTO, error) {
+	var out TestDTO
+	err := func() error {
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
 			return err
@@ -59,13 +69,27 @@ func (s *Service) CreateTest(ctx context.Context, centerID int64, req CreateTest
 			}
 			_ = i
 		}
+		if req.GroupID != nil {
+			if _, err := s.repo.Group(ctx, tx, centerID, *req.GroupID); err != nil {
+				return err
+			}
+		}
+		if req.LessonID != nil {
+			l, err := s.repo.FindLesson(ctx, tx, centerID, *req.LessonID)
+			if err != nil {
+				return err
+			}
+			if req.GroupID != nil && *req.GroupID != l.GroupID {
+				return apierr.Field("Занятие не из этой группы", "lessonId", "Не совпадает с группой")
+			}
+		}
 		t := &Test{CenterID: centerID, GroupID: req.GroupID, LessonID: req.LessonID, Title: title, Questions: req.Questions}
 		if err := s.repo.CreateTest(ctx, tx, t); err != nil {
 			return err
 		}
 		out = testToDTO(*t)
 		return nil
-	})
+	}()
 	return out, err
 }
 
@@ -124,7 +148,7 @@ func (s *Service) SubmitTest(ctx context.Context, centerID, testID int64, req Su
 		if total > 0 {
 			score = int(float64(correct)/float64(total)*100 + 0.5)
 		}
-		sub := &TestSubmission{TestID: testID, StudentID: req.StudentID, Answers: req.Answers, ScorePct: score}
+		sub := &TestSubmission{TestID: testID, StudentID: req.StudentID, Answers: req.Answers, ScorePct: score, GradedAt: time.Now().UTC()}
 		if err := s.repo.UpsertSubmission(ctx, tx, sub); err != nil {
 			return err
 		}

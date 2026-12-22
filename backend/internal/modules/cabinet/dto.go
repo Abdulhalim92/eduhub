@@ -16,10 +16,12 @@ type StaffDTO struct {
 	Status    string    `json:"status"`
 	HiredAt   time.Time `json:"hiredAt"`
 	HasAccess bool      `json:"hasAccess"`
+	// SuspendedReason — причина приостановки (plan_downgrade | plan_change); null, если сотрудник не приостановлен.
+	SuspendedReason *string `json:"suspendedReason"`
 }
 
 func staffDTO(s Staff, hasAccess bool) StaffDTO {
-	return StaffDTO{ID: s.ID, Name: s.Name, Role: s.Role, RoleLabel: staffRoleLabels[s.Role], Phone: s.Phone, Status: s.Status, HiredAt: s.HiredAt, HasAccess: hasAccess}
+	return StaffDTO{ID: s.ID, Name: s.Name, Role: s.Role, RoleLabel: staffRoleLabels[s.Role], Phone: s.Phone, Status: s.Status, HiredAt: s.HiredAt, HasAccess: hasAccess, SuspendedReason: s.SuspendedReason}
 }
 
 // StudentDTO — ученик для ответа (stuDto).

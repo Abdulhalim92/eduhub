@@ -103,14 +103,14 @@ func TestSYS_AUD_040_MassPointsGrant(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Крупный грант (≥ порога) — сигнал.
-	if _, err := jsvc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 1000, Reason: "массовое начисление"}); err != nil {
+	if _, err := jsvc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 1000, Reason: "массовое начисление"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if auditCount(t, db, "security.alert") != 1 {
 		t.Fatalf("крупное начисление баллов должно поднять сигнал, got %d", auditCount(t, db, "security.alert"))
 	}
 	// Обычный грант — без сигнала.
-	if _, err := jsvc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[1], Amount: 50, Reason: "за успехи"}); err != nil {
+	if _, err := jsvc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[1], Amount: 50, Reason: "за успехи"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if auditCount(t, db, "security.alert") != 1 {

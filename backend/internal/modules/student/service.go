@@ -2,8 +2,10 @@ package student
 
 import (
 	"context"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -23,8 +25,8 @@ type TestGrader interface {
 // Billing — долг и оплата месяца баллами (реализуется cashier.Service). Самообслуживание ученика/
 // родителя (этап 4.4): касса — единый источник правил оплаты баллами (CTR-FIN-030).
 type Billing interface {
-	ListCharges(ctx context.Context, centerID, studentID int64, period string) ([]cashier.ChargeDTO, error)
-	PayWithPoints(ctx context.Context, actor audit.Actor, centerID int64, req cashier.PayPointsRequest) (cashier.PaymentDTO, error)
+	ListStudentCharges(ctx context.Context, centerID, studentID int64) ([]cashier.ChargeDTO, error)
+	PayWithPoints(ctx context.Context, actor audit.Actor, centerID int64, req cashier.PayPointsRequest, idemKey string) (cashier.PaymentDTO, error)
 }
 
 // Service реализует кабинет ученика.
@@ -52,19 +54,19 @@ func (s *Service) ChargesFor(ctx context.Context, studentID, tenantID int64) ([]
 	if _, err := s.ctxStudent(ctx, studentID, tenantID); err != nil {
 		return nil, err
 	}
-	return s.billing.ListCharges(ctx, tenantID, studentID, "")
+	return s.billing.ListStudentCharges(ctx, tenantID, studentID)
 }
 
 // PayWithPoints оплачивает месяц ученика его баллами от имени actor (сам ученик или родитель, этап
 // 4.4). studentID задаётся сервером из токена/связи опеки — тело запроса его не несёт (защита от
 // оплаты чужого месяца). Правила оплаты баллами — в кассе (CTR-FIN-030).
-func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req PayPointsRequest) (cashier.PaymentDTO, error) {
+func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req PayPointsRequest, idemKey string) (cashier.PaymentDTO, error) {
 	if _, err := s.ctxStudent(ctx, studentID, tenantID); err != nil {
 		return cashier.PaymentDTO{}, err
 	}
 	return s.billing.PayWithPoints(ctx, actor, tenantID, cashier.PayPointsRequest{
 		StudentID: studentID, GroupID: req.GroupID, Period: req.Period, Points: req.Points,
-	})
+	}, idemKey)
 }
 
 // ctxStudent читает ученика и проверяет доступ (активен, принадлежит центру токена).
@@ -104,7 +106,27 @@ func (s *Service) ScheduleFor(ctx context.Context, studentID, tenantID int64, fr
 	if err != nil {
 		return ScheduleResponse{}, err
 	}
-	resp.Lessons = lessons
+	var ids []int64
+	for _, sl := range lessons.Slots {
+		if sl.LessonID != nil {
+			ids = append(ids, *sl.LessonID)
+		}
+	}
+	marks, err := s.repo.AttendanceStatuses(ctx, studentID, ids)
+	if err != nil {
+		return ScheduleResponse{}, err
+	}
+	today := time.Now().In(clock.Dushanbe()).Format("2006-01-02")
+	resp.Lessons = LessonsRange{GroupID: lessons.GroupID, From: lessons.From, To: lessons.To, Slots: make([]ScheduleSlot, 0, len(lessons.Slots))}
+	for _, sl := range lessons.Slots {
+		item := ScheduleSlot{LessonSlot: sl}
+		if sl.LessonID != nil && sl.Date <= today {
+			if status, ok := marks[*sl.LessonID]; ok {
+				item.Attendance = &status
+			}
+		}
+		resp.Lessons.Slots = append(resp.Lessons.Slots, item)
+	}
 	return resp, nil
 }
 

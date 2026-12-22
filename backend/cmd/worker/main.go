@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/internal/config"
 	"github.com/line/eduhub-backend/internal/database"
@@ -23,6 +24,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/identity"
 	"github.com/line/eduhub-backend/internal/modules/integrations"
 	"github.com/line/eduhub-backend/internal/modules/notify"
+	"github.com/line/eduhub-backend/internal/modules/planlimits"
 	"github.com/line/eduhub-backend/internal/modules/reminders"
 	"github.com/line/eduhub-backend/internal/modules/telegram"
 	"github.com/line/eduhub-backend/internal/scheduler"
@@ -65,6 +67,7 @@ func run() error {
 	rec := audit.New()
 	centersRepo := centers.NewRepository(db)
 	centersSvc := centers.NewService(centersRepo, rec)
+	authSvc := auth.NewService(db, auth.NewRepository(db), auth.NewTokenService(cfg.JWTSecret, cfg.JWTAccessTTL, cfg.JWTRefreshTTL), rec, cfg.BcryptCost)
 	cashierSvc := cashier.NewService(cashier.NewRepository(db), rec, idempotency.New(db))
 	billingSvc := billing.NewService(billing.NewRepository(db), rec, idempotency.New(db))
 
@@ -83,7 +86,10 @@ func run() error {
 	}
 	notifySvc := notify.NewService(notify.NewRepository(db), notifyChannels, rec)
 	notifySvc.SetGate(integrationsSvc.IsEnabled)
-	billingSvc.SetReminderSender(reminders.NewNotifySender(notifySvc, idRepo.AccountIDByDigits, []string{"telegram", "sms"}))
+	remindSender := reminders.NewNotifySender(notifySvc, idRepo.AccountIDByDigits, []string{"telegram", "sms"})
+	billingSvc.SetReminderSender(remindSender)
+	centersSvc.SetDowngradeDeps(billingSvc, planlimits.NewService(rec))
+	centersSvc.SetDowngradeNotifier(remindSender)
 
 	// Период начислений — текущий месяц в бизнес-календаре центра (A4, BR-029).
 	curPeriod := func() string { return clock.MonthPeriod(time.Now()) }
@@ -97,6 +103,7 @@ func run() error {
 		scheduler.SubscriptionJob(perCenterLimit, centersRepo.AllCenterIDs, centersSvc, nowUTC),
 		scheduler.PlanDowngradeJob(perCenterLimit, centersRepo.AllCenterIDs, billingSvc, nowUTC),
 		scheduler.InvoiceReminderJob(perCenterLimit, centersRepo.AllCenterIDs, billingSvc, nowUTC),
+		scheduler.RevokedTokensCleanupJob(authSvc, nowUTC),
 	}
 
 	s := scheduler.New(db, cfg.WorkerInterval, schedulerLockKey, jobs)

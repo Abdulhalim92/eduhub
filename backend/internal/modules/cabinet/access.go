@@ -44,6 +44,9 @@ func (s *Service) AccessReset(ctx context.Context, actor audit.Actor, centerID i
 			if err != nil {
 				return err
 			}
+			if st.Status == StaffSuspended {
+				return apierr.Conflict("Сотрудник приостановлен по лимиту тарифа: доступ выдать нельзя")
+			}
 			name = st.Name
 		} else {
 			st, err := s.repo.FindStudent(ctx, tx, centerID, req.ID)

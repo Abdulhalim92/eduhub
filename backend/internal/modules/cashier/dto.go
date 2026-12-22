@@ -146,6 +146,9 @@ type ChargeDTO struct {
 	Overdue     bool        `json:"overdue"`
 	Source      string      `json:"source"`
 	Note        string      `json:"note"`
+	// Заполняются только в выдаче ученика/родителя: курс обмена и максимум баллов к применению сейчас.
+	CoinRate  int  `json:"coinRate,omitempty"`
+	MaxPoints *int `json:"maxPoints,omitempty"`
 }
 
 func chargeToDTO(c *Charge, overdue bool) ChargeDTO {

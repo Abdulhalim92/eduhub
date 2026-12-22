@@ -21,6 +21,7 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 func (h *Handler) Register(r gin.IRouter) {
 	admin := auth.RequireRole(auth.RoleSuperAdmin)
 	r.GET("/centers", admin, h.list)
+	r.GET("/centers/:id", admin, h.get)
 	r.POST("/centers", admin, h.connect)
 	r.POST("/centers/offers", admin, h.sendOffers)
 	r.POST("/centers/remind", admin, h.remind)
@@ -50,6 +51,20 @@ func (h *Handler) list(c *gin.Context) {
 		return
 	}
 	httpx.OK(c, res)
+}
+
+func (h *Handler) get(c *gin.Context) {
+	id, err := idParam(c)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	dto, err := h.svc.DTOByID(c.Request.Context(), id)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, dto)
 }
 
 func (h *Handler) churn(c *gin.Context) {

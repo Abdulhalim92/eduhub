@@ -50,30 +50,68 @@ func isChurn(r Row) bool {
 	return isActive(r) && !never && days > churnDays
 }
 
-// riskScore — оценка риска оттока (0..100), повторяет формулу mock.
-func riskScore(r Row) int {
-	days, _ := loginDays(r.LastLoginAt)
-	s := 40 + (days-churnDays)*4
-	if r.Lessons7d == 0 {
-		s += 20
+// Оценка риска оттока (BR-045): веса и пороги.
+const (
+	riskLoginMax        = 55.0 // предел вклада «дни без входа»
+	riskLoginGraceDays  = 3    // до этого числа дней вклад 0
+	riskLoginTauDays    = 14.0 // постоянная времени экспоненты
+	riskNoLessons       = 20   // 0 занятий за 7 дней
+	riskFewLessons      = 10   // 1..4 занятия за 7 дней
+	riskFewLessonsMax   = 4
+	riskSubExpired      = 15 // подписка платного тарифа просрочена
+	riskSubExpiring     = 8  // истекает в ближайшие expiringWithin дней
+	riskNegativeBalance = 5
+	riskScoreMax        = 100
+	riskHighFrom        = 60
+	riskMediumFrom      = 35
+)
+
+// riskScore — оценка риска оттока (0..100) на текущий момент.
+func riskScore(r Row) int { return riskScoreAt(r, time.Now()) }
+
+// riskScoreAt — чистая формула BR-045 на момент now.
+// Центр без входа: дни без входа = 0 (как в loginDays), вклад 0.
+func riskScoreAt(r Row, now time.Time) int {
+	days := 0
+	if r.LastLoginAt != nil {
+		days = int(math.Floor(now.Sub(*r.LastLoginAt).Hours() / 24))
+		if days < 0 {
+			days = 0
+		}
 	}
-	if isExpiring(r, expiringWithin) {
-		s += 15
+	s := 0
+	if days > riskLoginGraceDays {
+		s += int(math.Round(riskLoginMax * (1 - math.Exp(-float64(days-riskLoginGraceDays)/riskLoginTauDays))))
 	}
-	if s < 0 {
-		s = 0
+	switch {
+	case r.Lessons7d == 0:
+		s += riskNoLessons
+	case r.Lessons7d <= riskFewLessonsMax:
+		s += riskFewLessons
 	}
-	if s > 100 {
-		s = 100
+	if r.PlanPriceDiram > 0 && r.ExpiresAt != nil {
+		left := int(math.Ceil(r.ExpiresAt.Sub(now).Hours() / 24))
+		switch {
+		case left < 0:
+			s += riskSubExpired
+		case left <= expiringWithin:
+			s += riskSubExpiring
+		}
+	}
+	if r.BalanceDiram < 0 {
+		s += riskNegativeBalance
+	}
+	if s > riskScoreMax {
+		s = riskScoreMax
 	}
 	return s
 }
 
 func riskLevel(score int) string {
 	switch {
-	case score >= 75:
+	case score >= riskHighFrom:
 		return "high"
-	case score >= 50:
+	case score >= riskMediumFrom:
 		return "medium"
 	default:
 		return "low"

@@ -22,6 +22,9 @@ const (
 
 	// CodePointsInsufficient — недостаточно баллов для списания (BR-030, CTR-FIN-030).
 	CodePointsInsufficient = "POINTS_INSUFFICIENT"
+
+	// CodeLimitExceeded — превышен лимит тарифа (хранилище, BR-044); HTTP 409.
+	CodeLimitExceeded = "LIMIT_EXCEEDED"
 )
 
 // Error — доменная ошибка с кодом, сообщением и пофайловыми пояснениями (fields).
@@ -59,7 +62,7 @@ func (e *Error) HTTPStatus() int {
 	switch e.Code {
 	case CodeValidation:
 		return http.StatusBadRequest
-	case CodeConflict, CodeSelfReconcile, CodeTxDuplicate, CodePointsInsufficient:
+	case CodeConflict, CodeSelfReconcile, CodeTxDuplicate, CodePointsInsufficient, CodeLimitExceeded:
 		return http.StatusConflict
 	case CodeNotFound:
 		return http.StatusNotFound

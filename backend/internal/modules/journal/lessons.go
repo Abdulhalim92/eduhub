@@ -168,36 +168,41 @@ func (s *Service) Conduct(ctx context.Context, actor audit.Actor, centerID, less
 		if err != nil {
 			return err
 		}
-		if l.Status == LessonConducted {
-			out = lessonToDTO(*l)
-			return nil
-		}
-		now := time.Now().UTC()
-		l.Status = LessonConducted
-		l.ConductedAt = &now
-		if err := s.repo.SaveLesson(ctx, tx, l); err != nil {
-			return err
-		}
-		// Побочки «Проведён» (списание оплаченных уроков + начисление зарплаты) — через хук cashier.
-		if s.hook != nil {
-			present, err := s.repo.PresentStudentIDs(ctx, tx, l.ID)
-			if err != nil {
-				return err
-			}
-			if err := s.hook.OnConducted(ctx, tx, *l, present); err != nil {
-				return err
-			}
-		}
-		if err := s.audit.Log(ctx, tx, audit.Event{
-			Actor: actor, Action: "lesson.conducted", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After: map[string]any{"lesson": l.ID, "group": l.GroupID, "date": l.Date.Format(dateLayout)}, Reason: "Занятие проведено",
-		}); err != nil {
-			return err
-		}
-		out = lessonToDTO(*l)
-		return nil
+		out, err = s.conductLocked(ctx, tx, actor, center, l)
+		return err
 	})
 	return out, err
+}
+
+// conductLocked переводит найденное занятие в «Проведён» внутри транзакции (идемпотентно).
+func (s *Service) conductLocked(ctx context.Context, tx *gorm.DB, actor audit.Actor, center *CenterInfo, l *Lesson) (LessonDTO, error) {
+	centerID := center.ID
+	if l.Status == LessonConducted {
+		return lessonToDTO(*l), nil
+	}
+	now := time.Now().UTC()
+	l.Status = LessonConducted
+	l.ConductedAt = &now
+	if err := s.repo.SaveLesson(ctx, tx, l); err != nil {
+		return LessonDTO{}, err
+	}
+	// Побочки «Проведён» (списание оплаченных уроков + начисление зарплаты) — через хук cashier.
+	if s.hook != nil {
+		present, err := s.repo.PresentStudentIDs(ctx, tx, l.ID)
+		if err != nil {
+			return LessonDTO{}, err
+		}
+		if err := s.hook.OnConducted(ctx, tx, *l, present); err != nil {
+			return LessonDTO{}, err
+		}
+	}
+	if err := s.audit.Log(ctx, tx, audit.Event{
+		Actor: actor, Action: "lesson.conducted", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
+		After: map[string]any{"lesson": l.ID, "group": l.GroupID, "date": l.Date.Format(dateLayout)}, Reason: "Занятие проведено",
+	}); err != nil {
+		return LessonDTO{}, err
+	}
+	return lessonToDTO(*l), nil
 }
 
 func dayOf(t time.Time) time.Time {

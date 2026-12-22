@@ -22,8 +22,22 @@ type GroupSummary struct {
 
 // ScheduleResponse — расписание ученика с краткой справкой о группе.
 type ScheduleResponse struct {
-	Group   *GroupSummary                 `json:"group"`
-	Lessons journal.LessonsRangeResponse  `json:"lessons"`
+	Group   *GroupSummary `json:"group"`
+	Lessons LessonsRange  `json:"lessons"`
+}
+
+// LessonsRange — занятия группы в диапазоне с отметками посещаемости самого ученика.
+type LessonsRange struct {
+	GroupID int64          `json:"groupId"`
+	From    string         `json:"from"`
+	To      string         `json:"to"`
+	Slots   []ScheduleSlot `json:"slots"`
+}
+
+// ScheduleSlot — слот расписания; attendance: present | late | absent | excused | null (нет отметки или занятие в будущем).
+type ScheduleSlot struct {
+	journal.LessonSlot
+	Attendance *string `json:"attendance"`
 }
 
 // MaterialsResponse — программа курса группы (дерево модулей/уроков/материалов, без скачивания).
@@ -56,8 +70,9 @@ type TestDetailResponse struct {
 	SubmittedAt *time.Time     `json:"submittedAt,omitempty"`
 }
 
-// AchievementDTO — запись истории достижений (начисление баллов).
+// AchievementDTO — запись истории баллов; amount со знаком (начисление +, списание −).
 type AchievementDTO struct {
+	Kind   string    `json:"kind"` // grant | spend | burn
 	Amount int       `json:"amount"`
 	Reason string    `json:"reason"`
 	At     time.Time `json:"at"`

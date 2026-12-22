@@ -19,6 +19,11 @@ type AttendanceEntry struct {
 
 // SetAttendance апсертит отметки посещаемости/оценок/тегов для занятия.
 func (s *Service) SetAttendance(ctx context.Context, centerID, lessonID int64, entries []AttendanceEntry) (LessonDetail, error) {
+	return s.setAttendance(ctx, centerID, lessonID, nil, entries)
+}
+
+// setAttendance — общая реализация; teacherID != nil ограничивает занятие своими (проверка в той же транзакции).
+func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, teacherID *int64, entries []AttendanceEntry) (LessonDetail, error) {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
@@ -27,7 +32,12 @@ func (s *Service) SetAttendance(ctx context.Context, centerID, lessonID int64, e
 		if err := writable(center, "отмечать посещаемость"); err != nil {
 			return err
 		}
-		lesson, err := s.repo.FindLesson(ctx, tx, centerID, lessonID)
+		var lesson *Lesson
+		if teacherID != nil {
+			lesson, err = s.AuthorizeTeacherLesson(ctx, tx, centerID, *teacherID, lessonID, true)
+		} else {
+			lesson, err = s.repo.FindLesson(ctx, tx, centerID, lessonID)
+		}
 		if err != nil {
 			return err
 		}

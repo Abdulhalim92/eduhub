@@ -9,6 +9,7 @@ import (
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type pendingChangeRow struct {
@@ -106,7 +107,7 @@ const rowSelect = `c.id, c.name, c.city, c.owner, c.phone, c.plan_id, c.subscrip
 	c.staff_used, c.storage_used_gb, c.branches_used,
 	c.last_login_at, c.lessons_7d, c.status, c.expires_at,
 	m.name AS manager_name, c.contacted, c.reminded,
-	c.offer_plan_id, po.name AS offer_plan_name`
+	c.offer_plan_id, po.name AS offer_plan_name, c.downgraded_at`
 
 const rowJoins = `FROM centers c
 	JOIN plans p ON p.id = c.plan_id
@@ -187,6 +188,19 @@ func (r *Repository) FindByIDTx(ctx context.Context, tx *gorm.DB, id int64) (*Ce
 	}
 	if err != nil {
 		return nil, fmt.Errorf("centers: find: %w", err)
+	}
+	return &c, nil
+}
+
+// FindForUpdateTx читает центр под SELECT … FOR UPDATE (сериализация с оплатой и сменой тарифа).
+func (r *Repository) FindForUpdateTx(ctx context.Context, tx *gorm.DB, id int64) (*Center, error) {
+	var c Center
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&c, "id = ?", id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, apierr.NotFound("Центр не найден")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("centers: find for update: %w", err)
 	}
 	return &c, nil
 }

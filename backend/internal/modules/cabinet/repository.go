@@ -205,7 +205,7 @@ func (r *Repository) ProfileCenters(ctx context.Context, all bool, tenantID *int
 
 // StaffList возвращает активных сотрудников центра по фильтрам и общее число.
 func (r *Repository) StaffList(ctx context.Context, centerID int64, role, q string, offset, limit int) ([]Staff, int, error) {
-	base := r.db.WithContext(ctx).Model(&Staff{}).Where("center_id = ? AND status = ?", centerID, StaffActive)
+	base := r.db.WithContext(ctx).Model(&Staff{}).Where("center_id = ? AND status IN ?", centerID, []string{StaffActive, StaffSuspended})
 	if role != "" {
 		base = base.Where("role = ?", role)
 	}
@@ -247,7 +247,7 @@ func (r *Repository) Teachers(ctx context.Context, centerID int64) ([]Staff, err
 // FindStaff возвращает активного сотрудника центра или NOT_FOUND.
 func (r *Repository) FindStaff(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Staff, error) {
 	var s Staff
-	err := tx.WithContext(ctx).First(&s, "id = ? AND center_id = ? AND status = ?", id, centerID, StaffActive).Error
+	err := tx.WithContext(ctx).First(&s, "id = ? AND center_id = ? AND status IN ?", id, centerID, []string{StaffActive, StaffSuspended}).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Сотрудник не найден")
 	}

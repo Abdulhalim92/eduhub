@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/internal/modules/planlimits"
 	"testing"
 	"time"
 
@@ -13,7 +14,9 @@ import (
 )
 
 func newCenters(db *gorm.DB) *centers.Service {
-	return centers.NewService(centers.NewRepository(db), audit.New())
+	svc := centers.NewService(centers.NewRepository(db), audit.New())
+	svc.SetDowngradeDeps(newBilling(db), planlimits.NewService(audit.New()))
+	return svc
 }
 
 func TestCentersChurn(t *testing.T) {
@@ -22,10 +25,10 @@ func TestCentersChurn(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	far := now.AddDate(0, 0, 50)
-	d20 := now.AddDate(0, 0, -20) // высокий риск
-	d12 := now.AddDate(0, 0, -12) // средний
+	d30 := now.AddDate(0, 0, -30) // высокий риск по BR-045: 47 (30 дней без входа) + 20 (нет уроков) = 67
+	d12 := now.AddDate(0, 0, -12) // средний по BR-045: 26 + 20 = 46
 
-	seedCenter(t, db, &centers.Center{Name: "Высокий риск", StaffUsed: 1, StorageUsedGB: 1, BranchesUsed: 1, LastLoginAt: &d20, ExpiresAt: &far})
+	seedCenter(t, db, &centers.Center{Name: "Высокий риск", StaffUsed: 1, StorageUsedGB: 1, BranchesUsed: 1, LastLoginAt: &d30, ExpiresAt: &far})
 	seedCenter(t, db, &centers.Center{Name: "Связались", StaffUsed: 1, StorageUsedGB: 1, BranchesUsed: 1, LastLoginAt: &d12, ExpiresAt: &far, Contacted: true})
 	seedCenter(t, db, &centers.Center{Name: "Обычный", StaffUsed: 1, StorageUsedGB: 1, BranchesUsed: 1, LastLoginAt: &now, ExpiresAt: &far})
 

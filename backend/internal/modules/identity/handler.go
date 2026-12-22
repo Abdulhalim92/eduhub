@@ -23,9 +23,8 @@ func (h *Handler) RegisterPublic(r gin.IRoutes) {
 	r.POST("/auth/otp/verify", h.otpVerify)
 }
 
-// RegisterProtected подключает маршруты, требующие токен (выбор членства — токеном выбора; /me — любой аккаунт).
+// RegisterProtected подключает маршруты, требующие токен (/me — access-токен аккаунта).
 func (h *Handler) RegisterProtected(r gin.IRouter) {
-	r.POST("/auth/membership", h.selectMembership)
 	r.GET("/me", h.me)
 
 	// Привязка опекунов к ученику — администратор своего центра или SuperAdmin.
@@ -33,6 +32,11 @@ func (h *Handler) RegisterProtected(r gin.IRouter) {
 	r.GET("/centers/:id/students/:sid/guardians", admin, h.listGuardians)
 	r.POST("/centers/:id/students/:sid/guardians", admin, h.attachGuardian)
 	r.DELETE("/centers/:id/students/:sid/guardians/:aid", admin, h.detachGuardian)
+}
+
+// RegisterSelect подключает выбор членства: маршрут под SelectMiddleware (только токен выбора).
+func (h *Handler) RegisterSelect(r gin.IRoutes) {
+	r.POST("/auth/membership", h.selectMembership)
 }
 
 func (h *Handler) otpRequest(c *gin.Context) {

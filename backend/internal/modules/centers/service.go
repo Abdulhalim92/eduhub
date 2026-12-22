@@ -2,13 +2,16 @@ package centers
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/phone"
 	"gorm.io/gorm"
 )
 
@@ -72,6 +75,10 @@ type Service struct {
 	audit       *audit.Recorder
 	provisioner AdminProvisioner
 	profiles    ProfileInitializer
+
+	renewals     RenewalCanceller
+	limits       PlanLimitsApplier
+	downNotifier DowngradeNotifier
 }
 
 // NewService создаёт сервис центров.
@@ -221,7 +228,7 @@ func (s *Service) Churn(ctx context.Context, filter string) (ChurnResponse, erro
 			continue
 		}
 		meta.Total++
-		if riskScore(r) >= 75 {
+		if riskScore(r) >= riskHighFrom {
 			meta.High++
 		}
 		meta.MRRAtRisk += r.PlanPriceDiram
@@ -413,8 +420,9 @@ func (s *Service) Connect(ctx context.Context, actor audit.Actor, in ConnectInpu
 	if strings.TrimSpace(in.Owner) == "" {
 		fields["owner"] = "Укажите владельца"
 	}
-	if strings.TrimSpace(in.Phone) == "" {
-		fields["phone"] = "Укажите телефон"
+	phoneDisplay, _, phoneOK := phone.ParseTJ(in.Phone)
+	if !phoneOK {
+		fields["phone"] = "Телефон: +992 и 9 цифр"
 	}
 	if len(fields) > 0 {
 		return ConnectResult{}, apierr.Validation("Проверьте данные центра", fields)
@@ -424,16 +432,20 @@ func (s *Service) Connect(ctx context.Context, actor audit.Actor, in ConnectInpu
 		return ConnectResult{}, err
 	}
 	if exists {
-		return ConnectResult{}, apierr.Conflict("Центр с таким названием уже есть")
+		return ConnectResult{}, errNameTaken()
 	}
 
 	var out ConnectResult
 	err = s.repo.DB().Transaction(func(tx *gorm.DB) error {
 		c := &Center{
 			Name: name, City: strings.TrimSpace(in.City), Owner: strings.TrimSpace(in.Owner),
-			Phone: strings.TrimSpace(in.Phone), PlanID: "start", Status: "active",
+			Phone: phoneDisplay, PlanID: "start", Status: "active",
 		}
 		if err := s.repo.CreateTx(ctx, tx, c); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "centers_name_key" {
+				return errNameTaken()
+			}
 			return err
 		}
 		login, password, err := s.provisioner.ProvisionCenterAdmin(ctx, tx, c.ID, c.Owner, in.AdminLogin)
@@ -463,6 +475,10 @@ func (s *Service) Connect(ctx context.Context, actor audit.Actor, in ConnectInpu
 		return ConnectResult{}, err
 	}
 	return out, nil
+}
+
+func errNameTaken() *apierr.Error {
+	return apierr.Validation("Проверьте данные центра", map[string]string{"name": "Название уже занято"})
 }
 
 // SendOffers ставит адресное предложение смены тарифа выбранным центрам (PLT-DSH, near-limit).

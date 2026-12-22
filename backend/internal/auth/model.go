@@ -39,6 +39,7 @@ const (
 	RoleCenterAdmin = "center_admin"
 	RoleStudent     = "student"
 	RoleParent      = "parent"
+	RoleTeacher     = "teacher"
 )
 
 // roleLabels — человекочитаемые названия ролей для интерфейса.
@@ -46,7 +47,7 @@ var roleLabels = map[string]string{
 	RoleSuperAdmin:  "SuperAdmin",
 	RoleCenterAdmin: "Владелец центра",
 	"cashier":       "Кассир",
-	"teacher":       "Преподаватель",
+	RoleTeacher:     "Преподаватель",
 	"student":       "Студент",
 	"parent":        "Родитель",
 }

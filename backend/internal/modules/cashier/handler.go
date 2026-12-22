@@ -91,7 +91,10 @@ func (h *Handler) listSalaryEntries(c *gin.Context) {
 	if !ok {
 		return
 	}
-	teacherID, _ := strconv.ParseInt(c.Query("teacherId"), 10, 64)
+	teacherID, ok := optionalPositiveID(c, "teacherId")
+	if !ok {
+		return
+	}
 	res, err := h.svc.ListSalaryEntries(c.Request.Context(), id, teacherID, c.Query("period"))
 	reply(c, res, err)
 }
@@ -114,7 +117,10 @@ func (h *Handler) listSalaryPayouts(c *gin.Context) {
 	if !ok {
 		return
 	}
-	teacherID, _ := strconv.ParseInt(c.Query("teacherId"), 10, 64)
+	teacherID, ok := optionalPositiveID(c, "teacherId")
+	if !ok {
+		return
+	}
 	res, err := h.svc.ListSalaryPayouts(c.Request.Context(), id, teacherID, c.Query("period"))
 	reply(c, res, err)
 }
@@ -418,7 +424,10 @@ func (h *Handler) listCharges(c *gin.Context) {
 	if !ok {
 		return
 	}
-	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
+	studentID, ok := optionalPositiveID(c, "studentId")
+	if !ok {
+		return
+	}
 	res, err := h.svc.ListCharges(c.Request.Context(), id, studentID, c.Query("period"))
 	reply(c, res, err)
 }
@@ -463,7 +472,7 @@ func (h *Handler) payWithPoints(c *gin.Context) {
 	if !bindJSON(c, &req) {
 		return
 	}
-	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), id, req)
+	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), id, req, idemKey(c))
 	reply(c, res, err)
 }
 
@@ -519,7 +528,10 @@ func (h *Handler) listSchemes(c *gin.Context) {
 	if !ok {
 		return
 	}
-	teacherID, _ := strconv.ParseInt(c.Query("teacherId"), 10, 64)
+	teacherID, ok := optionalPositiveID(c, "teacherId")
+	if !ok {
+		return
+	}
 	res, err := h.svc.ListSchemes(c.Request.Context(), id, teacherID)
 	reply(c, res, err)
 }
@@ -542,7 +554,10 @@ func (h *Handler) listAccruals(c *gin.Context) {
 	if !ok {
 		return
 	}
-	teacherID, _ := strconv.ParseInt(c.Query("teacherId"), 10, 64)
+	teacherID, ok := optionalPositiveID(c, "teacherId")
+	if !ok {
+		return
+	}
 	res, err := h.svc.ListAccruals(c.Request.Context(), id, teacherID, c.Query("from"), c.Query("to"))
 	reply(c, res, err)
 }
@@ -570,6 +585,20 @@ func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
 		return 0, 0, false
 	}
 	return id, v, true
+}
+
+// optionalPositiveID читает необязательный query-параметр-фильтр: пусто — 0 («все»); задан, но не целое > 0 — 400.
+func optionalPositiveID(c *gin.Context, name string) (int64, bool) {
+	raw := c.Query(name)
+	if raw == "" {
+		return 0, true
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || v <= 0 {
+		httpx.Fail(c, apierr.Field("Некорректный идентификатор в фильтре", name, "Положительное целое число"))
+		return 0, false
+	}
+	return v, true
 }
 
 func idParam(c *gin.Context, name string) (int64, bool) {

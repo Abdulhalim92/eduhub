@@ -40,6 +40,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/signup"
 	"github.com/line/eduhub-backend/internal/modules/sms"
 	"github.com/line/eduhub-backend/internal/modules/student"
+	"github.com/line/eduhub-backend/internal/modules/teacher"
 	"github.com/line/eduhub-backend/internal/modules/telegram"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/filestore"
@@ -81,7 +82,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	}
 	identitySvc := identity.NewService(identity.NewRepository(db), tokens, smsSender, rec)
 	identityH := identity.NewHandler(identitySvc)
-	identityH.RegisterPublic(public) // /auth/otp/*
+	identityH.RegisterPublic(public)                                          // /auth/otp/*
+	identityH.RegisterSelect(public.Group("", auth.SelectMiddleware(tokens))) // /auth/membership: только токен выбора
 
 	// Публичный каталог филиалов и заявки на пробный урок (LRN-CAT-010, CTR-CRM-010).
 	catalogH := catalog.NewHandler(catalog.NewService(catalog.NewRepository(db), rec))
@@ -174,6 +176,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Электронный журнал: занятия, посещаемость, смены, баллы за успехи, тесты.
 	journalSvc := journal.NewService(journal.NewRepository(db), rec)
+	journalSvc.SetIdempotency(idem)
 	journal.NewHandler(journalSvc).Register(api)
 
 	// Касса центра и зарплаты (изолированы от платформы, BR-022). Хук списывает оплаченные уроки
@@ -239,6 +242,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc, cashierSvc)
 	student.NewHandler(studentSvc).Register(api)
+
+	// Кабинет преподавателя (LRN-TCH-010/020, role=teacher): /me/teacher/* поверх журнала.
+	teacher.NewHandler(journalSvc, cashierSvc).Register(api)
 
 	// Кабинет родителя (LRN-PRN-020, role=parent): дети и их финансы/расписание — данные ребёнка из student.
 	parent.NewHandler(parent.NewService(parent.NewRepository(db), studentSvc)).Register(api)

@@ -30,7 +30,7 @@ func TestSelfPay_StudentPaysMonthWithPoints(t *testing.T) {
 	}
 
 	// Курс по умолчанию 10 баллов/сомони → 500 баллов = 50 сомони.
-	p, err := svc.PayWithPoints(ctx, actor(), students[0], center, student.PayPointsRequest{GroupID: gid, Period: period, Points: 500})
+	p, err := svc.PayWithPoints(ctx, actor(), students[0], center, student.PayPointsRequest{GroupID: gid, Period: period, Points: 500}, "")
 	if err != nil {
 		t.Fatalf("оплата баллами учеником: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestSelfPay_ParentPaysChild(t *testing.T) {
 		t.Fatalf("привязка опекуна: %v", err)
 	}
 
-	p, err := psvc.PayChildWithPoints(ctx, actor(), g.AccountID, students[0], student.PayPointsRequest{GroupID: gid, Period: period, Points: 500})
+	p, err := psvc.PayChildWithPoints(ctx, actor(), g.AccountID, students[0], student.PayPointsRequest{GroupID: gid, Period: period, Points: 500}, "")
 	if err != nil {
 		t.Fatalf("оплата родителем: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestSelfPay_BlockedByReadOnly(t *testing.T) {
 	seedLot(t, db, center, students[0], 500, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
 	setCenterState(t, db, center, "active", "read_only")
 
-	if _, err := svc.PayWithPoints(ctx, actor(), students[0], center, student.PayPointsRequest{GroupID: gid, Period: period, Points: 500}); asAPIError(t, err).Code != apierr.CodeConflict {
+	if _, err := svc.PayWithPoints(ctx, actor(), students[0], center, student.PayPointsRequest{GroupID: gid, Period: period, Points: 500}, ""); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatalf("в режиме «только чтение» оплата баллами должна отклоняться, got %v", err)
 	}
 }

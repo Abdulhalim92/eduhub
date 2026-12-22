@@ -132,18 +132,29 @@ func (r *Repository) TestDetail(ctx context.Context, tenantID, studentID, testID
 	return &row, res.RowsAffected > 0, nil
 }
 
-// Achievement — начисление баллов (история достижений).
+// Achievement — запись истории баллов: начисление (+), оплата баллами (−) или сгорание лота (−).
 type Achievement struct {
+	Kind   string    `gorm:"column:kind"`
 	Amount int       `gorm:"column:amount"`
 	Reason string    `gorm:"column:reason"`
 	At     time.Time `gorm:"column:at"`
 }
 
-// Achievements возвращает историю начислений баллов ученика.
+// Achievements возвращает единую историю баллов ученика: начисления (point_grants), оплаты баллами
+// (payments.method='points', количество — discount_coin) и сгоревшие лоты (point_lots.burned).
+// Порядок полный: время DESC, затем id DESC, затем вид.
 func (r *Repository) Achievements(ctx context.Context, studentID int64) ([]Achievement, error) {
 	var out []Achievement
-	err := r.db.WithContext(ctx).Table("point_grants").Select("amount, reason, at").
-		Where("student_id = ?", studentID).Order("at DESC, id DESC").Scan(&out).Error
+	err := r.db.WithContext(ctx).Raw(`
+		SELECT kind, amount, reason, at FROM (
+			SELECT 'grant' AS kind, amount, reason, at, id FROM point_grants WHERE student_id = ?
+			UNION ALL
+			SELECT 'spend', -discount_coin, purpose, created_at, id FROM payments
+				WHERE student_id = ? AND method = 'points' AND status = 'paid'
+			UNION ALL
+			SELECT 'burn', -burned, 'Сгорание баллов', COALESCE(expires_at, created_at), id FROM point_lots
+				WHERE student_id = ? AND burned > 0
+		) h ORDER BY at DESC, id DESC, kind`, studentID, studentID, studentID).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("student: achievements: %w", err)
 	}
@@ -187,6 +198,27 @@ func (r *Repository) Receipts(ctx context.Context, studentID int64) ([]ReceiptRo
 		Where("student_id = ?", studentID).Order("id DESC").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("student: receipts: %w", err)
+	}
+	return out, nil
+}
+
+// AttendanceStatuses возвращает статусы отметок ученика по занятиям (lessonID → статус).
+func (r *Repository) AttendanceStatuses(ctx context.Context, studentID int64, lessonIDs []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(lessonIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		LessonID int64  `gorm:"column:lesson_id"`
+		Status   string `gorm:"column:status"`
+	}
+	err := r.db.WithContext(ctx).Table("attendance").Select("lesson_id, status").
+		Where("student_id = ? AND lesson_id IN ?", studentID, lessonIDs).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("student: attendance: %w", err)
+	}
+	for _, row := range rows {
+		out[row.LessonID] = row.Status
 	}
 	return out, nil
 }

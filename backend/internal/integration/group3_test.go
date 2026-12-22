@@ -41,13 +41,13 @@ func TestCTR_CTR_020_ConnectCenter(t *testing.T) {
 		t.Fatalf("сессия админа некорректна: %+v", sess)
 	}
 
-	// Занятое имя — конфликт до создания (критерий 1).
-	dup := centers.ConnectInput{Name: "Новый Центр", City: "Д", Owner: "И", Phone: "+992 90 2", AdminLogin: "other"}
-	if _, err := c.Connect(ctx, actor(), dup); asAPIError(t, err).Code != apierr.CodeConflict {
-		t.Fatal("занятое имя центра должно давать CONFLICT")
+	// Занятое имя — VALIDATION с fields.name до создания (критерий 1).
+	dup := centers.ConnectInput{Name: "Новый Центр", City: "Д", Owner: "И", Phone: "+992 90 000 00 02", AdminLogin: "other"}
+	if _, err := c.Connect(ctx, actor(), dup); asAPIError(t, err).Fields["name"] == "" {
+		t.Fatal("занятое имя центра должно давать VALIDATION с fields.name")
 	}
 	// Занятый логин админа — ошибка валидации.
-	busy := centers.ConnectInput{Name: "Ещё Центр", City: "Д", Owner: "И", Phone: "+992 90 3", AdminLogin: "newcenter"}
+	busy := centers.ConnectInput{Name: "Ещё Центр", City: "Д", Owner: "И", Phone: "+992 90 000 00 03", AdminLogin: "newcenter"}
 	if _, err := c.Connect(ctx, actor(), busy); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("занятый логин админа должен давать VALIDATION")
 	}

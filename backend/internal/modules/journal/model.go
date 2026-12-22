@@ -26,6 +26,7 @@ type Lesson struct {
 	DurationMin int        `gorm:"column:duration_min"`
 	Status      string     `gorm:"column:status"`
 	AdHoc       bool       `gorm:"column:ad_hoc"`
+	StartedAt   *time.Time `gorm:"column:started_at"`
 	ConductedAt *time.Time `gorm:"column:conducted_at"`
 	CreatedAt   time.Time  `gorm:"column:created_at"`
 	UpdatedAt   time.Time  `gorm:"column:updated_at"`
@@ -56,6 +57,7 @@ type TeacherShift struct {
 	CenterID  int64      `gorm:"column:center_id"`
 	TeacherID int64      `gorm:"column:teacher_id"`
 	Branch    string     `gorm:"column:branch"`
+	BranchID  *int64     `gorm:"column:branch_id"`
 	StartedAt time.Time  `gorm:"column:started_at"`
 	GPSLat    float64    `gorm:"column:gps_lat"`
 	GPSLng    float64    `gorm:"column:gps_lng"`

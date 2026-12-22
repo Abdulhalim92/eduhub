@@ -12,8 +12,17 @@ import (
 // principalKey — ключ claims в gin-контексте.
 const principalKey = "principal"
 
-// Middleware проверяет Bearer-токен и кладёт claims в контекст.
+// Middleware проверяет Bearer-токен и кладёт claims в контекст; принимает только access-токены.
 func Middleware(tokens *TokenService) gin.HandlerFunc {
+	return bearer(tokens.VerifyAccess)
+}
+
+// SelectMiddleware принимает только токен выбора членства (POST /auth/membership после входа по коду).
+func SelectMiddleware(tokens *TokenService) gin.HandlerFunc {
+	return bearer(tokens.VerifySelect)
+}
+
+func bearer(verify func(string) (*Claims, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") {
@@ -21,7 +30,7 @@ func Middleware(tokens *TokenService) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		claims, err := tokens.Verify(strings.TrimPrefix(header, "Bearer "))
+		claims, err := verify(strings.TrimPrefix(header, "Bearer "))
 		if err != nil {
 			httpx.Fail(c, err)
 			c.Abort()

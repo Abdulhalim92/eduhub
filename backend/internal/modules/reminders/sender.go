@@ -64,3 +64,31 @@ func digitsOnly(s string) string {
 	}
 	return string(b)
 }
+
+// SendDowngradeNotice уведомляет владельца центра о переходе на «Старт» и приостановке сверх лимита
+// (BR-034, BR-044). Адресат — владелец по телефону центра; у менеджера платформы нет аккаунта для
+// адресации, поэтому ему уведомление не шлётся (виден в аудите и в DTO центра: downgradedAt).
+func (s *NotifySender) SendDowngradeNotice(ctx context.Context, centerID int64, ownerPhone string, suspendedStaff, suspendedBranches int, storageOver bool) error {
+	if ownerPhone == "" {
+		return nil
+	}
+	accID, ok, err := s.finder(ctx, digitsOnly(ownerPhone))
+	if err != nil || !ok {
+		return err
+	}
+	cid := centerID
+	data := map[string]string{"staff": strconv.Itoa(suspendedStaff), "branches": strconv.Itoa(suspendedBranches)}
+	for _, ch := range s.channels {
+		res, err := s.notify.Notify(ctx, notify.Request{
+			EventKey:  "center_downgraded:" + strconv.FormatInt(centerID, 10) + ":" + time.Now().UTC().Format("2006-01-02") + ":" + ch,
+			AccountID: accID, CenterID: &cid, Channel: ch, Template: "center.downgraded", Data: data,
+		})
+		if err != nil {
+			continue
+		}
+		if res.Status != "skipped" {
+			return nil
+		}
+	}
+	return nil
+}

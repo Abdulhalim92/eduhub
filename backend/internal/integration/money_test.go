@@ -436,12 +436,12 @@ func TestDeferredPlanChangeAutoBlock(t *testing.T) {
 		t.Fatalf("expires_at должен быть ~сейчас (grace = отсрочка), got %v", exp)
 	}
 
-	// Через 8 дней без оплаты — read_only; через 40 — suspended (BR-034).
+	// Через 8 дней без оплаты — read_only; через 13 — всё ещё read_only (BR-034).
 	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, exp.AddDate(0, 0, 8)); err != nil || state != centers.SubReadOnly {
 		t.Fatalf("через 8 дней без оплаты ожидался read_only (state=%s, err=%v)", state, err)
 	}
-	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, exp.AddDate(0, 0, 40)); err != nil || state != centers.SubSuspend {
-		t.Fatalf("через 40 дней ожидался suspended (state=%s, err=%v)", state, err)
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, exp.AddDate(0, 0, 13)); err != nil || state != centers.SubReadOnly {
+		t.Fatalf("через 13 дней ожидался read_only (state=%s, err=%v)", state, err)
 	}
 
 	// Оплата отсрочённого счёта — подписка продлена на 30 дней, доступ возвращён.
@@ -482,10 +482,10 @@ func TestBR003_OverdueRenewalStopsSubscriptionNoPenalty(t *testing.T) {
 		t.Fatalf("при просрочке не должно быть проводок/изменения баланса (без пени): ledger=%d, balance=%d", ledgerCnt, centerBalance(t, db, id))
 	}
 
-	// Ещё позже — блокировка входа (suspended) по срокам BR-034.
-	db.Exec("UPDATE centers SET expires_at = ? WHERE id = ?", time.Now().UTC().AddDate(0, 0, -38), id)
-	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, time.Now().UTC()); err != nil || state != centers.SubSuspend {
-		t.Fatalf("ожидался suspended (state=%s, err=%v)", state, err)
+	// Позже, но до срока перехода на «Старт» — по-прежнему «только чтение» (BR-034).
+	db.Exec("UPDATE centers SET expires_at = ? WHERE id = ?", time.Now().UTC().AddDate(0, 0, -13), id)
+	if state, _, err := csvc.RecomputeSubscriptionState(ctx, actor(), id, time.Now().UTC()); err != nil || state != centers.SubReadOnly {
+		t.Fatalf("ожидался read_only (state=%s, err=%v)", state, err)
 	}
 
 	// Оплата счёта на продление возвращает доступ: подписка active (BR-034).

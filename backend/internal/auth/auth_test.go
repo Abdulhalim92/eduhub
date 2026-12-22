@@ -4,8 +4,47 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
+
+func TestTokensHaveUniqueJTIAndTyp(t *testing.T) {
+	ts := NewTokenService("secret", time.Minute, time.Hour)
+	_, r1, _ := ts.Issue(User{ID: 1, Login: "a", Role: RoleSuperAdmin})
+	a2, r2, _ := ts.Issue(User{ID: 1, Login: "a", Role: RoleSuperAdmin})
+	c1, err := ts.Verify(r1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2, _ := ts.Verify(r2)
+	ca, _ := ts.Verify(a2)
+	if c1.ID == "" || c1.ID == c2.ID || c1.ID == ca.ID {
+		t.Fatalf("jti должен быть уникальным: %q %q %q", c1.ID, c2.ID, ca.ID)
+	}
+	if c1.Typ != "refresh" || ca.Typ != "access" {
+		t.Fatalf("typ не проставлен: %q %q", c1.Typ, ca.Typ)
+	}
+	sel, _ := ts.IssueAccountSelect(5, "+992", "n")
+	cs, _ := ts.Verify(sel)
+	if cs.Typ != "select" {
+		t.Fatalf("typ select: %q", cs.Typ)
+	}
+}
+
+func TestReissueLegacyRefreshWithoutTyp(t *testing.T) {
+	ts := NewTokenService("secret", time.Minute, time.Hour)
+	now := time.Now()
+	legacy := Claims{UID: 1, Login: "a", Role: RoleSuperAdmin, RegisteredClaims: jwt.RegisteredClaims{
+		Subject: "a", ID: "refresh", IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(time.Hour)),
+	}}
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, legacy).SignedString([]byte("secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := ts.ReissueFromRefresh(s); err != nil {
+		t.Fatalf("старый refresh без typ должен обмениваться: %v", err)
+	}
+}
 
 func TestValidateNewPassword(t *testing.T) {
 	if err := validateNewPassword("short1", "old"); err == nil {

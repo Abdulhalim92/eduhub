@@ -64,6 +64,7 @@ type Invoice struct {
 	PlanFromExpiresAt *time.Time `gorm:"column:plan_from_expires_at"`
 	Deferred          bool       `gorm:"column:deferred"`
 	CourseID          *int64     `gorm:"column:course_id"`
+	AcceptSuspension  bool       `gorm:"column:accept_suspension"`
 
 	Payment   *Payment  `gorm:"column:payment;type:jsonb;serializer:json"`
 	CreatedAt time.Time `gorm:"column:created_at"`

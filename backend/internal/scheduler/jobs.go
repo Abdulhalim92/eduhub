@@ -135,3 +135,16 @@ func PlanDowngradeJob(limit int, enumerate EnumerateFunc, applier ScheduledDowng
 		return err
 	})
 }
+
+// RevokedTokenPurger удаляет истёкшие записи отозванных токенов (auth).
+type RevokedTokenPurger interface {
+	PurgeExpiredRevoked(ctx context.Context, now time.Time) (int64, error)
+}
+
+// RevokedTokensCleanupJob чистит revoked_tokens с expires_at < now. Идемпотентна.
+func RevokedTokensCleanupJob(purger RevokedTokenPurger, now func() time.Time) Job {
+	return Job{Name: "auth.revoked_tokens_cleanup", Run: func(ctx context.Context) error {
+		_, err := purger.PurgeExpiredRevoked(ctx, now())
+		return err
+	}}
+}
