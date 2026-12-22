@@ -91,7 +91,10 @@ func run() error {
 	if err := seedCenterAdmin(ctx, db, cfg.BcryptCost); err != nil {
 		return err
 	}
-	return seedMobileDemo(ctx, db)
+	if err := seedMobileDemo(ctx, db); err != nil {
+		return err
+	}
+	return seedDemo(ctx, db, cfg)
 }
 
 // seedMobileDemo привязывает одного демо-ученика центра 1 к аккаунту по известному телефону,
