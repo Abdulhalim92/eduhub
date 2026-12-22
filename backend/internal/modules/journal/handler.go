@@ -162,7 +162,7 @@ func (h *Handler) grantPoints(c *gin.Context) {
 	if !bindJSON(c, &req) {
 		return
 	}
-	res, err := h.svc.GrantPoints(c.Request.Context(), auth.ActorFrom(c), id, gid, req)
+	res, err := h.svc.GrantPoints(c.Request.Context(), auth.ActorFrom(c), id, gid, req, c.GetHeader("Idempotency-Key"))
 	reply(c, res, err)
 }
 

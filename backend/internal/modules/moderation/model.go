@@ -16,6 +16,7 @@ type Submission struct {
 	ID          int64      `gorm:"column:id;primaryKey"`
 	CenterID    int64      `gorm:"column:center_id"`
 	Branch      string     `gorm:"column:branch"`
+	BranchID    *int64     `gorm:"column:branch_id"`
 	City        string     `gorm:"column:city"`
 	District    string     `gorm:"column:district"`
 	Address     string     `gorm:"column:address"`

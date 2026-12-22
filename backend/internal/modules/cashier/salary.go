@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
@@ -112,7 +113,7 @@ func (s *Service) ListAccruals(ctx context.Context, centerID, teacherID int64, f
 		end := v.Add(24*time.Hour - time.Nanosecond)
 		to = &end
 	}
-	accruals, err := s.repo.Accruals(ctx, centerID, teacherID, from, to)
+	accruals, err := s.repo.Accruals(ctx, centerID, adminScope(teacherID), from, to)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +193,7 @@ func (s *Service) ListSalaryEntries(ctx context.Context, centerID, teacherID int
 		}
 		pp = &m
 	}
-	entries, err := s.repo.Entries(ctx, centerID, teacherID, pp)
+	entries, err := s.repo.Entries(ctx, centerID, adminScope(teacherID), pp)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +275,7 @@ func (s *Service) ListSalaryPayouts(ctx context.Context, centerID, teacherID int
 		}
 		pp = &m
 	}
-	payouts, err := s.repo.Payouts(ctx, centerID, teacherID, pp)
+	payouts, err := s.repo.Payouts(ctx, centerID, adminScope(teacherID), pp)
 	if err != nil {
 		return nil, err
 	}
@@ -285,11 +286,18 @@ func (s *Service) ListSalaryPayouts(ctx context.Context, centerID, teacherID int
 	return out, nil
 }
 
+// salaryMonthBounds возвращает границы месяца для сравнения с salary_accruals.at (TIMESTAMPTZ): начало —
+// 1-е число 00:00 по бизнес-календарю Asia/Dushanbe, конец включительно — последняя наносекунда месяца.
+// month — первое число месяца из parsePeriod (в DATE-хранение period не затрагивается).
+func salaryMonthBounds(month time.Time) (start, endInclusive time.Time) {
+	start = time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, clock.Dushanbe())
+	return start, start.AddDate(0, 1, 0).Add(-time.Nanosecond)
+}
+
 // salaryNet считает итог к выплате преподавателю за месяц: начислено по схемам + премии − авансы − штрафы.
 func (s *Service) salaryNet(ctx context.Context, centerID, teacherID int64, month time.Time) (money.Diram, error) {
-	start := month
-	endInclusive := month.AddDate(0, 1, 0).Add(-time.Nanosecond)
-	accruals, err := s.repo.Accruals(ctx, centerID, teacherID, &start, &endInclusive)
+	start, endInclusive := salaryMonthBounds(month)
+	accruals, err := s.repo.Accruals(ctx, centerID, OnlyTeacher(teacherID), &start, &endInclusive)
 	if err != nil {
 		return 0, err
 	}
@@ -297,7 +305,7 @@ func (s *Service) salaryNet(ctx context.Context, centerID, teacherID int64, mont
 	for i := range accruals {
 		net += accruals[i].AmountDiram
 	}
-	entries, err := s.repo.Entries(ctx, centerID, teacherID, &month)
+	entries, err := s.repo.Entries(ctx, centerID, OnlyTeacher(teacherID), &month)
 	if err != nil {
 		return 0, err
 	}
@@ -310,4 +318,12 @@ func (s *Service) salaryNet(ctx context.Context, centerID, teacherID int64, mont
 		}
 	}
 	return net, nil
+}
+
+// adminScope переводит необязательный параметр teacherId админских списков: не задан (0) — все преподаватели.
+func adminScope(teacherID int64) TeacherScope {
+	if teacherID == 0 {
+		return AllTeachers()
+	}
+	return OnlyTeacher(teacherID)
 }

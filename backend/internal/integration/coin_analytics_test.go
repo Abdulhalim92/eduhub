@@ -30,7 +30,7 @@ func TestCTR_COI_010_Totals(t *testing.T) {
 	}
 	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
 		StudentID: students[0], GroupID: gid, Period: period, Points: 50,
-	}); err != nil {
+	}, ""); err != nil {
 		t.Fatalf("оплата баллами: %v", err)
 	}
 

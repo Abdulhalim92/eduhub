@@ -159,6 +159,21 @@ func (r *Repository) StaffByDigits(ctx context.Context, tx *gorm.DB, digits stri
 	return out, nil
 }
 
+// StaffSuspendedByPhone сообщает, что сотрудник центра с этим телефоном приостановлен по лимиту
+// тарифа (BR-044) и активной записи с тем же телефоном и ролью нет.
+func (r *Repository) StaffSuspendedByPhone(ctx context.Context, tx *gorm.DB, centerID int64, digits, role string) (bool, error) {
+	var n int64
+	err := tx.WithContext(ctx).Raw(`SELECT count(*) FROM staff
+		WHERE center_id = ? AND role = ? AND status = 'suspended' AND regexp_replace(phone, '\D', '', 'g') = ?
+		AND NOT EXISTS (SELECT 1 FROM staff a WHERE a.center_id = ? AND a.role = ? AND a.status = 'active'
+			AND regexp_replace(a.phone, '\D', '', 'g') = ?)`,
+		centerID, role, digits, centerID, role, digits).Scan(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("identity: staff suspended: %w", err)
+	}
+	return n > 0, nil
+}
+
 // ChildSelfLoginAge возвращает порог возраста самостоятельного входа ребёнка из настроек платформы
 // (BR-036, Q-037). При отсутствии/некорректности настройки — значение по умолчанию 8 (как в settings).
 func (r *Repository) ChildSelfLoginAge(ctx context.Context, tx *gorm.DB) int {

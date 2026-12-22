@@ -82,8 +82,8 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 		rep.Discounts += charges[i].DiscountDiram
 	}
 
-	endInclusive := end.Add(-time.Nanosecond)
-	accruals, err := s.repo.Accruals(ctx, centerID, 0, &start, &endInclusive)
+	salaryStart, salaryEnd := salaryMonthBounds(month)
+	accruals, err := s.repo.Accruals(ctx, centerID, AllTeachers(), &salaryStart, &salaryEnd)
 	if err != nil {
 		return ProfitReportDTO{}, err
 	}

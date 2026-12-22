@@ -98,7 +98,7 @@ func TestADR0019_QuotaExceeded(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := svc.RequestUpload(ctx, actor(), center, files.UploadRequest{Kind: "receipt", ContentType: "image/png", SizeBytes: 1 << 20}); asAPIError(t, err).Code != apierr.CodeConflict {
+	if _, err := svc.RequestUpload(ctx, actor(), center, files.UploadRequest{Kind: "receipt", ContentType: "image/png", SizeBytes: 1 << 20}); asAPIError(t, err).Code != apierr.CodeLimitExceeded {
 		t.Fatal("превышение квоты должно давать CONFLICT")
 	}
 }

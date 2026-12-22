@@ -35,6 +35,7 @@ func TestBR_034_RecomputeTransitions(t *testing.T) {
 	seedProPlan(t, db)
 	ctx := context.Background()
 	svc := newCenters(db)
+	seedStartPlan(t, db)
 	center := makeCenter(t, db, "pro", 0, 0, 0)
 
 	expires := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
@@ -56,17 +57,19 @@ func TestBR_034_RecomputeTransitions(t *testing.T) {
 	if st, changed, err := svc.RecomputeSubscriptionState(ctx, actor(), center, expires.AddDate(0, 0, 10)); err != nil || !changed || st != centers.SubReadOnly {
 		t.Fatalf("read_only: st=%q changed=%v err=%v", st, changed, err)
 	}
-	// suspended.
-	if st, changed, err := svc.RecomputeSubscriptionState(ctx, actor(), center, expires.AddDate(0, 0, 60)); err != nil || !changed || st != centers.SubSuspend {
-		t.Fatalf("suspended: st=%q changed=%v err=%v", st, changed, err)
+	// День 14 — ещё read_only; день 14 + момент — переход на «Старт» (active, тариф start).
+	if st, changed, err := svc.RecomputeSubscriptionState(ctx, actor(), center, expires.AddDate(0, 0, 14).Add(-time.Second)); err != nil || changed || st != centers.SubReadOnly {
+		t.Fatalf("день 14: st=%q changed=%v err=%v", st, changed, err)
 	}
-
-	if subState(t, db, center) != centers.SubSuspend {
-		t.Fatalf("итоговое состояние в БД = %q, ожидалось suspended", subState(t, db, center))
+	if st, changed, err := svc.RecomputeSubscriptionState(ctx, actor(), center, expires.AddDate(0, 0, 14)); err != nil || !changed || st != centers.SubActive {
+		t.Fatalf("переход: st=%q changed=%v err=%v", st, changed, err)
 	}
-	// Три смены состояния → три записи аудита (active→active изменения не дало).
-	if n := auditCount(t, db, "subscription.state_changed"); n != 3 {
-		t.Fatalf("ожидалось 3 записи аудита subscription.state_changed, got %d", n)
+	if subState(t, db, center) != centers.SubActive {
+		t.Fatalf("итоговое состояние в БД = %q, ожидалось active", subState(t, db, center))
+	}
+	// Две смены состояния → две записи аудита; переход пишет center.downgraded_to_start.
+	if n := auditCount(t, db, "subscription.state_changed"); n != 2 {
+		t.Fatalf("ожидалось 2 записи аудита subscription.state_changed, got %d", n)
 	}
 }
 
@@ -150,15 +153,16 @@ func TestSchedulerSubscriptionJob(t *testing.T) {
 	seedProPlan(t, db)
 	ctx := context.Background()
 	center := makeCenter(t, db, "pro", 0, 0, 0)
-	setExpires(t, db, center, time.Now().UTC().AddDate(0, 0, -60)) // давно истёк → suspended
+	seedStartPlan(t, db)
+	setExpires(t, db, center, time.Now().UTC().AddDate(0, 0, -60)) // давно истёк → переход на «Старт»
 
 	repo := centers.NewRepository(db)
 	job := scheduler.SubscriptionJob(2, repo.AllCenterIDs, newCenters(db), func() time.Time { return time.Now().UTC() })
 	if err := job.Run(ctx); err != nil {
 		t.Fatalf("прогон задачи подписки: %v", err)
 	}
-	if st := subState(t, db, center); st != centers.SubSuspend {
-		t.Fatalf("состояние подписки = %q, ожидалось suspended", st)
+	if st := subState(t, db, center); st != centers.SubActive {
+		t.Fatalf("состояние подписки = %q, ожидалось active (центр на «Старте»)", st)
 	}
 }
 

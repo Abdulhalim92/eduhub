@@ -29,6 +29,7 @@ type Center struct {
 	ManagerID           *int64      `gorm:"column:manager_id"`
 	Contacted           bool        `gorm:"column:contacted"`
 	Reminded            bool        `gorm:"column:reminded"`
+	DowngradedAt        *time.Time  `gorm:"column:downgraded_at;->"` // только чтение: пишется переходом на «Старт»
 	CreatedAt           time.Time   `gorm:"column:created_at"`
 	UpdatedAt           time.Time   `gorm:"column:updated_at"`
 }
@@ -75,4 +76,5 @@ type Row struct {
 	Reminded            bool        `gorm:"column:reminded"`
 	OfferPlanID         *string     `gorm:"column:offer_plan_id"`
 	OfferPlanName       *string     `gorm:"column:offer_plan_name"`
+	DowngradedAt        *time.Time  `gorm:"column:downgraded_at"`
 }

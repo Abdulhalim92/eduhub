@@ -3,6 +3,7 @@ package journal
 import (
 	"context"
 	"fmt"
+	"github.com/line/eduhub-backend/internal/idempotency"
 	"strconv"
 	"strings"
 	"time"
@@ -111,10 +112,41 @@ type GrantPointsResult struct {
 }
 
 // GrantPoints начисляет бонусные баллы ученику в пределах бюджета группы (LRN-TCH-040).
-func (s *Service) GrantPoints(ctx context.Context, actor audit.Actor, centerID, groupID int64, req GrantPointsRequest) (GrantPointsResult, error) {
+// Идемпотентно по idemKey (пустой — без идемпотентности): повтор не начисляет баллы и не пишет аудит второй раз.
+func (s *Service) GrantPoints(ctx context.Context, actor audit.Actor, centerID, groupID int64, req GrantPointsRequest, idemKey string) (GrantPointsResult, error) {
+	return idempotency.Do(ctx, s.db, s.idem, grantScope(centerID, groupID), s.key(idemKey), func(tx *gorm.DB) (GrantPointsResult, error) {
+		return s.grantPointsTx(ctx, tx, actor, centerID, groupID, req)
+	})
+}
+
+// TeacherGrantPoints — начисление преподавателем своей группе: принадлежность проверяется в той же транзакции.
+func (s *Service) TeacherGrantPoints(ctx context.Context, actor audit.Actor, centerID, staffID, groupID int64, req GrantPointsRequest, idemKey string) (GrantPointsResult, error) {
+	if _, err := s.AuthorizeTeacherGroup(ctx, s.db, centerID, staffID, groupID); err != nil {
+		return GrantPointsResult{}, err
+	}
+	return idempotency.Do(ctx, s.db, s.idem, grantScope(centerID, groupID), s.key(idemKey), func(tx *gorm.DB) (GrantPointsResult, error) {
+		if _, err := s.AuthorizeTeacherGroup(ctx, tx, centerID, staffID, groupID); err != nil {
+			return GrantPointsResult{}, err
+		}
+		return s.grantPointsTx(ctx, tx, actor, centerID, groupID, req)
+	})
+}
+
+func grantScope(centerID, groupID int64) string {
+	return "journal.grant-points:" + itoa(centerID) + ":" + itoa(groupID)
+}
+
+func (s *Service) key(k string) string {
+	if s.idem == nil {
+		return ""
+	}
+	return k
+}
+
+func (s *Service) grantPointsTx(ctx context.Context, tx *gorm.DB, actor audit.Actor, centerID, groupID int64, req GrantPointsRequest) (GrantPointsResult, error) {
 	reason := strings.TrimSpace(req.Reason)
 	var out GrantPointsResult
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := func() error {
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
 			return err
@@ -185,6 +217,6 @@ func (s *Service) GrantPoints(ctx context.Context, actor audit.Actor, centerID, 
 		}
 		out = GrantPointsResult{StudentID: req.StudentID, Coin: coin, Remaining: remaining - req.Amount}
 		return nil
-	})
+	}()
 	return out, err
 }

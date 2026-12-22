@@ -11,14 +11,16 @@ import (
 // Состояния подписки центра (BR-034). Независимы от Center.Status (решение платформы, ADR 0024).
 const (
 	SubActive   = "active"    // оплаченный период действует, либо бесплатный тариф (expires_at = NULL)
-	SubGrace    = "grace"     // льготный срок 7 дней после окончания: доступ сохраняется
-	SubReadOnly = "read_only" // после льготного срока и до блокировки входа: запись запрещена
-	SubSuspend  = "suspended" // через 30 дней режима «только чтение»: вход блокируется
+	SubGrace    = "grace"     // льготный срок 7 суток после окончания: доступ сохраняется
+	SubReadOnly = "read_only" // следующие 7 суток: запись запрещена
+	// SubSuspend — устаревшее состояние (вход закрыт через 30 суток). По сроку больше не наступает;
+	// центры, оставшиеся в нём, воркер переводит на «Старт». Значение остаётся в CHECK таблицы.
+	SubSuspend = "suspended"
 )
 
 const (
-	graceDays    = 7  // льготный срок после окончания оплаченного периода (BR-034)
-	readOnlyDays = 30 // срок режима «только чтение» до блокировки входа (BR-034, A5)
+	graceDays    = 7 // льготный срок после окончания оплаченного периода (BR-034)
+	readOnlyDays = 7 // срок режима «только чтение» до перехода на «Старт» (BR-034)
 )
 
 // CenterWritable сообщает, что центр доступен для изменений: не заблокирован платформой (BR-012) и
@@ -32,38 +34,55 @@ func CenterWritable(status, subscriptionState string) bool {
 }
 
 // SubscriptionState вычисляет состояние подписки по сроку окончания и моменту now (BR-034).
-// expiresAt = nil — бесплатный тариф «Старт», подписка не истекает (всегда active).
+// expiresAt = nil — бесплатный тариф «Старт», подписка не истекает (всегда active). После режима
+// «только чтение» состояние остаётся read_only до перехода на «Старт» (см. DowngradeDue).
 func SubscriptionState(expiresAt *time.Time, now time.Time) string {
 	if expiresAt == nil {
 		return SubActive
 	}
 	graceEnd := expiresAt.AddDate(0, 0, graceDays)
-	readOnlyEnd := graceEnd.AddDate(0, 0, readOnlyDays)
 	switch {
 	case now.Before(*expiresAt):
 		return SubActive
 	case now.Before(graceEnd):
 		return SubGrace
-	case now.Before(readOnlyEnd):
-		return SubReadOnly
 	default:
-		return SubSuspend
+		return SubReadOnly
 	}
 }
 
+// DowngradeDue сообщает, что режим «только чтение» закончился и центр переводится на «Старт»
+// (BR-034, BR-044). Граница включена: момент expires_at + 14 суток уже даёт переход.
+func DowngradeDue(expiresAt *time.Time, now time.Time) bool {
+	if expiresAt == nil {
+		return false
+	}
+	return !now.Before(expiresAt.AddDate(0, 0, graceDays+readOnlyDays))
+}
+
 // RecomputeSubscriptionState пересчитывает состояние подписки центра от expires_at (BR-034) и, если
-// оно изменилось, сохраняет новое значение и пишет запись в аудит. Идемпотентно: без изменения —
-// ничего не пишет. Вызывается планировщиком (cmd/worker) по каждому центру в своей транзакции.
-// Возвращает актуальное состояние и признак изменения.
+// оно изменилось, сохраняет новое значение и пишет запись в аудит. По окончании режима «только
+// чтение» (а также для центров в устаревшем состоянии suspended) переводит центр на «Старт» —
+// DowngradeToStart. Идемпотентно: без изменения — ничего не пишет. Вызывается планировщиком
+// (cmd/worker) по каждому центру в своей транзакции. Возвращает актуальное состояние и признак изменения.
 func (s *Service) RecomputeSubscriptionState(ctx context.Context, actor audit.Actor, id int64, now time.Time) (string, bool, error) {
 	var (
 		state   string
 		changed bool
+		down    *DowngradeResult
 	)
 	err := s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		c, err := s.repo.FindByIDTx(ctx, tx, id)
 		if err != nil {
 			return err
+		}
+		if DowngradeDue(c.ExpiresAt, now) || c.SubscriptionState == SubSuspend {
+			down, err = s.downgradeToStartTx(ctx, tx, actor, id, now)
+			if err != nil {
+				return err
+			}
+			state, changed = SubActive, down.Changed
+			return nil
 		}
 		was := c.SubscriptionState
 		state = SubscriptionState(c.ExpiresAt, now)
@@ -89,5 +108,11 @@ func (s *Service) RecomputeSubscriptionState(ctx context.Context, actor audit.Ac
 		changed = true
 		return nil
 	})
-	return state, changed, err
+	if err != nil {
+		return state, false, err
+	}
+	if down != nil && down.Changed {
+		s.notifyDowngrade(ctx, down)
+	}
+	return state, changed, nil
 }

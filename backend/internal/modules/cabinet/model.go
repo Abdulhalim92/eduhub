@@ -13,6 +13,7 @@ const (
 
 	StaffActive    = "active"
 	StaffDismissed = "dismissed"
+	StaffSuspended = "suspended" // приостановлен по лимиту тарифа (BR-044); место свободно
 
 	StudentActive  = "active"
 	StudentBlocked = "blocked"
@@ -105,8 +106,12 @@ type Staff struct {
 	Status      string     `gorm:"column:status"`
 	HiredAt     time.Time  `gorm:"column:hired_at"`
 	DismissedAt *time.Time `gorm:"column:dismissed_at"`
-	CreatedAt   time.Time  `gorm:"column:created_at"`
-	UpdatedAt   time.Time  `gorm:"column:updated_at"`
+
+	SuspendedReason *string    `gorm:"column:suspended_reason;->"`
+	SuspendedAt     *time.Time `gorm:"column:suspended_at;->"`
+
+	CreatedAt time.Time `gorm:"column:created_at"`
+	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -119,6 +124,7 @@ type Group struct {
 	Name        string     `gorm:"column:name"`
 	Course      string     `gorm:"column:course"`
 	Branch      string     `gorm:"column:branch"`
+	BranchID    *int64     `gorm:"column:branch_id"`
 	TeacherID   *int64     `gorm:"column:teacher_id"`
 	Status      string     `gorm:"column:status"`
 	Days        string     `gorm:"column:days"` // "0,2,4"
@@ -144,17 +150,17 @@ func (g Group) DayList() []int { return parseDays(g.Days) }
 
 // Student — ученик центра.
 type Student struct {
-	ID        int64     `gorm:"column:id;primaryKey"`
-	CenterID  int64     `gorm:"column:center_id"`
-	Name      string    `gorm:"column:name"`
-	Phone     string    `gorm:"column:phone"`
+	ID        int64      `gorm:"column:id;primaryKey"`
+	CenterID  int64      `gorm:"column:center_id"`
+	Name      string     `gorm:"column:name"`
+	Phone     string     `gorm:"column:phone"`
 	Status    string     `gorm:"column:status"`
 	GroupID   *int64     `gorm:"column:group_id"`
 	BirthDate *time.Time `gorm:"column:birth_date"`
 	JoinedAt  time.Time  `gorm:"column:joined_at"`
 	Coin      int        `gorm:"column:coin"`
-	CreatedAt time.Time `gorm:"column:created_at"`
-	UpdatedAt time.Time `gorm:"column:updated_at"`
+	CreatedAt time.Time  `gorm:"column:created_at"`
+	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.

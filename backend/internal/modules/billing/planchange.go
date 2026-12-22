@@ -23,6 +23,8 @@ type PlanChangeRequest struct {
 	PayFromBalance bool   `json:"payFromBalance"`
 	DeferPayment   bool   `json:"deferPayment"`
 	DeferConfirmed bool   `json:"deferConfirmed"`
+	// AcceptSuspension — подтверждение приостановки сотрудников и филиалов сверх лимита (BR-008); nil = false.
+	AcceptSuspension *bool `json:"acceptSuspension"`
 }
 
 // PlanChangeResponse — результат смены тарифа. mode: applied | invoice | paid | deferred | scheduled.
@@ -209,8 +211,9 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 
 		reason := strings.TrimSpace(req.Reason)
 		fields := map[string]string{}
-		if ex := fitExceed(center, *plan); len(ex) > 0 {
-			fields["plan"] = "Не вмещается: " + strings.Join(ex, "; ")
+		accept := req.AcceptSuspension != nil && *req.AcceptSuspension
+		if ex := fitExceed(center, *plan); len(ex) > 0 && !accept {
+			fields["plan"] = "Подтвердите приостановку сотрудников и филиалов сверх лимита (" + strings.Join(ex, "; ") + ")"
 		}
 		if len([]rune(reason)) < 5 {
 			fields["reason"] = "Укажите причину (минимум 5 символов)"
@@ -221,7 +224,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 
 		// Переход на бесплатный тариф — сразу, без счёта (BR-001).
 		if plan.PriceDiram == 0 {
-			if err := s.setPlan(ctx, tx, center, plan, nil, reason, actor); err != nil {
+			if err := s.setPlan(ctx, tx, center, plan, nil, reason, actor, accept); err != nil {
 				return PlanChangeResponse{}, err
 			}
 			return PlanChangeResponse{Mode: "applied"}, nil
@@ -240,7 +243,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 			}
 			if err := s.audit.Log(ctx, tx, audit.Event{
 				Actor: actor, Action: "plan.downgrade_scheduled", EntityType: "center", EntityID: itoa(centerID),
-				Before: map[string]any{"plan": center.PlanName}, After: map[string]any{"scheduledPlan": plan.Name}, Reason: reason,
+				Before: map[string]any{"plan": center.PlanName}, After: map[string]any{"scheduledPlan": plan.Name, "acceptSuspension": accept}, Reason: reason,
 			}); err != nil {
 				return PlanChangeResponse{}, err
 			}
@@ -261,7 +264,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 			return PlanChangeResponse{}, apierr.Validation("Проверьте данные", fields)
 		}
 
-		inv, err := s.createPlanChangeInvoice(ctx, tx, center, plan, reason, actor)
+		inv, err := s.createPlanChangeInvoice(ctx, tx, center, plan, reason, actor, accept)
 		if err != nil {
 			return PlanChangeResponse{}, err
 		}
@@ -297,7 +300,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 			// поэтому подписка сразу в grace (доступ сохранён, срок = 7 дней). Если счёт не оплачен в срок,
 			// планировщик (SubscriptionJob) переведёт центр в «только чтение» и далее в блокировку.
 			expires := time.Now().UTC()
-			if err := s.setPlan(ctx, tx, center, plan, &expires, reason+" · с отсрочкой оплаты ("+inv.ID+")", actor); err != nil {
+			if err := s.setPlan(ctx, tx, center, plan, &expires, reason+" · с отсрочкой оплаты ("+inv.ID+")", actor, accept); err != nil {
 				return PlanChangeResponse{}, err
 			}
 			dto, err := s.dtoTx(ctx, tx, inv)
@@ -345,7 +348,7 @@ func (s *Service) RenewalInvoice(ctx context.Context, actor audit.Actor, centerI
 	return out, err
 }
 
-func (s *Service) createPlanChangeInvoice(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *PlanInfo, reason string, actor audit.Actor) (*Invoice, error) {
+func (s *Service) createPlanChangeInvoice(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *PlanInfo, reason string, actor audit.Actor, accept bool) (*Invoice, error) {
 	fromName := c.PlanName
 	inv := &Invoice{
 		CenterID: c.ID, Kind: KindPlanChange,
@@ -357,6 +360,7 @@ func (s *Service) createPlanChangeInvoice(ctx context.Context, tx *gorm.DB, c *C
 		PlanToID:          &p.ID,
 		PlanToName:        &p.Name,
 		PlanFromExpiresAt: c.ExpiresAt,
+		AcceptSuspension:  accept,
 	}
 	if err := s.newInvoice(ctx, tx, inv, actor); err != nil {
 		return nil, err
@@ -389,8 +393,11 @@ func (s *Service) newInvoice(ctx context.Context, tx *gorm.DB, inv *Invoice, act
 }
 
 // setPlan меняет тариф центра, отменяет открытые счета на продление и пишет аудит.
-func (s *Service) setPlan(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *PlanInfo, expires *time.Time, reason string, actor audit.Actor) error {
+func (s *Service) setPlan(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *PlanInfo, expires *time.Time, reason string, actor audit.Actor, accept bool) error {
 	if err := s.repo.SetCenterPlan(ctx, tx, c.ID, p.ID, expires); err != nil {
+		return err
+	}
+	if err := s.applyLimits(ctx, tx, actor, c.ID, p); err != nil {
 		return err
 	}
 	if err := s.repo.CancelPendingRenewals(ctx, tx, c.ID); err != nil {
@@ -398,7 +405,7 @@ func (s *Service) setPlan(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *Pl
 	}
 	return s.audit.Log(ctx, tx, audit.Event{
 		Actor: actor, Action: "plan.changed", EntityType: "center", EntityID: itoa(c.ID),
-		Before: map[string]any{"plan": c.PlanName}, After: map[string]any{"plan": p.Name}, Reason: reason,
+		Before: map[string]any{"plan": c.PlanName}, After: map[string]any{"plan": p.Name, "acceptSuspension": accept}, Reason: reason,
 	})
 }
 
@@ -421,7 +428,7 @@ func (s *Service) ApplyScheduledDowngrade(ctx context.Context, actor audit.Actor
 			return err
 		}
 		if err := s.setPlan(ctx, tx, center, plan, center.ExpiresAt,
-			"Запланированное понижение тарифа применено по истечении периода", actor); err != nil {
+			"Запланированное понижение тарифа применено по истечении периода", actor, true); err != nil {
 			return err
 		}
 		applied = true

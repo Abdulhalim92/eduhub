@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
@@ -230,7 +231,12 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 		return apierr.Validation("Проверьте данные группы", fields)
 	}
 
+	branchID, err := branches.EnsureID(ctx, tx, centerID, in.Branch)
+	if err != nil {
+		return err
+	}
 	target.Name, target.Course, target.Branch = name, course, strings.TrimSpace(in.Branch)
+	target.BranchID = branchID
 	tid := in.TeacherID
 	target.TeacherID = &tid
 	target.Days = daysToCSV(days)

@@ -15,6 +15,19 @@ type Repository struct{ db *gorm.DB }
 // NewRepository создаёт репозиторий файлов.
 func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 
+// CenterStorageUsedGB возвращает учтённый объём хранилища центра (centers.storage_used_gb).
+func (r *Repository) CenterStorageUsedGB(ctx context.Context, centerID int64) (int, error) {
+	var used int
+	res := r.db.WithContext(ctx).Raw("SELECT storage_used_gb FROM centers WHERE id = ?", centerID).Scan(&used)
+	if res.Error != nil {
+		return 0, fmt.Errorf("files: center used gb: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return 0, apierr.NotFound("Центр не найден")
+	}
+	return used, nil
+}
+
 // CenterStorageLimitGB возвращает лимит хранилища центра (ГБ) из тарифа (plans.limit_storage_gb).
 func (r *Repository) CenterStorageLimitGB(ctx context.Context, centerID int64) (int, error) {
 	var row struct {

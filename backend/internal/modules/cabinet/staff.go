@@ -2,6 +2,7 @@ package cabinet
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -183,13 +184,20 @@ func (s *Service) RemoveStaff(ctx context.Context, actor audit.Actor, centerID, 
 			return err
 		}
 		now := time.Now().UTC()
+		wasActive := st.Status == StaffActive
 		st.Status = StaffDismissed
 		st.DismissedAt = &now
 		if err := s.repo.SaveStaff(ctx, tx, st); err != nil {
 			return err
 		}
-		if err := s.repo.IncStaffUsed(ctx, tx, centerID, -1); err != nil {
-			return err
+		if err := tx.WithContext(ctx).Exec("UPDATE staff SET suspended_reason = NULL, suspended_at = NULL WHERE id = ?", st.ID).Error; err != nil {
+			return fmt.Errorf("cabinet: clear suspension: %w", err)
+		}
+		// Приостановленный сотрудник место уже освободил (BR-044): staff_used не уменьшается повторно.
+		if wasActive {
+			if err := s.repo.IncStaffUsed(ctx, tx, centerID, -1); err != nil {
+				return err
+			}
 		}
 		if err := s.creds.Delete(ctx, tx, "staff", st.ID); err != nil {
 			return err

@@ -1,10 +1,12 @@
 package auth
 
 import (
+	"crypto/rand"
 	"fmt"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
@@ -19,6 +21,8 @@ type Claims struct {
 	TenantID  *int64 `json:"tenant_id,omitempty"`
 	AccountID *int64 `json:"acc,omitempty"`
 	StudentID *int64 `json:"sid,omitempty"`
+	StaffID   *int64 `json:"stf,omitempty"`
+	Typ       string `json:"typ,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -59,6 +63,7 @@ type Membership struct {
 	Name      string
 	Phone     string
 	StudentID *int64 // для роли student
+	StaffID   *int64 // для роли teacher
 }
 
 // IssueMembership выпускает пару токенов для выбранного членства (ТЗ: роль из membership в токене).
@@ -66,7 +71,12 @@ func (t *TokenService) IssueMembership(m Membership) (access, refresh string, er
 	tenant := m.TenantID
 	base := Claims{
 		UID: m.AccountID, Login: m.Phone, Role: m.Role, Name: m.Name,
-		TenantID: &tenant, AccountID: &m.AccountID, StudentID: m.StudentID,
+		TenantID: &tenant, StudentID: m.StudentID, StaffID: m.StaffID,
+	}
+	if m.AccountID != 0 {
+		base.AccountID = &m.AccountID
+	} else if m.StaffID != nil {
+		base.UID = *m.StaffID
 	}
 	access, err = t.signClaims(base, t.accessTTL, "access")
 	if err != nil {
@@ -87,9 +97,14 @@ func (t *TokenService) IssueAccountSelect(accountID int64, phone, name string) (
 
 func (t *TokenService) signClaims(base Claims, ttl time.Duration, kind string) (string, error) {
 	now := time.Now()
+	jti, err := newJTI()
+	if err != nil {
+		return "", err
+	}
+	base.Typ = kind
 	base.RegisteredClaims = jwt.RegisteredClaims{
 		Subject:   base.Login,
-		ID:        kind,
+		ID:        jti,
 		IssuedAt:  jwt.NewNumericDate(now),
 		ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}
@@ -101,19 +116,69 @@ func (t *TokenService) signClaims(base Claims, ttl time.Duration, kind string) (
 	return signed, nil
 }
 
-// ReissueFromRefresh проверяет refresh-токен и выпускает новую пару access/refresh,
-// сохраняя полезные claims. Без состояния: ротация и отзыв refresh — отдельно (ADR 0009).
-func (t *TokenService) ReissueFromRefresh(refreshToken string) (access, refresh string, err error) {
+func newJTI() (string, error) {
+	u, err := uuid.NewRandomFromReader(rand.Reader)
+	if err != nil {
+		return "", fmt.Errorf("auth: jti: %w", err)
+	}
+	return u.String(), nil
+}
+
+// TokenType возвращает тип токена: claim typ, а для токенов старого формата (без typ) — jti.
+func (c *Claims) TokenType() string {
+	if c.Typ != "" {
+		return c.Typ
+	}
+	return c.ID
+}
+
+// VerifyRefresh проверяет подпись и срок и требует, чтобы токен был refresh.
+func (t *TokenService) VerifyRefresh(refreshToken string) (*Claims, error) {
 	claims, err := t.Verify(refreshToken)
+	if err != nil {
+		return nil, err
+	}
+	if claims.TokenType() != "refresh" {
+		return nil, apierr.New(apierr.CodeUnauthorized, "Ожидался refresh-токен")
+	}
+	return claims, nil
+}
+
+// VerifyAccess проверяет подпись и срок и требует, чтобы токен был access (в т.ч. старого формата без typ).
+func (t *TokenService) VerifyAccess(token string) (*Claims, error) {
+	return t.verifyType(token, "access")
+}
+
+// VerifySelect проверяет токен выбора членства.
+func (t *TokenService) VerifySelect(token string) (*Claims, error) {
+	return t.verifyType(token, "select")
+}
+
+func (t *TokenService) verifyType(token, kind string) (*Claims, error) {
+	claims, err := t.Verify(token)
+	if err != nil {
+		return nil, err
+	}
+	if claims.TokenType() != kind {
+		return nil, apierr.New(apierr.CodeUnauthorized, "Недействительный токен")
+	}
+	return claims, nil
+}
+
+// ReissueFromRefresh проверяет refresh-токен и выпускает новую пару access/refresh,
+// сохраняя полезные claims. Без состояния: проверка отзыва — в Service.Refresh (ADR 0009).
+func (t *TokenService) ReissueFromRefresh(refreshToken string) (access, refresh string, err error) {
+	claims, err := t.VerifyRefresh(refreshToken)
 	if err != nil {
 		return "", "", err
 	}
-	if claims.ID != "refresh" {
-		return "", "", apierr.New(apierr.CodeUnauthorized, "Ожидался refresh-токен")
-	}
+	return t.reissue(claims)
+}
+
+func (t *TokenService) reissue(claims *Claims) (access, refresh string, err error) {
 	base := Claims{
 		UID: claims.UID, Login: claims.Login, Role: claims.Role, Name: claims.Name,
-		TenantID: claims.TenantID, AccountID: claims.AccountID, StudentID: claims.StudentID,
+		TenantID: claims.TenantID, AccountID: claims.AccountID, StudentID: claims.StudentID, StaffID: claims.StaffID,
 	}
 	access, err = t.signClaims(base, t.accessTTL, "access")
 	if err != nil {

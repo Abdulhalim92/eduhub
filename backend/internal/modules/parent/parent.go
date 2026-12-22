@@ -18,7 +18,7 @@ type ChildData interface {
 	Finance(ctx context.Context, studentID, tenantID int64) (student.FinanceResponse, error)
 	ScheduleFor(ctx context.Context, studentID, tenantID int64, from, to string) (student.ScheduleResponse, error)
 	ChargesFor(ctx context.Context, studentID, tenantID int64) ([]cashier.ChargeDTO, error)
-	PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req student.PayPointsRequest) (cashier.PaymentDTO, error)
+	PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req student.PayPointsRequest, idemKey string) (cashier.PaymentDTO, error)
 }
 
 // Service реализует кабинет родителя.
@@ -79,12 +79,12 @@ func (s *Service) ChildCharges(ctx context.Context, accountID, studentID int64) 
 
 // PayChildWithPoints оплачивает месяц ребёнка баллами от имени родителя (этап 4.4) после проверки
 // связи опеки.
-func (s *Service) PayChildWithPoints(ctx context.Context, actor audit.Actor, accountID, studentID int64, req student.PayPointsRequest) (cashier.PaymentDTO, error) {
+func (s *Service) PayChildWithPoints(ctx context.Context, actor audit.Actor, accountID, studentID int64, req student.PayPointsRequest, idemKey string) (cashier.PaymentDTO, error) {
 	tenantID, err := s.authorizeChild(ctx, accountID, studentID)
 	if err != nil {
 		return cashier.PaymentDTO{}, err
 	}
-	return s.child.PayWithPoints(ctx, actor, studentID, tenantID, req)
+	return s.child.PayWithPoints(ctx, actor, studentID, tenantID, req, idemKey)
 }
 
 // authorizeChild проверяет активную связь опеки аккаунта с ребёнком и возвращает центр ребёнка.

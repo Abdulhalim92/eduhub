@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -52,7 +53,11 @@ func (s *Service) StartShift(ctx context.Context, actor audit.Actor, centerID in
 				return apierr.Conflict("Вы вне радиуса филиала: начать смену можно рядом с местом работы")
 			}
 		}
-		sh := &TeacherShift{CenterID: centerID, TeacherID: req.TeacherID, Branch: req.Branch, StartedAt: time.Now().UTC(), GPSLat: req.Lat, GPSLng: req.Lng}
+		branchID, err := branches.EnsureID(ctx, tx, centerID, req.Branch)
+		if err != nil {
+			return err
+		}
+		sh := &TeacherShift{CenterID: centerID, TeacherID: req.TeacherID, Branch: req.Branch, BranchID: branchID, StartedAt: time.Now().UTC(), GPSLat: req.Lat, GPSLng: req.Lng}
 		if err := s.repo.CreateShift(ctx, tx, sh); err != nil {
 			return err
 		}

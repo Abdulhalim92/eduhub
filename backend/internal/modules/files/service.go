@@ -51,12 +51,21 @@ func (s *Service) RequestUpload(ctx context.Context, actor audit.Actor, centerID
 	if err != nil {
 		return UploadDTO{}, err
 	}
+	// После перехода на тариф с меньшим лимитом (BR-044) новые загрузки закрыты, пока учтённый объём
+	// больше лимита; просмотр и скачивание не затрагиваются.
+	usedGB, err := s.repo.CenterStorageUsedGB(ctx, centerID)
+	if err != nil {
+		return UploadDTO{}, err
+	}
+	if usedGB > limitGB {
+		return UploadDTO{}, apierr.New(apierr.CodeLimitExceeded, "Превышен лимит хранилища тарифа: освободите место или смените тариф")
+	}
 	used, err := s.repo.UsedBytes(ctx, centerID)
 	if err != nil {
 		return UploadDTO{}, err
 	}
 	if used+req.SizeBytes > int64(limitGB)*gib {
-		return UploadDTO{}, apierr.Conflict("Превышен лимит хранилища тарифа")
+		return UploadDTO{}, apierr.New(apierr.CodeLimitExceeded, "Превышен лимит хранилища тарифа")
 	}
 	key, err := storageKey()
 	if err != nil {

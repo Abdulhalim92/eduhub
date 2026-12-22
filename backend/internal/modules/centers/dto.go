@@ -50,16 +50,17 @@ type DTO struct {
 	Status  string  `json:"status"`
 	// subscriptionState — состояние подписки (BR-034): active|grace|read_only|suspended.
 	// По нему кабинет пускает владельца заблокированного центра только в «Баланс и счета».
-	SubscriptionState string `json:"subscriptionState"`
-	StaffUsed         int    `json:"staffUsed"`
-	StorageUsedGB     int    `json:"storageUsedGb"`
-	BranchesUsed      int    `json:"branchesUsed"`
-	Lessons7d         int    `json:"lessons7d"`
-	LoginDays         int    `json:"loginDays"`
-	NeverLogged       bool   `json:"neverLogged"`
-	ExpiresIn         *int   `json:"expiresIn"`
-	Contacted         bool   `json:"contacted"`
-	Reminded          bool   `json:"reminded"`
+	SubscriptionState string     `json:"subscriptionState"`
+	StaffUsed         int        `json:"staffUsed"`
+	StorageUsedGB     int        `json:"storageUsedGb"`
+	BranchesUsed      int        `json:"branchesUsed"`
+	Lessons7d         int        `json:"lessons7d"`
+	LoginDays         int        `json:"loginDays"`
+	NeverLogged       bool       `json:"neverLogged"`
+	ExpiresIn         *int       `json:"expiresIn"`
+	DowngradedAt      *time.Time `json:"downgradedAt"`
+	Contacted         bool       `json:"contacted"`
+	Reminded          bool       `json:"reminded"`
 
 	Balance       money.Diram `json:"balance"`
 	MonthlyPrice  money.Diram `json:"monthlyPrice"`
@@ -285,6 +286,7 @@ func toDTO(r Row) DTO {
 		LoginDays:         days,
 		NeverLogged:       never,
 		ExpiresIn:         expiresInDays(r.ExpiresAt),
+		DowngradedAt:      r.DowngradedAt,
 		Contacted:         r.Contacted,
 		Reminded:          r.Reminded,
 

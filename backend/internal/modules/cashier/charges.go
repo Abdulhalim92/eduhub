@@ -303,3 +303,33 @@ func (s *Service) ListCharges(ctx context.Context, centerID, studentID int64, pe
 	}
 	return out, nil
 }
+
+// ListStudentCharges — начисления ученика для самообслуживания: к каждому добавлены coinRate центра и
+// maxPoints (сколько баллов можно применить сейчас, та же формула, что в PayWithPoints).
+func (s *Service) ListStudentCharges(ctx context.Context, centerID, studentID int64) ([]ChargeDTO, error) {
+	out, err := s.ListCharges(ctx, centerID, studentID, "")
+	if err != nil {
+		return nil, err
+	}
+	set, err := s.repo.Settings(ctx, s.db, centerID)
+	if err != nil {
+		return nil, err
+	}
+	if set == nil {
+		set = defaultSettings(centerID)
+	}
+	balance, err := s.repo.ActivePointsBalance(ctx, s.db, centerID, studentID, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		already, err := s.repo.PointsPaidForCharge(ctx, s.db, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		mp := maxPointsFor(balance, set.CoinRate, out[i].Total, out[i].Paid, already)
+		out[i].CoinRate = set.CoinRate
+		out[i].MaxPoints = &mp
+	}
+	return out, nil
+}

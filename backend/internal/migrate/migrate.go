@@ -43,6 +43,19 @@ func Up(dsn string) error {
 	return nil
 }
 
+// To доводит схему до указанной версии (вверх или вниз); используется в тестах миграций данных.
+func To(dsn string, version uint) error {
+	m, err := instance(dsn)
+	if err != nil {
+		return err
+	}
+	defer func() { _, _ = m.Close() }()
+	if err := m.Migrate(version); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("migrate: to %d: %w", version, err)
+	}
+	return nil
+}
+
 // Down откатывает все миграции (используется в тестах/локально).
 func Down(dsn string) error {
 	m, err := instance(dsn)

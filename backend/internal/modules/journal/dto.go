@@ -14,11 +14,22 @@ type LessonDTO struct {
 	DurationMin int        `json:"durationMin"`
 	Status      string     `json:"status"`
 	AdHoc       bool       `json:"adHoc"`
+	StartedAt   *time.Time `json:"startedAt"`
 	ConductedAt *time.Time `json:"conductedAt"`
+	// ActualDurationMin — фактическая длительность (conductedAt − startedAt), null пока не проведено.
+	ActualDurationMin *int `json:"actualDurationMin"`
 }
 
 func lessonToDTO(l Lesson) LessonDTO {
-	return LessonDTO{
+	var actual *int
+	if l.StartedAt != nil && l.ConductedAt != nil {
+		m := int(l.ConductedAt.Sub(*l.StartedAt).Minutes())
+		if m < 0 {
+			m = 0
+		}
+		actual = &m
+	}
+	return LessonDTO{StartedAt: l.StartedAt, ActualDurationMin: actual,
 		ID: l.ID, GroupID: l.GroupID, TeacherID: l.TeacherID, Date: l.Date.Format(dateLayout),
 		StartTime: l.StartTime, DurationMin: l.DurationMin, Status: l.Status, AdHoc: l.AdHoc, ConductedAt: l.ConductedAt,
 	}
@@ -29,8 +40,8 @@ type LessonSlot struct {
 	Date      string `json:"date"`
 	Weekday   int    `json:"weekday"`
 	StartTime string `json:"startTime"`
-	Status    string `json:"status"`     // planned | conducted
-	LessonID  *int64 `json:"lessonId"`   // null — слот ещё не открыт
+	Status    string `json:"status"`   // planned | conducted
+	LessonID  *int64 `json:"lessonId"` // null — слот ещё не открыт
 	AdHoc     bool   `json:"adHoc"`
 	Stored    bool   `json:"stored"`
 }

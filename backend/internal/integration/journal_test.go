@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/modules/cabinet"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -14,6 +15,7 @@ import (
 func newJournal(db *gorm.DB) *journal.Service {
 	j := journal.NewService(journal.NewRepository(db), audit.New())
 	j.SetPointsGranter(newCashier(db))
+	j.SetIdempotency(idempotency.New(db))
 	return j
 }
 
@@ -175,22 +177,22 @@ func TestPointsBudget(t *testing.T) {
 	ctx := context.Background()
 
 	// Без бюджета — отказ.
-	if _, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 10, Reason: "активность"}); asAPIError(t, err).Code != apierr.CodeConflict {
+	if _, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 10, Reason: "активность"}, ""); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatal("без бюджета начисление должно отклоняться")
 	}
 	if _, err := svc.SetBudget(ctx, center, gid, journal.BudgetRequest{Period: "week", Amount: 100}); err != nil {
 		t.Fatal(err)
 	}
 	// Основание/количество.
-	if _, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 0, Reason: "активность на уроке"}); asAPIError(t, err).Code != apierr.CodeValidation {
+	if _, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 0, Reason: "активность на уроке"}, ""); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("нулевое количество должно отклоняться")
 	}
-	res, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 60, Reason: "активность на уроке"})
+	res, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[0], Amount: 60, Reason: "активность на уроке"}, "")
 	if err != nil || res.Coin != 60 || res.Remaining != 40 {
 		t.Fatalf("начисление в пределах бюджета: %+v / %v", res, err)
 	}
 	// Сверх остатка (40) → отказ.
-	if _, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[1], Amount: 50, Reason: "ещё баллы"}); asAPIError(t, err).Code != apierr.CodeValidation {
+	if _, err := svc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: students[1], Amount: 50, Reason: "ещё баллы"}, ""); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("превышение бюджета должно отклоняться")
 	}
 	budget, err := svc.GetBudget(ctx, center, gid)

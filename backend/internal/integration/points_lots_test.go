@@ -7,8 +7,78 @@ import (
 
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 )
+
+// TestBR_030_ExpiredLotNotSpendable — истёкший, ещё не сожжённый лот нельзя потратить: списание идёт из активного,
+// нехватка активных баллов → POINTS_INSUFFICIENT без списаний, сгорание затем гасит истёкший лот.
+func TestBR_030_ExpiredLotNotSpendable(t *testing.T) {
+	db, _ := freshDB(t)
+	_, center, gid, _, students := journalGroup(t, db)
+	svc := newCashier(db)
+	ctx := context.Background()
+	period := curPeriod()
+	mkCharge(t, svc, center, students[0], gid, period, 300)
+
+	expired := seedLot(t, db, center, students[0], 100, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+	active := seedLot(t, db, center, students[0], 100, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
+
+	if _, err := svc.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
+		StudentID: students[0], GroupID: gid, Period: period, Points: 150,
+	}, ""); asAPIError(t, err).Code != apierr.CodePointsInsufficient {
+		t.Fatalf("150 при 100 активных → POINTS_INSUFFICIENT, got %v", err)
+	}
+	if lotRemaining(t, db, expired) != 100 || lotRemaining(t, db, active) != 100 || studentCoin(t, db, students[0]) != 200 {
+		t.Fatalf("после отказа ничего не списано: expired=%d active=%d coin=%d",
+			lotRemaining(t, db, expired), lotRemaining(t, db, active), studentCoin(t, db, students[0]))
+	}
+
+	if _, err := svc.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
+		StudentID: students[0], GroupID: gid, Period: period, Points: 100,
+	}, ""); err != nil {
+		t.Fatalf("оплата баллами: %v", err)
+	}
+	if lotRemaining(t, db, expired) != 100 || lotRemaining(t, db, active) != 0 || studentCoin(t, db, students[0]) != 100 {
+		t.Fatalf("списан активный лот: expired=%d active=%d coin=%d",
+			lotRemaining(t, db, expired), lotRemaining(t, db, active), studentCoin(t, db, students[0]))
+	}
+
+	n, err := svc.BurnExpiredPoints(ctx, actor(), center)
+	if err != nil || n != 100 {
+		t.Fatalf("сгорание: n=%d err=%v (ожид 100)", n, err)
+	}
+	if lotRemaining(t, db, expired) != 0 || studentCoin(t, db, students[0]) != 0 {
+		t.Fatalf("истёкший лот сожжён: expired=%d coin=%d", lotRemaining(t, db, expired), studentCoin(t, db, students[0]))
+	}
+}
+
+// TestBR_030_ExpiredLotNotSpendableDiscount — то же для оплаты со скидкой баллами.
+func TestBR_030_ExpiredLotNotSpendableDiscount(t *testing.T) {
+	db, _ := freshDB(t)
+	_, center, gid, _, students := journalGroup(t, db)
+	svc := newCashier(db)
+	ctx := context.Background()
+	st := students[0]
+
+	expired := seedLot(t, db, center, st, 100, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+	active := seedLot(t, db, center, st, 100, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
+
+	req := cashier.ChargeRequest{StudentID: st, GroupID: &gid, Amount: money.FromSomoni(1000), Method: cashier.MethodCash, DiscountCoin: 150}
+	if _, err := svc.Charge(ctx, actor(), center, req, "k-expired-1"); asAPIError(t, err).Code != apierr.CodePointsInsufficient {
+		t.Fatalf("скидка 150 баллами при 100 активных → POINTS_INSUFFICIENT, got %v", err)
+	}
+	if lotRemaining(t, db, expired) != 100 || lotRemaining(t, db, active) != 100 {
+		t.Fatalf("после отказа ничего не списано: expired=%d active=%d", lotRemaining(t, db, expired), lotRemaining(t, db, active))
+	}
+	req.DiscountCoin = 100
+	if _, err := svc.Charge(ctx, actor(), center, req, "k-expired-2"); err != nil {
+		t.Fatalf("оплата со скидкой: %v", err)
+	}
+	if lotRemaining(t, db, expired) != 100 || lotRemaining(t, db, active) != 0 {
+		t.Fatalf("списан активный лот: expired=%d active=%d", lotRemaining(t, db, expired), lotRemaining(t, db, active))
+	}
+}
 
 // seedLot вставляет лот баллов и синхронно увеличивает кэш students.coin. Возвращает id лота.
 func seedLot(t *testing.T, db *gorm.DB, center, student int64, amount int, expires time.Time) int64 {
@@ -49,13 +119,13 @@ func TestBR_030_FIFOSpend(t *testing.T) {
 	period := curPeriod()
 	mkCharge(t, svc, center, students[0], gid, period, 300)
 
-	lotA := seedLot(t, db, center, students[0], 50, time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC))
-	lotB := seedLot(t, db, center, students[0], 80, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
+	lotA := seedLot(t, db, center, students[0], 50, time.Date(2030, 4, 1, 0, 0, 0, 0, time.UTC))
+	lotB := seedLot(t, db, center, students[0], 80, time.Date(2030, 6, 1, 0, 0, 0, 0, time.UTC))
 
 	// Курс по умолчанию 10 баллов/сомони → 70 баллов = 7 сомони.
 	if _, err := svc.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
 		StudentID: students[0], GroupID: gid, Period: period, Points: 70,
-	}); err != nil {
+	}, ""); err != nil {
 		t.Fatalf("оплата баллами: %v", err)
 	}
 	if lotRemaining(t, db, lotA) != 0 || lotRemaining(t, db, lotB) != 60 {
@@ -71,11 +141,11 @@ func TestCTR_FIN_030_PayWithPoints(t *testing.T) {
 	ctx := context.Background()
 	period := curPeriod()
 	mkCharge(t, svc, center, students[0], gid, period, 300)
-	seedLot(t, db, center, students[0], 500, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
+	seedLot(t, db, center, students[0], 500, time.Date(2030, 6, 1, 0, 0, 0, 0, time.UTC))
 
 	p, err := svc.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
 		StudentID: students[0], GroupID: gid, Period: period, Points: 500,
-	})
+	}, "")
 	if err != nil {
 		t.Fatalf("оплата баллами: %v", err)
 	}
@@ -96,20 +166,20 @@ func TestCTR_FIN_030_OverBalanceAndDebt(t *testing.T) {
 	ctx := context.Background()
 	period := curPeriod()
 	mkCharge(t, svc, center, students[0], gid, period, 300)
-	seedLot(t, db, center, students[0], 100, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
+	seedLot(t, db, center, students[0], 100, time.Date(2030, 6, 1, 0, 0, 0, 0, time.UTC))
 
 	// Сверх остатка баллов (есть 100, тратим 200).
 	if _, err := svc.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
 		StudentID: students[0], GroupID: gid, Period: period, Points: 200,
-	}); asAPIError(t, err).Code != apierr.CodePointsInsufficient {
+	}, ""); asAPIError(t, err).Code != apierr.CodePointsInsufficient {
 		t.Fatalf("сверх остатка баллов → POINTS_INSUFFICIENT, got %v", err)
 	}
 	// Сверх долга: долг 300 → максимум 3000 баллов (курс 10). Начисление маленькое: 50 сомони.
 	mkCharge(t, svc, center, students[1], gid, "2026-05", 50)
-	seedLot(t, db, center, students[1], 1000, time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC))
+	seedLot(t, db, center, students[1], 1000, time.Date(2030, 6, 1, 0, 0, 0, 0, time.UTC))
 	if _, err := svc.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{
 		StudentID: students[1], GroupID: gid, Period: "2026-05", Points: 1000, // 100 сомони > долг 50
-	}); asAPIError(t, err).Code != apierr.CodeValidation {
+	}, ""); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatalf("сверх долга → VALIDATION, got %v", err)
 	}
 }

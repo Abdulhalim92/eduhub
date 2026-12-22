@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
@@ -21,6 +22,53 @@ type Service struct {
 // NewService создаёт сервис NPS.
 func NewService(repo *Repository) *Service {
 	return &Service{repo: repo, clock: func() time.Time { return time.Now().UTC() }}
+}
+
+// WithClock подменяет источник времени (нужен тестам границы месяца).
+func (s *Service) WithClock(now func() time.Time) *Service {
+	s.clock = now
+	return s
+}
+
+// monthPeriodStart возвращает первое число месяца момента t по бизнес-календарю (Asia/Dushanbe).
+func monthPeriodStart(t time.Time) time.Time {
+	p, err := time.Parse("2006-01", clock.MonthPeriod(t))
+	if err != nil {
+		return monthStart(t)
+	}
+	return p
+}
+
+// Status возвращает состояние NPS ученика за текущий месяц.
+func (s *Service) Status(ctx context.Context, studentID, tenantID int64) (StatusDTO, error) {
+	_, ok, err := s.repo.Student(ctx, studentID, tenantID)
+	if err != nil {
+		return StatusDTO{}, err
+	}
+	if !ok {
+		return StatusDTO{}, apierr.NotFound("Ученик не найден")
+	}
+	return s.status(ctx, tenantID, studentID)
+}
+
+// ChildStatus возвращает состояние NPS ребёнка для родителя (после проверки связи опеки).
+func (s *Service) ChildStatus(ctx context.Context, accountID, studentID int64) (StatusDTO, error) {
+	tenantID, ok, err := s.repo.GuardianTenant(ctx, accountID, studentID)
+	if err != nil {
+		return StatusDTO{}, err
+	}
+	if !ok {
+		return StatusDTO{}, apierr.NotFound("Ребёнок не найден")
+	}
+	return s.status(ctx, tenantID, studentID)
+}
+
+func (s *Service) status(ctx context.Context, tenantID, studentID int64) (StatusDTO, error) {
+	exists, err := s.repo.MonthlyExists(ctx, tenantID, studentID, monthPeriodStart(s.clock()))
+	if err != nil {
+		return StatusDTO{}, err
+	}
+	return StatusDTO{SubmittedThisMonth: exists}, nil
 }
 
 // SubmitSelf принимает оценку от ученика (о себе; studentID/tenantID из токена).
@@ -66,7 +114,7 @@ func (s *Service) submit(ctx context.Context, tenantID, studentID int64, rater *
 
 	var period *time.Time
 	if kind == KindMonthly {
-		p := monthStart(s.clock())
+		p := monthPeriodStart(s.clock())
 		exists, err := s.repo.MonthlyExists(ctx, tenantID, studentID, p)
 		if err != nil {
 			return ResponseDTO{}, err

@@ -96,3 +96,31 @@ func (r *Repository) CenterName(ctx context.Context, id int64) (string, error) {
 	}
 	return name, nil
 }
+
+// RevokeRefresh помечает refresh-токен (по jti) отозванным; true, если запись создана впервые.
+func (r *Repository) RevokeRefresh(ctx context.Context, jti string, expiresAt time.Time) (bool, error) {
+	res := r.db.WithContext(ctx).Exec(
+		"INSERT INTO revoked_tokens (jti, expires_at) VALUES (?, ?) ON CONFLICT (jti) DO NOTHING", jti, expiresAt)
+	if res.Error != nil {
+		return false, fmt.Errorf("auth: revoke refresh: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// IsRevoked сообщает, отозван ли токен с данным jti.
+func (r *Repository) IsRevoked(ctx context.Context, jti string) (bool, error) {
+	var n int64
+	if err := r.db.WithContext(ctx).Raw("SELECT count(*) FROM revoked_tokens WHERE jti = ?", jti).Scan(&n).Error; err != nil {
+		return false, fmt.Errorf("auth: is revoked: %w", err)
+	}
+	return n > 0, nil
+}
+
+// PurgeExpiredRevoked удаляет записи с истёкшим сроком токена.
+func (r *Repository) PurgeExpiredRevoked(ctx context.Context, now time.Time) (int64, error) {
+	res := r.db.WithContext(ctx).Exec("DELETE FROM revoked_tokens WHERE expires_at < ?", now)
+	if res.Error != nil {
+		return 0, fmt.Errorf("auth: purge revoked: %w", res.Error)
+	}
+	return res.RowsAffected, nil
+}

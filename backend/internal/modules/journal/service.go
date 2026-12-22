@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -30,6 +31,7 @@ type Service struct {
 	audit  *audit.Recorder
 	hook   ConductHook
 	points PointsGranter
+	idem   *idempotency.Store
 }
 
 // NewService создаёт сервис журнала.
@@ -42,6 +44,9 @@ func (s *Service) SetConductHook(h ConductHook) { s.hook = h }
 
 // SetPointsGranter подключает начисление баллов лотами (CTR-FIN-030).
 func (s *Service) SetPointsGranter(g PointsGranter) { s.points = g }
+
+// SetIdempotency подключает хранилище ключей идемпотентности (начисление баллов).
+func (s *Service) SetIdempotency(st *idempotency.Store) { s.idem = st }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 

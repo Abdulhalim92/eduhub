@@ -341,9 +341,35 @@ func centerLoginBlocked(centerStatus, subscriptionState, role string) bool {
 	return role != "owner"
 }
 
+// StaffSuspendedMessage — отказ во входе сотруднику, приостановленному по лимиту тарифа (BR-044).
+const StaffSuspendedMessage = auth.StaffSuspendedMessage
+
 func (s *Service) buildSession(ctx context.Context, tx *gorm.DB, account *Account, m MembershipRow) (*MobileSession, error) {
 	if centerLoginBlocked(m.CenterStatus, m.SubscriptionState, m.Role) {
 		return nil, apierr.New(apierr.CodeForbidden, "Центр недоступен. Обратитесь к центру")
+	}
+	var staffID *int64
+	switch m.Role {
+	case auth.RoleTeacher:
+		st, err := s.repo.ResolveTeacher(ctx, tx, m.TenantID, account.ID, account.Phone)
+		if err != nil {
+			return nil, err
+		}
+		if st == nil {
+			return nil, apierr.New(apierr.CodeForbidden, "Нет активного сотрудника для этой роли")
+		}
+		if err := auth.StaffAccessError(st.Status); err != nil {
+			return nil, err
+		}
+		staffID = &st.ID
+	case "admin":
+		suspended, err := s.repo.StaffSuspendedByPhone(ctx, tx, m.TenantID, digitsOnly(account.Phone), m.Role)
+		if err != nil {
+			return nil, err
+		}
+		if suspended {
+			return nil, apierr.New(apierr.CodeForbidden, StaffSuspendedMessage)
+		}
 	}
 	var studentID *int64
 	if m.Role == RoleStudent {
@@ -366,7 +392,7 @@ func (s *Service) buildSession(ctx context.Context, tx *gorm.DB, account *Accoun
 		}
 	}
 	access, refresh, err := s.tokens.IssueMembership(auth.Membership{
-		AccountID: account.ID, TenantID: m.TenantID, Role: m.Role, Name: name, Phone: account.Phone, StudentID: studentID,
+		AccountID: account.ID, TenantID: m.TenantID, Role: m.Role, Name: name, Phone: account.Phone, StudentID: studentID, StaffID: staffID,
 	})
 	if err != nil {
 		return nil, err

@@ -117,16 +117,28 @@ func (r *Repository) CreateLot(ctx context.Context, tx *gorm.DB, l *PointLot) er
 	return nil
 }
 
-// ActiveLotsForUpdate блокирует лоты ученика с остатком > 0 в порядке FIFO по сроку (без срока — в конце).
-func (r *Repository) ActiveLotsForUpdate(ctx context.Context, tx *gorm.DB, centerID, studentID int64) ([]PointLot, error) {
+// ActiveLotsForUpdate блокирует неистёкшие на момент now лоты ученика с остатком > 0 в порядке FIFO по сроку (без срока — в конце, BR-030).
+func (r *Repository) ActiveLotsForUpdate(ctx context.Context, tx *gorm.DB, centerID, studentID int64, now time.Time) ([]PointLot, error) {
 	var out []PointLot
 	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("center_id = ? AND student_id = ? AND remaining > 0", centerID, studentID).
+		Where("center_id = ? AND student_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?)", centerID, studentID, now).
 		Order("expires_at ASC NULLS LAST, id ASC").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cashier: active lots: %w", err)
 	}
 	return out, nil
+}
+
+// ActivePointsBalance — сумма остатков неистёкших лотов ученика на момент now (источник истины баллов, BR-030).
+func (r *Repository) ActivePointsBalance(ctx context.Context, tx *gorm.DB, centerID, studentID int64, now time.Time) (int, error) {
+	var sum int
+	err := tx.WithContext(ctx).Model(&PointLot{}).
+		Where("center_id = ? AND student_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?)", centerID, studentID, now).
+		Select("COALESCE(SUM(remaining), 0)").Scan(&sum).Error
+	if err != nil {
+		return 0, fmt.Errorf("cashier: active points balance: %w", err)
+	}
+	return sum, nil
 }
 
 // ExpiredLotsForUpdate блокирует лоты с истёкшим сроком и остатком > 0 (для сгорания).
@@ -692,11 +704,40 @@ func (r *Repository) CreateAccrual(ctx context.Context, tx *gorm.DB, a *SalaryAc
 	return nil
 }
 
-// Accruals возвращает начисления преподавателя в диапазоне дат.
-func (r *Repository) Accruals(ctx context.Context, centerID, teacherID int64, from, to *time.Time) ([]SalaryAccrual, error) {
+// TeacherScope — явный выбор преподавателей для выборок зарплаты: все преподаватели центра или один.
+// Нулевое значение не означает «все»: оно невалидно и отклоняется репозиторием.
+type TeacherScope struct {
+	set bool
+	all bool
+	id  int64
+}
+
+// AllTeachers выбирает всех преподавателей центра.
+func AllTeachers() TeacherScope { return TeacherScope{set: true, all: true} }
+
+// OnlyTeacher выбирает одного преподавателя; id <= 0 даёт ошибку при выборке, а не «всех».
+func OnlyTeacher(id int64) TeacherScope { return TeacherScope{set: true, id: id} }
+
+// salaryScope проверяет обязательность центра и корректность выбора преподавателя и накладывает фильтры.
+func (r *Repository) salaryScope(ctx context.Context, centerID int64, scope TeacherScope) (*gorm.DB, error) {
+	if centerID <= 0 {
+		return nil, errors.New("cashier: не указан центр")
+	}
+	if !scope.set || (!scope.all && scope.id <= 0) {
+		return nil, errors.New("cashier: не указан преподаватель")
+	}
 	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
-	if teacherID != 0 {
-		q = q.Where("teacher_id = ?", teacherID)
+	if !scope.all {
+		q = q.Where("teacher_id = ?", scope.id)
+	}
+	return q, nil
+}
+
+// Accruals возвращает начисления выбранных преподавателей в диапазоне дат.
+func (r *Repository) Accruals(ctx context.Context, centerID int64, scope TeacherScope, from, to *time.Time) ([]SalaryAccrual, error) {
+	q, err := r.salaryScope(ctx, centerID, scope)
+	if err != nil {
+		return nil, err
 	}
 	if from != nil {
 		q = q.Where("at >= ?", *from)
@@ -720,10 +761,10 @@ func (r *Repository) CreateEntry(ctx context.Context, tx *gorm.DB, e *SalaryEntr
 }
 
 // Entries возвращает ручные записи зарплаты центра (опционально по преподавателю и месяцу), новые сверху.
-func (r *Repository) Entries(ctx context.Context, centerID, teacherID int64, period *time.Time) ([]SalaryEntry, error) {
-	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
-	if teacherID != 0 {
-		q = q.Where("teacher_id = ?", teacherID)
+func (r *Repository) Entries(ctx context.Context, centerID int64, scope TeacherScope, period *time.Time) ([]SalaryEntry, error) {
+	q, err := r.salaryScope(ctx, centerID, scope)
+	if err != nil {
+		return nil, err
 	}
 	if period != nil {
 		q = q.Where("period = ?", *period)
@@ -765,10 +806,10 @@ func (r *Repository) CreatePayout(ctx context.Context, tx *gorm.DB, p *SalaryPay
 }
 
 // Payouts возвращает отметки выплат центра (опционально по преподавателю и месяцу), новые сверху.
-func (r *Repository) Payouts(ctx context.Context, centerID, teacherID int64, period *time.Time) ([]SalaryPayout, error) {
-	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
-	if teacherID != 0 {
-		q = q.Where("teacher_id = ?", teacherID)
+func (r *Repository) Payouts(ctx context.Context, centerID int64, scope TeacherScope, period *time.Time) ([]SalaryPayout, error) {
+	q, err := r.salaryScope(ctx, centerID, scope)
+	if err != nil {
+		return nil, err
 	}
 	if period != nil {
 		q = q.Where("period = ?", *period)

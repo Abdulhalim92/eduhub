@@ -22,19 +22,19 @@ func TestPayWithPointsMonthlyCap50(t *testing.T) {
 	seedLot(t, db, center, students[0], 3000, time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
 
 	// Курс по умолчанию 10 баллов/сомони. 1600 баллов = 160 сомони > 150 → отказ.
-	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 1600}); asAPIError(t, err).Code != apierr.CodeValidation {
+	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 1600}, ""); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatalf("оплата свыше 50%% месяца должна отклоняться, got %v", err)
 	}
 	// 1000 баллов = 100 сомони ≤ 150 → ок.
-	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 1000}); err != nil {
+	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 1000}, ""); err != nil {
 		t.Fatalf("оплата 100 из лимита 150 допустима: %v", err)
 	}
 	// Ещё 600 баллов = 60 сомони: кумулятивно 160 > 150 → отказ.
-	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 600}); asAPIError(t, err).Code != apierr.CodeValidation {
+	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 600}, ""); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatalf("кумулятивно свыше 50%% должно отклоняться, got %v", err)
 	}
 	// Ещё 500 баллов = 50 сомони: кумулятивно ровно 150 = 50% → ок.
-	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 500}); err != nil {
+	if _, err := cash.PayWithPoints(ctx, actor(), center, cashier.PayPointsRequest{StudentID: students[0], GroupID: gid, Period: period, Points: 500}, ""); err != nil {
 		t.Fatalf("ровно 50%% допустимо: %v", err)
 	}
 }
