@@ -36,7 +36,7 @@
 |:--|:--|
 | `tenants` | `id`, `name` (уникально), `status` (`active`, `blocked`), `plan_id`, `subscription_state`, `paid_until`, `grace_until`, `created_at` |
 | `tenant_profile` | `tenant_id`, направление, описание ru и tg, логотип |
-| `branches` | `tenant_id`, `id`, адрес, координаты, `catalog_status` |
+| `branches` | `tenant_id`, `id`, название, адрес, координаты, `is_main` (ровно один главный на центр), `status` (`active`, `suspended`), `suspended_reason` (`plan_downgrade`, `plan_change`), `suspended_at`, `created_at`, `catalog_status`. Статус филиала и публикация в каталоге независимы: заявка на публикацию ссылается на филиал (`CTR-ORG-010`, `BR-044`). Группы и смены ссылаются на филиал по ключу, а не по названию |
 | `plans` | `id`, название, `price_somoni`, лимиты `max_staff`, `max_storage_mb`, `max_branches`, `archived`, `features jsonb` |
 | `tenant_flags` | `tenant_id`, `flag`, значение (`PLT-CTR-040`) |
 | `plan_changes` | `tenant_id`, `from_plan`, `to_plan`, `invoice_id`, `deferred`, `reason` |
@@ -57,7 +57,7 @@
 | Таблица | Ключевые поля |
 |:--|:--|
 | `students` | `tenant_id`, `id`, `account_id` null (теневой профиль), `full_name`, `birth_date`, `status`, `blocked_reason` |
-| `staff` | `tenant_id`, `id`, `membership_id`, `hired_at`, `fired_at`, `fire_reason` |
+| `staff` | `tenant_id`, `id`, `membership_id`, `account_id` (аккаунт человека для входа по SMS-коду, `SYS-ACC-010`), `status` (`active`, `suspended`, `fired`), `suspended_reason` (`plan_downgrade`, `plan_change`), `suspended_at`, `hired_at`, `fired_at`, `fire_reason`. Порядок приостановки и восстановления по `BR-044` — по `hired_at`, затем `id` |
 | `groups` | `tenant_id`, `id`, курс (название для показа), `course_id` (необязательная ссылка на курс: личный курс преподавателя группы или разрешённый ему курс каталога центра, `BR-042`, `BR-043`), филиал, `teacher_id`, `capacity`, период, `price_dirams`, `status`, `scale` (шкала оценок) |
 | `group_members` | `tenant_id`, `group_id`, `student_id`, `joined_at`, `left_at`, `status`; ученик в любом числе групп |
 | `rooms` | `tenant_id`, `branch_id`, название, вместимость |
