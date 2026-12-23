@@ -10,11 +10,11 @@ import (
 
 // LedgerItem — операция по балансу центра для карточки профиля (CTR-PRF-010, крит.4).
 type LedgerItem struct {
-	At           time.Time   `json:"at"`
-	Type         string      `json:"type"`
-	Amount       money.Diram `json:"amount"`
-	BalanceAfter money.Diram `json:"balanceAfter"`
-	Comment      string      `json:"comment"`
+	At           time.Time    `json:"at"`
+	Type         string       `json:"type"`
+	Amount       money.Somoni `json:"amount"`
+	BalanceAfter money.Somoni `json:"balanceAfter"`
+	Comment      string       `json:"comment"`
 }
 
 // RoleCount — число активных сотрудников по роли (для профиля).

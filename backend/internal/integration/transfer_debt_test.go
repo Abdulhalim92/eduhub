@@ -12,20 +12,20 @@ import (
 )
 
 // chargeRow возвращает сумму/оплату начисления связки (ученик, группа, месяц) в сомони; found=false — нет.
-func chargeRow(t *testing.T, db *gorm.DB, student, group int64, period string) (total, paid int64, found bool) {
+func chargeRow(t *testing.T, db *gorm.DB, student, group int64, period string) (total, paid money.Somoni, found bool) {
 	t.Helper()
 	type row struct {
-		Total int64 `gorm:"column:total_diram"`
-		Paid  int64 `gorm:"column:paid_diram"`
+		Total money.Somoni `gorm:"column:total_somoni"`
+		Paid  money.Somoni `gorm:"column:paid_somoni"`
 	}
 	var rows []row
-	if err := db.Raw("SELECT total_diram, paid_diram FROM charges WHERE student_id = ? AND group_id = ? AND to_char(period,'YYYY-MM') = ?", student, group, period).Scan(&rows).Error; err != nil {
+	if err := db.Raw("SELECT total_somoni, paid_somoni FROM charges WHERE student_id = ? AND group_id = ? AND to_char(period,'YYYY-MM') = ?", student, group, period).Scan(&rows).Error; err != nil {
 		t.Fatalf("charge row: %v", err)
 	}
 	if len(rows) == 0 {
 		return 0, 0, false
 	}
-	return money.Diram(rows[0].Total).Somoni(), money.Diram(rows[0].Paid).Somoni(), true
+	return rows[0].Total, rows[0].Paid, true
 }
 
 // secondGroup создаёт вторую группу того же преподавателя без пересечения по времени (09:00 vs 11:00).
@@ -61,13 +61,13 @@ func TestCTR_STU_010_TransferDebt(t *testing.T) {
 	}
 	// Старая связка: остаток 0, запись сохранена (total=100=оплате).
 	totalA, paidA, okA := chargeRow(t, db, students[0], gidA, period)
-	if !okA || totalA != 100 || paidA != 100 {
-		t.Fatalf("старое начисление должно остаться с остатком 0: total=%d paid=%d found=%v", totalA, paidA, okA)
+	if !okA || totalA != money.FromSomoni(100) || paidA != money.FromSomoni(100) {
+		t.Fatalf("старое начисление должно остаться с остатком 0: total=%v paid=%v found=%v", totalA, paidA, okA)
 	}
 	// Новая связка: остаток 200.
 	totalB, paidB, okB := chargeRow(t, db, students[0], gidB, period)
-	if !okB || totalB-paidB != 200 {
-		t.Fatalf("новое начисление должно иметь остаток 200: total=%d paid=%d found=%v", totalB, paidB, okB)
+	if !okB || totalB-paidB != money.FromSomoni(200) {
+		t.Fatalf("новое начисление должно иметь остаток 200: total=%v paid=%v found=%v", totalB, paidB, okB)
 	}
 	if auditCount(t, db, "charge.transferred_out") != 1 || auditCount(t, db, "charge.transferred_in") != 1 {
 		t.Fatal("должны быть записи аудита переноса (in/out)")

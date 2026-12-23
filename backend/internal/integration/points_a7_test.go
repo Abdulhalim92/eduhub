@@ -50,8 +50,8 @@ func TestPurgePointHistory24Months(t *testing.T) {
 	old := now.AddDate(-3, 0, 0)    // 3 года назад (старше 24 мес)
 	recent := now.AddDate(0, -1, 0) // месяц назад
 
-	mustExec(t, db, &cashier.PointLot{CenterID: center, StudentID: students[0], Amount: 100, Remaining: 0, GrantedAt: old, CreatedAt: old})     // удалить
-	mustExec(t, db, &cashier.PointLot{CenterID: center, StudentID: students[0], Amount: 100, Remaining: 50, GrantedAt: old, CreatedAt: old})    // активный — оставить
+	mustExec(t, db, &cashier.PointLot{CenterID: center, StudentID: students[0], Amount: 100, Remaining: 0, GrantedAt: old, CreatedAt: old})       // удалить
+	mustExec(t, db, &cashier.PointLot{CenterID: center, StudentID: students[0], Amount: 100, Remaining: 50, GrantedAt: old, CreatedAt: old})      // активный — оставить
 	mustExec(t, db, &cashier.PointLot{CenterID: center, StudentID: students[0], Amount: 100, Remaining: 0, GrantedAt: recent, CreatedAt: recent}) // недавний — оставить
 
 	n, err := cash.PurgePointHistory(ctx, actor(), center, now)

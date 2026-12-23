@@ -131,7 +131,7 @@ type AddStudentRequest struct {
 
 // StudentResult — ученик + выданные данные для входа.
 type StudentResult struct {
-	Student     StudentDTO          `json:"student"`
+	Student     StudentDTO         `json:"student"`
 	Credentials credentials.Issued `json:"credentials"`
 }
 

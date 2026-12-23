@@ -41,11 +41,11 @@ func do(r *gin.Engine, method, path string) int {
 
 func TestCenterWritableGate(t *testing.T) {
 	cases := []struct {
-		name            string
-		role            string
-		writable        bool
-		method, path    string
-		wantStatusCode  int
+		name           string
+		role           string
+		writable       bool
+		method, path   string
+		wantStatusCode int
 	}{
 		{"запись в доступный центр проходит", auth.RoleCenterAdmin, true, http.MethodPost, "/centers/5/staff", http.StatusOK},
 		{"запись в недоступный центр — 409", auth.RoleCenterAdmin, false, http.MethodPost, "/centers/5/staff", http.StatusConflict},

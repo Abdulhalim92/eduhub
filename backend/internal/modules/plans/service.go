@@ -41,7 +41,7 @@ func (s *Service) List(ctx context.Context) (ListResponse, error) {
 		return ListResponse{}, err
 	}
 	dtos := make([]DTO, 0, len(items))
-	var mrr int64
+	var mrr money.Somoni
 	activeCount := 0
 	for _, p := range items {
 		centers := stats.CentersByPlan[p.ID]
@@ -89,7 +89,7 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, req CreateReque
 	p := Plan{
 		ID:             "plan-" + uuid.NewString()[:8],
 		Name:           name,
-		PriceDiram:     money.FromSomoni(*req.Price),
+		PriceDiram:     *req.Price,
 		LimitStaff:     limits.Staff,
 		LimitStorageGB: limits.StorageGB,
 		LimitBranches:  limits.Branches,
@@ -105,7 +105,7 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, req CreateReque
 		EntityType: "plan",
 		EntityID:   p.ID,
 		EntityName: p.Name,
-		After:      map[string]any{"price": p.PriceDiram.Somoni(), "limits": limits, "modules": modulesOf(p)},
+		After:      map[string]any{"price": p.PriceDiram, "limits": limits, "modules": modulesOf(p)},
 	}); err != nil {
 		return DTO{}, err
 	}
@@ -139,7 +139,7 @@ func (s *Service) Update(ctx context.Context, actor audit.Actor, id string, req 
 	if req.Price != nil || req.Limits != nil || req.Modules != nil {
 		fields := map[string]string{}
 		free := p.PriceDiram == 0
-		price := p.PriceDiram.Somoni()
+		price := p.PriceDiram
 		if req.Price != nil {
 			price = *req.Price
 		}
@@ -148,7 +148,7 @@ func (s *Service) Update(ctx context.Context, actor audit.Actor, id string, req 
 		if len(fields) > 0 {
 			return DTO{}, apierr.Validation("Проверьте данные тарифа", fields)
 		}
-		p.PriceDiram = money.FromSomoni(price)
+		p.PriceDiram = price
 		if req.Limits != nil {
 			p.LimitStaff, p.LimitStorageGB, p.LimitBranches = limits.Staff, limits.StorageGB, limits.Branches
 		}
@@ -195,20 +195,20 @@ func (s *Service) Update(ctx context.Context, actor audit.Actor, id string, req 
 	return toDTO(*p, len(onPlan)), nil
 }
 
-func (s *Service) validatePrice(price *int64, free bool, fields map[string]string) {
+func (s *Service) validatePrice(price *money.Somoni, free bool, fields map[string]string) {
 	if price == nil {
-		fields["price"] = "Цена — целое число сомони"
+		fields["price"] = "Цена — сумма в сомони (до двух знаков)"
 		return
 	}
-	if *price < 0 || *price > maxPriceSomoni {
-		fields["price"] = "Цена — целое число сомони"
+	if *price < 0 || *price > money.FromSomoni(maxPriceSomoni) {
+		fields["price"] = "Цена — сумма в сомони (до двух знаков)"
 		return
 	}
 	if free && *price != 0 {
 		fields["price"] = "Стартовый тариф остаётся бесплатным"
 		return
 	}
-	if !free && *price < 1 {
+	if !free && *price < money.FromDirams(1) {
 		fields["price"] = "Цена должна быть больше 0"
 	}
 }
@@ -269,7 +269,7 @@ func modulesOf(p Plan) Modules {
 
 func snapshot(p Plan) map[string]any {
 	return map[string]any{
-		"price":   p.PriceDiram.Somoni(),
+		"price":   p.PriceDiram,
 		"limits":  Limits{Staff: p.LimitStaff, StorageGB: p.LimitStorageGB, Branches: p.LimitBranches},
 		"modules": modulesOf(p),
 		"active":  p.Active,

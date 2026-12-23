@@ -31,8 +31,8 @@ func (h *Handler) request(c *gin.Context) {
 		return
 	}
 	var req UploadRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.RequestUpload(c.Request.Context(), auth.ActorFrom(c), id, req)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/line/eduhub-backend/pkg/money"
 	"time"
 )
 
@@ -48,12 +49,12 @@ func (e *demoEnv) buildSalary() {
 		defaults[teacher3] = demoScheme{typ: "fixed", rate: 10000}
 	}
 	for tid, s := range defaults {
-		e.exec(`INSERT INTO salary_schemes (center_id, teacher_id, group_id, type, rate_diram, percent, lesson_price_diram)
-			VALUES (?, ?, NULL, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, demoCenterID, tid, s.typ, s.rate, s.percent, s.lessonPrice)
+		e.exec(`INSERT INTO salary_schemes (center_id, teacher_id, group_id, type, rate_somoni, percent, lesson_price_somoni)
+			VALUES (?, ?, NULL, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, demoCenterID, tid, s.typ, money.FromDirams(s.rate), s.percent, money.FromDirams(s.lessonPrice))
 	}
 	for k, s := range specific {
-		e.exec(`INSERT INTO salary_schemes (center_id, teacher_id, group_id, type, rate_diram, percent, lesson_price_diram)
-			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, demoCenterID, k[0], k[1], s.typ, s.rate, s.percent, s.lessonPrice)
+		e.exec(`INSERT INTO salary_schemes (center_id, teacher_id, group_id, type, rate_somoni, percent, lesson_price_somoni)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, demoCenterID, k[0], k[1], s.typ, money.FromDirams(s.rate), s.percent, money.FromDirams(s.lessonPrice))
 	}
 
 	accrued := map[[2]int64]int64{}
@@ -82,11 +83,11 @@ func (e *demoEnv) buildSalary() {
 		case "perhead":
 			amount, detail = sc.rate*int64(present), fmt.Sprintf("%d присутствовало × %d сомони", present, sc.rate/100)
 		default:
-			amount, detail = sc.lessonPrice*int64(present)*int64(sc.percent)/100, fmt.Sprintf("%d%% от оплаты занятия, присутствовало %d", sc.percent, present)
+			amount, detail = money.FromDirams(sc.lessonPrice).Percent(int64(sc.percent)).MulRatio(int64(present), 1).Dirams(), fmt.Sprintf("%d%% от оплаты занятия, присутствовало %d", sc.percent, present)
 		}
 		at := atTime(l.date, l.g.Start).Add(time.Duration(l.g.Dur+5) * time.Minute)
-		e.exec(`INSERT INTO salary_accruals (center_id, teacher_id, lesson_id, amount_diram, scheme_type, detail, at)
-			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (lesson_id) DO NOTHING`, demoCenterID, l.g.TeacherID, l.id, amount, sc.typ, detail, at)
+		e.exec(`INSERT INTO salary_accruals (center_id, teacher_id, lesson_id, amount_somoni, scheme_type, detail, at)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (lesson_id) DO NOTHING`, demoCenterID, l.g.TeacherID, l.id, money.FromDirams(amount), sc.typ, detail, at)
 		accrued[[2]int64{l.g.TeacherID, monthStart(l.date, 0).Unix()}] += amount
 	}
 
@@ -109,8 +110,8 @@ func (e *demoEnv) buildSalary() {
 	net := map[[2]int64]int64{}
 	for _, en := range entries {
 		period := monthStart(e.today, en.mo)
-		e.exec(`INSERT INTO salary_entries (center_id, teacher_id, kind, amount_diram, reason, period, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			demoCenterID, en.teacher, en.kind, en.amount, en.reason, period, demoAdminName)
+		e.exec(`INSERT INTO salary_entries (center_id, teacher_id, kind, amount_somoni, reason, period, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			demoCenterID, en.teacher, en.kind, money.FromDirams(en.amount), en.reason, period, demoAdminName)
 		sign := int64(1)
 		if en.kind != "bonus" {
 			sign = -1
@@ -128,8 +129,8 @@ func (e *demoEnv) buildSalary() {
 			if amount <= 0 {
 				continue
 			}
-			e.exec(`INSERT INTO salary_payouts (center_id, teacher_id, period, amount_diram, paid_by, paid_at) VALUES (?, ?, ?, ?, ?, ?)
-				ON CONFLICT DO NOTHING`, demoCenterID, tid, period, amount, demoAdminName, atTime(period.AddDate(0, 1, 4), "11:00"))
+			e.exec(`INSERT INTO salary_payouts (center_id, teacher_id, period, amount_somoni, paid_by, paid_at) VALUES (?, ?, ?, ?, ?, ?)
+				ON CONFLICT DO NOTHING`, demoCenterID, tid, period, money.FromDirams(amount), demoAdminName, atTime(period.AddDate(0, 1, 4), "11:00"))
 		}
 	}
 }

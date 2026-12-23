@@ -21,12 +21,12 @@ func connectionToDTO(c *Connection) ConnectionDTO {
 
 // UnmatchedDTO — неразобранный платёж эквайринга.
 type UnmatchedDTO struct {
-	ID         int64       `json:"id"`
-	EventID    string      `json:"eventId"`
-	Amount     money.Diram `json:"amount"`
-	StudentRef string      `json:"studentRef"`
-	Resolved   bool        `json:"resolved"`
-	CreatedAt  time.Time   `json:"createdAt"`
+	ID         int64        `json:"id"`
+	EventID    string       `json:"eventId"`
+	Amount     money.Somoni `json:"amount"`
+	StudentRef string       `json:"studentRef"`
+	Resolved   bool         `json:"resolved"`
+	CreatedAt  time.Time    `json:"createdAt"`
 }
 
 func unmatchedToDTO(u *Unmatched) UnmatchedDTO {

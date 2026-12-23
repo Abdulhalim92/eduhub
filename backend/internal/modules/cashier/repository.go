@@ -163,15 +163,15 @@ func (r *Repository) SaveLot(ctx context.Context, tx *gorm.DB, l *PointLot) erro
 
 // PointsPaidForCharge возвращает сумму (деньгами) уже оплаченную баллами по начислению — для контроля
 // доли оплаты баллами (CTR-FIN-030, Q-029: не более 50% стоимости месяца).
-func (r *Repository) PointsPaidForCharge(ctx context.Context, tx *gorm.DB, chargeID int64) (money.Diram, error) {
-	var sum int64
+func (r *Repository) PointsPaidForCharge(ctx context.Context, tx *gorm.DB, chargeID int64) (money.Somoni, error) {
+	var sum money.Somoni
 	err := tx.WithContext(ctx).Model(&Payment{}).
 		Where("charge_id = ? AND method = ? AND status = ?", chargeID, MethodPoints, PayPaid).
-		Select("COALESCE(SUM(final_diram), 0)").Scan(&sum).Error
+		Select("COALESCE(SUM(final_somoni), 0)").Scan(&sum).Error
 	if err != nil {
 		return 0, fmt.Errorf("cashier: points paid for charge: %w", err)
 	}
-	return money.Diram(sum), nil
+	return sum, nil
 }
 
 // DeleteConsumedLotsBefore удаляет полностью потреблённые лоты (remaining = 0) с датой начисления раньше
@@ -397,8 +397,8 @@ func (r *Repository) UpsertScheme(ctx context.Context, tx *gorm.DB, s *SalarySch
 		s.ID = existing.ID
 		s.CreatedAt = existing.CreatedAt
 		if uerr := tx.WithContext(ctx).Model(&SalaryScheme{}).Where("id = ?", existing.ID).Updates(map[string]any{
-			"type": s.Type, "rate_diram": s.RateDiram, "percent": s.Percent,
-			"lesson_price_diram": s.LessonPriceDiram, "updated_at": time.Now().UTC(),
+			"type": s.Type, "rate_somoni": s.RateDiram, "percent": s.Percent,
+			"lesson_price_somoni": s.LessonPriceDiram, "updated_at": time.Now().UTC(),
 		}).Error; uerr != nil {
 			return fmt.Errorf("cashier: update scheme: %w", uerr)
 		}
@@ -517,18 +517,18 @@ func (r *Repository) ActiveRecurring(ctx context.Context, tx *gorm.DB, centerID 
 
 // StudentGroupPrice — активный ученик с группой и ценой группы для месячной задачи.
 type StudentGroupPrice struct {
-	StudentID  int64       `gorm:"column:student_id"`
-	GroupID    int64       `gorm:"column:group_id"`
-	PriceDiram money.Diram `gorm:"column:price_diram"`
+	StudentID  int64        `gorm:"column:student_id"`
+	GroupID    int64        `gorm:"column:group_id"`
+	PriceDiram money.Somoni `gorm:"column:price_somoni"`
 }
 
 // ActiveStudentsWithGroup возвращает активных учеников центра с активной группой и заданной ценой (>0).
 func (r *Repository) ActiveStudentsWithGroup(ctx context.Context, tx *gorm.DB, centerID int64) ([]StudentGroupPrice, error) {
 	var out []StudentGroupPrice
 	err := tx.WithContext(ctx).Raw(`
-		SELECT s.id AS student_id, s.group_id AS group_id, g.price_diram AS price_diram
+		SELECT s.id AS student_id, s.group_id AS group_id, g.price_somoni AS price_somoni
 		FROM students s JOIN groups g ON g.id = s.group_id
-		WHERE s.center_id = ? AND s.status = 'active' AND g.status = 'active' AND g.price_diram > 0
+		WHERE s.center_id = ? AND s.status = 'active' AND g.status = 'active' AND g.price_somoni > 0
 		ORDER BY s.id`, centerID).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cashier: active students with group: %w", err)
@@ -609,9 +609,9 @@ func (r *Repository) LockChargeByID(ctx context.Context, tx *gorm.DB, centerID, 
 }
 
 // AddStudentOverpay изменяет лишний остаток ученика (не ниже 0).
-func (r *Repository) AddStudentOverpay(ctx context.Context, tx *gorm.DB, studentID int64, delta money.Diram) error {
+func (r *Repository) AddStudentOverpay(ctx context.Context, tx *gorm.DB, studentID int64, delta money.Somoni) error {
 	err := tx.WithContext(ctx).Table("students").Where("id = ?", studentID).
-		Update("overpay_diram", gorm.Expr("GREATEST(overpay_diram + ?, 0)", int64(delta))).Error
+		Update("overpay_somoni", gorm.Expr("GREATEST(overpay_somoni + ?, 0)", delta)).Error
 	if err != nil {
 		return fmt.Errorf("cashier: add overpay: %w", err)
 	}

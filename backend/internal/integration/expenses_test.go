@@ -39,7 +39,7 @@ func TestCTR_FIN_080_AddAndValidate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("добавление расхода: %v", err)
 	}
-	if e.Amount.Somoni() != 3000 || e.Category != "rent" || e.Status != cashier.ExpenseActive {
+	if e.Amount != money.FromSomoni(3000) || e.Category != "rent" || e.Status != cashier.ExpenseActive {
 		t.Fatalf("неверный расход: %+v", e)
 	}
 	list, err := svc.ListExpenses(ctx, center, "", "")

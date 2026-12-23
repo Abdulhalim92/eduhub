@@ -22,15 +22,15 @@ const (
 // TopUpRequest — запрос центра на пополнение баланса на платформе (PLT-BAL-030, CTR-STL-010, Q-018).
 // Фактическое пополнение выполняет платформа (finance.TopUp); запрос затем закрывается резолвом.
 type TopUpRequest struct {
-	ID          int64       `gorm:"column:id;primaryKey"`
-	CenterID    int64       `gorm:"column:center_id"`
-	AmountDiram money.Diram `gorm:"column:amount_diram"`
-	Note        string      `gorm:"column:note"`
-	Status      string      `gorm:"column:status"`
-	CreatedBy   string      `gorm:"column:created_by"`
-	CreatedAt   time.Time   `gorm:"column:created_at"`
-	ResolvedBy  *string     `gorm:"column:resolved_by"`
-	ResolvedAt  *time.Time  `gorm:"column:resolved_at"`
+	ID          int64        `gorm:"column:id;primaryKey"`
+	CenterID    int64        `gorm:"column:center_id"`
+	AmountDiram money.Somoni `gorm:"column:amount_somoni"`
+	Note        string       `gorm:"column:note"`
+	Status      string       `gorm:"column:status"`
+	CreatedBy   string       `gorm:"column:created_by"`
+	CreatedAt   time.Time    `gorm:"column:created_at"`
+	ResolvedBy  *string      `gorm:"column:resolved_by"`
+	ResolvedAt  *time.Time   `gorm:"column:resolved_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -38,13 +38,13 @@ func (TopUpRequest) TableName() string { return "topup_requests" }
 
 // TopUpRequestDTO — запрос на пополнение для ответа.
 type TopUpRequestDTO struct {
-	ID         int64       `json:"id"`
-	CenterID   int64       `json:"centerId"`
-	CenterName string      `json:"centerName,omitempty"`
-	Amount     money.Diram `json:"amount"`
-	Note       string      `json:"note"`
-	Status     string      `json:"status"`
-	CreatedAt  time.Time   `json:"createdAt"`
+	ID         int64        `json:"id"`
+	CenterID   int64        `json:"centerId"`
+	CenterName string       `json:"centerName,omitempty"`
+	Amount     money.Somoni `json:"amount"`
+	Note       string       `json:"note"`
+	Status     string       `json:"status"`
+	CreatedAt  time.Time    `json:"createdAt"`
 }
 
 func toTopUpDTO(r TopUpRequest) TopUpRequestDTO {
@@ -53,18 +53,18 @@ func toTopUpDTO(r TopUpRequest) TopUpRequestDTO {
 
 // LedgerItem — проводка по балансу центра для раздела «Баланс и счета» (CTR-STL-010).
 type LedgerItem struct {
-	At           time.Time   `json:"at"`
-	Type         string      `json:"type"`
-	Amount       money.Diram `json:"amount"`
-	BalanceAfter money.Diram `json:"balanceAfter"`
-	Comment      string      `json:"comment"`
+	At           time.Time    `json:"at"`
+	Type         string       `json:"type"`
+	Amount       money.Somoni `json:"amount"`
+	BalanceAfter money.Somoni `json:"balanceAfter"`
+	Comment      string       `json:"comment"`
 }
 
 // SettlementDTO — раздел «Баланс и счета» кабинета центра (CTR-STL-010): баланс на платформе,
 // доступно к расходу, остаток SMS, последние проводки, открытые счета и запросы пополнения.
 type SettlementDTO struct {
-	Balance       money.Diram       `json:"balance"`
-	Available     money.Diram       `json:"available"`
+	Balance       money.Somoni      `json:"balance"`
+	Available     money.Somoni      `json:"available"`
 	SMSBalance    int               `json:"smsBalance"`
 	Ledger        []LedgerItem      `json:"ledger"`
 	Invoices      []InvoiceDTO      `json:"invoices"`
@@ -140,18 +140,18 @@ func (s *Service) OwnerPayFromBalance(ctx context.Context, actor audit.Actor, ce
 
 // TopUpRequestInput — тело запроса на пополнение баланса.
 type TopUpRequestInput struct {
-	Amount int64  `json:"amount"` // сомони
-	Note   string `json:"note"`
+	Amount money.Somoni `json:"amount"`
+	Note   string       `json:"note"`
 }
 
 // RequestTopUp создаёт запрос центра на пополнение баланса (Q-018, CTR-STL-010): фактическое
 // пополнение выполняет платформа (PLT-BAL-030), запрос фиксируется в журнале аудита.
 func (s *Service) RequestTopUp(ctx context.Context, actor audit.Actor, centerID int64, in TopUpRequestInput) (TopUpRequestDTO, error) {
-	if in.Amount < 1 || in.Amount > 1_000_000 {
-		return TopUpRequestDTO{}, apierr.Field("Сумма пополнения — целое число от 1 до 1 000 000 сомони", "amount", "От 1 до 1 000 000")
+	if in.Amount < money.FromDirams(1) || in.Amount > money.FromSomoni(1_000_000) {
+		return TopUpRequestDTO{}, apierr.Field("Сумма пополнения — от 0.01 до 1 000 000 сомони", "amount", "От 1 до 1 000 000")
 	}
 	req := TopUpRequest{
-		CenterID: centerID, AmountDiram: money.FromSomoni(in.Amount), Note: strings.TrimSpace(in.Note),
+		CenterID: centerID, AmountDiram: in.Amount, Note: strings.TrimSpace(in.Note),
 		Status: TopUpPending, CreatedBy: actor.Name, CreatedAt: time.Now().UTC(),
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {

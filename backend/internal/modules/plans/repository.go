@@ -20,7 +20,7 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // List возвращает все тарифы, отсортированные по цене (как в контракте plans.list).
 func (r *Repository) List(ctx context.Context) ([]Plan, error) {
 	var out []Plan
-	if err := r.db.WithContext(ctx).Order("price_diram ASC, name ASC").Find(&out).Error; err != nil {
+	if err := r.db.WithContext(ctx).Order("price_somoni ASC, name ASC").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("plans: list: %w", err)
 	}
 	return out, nil
@@ -110,7 +110,7 @@ func (r *Repository) AggregateStats(ctx context.Context, nearThresholdPct int) (
 	var paid int64
 	err = r.db.WithContext(ctx).Table("centers AS c").
 		Joins("JOIN plans p ON p.id = c.plan_id").
-		Where("c.status = 'active' AND p.price_diram > 0").
+		Where("c.status = 'active' AND p.price_somoni > 0").
 		Count(&paid).Error
 	if err != nil {
 		return Stats{}, fmt.Errorf("plans: paid centers: %w", err)

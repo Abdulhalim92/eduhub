@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/line/eduhub-backend/pkg/money"
 	"time"
 
 	"gorm.io/gorm"
@@ -177,24 +178,24 @@ func (r *Repository) LessonsPaid(ctx context.Context, studentID int64, groupID *
 
 // ReceiptRow — электронный чек ученика.
 type ReceiptRow struct {
-	ID            int64      `gorm:"column:id"`
-	ReceiptNo     string     `gorm:"column:receipt_no"`
-	Purpose       string     `gorm:"column:purpose"`
-	AmountDiram   int64      `gorm:"column:amount_diram"`
-	DiscountDiram int64      `gorm:"column:discount_diram"`
-	FinalDiram    int64      `gorm:"column:final_diram"`
-	Method        string     `gorm:"column:method"`
-	Lessons       int        `gorm:"column:lessons"`
-	Status        string     `gorm:"column:status"`
-	CreatedAt     time.Time  `gorm:"column:created_at"`
-	RefundedAt    *time.Time `gorm:"column:refunded_at"`
+	ID            int64        `gorm:"column:id"`
+	ReceiptNo     string       `gorm:"column:receipt_no"`
+	Purpose       string       `gorm:"column:purpose"`
+	AmountDiram   money.Somoni `gorm:"column:amount_somoni"`
+	DiscountDiram money.Somoni `gorm:"column:discount_somoni"`
+	FinalDiram    money.Somoni `gorm:"column:final_somoni"`
+	Method        string       `gorm:"column:method"`
+	Lessons       int          `gorm:"column:lessons"`
+	Status        string       `gorm:"column:status"`
+	CreatedAt     time.Time    `gorm:"column:created_at"`
+	RefundedAt    *time.Time   `gorm:"column:refunded_at"`
 }
 
 // Receipts возвращает чеки ученика (новые сверху).
 func (r *Repository) Receipts(ctx context.Context, studentID int64) ([]ReceiptRow, error) {
 	var out []ReceiptRow
 	err := r.db.WithContext(ctx).Table("payments").
-		Select("id, receipt_no, purpose, amount_diram, discount_diram, final_diram, method, lessons, status, created_at, refunded_at").
+		Select("id, receipt_no, purpose, amount_somoni, discount_somoni, final_somoni, method, lessons, status, created_at, refunded_at").
 		Where("student_id = ?", studentID).Order("id DESC").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("student: receipts: %w", err)

@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"testing"
 	"time"
 
@@ -25,7 +26,7 @@ func TestSelfPay_StudentPaysMonthWithPoints(t *testing.T) {
 
 	// Долг виден ученику.
 	before, err := svc.ChargesFor(ctx, students[0], center)
-	if err != nil || len(before) != 1 || before[0].Outstanding.Somoni() != 300 {
+	if err != nil || len(before) != 1 || before[0].Outstanding != money.FromSomoni(300) {
 		t.Fatalf("долг ученика: %+v / %v", before, err)
 	}
 
@@ -34,11 +35,11 @@ func TestSelfPay_StudentPaysMonthWithPoints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("оплата баллами учеником: %v", err)
 	}
-	if p.Final.Somoni() != 50 || p.Method != "points" {
+	if p.Final != money.FromSomoni(50) || p.Method != "points" {
 		t.Fatalf("запись оплаты неверна: %+v", p)
 	}
-	if outstandingOf(t, cash, center, students[0], period) != 250 {
-		t.Fatalf("долг после оплаты должен быть 250, got %d", outstandingOf(t, cash, center, students[0], period))
+	if outstandingOf(t, cash, center, students[0], period) != money.FromSomoni(250) {
+		t.Fatalf("долг после оплаты должен быть 250, got %v", outstandingOf(t, cash, center, students[0], period))
 	}
 	if studentCoin(t, db, students[0]) != 0 {
 		t.Fatalf("баллы ученика должны списаться до 0, got %d", studentCoin(t, db, students[0]))
@@ -67,11 +68,11 @@ func TestSelfPay_ParentPaysChild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("оплата родителем: %v", err)
 	}
-	if p.Final.Somoni() != 50 {
+	if p.Final != money.FromSomoni(50) {
 		t.Fatalf("оплата родителем неверна: %+v", p)
 	}
 	ch, err := psvc.ChildCharges(ctx, g.AccountID, students[0])
-	if err != nil || len(ch) != 1 || ch[0].Outstanding.Somoni() != 250 {
+	if err != nil || len(ch) != 1 || ch[0].Outstanding != money.FromSomoni(250) {
 		t.Fatalf("долг ребёнка после оплаты: %+v / %v", ch, err)
 	}
 	// Чужой ребёнок (нет связи опеки) — NOT_FOUND.

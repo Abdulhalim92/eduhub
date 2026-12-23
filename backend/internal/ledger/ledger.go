@@ -1,6 +1,6 @@
 // Package ledger — единственное место изменения баланса центра. Любое списание/пополнение
 // идёт в транзакции вызова, под блокировкой строки центра (FOR UPDATE), с записью проводки.
-// Баланс центра (centers.balance_diram) — проверяемый кэш; источник истины — сумма проводок.
+// Баланс центра (centers.balance_somoni) — проверяемый кэш; источник истины — сумма проводок.
 // См. .claude/rules/money.md (BR-005, атомарность, append-only).
 package ledger
 
@@ -17,17 +17,17 @@ import (
 
 // Entry — проводка по балансу (таблица ledger, только добавление).
 type Entry struct {
-	ID                int64       `gorm:"column:id;primaryKey"`
-	CenterID          int64       `gorm:"column:center_id"`
-	At                time.Time   `gorm:"column:at"`
-	Type              string      `gorm:"column:type"` // topup | charge
-	AmountDiram       money.Diram `gorm:"column:amount_diram"`
-	BalanceAfterDiram money.Diram `gorm:"column:balance_after_diram"`
-	Method            string      `gorm:"column:method"`
-	Reference         string      `gorm:"column:reference"`
-	InvoiceID         *string     `gorm:"column:invoice_id"`
-	ActorName         string      `gorm:"column:actor_name"`
-	Comment           string      `gorm:"column:comment"`
+	ID                int64        `gorm:"column:id;primaryKey"`
+	CenterID          int64        `gorm:"column:center_id"`
+	At                time.Time    `gorm:"column:at"`
+	Type              string       `gorm:"column:type"` // topup | charge
+	AmountDiram       money.Somoni `gorm:"column:amount_somoni"`
+	BalanceAfterDiram money.Somoni `gorm:"column:balance_after_somoni"`
+	Method            string       `gorm:"column:method"`
+	Reference         string       `gorm:"column:reference"`
+	InvoiceID         *string      `gorm:"column:invoice_id"`
+	ActorName         string       `gorm:"column:actor_name"`
+	Comment           string       `gorm:"column:comment"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -43,8 +43,8 @@ type Meta struct {
 }
 
 type lockRow struct {
-	BalanceDiram money.Diram `gorm:"column:balance_diram"`
-	Status       string      `gorm:"column:status"`
+	BalanceDiram money.Somoni `gorm:"column:balance_somoni"`
+	Status       string       `gorm:"column:status"`
 }
 
 // lockCenter блокирует строку центра (FOR UPDATE) и читает баланс/статус.
@@ -52,7 +52,7 @@ func lockCenter(ctx context.Context, tx *gorm.DB, centerID int64) (lockRow, erro
 	var row lockRow
 	res := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
 		Table("centers").
-		Select("balance_diram", "status").
+		Select("balance_somoni", "status").
 		Where("id = ?", centerID).
 		Scan(&row)
 	if res.Error != nil {
@@ -64,9 +64,9 @@ func lockCenter(ctx context.Context, tx *gorm.DB, centerID int64) (lockRow, erro
 	return row, nil
 }
 
-func write(ctx context.Context, tx *gorm.DB, centerID int64, newBalance money.Diram, entryType string, amount money.Diram, m Meta) error {
+func write(ctx context.Context, tx *gorm.DB, centerID int64, newBalance money.Somoni, entryType string, amount money.Somoni, m Meta) error {
 	if err := tx.WithContext(ctx).Exec(
-		"UPDATE centers SET balance_diram = ?, updated_at = now() WHERE id = ?", int64(newBalance), centerID,
+		"UPDATE centers SET balance_somoni = ?, updated_at = now() WHERE id = ?", newBalance, centerID,
 	).Error; err != nil {
 		return fmt.Errorf("ledger: update balance: %w", err)
 	}
@@ -91,7 +91,7 @@ func write(ctx context.Context, tx *gorm.DB, centerID int64, newBalance money.Di
 // Charge списывает сумму с баланса в пределах доступного остатка (BR-005). Овердрафт в первой
 // версии отключён (спека 2.9, Q-002): уход баланса в минус запрещён, лимит не учитывается.
 // Вызывается внутри транзакции; возвращает остаток после списания.
-func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram, m Meta) (money.Diram, error) {
+func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Somoni, m Meta) (money.Somoni, error) {
 	if amount <= 0 {
 		return 0, apierr.Validation("Сумма списания должна быть положительной", nil)
 	}
@@ -101,8 +101,8 @@ func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram
 	}
 	if row.BalanceDiram < amount {
 		return 0, apierr.Field(
-			fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %d, нужно %d сомони",
-				row.BalanceDiram.Somoni(), amount.Somoni()),
+			fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %s, нужно %s сомони",
+				row.BalanceDiram, amount),
 			"balance", "Пополните баланс")
 	}
 	newBalance := row.BalanceDiram - amount
@@ -116,7 +116,7 @@ func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram
 // сторнировано, уменьшает баланс на amount (в пределах доступного — овердрафт отключён) и пишет
 // проводку storno со ссылкой на origID. Исходная проводка не меняется (append-only, BR-010).
 // amount — положительная сумма сторнируемого пополнения. Вызывается внутри транзакции.
-func Reverse(ctx context.Context, tx *gorm.DB, centerID, origID int64, amount money.Diram, m Meta) (money.Diram, error) {
+func Reverse(ctx context.Context, tx *gorm.DB, centerID, origID int64, amount money.Somoni, m Meta) (money.Somoni, error) {
 	if amount <= 0 {
 		return 0, apierr.Validation("Сумма сторно должна быть положительной", nil)
 	}
@@ -135,8 +135,8 @@ func Reverse(ctx context.Context, tx *gorm.DB, centerID, origID int64, amount mo
 	}
 	if row.BalanceDiram < amount {
 		return 0, apierr.Field(
-			fmt.Sprintf("Недостаточно средств для сторно: доступно %d, сторно %d сомони",
-				row.BalanceDiram.Somoni(), amount.Somoni()),
+			fmt.Sprintf("Недостаточно средств для сторно: доступно %s, сторно %s сомони",
+				row.BalanceDiram, amount),
 			"balance", "Сторно невозможно: средства пополнения уже израсходованы")
 	}
 	newBalance := row.BalanceDiram - amount
@@ -147,7 +147,7 @@ func Reverse(ctx context.Context, tx *gorm.DB, centerID, origID int64, amount mo
 }
 
 // TopUp пополняет баланс. Вызывается внутри транзакции; возвращает новый остаток.
-func TopUp(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Diram, m Meta) (money.Diram, error) {
+func TopUp(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Somoni, m Meta) (money.Somoni, error) {
 	if amount <= 0 {
 		return 0, apierr.Validation("Сумма пополнения должна быть положительной", nil)
 	}

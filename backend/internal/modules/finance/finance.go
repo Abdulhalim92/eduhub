@@ -24,15 +24,15 @@ import (
 
 // LedgerDTO — проводка для ответа. Деньги — целые сомони.
 type LedgerDTO struct {
-	ID           int64       `json:"id"`
-	At           time.Time   `json:"at"`
-	Type         string      `json:"type"`
-	Amount       money.Diram `json:"amount"`
-	BalanceAfter money.Diram `json:"balanceAfter"`
-	Method       string      `json:"method"`
-	Reference    string      `json:"reference"`
-	InvoiceID    *string     `json:"invoiceId"`
-	Comment      string      `json:"comment"`
+	ID           int64        `json:"id"`
+	At           time.Time    `json:"at"`
+	Type         string       `json:"type"`
+	Amount       money.Somoni `json:"amount"`
+	BalanceAfter money.Somoni `json:"balanceAfter"`
+	Method       string       `json:"method"`
+	Reference    string       `json:"reference"`
+	InvoiceID    *string      `json:"invoiceId"`
+	Comment      string       `json:"comment"`
 }
 
 // Response — ответ finance.get.
@@ -44,8 +44,8 @@ type Response struct {
 
 // SetOverdraftRequest — тело PUT /centers/{id}/overdraft.
 type SetOverdraftRequest struct {
-	Limit  *int64 `json:"limit"` // сомони
-	Reason string `json:"reason"`
+	Limit  *money.Somoni `json:"limit"`
+	Reason string        `json:"reason"`
 }
 
 // Repository читает проводки и обновляет лимит овердрафта.
@@ -111,7 +111,7 @@ func (s *Service) TopUp(ctx context.Context, actor audit.Actor, centerID int64, 
 		if len(fields) > 0 {
 			return centers.DTO{}, apierr.Validation("Проверьте данные пополнения", fields)
 		}
-		amount := money.FromSomoni(in.ReceivedAmount)
+		amount := in.ReceivedAmount
 		newBalance, err := ledger.TopUp(ctx, tx, centerID, amount, ledger.Meta{
 			Method: in.Method, Reference: in.Reference, ActorName: actor.Name, Comment: in.Comment,
 		})
@@ -120,7 +120,7 @@ func (s *Service) TopUp(ctx context.Context, actor audit.Actor, centerID int64, 
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "balance.topup", EntityType: "center", EntityID: strconv.FormatInt(centerID, 10),
-			After: map[string]any{"balance": newBalance.Somoni()}, Reason: in.Method + " · " + in.Reference,
+			After: map[string]any{"balance": newBalance}, Reason: in.Method + " · " + in.Reference,
 		}); err != nil {
 			return centers.DTO{}, err
 		}
@@ -165,8 +165,8 @@ func (s *Service) ReverseTopUp(ctx context.Context, actor audit.Actor, centerID 
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "balance.storno", EntityType: "center", EntityID: strconv.FormatInt(centerID, 10),
-			Before: map[string]any{"entryId": orig.ID, "amount": orig.AmountDiram.Somoni()},
-			After:  map[string]any{"balance": newBalance.Somoni()}, Reason: reason,
+			Before: map[string]any{"entryId": orig.ID, "amount": orig.AmountDiram},
+			After:  map[string]any{"balance": newBalance}, Reason: reason,
 		}); err != nil {
 			return centers.DTO{}, err
 		}
@@ -210,8 +210,8 @@ func (h *Handler) topUp(c *gin.Context) {
 		return
 	}
 	var in billing.EvidenceInput
-	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &in); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.TopUp(c.Request.Context(), auth.ActorFrom(c), id, in, c.GetHeader("Idempotency-Key"))
@@ -229,8 +229,8 @@ func (h *Handler) reverse(c *gin.Context) {
 		return
 	}
 	var req ReverseRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.ReverseTopUp(c.Request.Context(), auth.ActorFrom(c), id, req, c.GetHeader("Idempotency-Key"))
@@ -248,8 +248,8 @@ func (h *Handler) setOverdraft(c *gin.Context) {
 		return
 	}
 	var req SetOverdraftRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.SetOverdraft(c.Request.Context(), auth.ActorFrom(c), id, req)

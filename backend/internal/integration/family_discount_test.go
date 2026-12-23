@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"testing"
 
 	"github.com/line/eduhub-backend/internal/modules/cabinet"
@@ -77,7 +78,7 @@ func TestBR_037_FamilyDiscount(t *testing.T) {
 	}
 	for _, sid := range []int64{students[0], students[1]} {
 		c, _ := svc.ListCharges(ctx, center, sid, period)
-		if len(c) != 1 || c[0].Total.Somoni() != 270 {
+		if len(c) != 1 || c[0].Total != money.FromSomoni(270) {
 			t.Fatalf("начисление ученика %d должно быть со скидкой (270): %+v", sid, c)
 		}
 	}

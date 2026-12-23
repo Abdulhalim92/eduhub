@@ -2,6 +2,7 @@ package cashier
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
@@ -26,10 +27,10 @@ func (s *Service) GetSettings(ctx context.Context, centerID int64) (SettingsDTO,
 
 // UpdateSettingsRequest — тело настроек кассы.
 type UpdateSettingsRequest struct {
-	CoinRate            int `json:"coinRate"`
-	MaxDiscountPct      int `json:"maxDiscountPct"`
-	CoinTTLDays         int `json:"coinTtlDays"`         // срок жизни баллов; 0 → по умолчанию 180
-	LargeReversalSomoni int `json:"largeReversalSomoni"` // порог крупного сторно для сигнала; 0 — выкл
+	CoinRate            int          `json:"coinRate"`
+	MaxDiscountPct      int          `json:"maxDiscountPct"`
+	CoinTTLDays         int          `json:"coinTtlDays"`         // срок жизни баллов; 0 → по умолчанию 180
+	LargeReversalSomoni money.Somoni `json:"largeReversalSomoni"` // порог крупного сторно для сигнала; 0 — выкл
 }
 
 // UpdateSettings задаёт курс баллов и потолок скидки центра.

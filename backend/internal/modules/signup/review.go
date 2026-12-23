@@ -255,8 +255,8 @@ func (h *Handler) approve(c *gin.Context) {
 		return
 	}
 	var in ApproveInput
-	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &in); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.Approve(c.Request.Context(), auth.ActorFrom(c), id, in)
@@ -276,8 +276,8 @@ func (h *Handler) decline(c *gin.Context) {
 	var in struct {
 		Reason string `json:"reason"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &in); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	if err := h.svc.Decline(c.Request.Context(), auth.ActorFrom(c), id, in.Reason); err != nil {

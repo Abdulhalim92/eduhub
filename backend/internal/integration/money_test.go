@@ -55,22 +55,22 @@ func newFinance(db *gorm.DB) *finance.Service {
 }
 
 func evidence(amount int64) billing.EvidenceInput {
-	return billing.EvidenceInput{Method: "Безнал (Р/С)", Reference: "ПП № 7", ReceivedAmount: amount, ReceivedOn: time.Now().Format("2006-01-02"), Confirmed: true}
+	return billing.EvidenceInput{Method: "Безнал (Р/С)", Reference: "ПП № 7", ReceivedAmount: money.FromSomoni(amount), ReceivedOn: time.Now().Format("2006-01-02"), Confirmed: true}
 }
 
-func centerBalance(t *testing.T, db *gorm.DB, id int64) int64 {
+func centerBalance(t *testing.T, db *gorm.DB, id int64) money.Somoni {
 	t.Helper()
-	var bal int64
-	if err := db.Raw("SELECT balance_diram FROM centers WHERE id = ?", id).Scan(&bal).Error; err != nil {
+	var bal money.Somoni
+	if err := db.Raw("SELECT balance_somoni FROM centers WHERE id = ?", id).Scan(&bal).Error; err != nil {
 		t.Fatal(err)
 	}
 	return bal
 }
 
-func ledgerSum(t *testing.T, db *gorm.DB, id int64) int64 {
+func ledgerSum(t *testing.T, db *gorm.DB, id int64) money.Somoni {
 	t.Helper()
-	var sum *int64
-	if err := db.Raw("SELECT sum(amount_diram) FROM ledger WHERE center_id = ?", id).Scan(&sum).Error; err != nil {
+	var sum *money.Somoni
+	if err := db.Raw("SELECT sum(amount_somoni) FROM ledger WHERE center_id = ?", id).Scan(&sum).Error; err != nil {
 		t.Fatal(err)
 	}
 	if sum == nil {
@@ -92,15 +92,15 @@ func TestTopUpIncreasesBalance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("пополнение: %v", err)
 	}
-	if dto.Balance.Somoni() != 500 {
-		t.Fatalf("баланс после пополнения = %d, ожидалось 500", dto.Balance.Somoni())
+	if dto.Balance != money.FromSomoni(500) {
+		t.Fatalf("баланс после пополнения = %v, ожидалось 500", dto.Balance)
 	}
-	if centerBalance(t, db, id) != 50000 {
-		t.Fatalf("баланс в БД (дирамы) = %d, ожидалось 50000", centerBalance(t, db, id))
+	if centerBalance(t, db, id) != money.FromDirams(50000) {
+		t.Fatalf("баланс в БД (дирамы) = %v, ожидалось 50000", centerBalance(t, db, id))
 	}
 	// Кэш баланса совпадает с суммой проводок (money.md).
 	if ledgerSum(t, db, id) != centerBalance(t, db, id) {
-		t.Fatalf("баланс (%d) не равен сумме проводок (%d)", centerBalance(t, db, id), ledgerSum(t, db, id))
+		t.Fatalf("баланс (%v) не равен сумме проводок (%v)", centerBalance(t, db, id), ledgerSum(t, db, id))
 	}
 }
 
@@ -140,8 +140,8 @@ func TestTopUpIdempotent(t *testing.T) {
 	if _, err := fin.TopUp(ctx, actor(), id, evidence(500), key); err != nil {
 		t.Fatal(err)
 	}
-	if centerBalance(t, db, id) != 50000 {
-		t.Fatalf("повтор с тем же ключом не должен удваивать пополнение: баланс %d", centerBalance(t, db, id))
+	if centerBalance(t, db, id) != money.FromDirams(50000) {
+		t.Fatalf("повтор с тем же ключом не должен удваивать пополнение: баланс %v", centerBalance(t, db, id))
 	}
 	var n int64
 	db.Raw("SELECT count(*) FROM ledger WHERE center_id = ? AND type = 'topup'", id).Scan(&n)
@@ -171,8 +171,8 @@ func TestPayFromBalanceSuccessAndInsufficient(t *testing.T) {
 	if paid.Status != billing.StatusPaid || paid.Channel == nil || *paid.Channel != "balance" {
 		t.Fatalf("счёт должен быть оплачен каналом balance: %+v", paid)
 	}
-	if centerBalance(t, db, rich) != 110000 {
-		t.Fatalf("баланс после списания 900 = %d, ожидалось 110000 дирам", centerBalance(t, db, rich))
+	if centerBalance(t, db, rich) != money.FromDirams(110000) {
+		t.Fatalf("баланс после списания 900 = %v, ожидалось 110000 дирам", centerBalance(t, db, rich))
 	}
 
 	// Недостаточно средств: баланс 0, овердрафт 0.
@@ -373,8 +373,8 @@ func TestRequestPlanChangeBalanceMode(t *testing.T) {
 	if planOf(t, db, id) != "pro" {
 		t.Fatal("тариф должен смениться сразу при оплате с баланса")
 	}
-	if centerBalance(t, db, id) != 10000 {
-		t.Fatalf("баланс после списания 900 из 1000 = %d дирам, ожидалось 10000", centerBalance(t, db, id))
+	if centerBalance(t, db, id) != money.FromDirams(10000) {
+		t.Fatalf("баланс после списания 900 из 1000 = %v дирам, ожидалось 10000", centerBalance(t, db, id))
 	}
 }
 
@@ -479,7 +479,7 @@ func TestBR003_OverdueRenewalStopsSubscriptionNoPenalty(t *testing.T) {
 	var ledgerCnt int64
 	db.Raw("SELECT count(*) FROM ledger WHERE center_id = ?", id).Scan(&ledgerCnt)
 	if ledgerCnt != 0 || centerBalance(t, db, id) != 0 {
-		t.Fatalf("при просрочке не должно быть проводок/изменения баланса (без пени): ledger=%d, balance=%d", ledgerCnt, centerBalance(t, db, id))
+		t.Fatalf("при просрочке не должно быть проводок/изменения баланса (без пени): ledger=%v, balance=%v", ledgerCnt, centerBalance(t, db, id))
 	}
 
 	// Позже, но до срока перехода на «Старт» — по-прежнему «только чтение» (BR-034).
@@ -529,8 +529,8 @@ func TestOwnerSettlementPayFromBalanceAndTopUp(t *testing.T) {
 	if dto.Status != billing.StatusPaid {
 		t.Fatalf("счёт должен быть оплачен, got %s", dto.Status)
 	}
-	if centerBalance(t, db, id) != 10000 {
-		t.Fatalf("баланс после оплаты 900 из 1000 = %d дирам, ожидалось 10000", centerBalance(t, db, id))
+	if centerBalance(t, db, id) != money.FromDirams(10000) {
+		t.Fatalf("баланс после оплаты 900 из 1000 = %v дирам, ожидалось 10000", centerBalance(t, db, id))
 	}
 
 	// Settlement отражает остаток 100 сомони и отсутствие открытых счетов.
@@ -538,16 +538,16 @@ func TestOwnerSettlementPayFromBalanceAndTopUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if set.Balance.Somoni() != 100 || len(set.Invoices) != 0 {
-		t.Fatalf("settlement: ожидался баланс 100 и 0 открытых счетов, got balance=%d invoices=%d", set.Balance.Somoni(), len(set.Invoices))
+	if set.Balance != money.FromSomoni(100) || len(set.Invoices) != 0 {
+		t.Fatalf("settlement: ожидался баланс 100 и 0 открытых счетов, got balance=%v invoices=%v", set.Balance, len(set.Invoices))
 	}
 
 	// Запрос пополнения: невалидная сумма отклоняется, валидная создаёт pending.
 	if _, err := bill.RequestTopUp(ctx, actor(), id, billing.TopUpRequestInput{Amount: 0}); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("нулевая сумма пополнения должна отклоняться")
 	}
-	req, err := bill.RequestTopUp(ctx, actor(), id, billing.TopUpRequestInput{Amount: 500, Note: "пополните, пожалуйста"})
-	if err != nil || req.Status != billing.TopUpPending || req.Amount.Somoni() != 500 {
+	req, err := bill.RequestTopUp(ctx, actor(), id, billing.TopUpRequestInput{Amount: money.FromSomoni(500), Note: "пополните, пожалуйста"})
+	if err != nil || req.Status != billing.TopUpPending || req.Amount != money.FromSomoni(500) {
 		t.Fatalf("запрос пополнения: %+v / %v", req, err)
 	}
 
@@ -594,12 +594,12 @@ func TestSetOverdraftDisabled(t *testing.T) {
 	ctx := context.Background()
 	id := makeCenter(t, db, "pro", 1000, 0, 1)
 
-	up := int64(500)
+	up := money.FromSomoni(500)
 	if _, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &up, Reason: "повышение по договорённости"}); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatalf("изменение лимита овердрафта должно отклоняться (Q-002)")
 	}
-	var lim int64
-	if err := db.Raw("SELECT overdraft_limit_diram FROM centers WHERE id = ?", id).Scan(&lim).Error; err != nil {
+	var lim money.Somoni
+	if err := db.Raw("SELECT overdraft_limit_somoni FROM centers WHERE id = ?", id).Scan(&lim).Error; err != nil {
 		t.Fatal(err)
 	}
 	if lim != 0 {
@@ -635,8 +635,8 @@ func TestReverseTopUp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("сторно: %v", err)
 	}
-	if dto.Balance.Somoni() != 0 {
-		t.Fatalf("баланс после сторно = %d, ожидалось 0", dto.Balance.Somoni())
+	if dto.Balance != money.FromSomoni(0) {
+		t.Fatalf("баланс после сторно = %v, ожидалось 0", dto.Balance)
 	}
 	var origCnt, stornoCnt int64
 	db.Raw("SELECT count(*) FROM ledger WHERE id = ?", topupID).Scan(&origCnt)

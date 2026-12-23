@@ -29,16 +29,16 @@ const (
 
 // DiscountRule — правило скидки центра (вид, значение, срок действия, статус). Задаёт владелец.
 type DiscountRule struct {
-	ID          int64       `gorm:"column:id;primaryKey"`
-	CenterID    int64       `gorm:"column:center_id"`
-	Name        string      `gorm:"column:name"`
-	Kind        string      `gorm:"column:kind"`
-	Percent     int         `gorm:"column:percent"`
-	AmountDiram money.Diram `gorm:"column:amount_diram"`
-	ValidUntil  *time.Time  `gorm:"column:valid_until"`
-	Status      string      `gorm:"column:status"`
-	CreatedAt   time.Time   `gorm:"column:created_at"`
-	UpdatedAt   time.Time   `gorm:"column:updated_at"`
+	ID          int64        `gorm:"column:id;primaryKey"`
+	CenterID    int64        `gorm:"column:center_id"`
+	Name        string       `gorm:"column:name"`
+	Kind        string       `gorm:"column:kind"`
+	Percent     int          `gorm:"column:percent"`
+	AmountDiram money.Somoni `gorm:"column:amount_somoni"`
+	ValidUntil  *time.Time   `gorm:"column:valid_until"`
+	Status      string       `gorm:"column:status"`
+	CreatedAt   time.Time    `gorm:"column:created_at"`
+	UpdatedAt   time.Time    `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -64,13 +64,13 @@ func (DiscountAssignment) TableName() string { return "discount_assignments" }
 
 // DiscountRuleDTO — правило скидки для ответа.
 type DiscountRuleDTO struct {
-	ID         int64       `json:"id"`
-	Name       string      `json:"name"`
-	Kind       string      `json:"kind"`
-	Percent    int         `json:"percent,omitempty"`
-	Amount     money.Diram `json:"amount,omitempty"`
-	ValidUntil *time.Time  `json:"validUntil,omitempty"`
-	Status     string      `json:"status"`
+	ID         int64        `json:"id"`
+	Name       string       `json:"name"`
+	Kind       string       `json:"kind"`
+	Percent    int          `json:"percent,omitempty"`
+	Amount     money.Somoni `json:"amount,omitempty"`
+	ValidUntil *time.Time   `json:"validUntil,omitempty"`
+	Status     string       `json:"status"`
 }
 
 func ruleToDTO(r *DiscountRule) DiscountRuleDTO {
@@ -94,11 +94,11 @@ type AssignmentDTO struct {
 
 // CreateRuleRequest — тело создания правила скидки.
 type CreateRuleRequest struct {
-	Name       string      `json:"name"`
-	Kind       string      `json:"kind"`
-	Percent    int         `json:"percent"`
-	Amount     money.Diram `json:"amount"`
-	ValidUntil *time.Time  `json:"validUntil"`
+	Name       string       `json:"name"`
+	Kind       string       `json:"kind"`
+	Percent    int          `json:"percent"`
+	Amount     money.Somoni `json:"amount"`
+	ValidUntil *time.Time   `json:"validUntil"`
 }
 
 // AssignRequest — тело назначения скидки ученику.
@@ -376,12 +376,12 @@ func (s *Service) ListStudentDiscounts(ctx context.Context, centerID, studentID 
 
 // computeDiscount суммирует действующие скидки ученика для начисления месяца (CTR-FIN-100): активные
 // назначения активных правил, не истёкших к периоду. Результат не превышает базовую сумму.
-func (s *Service) computeDiscount(ctx context.Context, tx *gorm.DB, centerID, studentID int64, period time.Time, base money.Diram) (money.Diram, error) {
+func (s *Service) computeDiscount(ctx context.Context, tx *gorm.DB, centerID, studentID int64, period time.Time, base money.Somoni) (money.Somoni, error) {
 	rules, err := s.repo.ActiveStudentDiscounts(ctx, tx, centerID, studentID, period)
 	if err != nil {
 		return 0, err
 	}
-	var total money.Diram
+	var total money.Somoni
 	for i := range rules {
 		total += discountAmount(&rules[i], base)
 	}
@@ -395,10 +395,10 @@ func (s *Service) computeDiscount(ctx context.Context, tx *gorm.DB, centerID, st
 }
 
 // discountAmount вычисляет размер скидки правила от базовой суммы (процент округляется вниз).
-func discountAmount(r *DiscountRule, base money.Diram) money.Diram {
+func discountAmount(r *DiscountRule, base money.Somoni) money.Somoni {
 	switch r.Kind {
 	case DiscountPercent:
-		return base * money.Diram(r.Percent) / 100
+		return base.Percent(int64(r.Percent))
 	case DiscountFixed:
 		return r.AmountDiram
 	default:
@@ -509,16 +509,16 @@ func (r *Repository) SaveAssignment(ctx context.Context, tx *gorm.DB, a *Discoun
 
 // StudentAssignmentRow — назначение ученика с полями правила.
 type StudentAssignmentRow struct {
-	ID          int64       `gorm:"column:id"`
-	RuleID      int64       `gorm:"column:rule_id"`
-	Reason      string      `gorm:"column:reason"`
-	Status      string      `gorm:"column:status"`
-	CreatedAt   time.Time   `gorm:"column:created_at"`
-	RuleName    string      `gorm:"column:rule_name"`
-	Kind        string      `gorm:"column:kind"`
-	Percent     int         `gorm:"column:percent"`
-	AmountDiram money.Diram `gorm:"column:amount_diram"`
-	RuleStatus  string      `gorm:"column:rule_status"`
+	ID          int64        `gorm:"column:id"`
+	RuleID      int64        `gorm:"column:rule_id"`
+	Reason      string       `gorm:"column:reason"`
+	Status      string       `gorm:"column:status"`
+	CreatedAt   time.Time    `gorm:"column:created_at"`
+	RuleName    string       `gorm:"column:rule_name"`
+	Kind        string       `gorm:"column:kind"`
+	Percent     int          `gorm:"column:percent"`
+	AmountDiram money.Somoni `gorm:"column:amount_somoni"`
+	RuleStatus  string       `gorm:"column:rule_status"`
 }
 
 // StudentAssignments возвращает активные назначения скидок ученика с данными правил.
@@ -526,7 +526,7 @@ func (r *Repository) StudentAssignments(ctx context.Context, centerID, studentID
 	var out []StudentAssignmentRow
 	err := r.db.WithContext(ctx).Table("discount_assignments AS a").
 		Select("a.id, a.rule_id, a.reason, a.status, a.created_at, "+
-			"r.name AS rule_name, r.kind, r.percent, r.amount_diram, r.status AS rule_status").
+			"r.name AS rule_name, r.kind, r.percent, r.amount_somoni, r.status AS rule_status").
 		Joins("JOIN discount_rules r ON r.id = a.rule_id").
 		Where("a.center_id = ? AND a.student_id = ? AND a.status = ?", centerID, studentID, AssignActive).
 		Order("a.id DESC").Scan(&out).Error

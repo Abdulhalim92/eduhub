@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"log/slog"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 // аккаунта); внедряется в сервер/воркер, чтобы billing не зависел от notify. sent=true — реально отправлено
 // (аккаунт найден и канал включён); false — получатель не достижим (напоминание осталось в истории счёта).
 type ReminderSender interface {
-	SendInvoiceReminder(ctx context.Context, centerID int64, ownerPhone, invoiceID string, amountSomoni int64, dueDate string) (bool, error)
+	SendInvoiceReminder(ctx context.Context, centerID int64, ownerPhone, invoiceID string, amountSomoni money.Somoni, dueDate string) (bool, error)
 }
 
 // SetReminderSender подключает доставку напоминаний (вызывается при сборке сервера/воркера).
@@ -63,7 +64,7 @@ func (s *Service) RemindOverdue(ctx context.Context, actor audit.Actor, centerID
 			if inv.DueAt != nil {
 				due = inv.DueAt.Format("02.01.2006")
 			}
-			if _, err := s.reminderSender.SendInvoiceReminder(ctx, centerID, ownerPhone, inv.ID, inv.AmountDiram.Somoni(), due); err != nil {
+			if _, err := s.reminderSender.SendInvoiceReminder(ctx, centerID, ownerPhone, inv.ID, inv.AmountDiram, due); err != nil {
 				// Ошибка доставки не срывает напоминания по другим счетам — событие уже записано.
 				slog.WarnContext(ctx, "invoice reminder delivery failed", "center", centerID, "invoice", inv.ID, "error", err)
 			}

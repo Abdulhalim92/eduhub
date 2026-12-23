@@ -14,14 +14,14 @@ import (
 
 // ChargeRequest — тело приёма оплаты. Суммы — в сомони (контракт api.js), баллы — целые.
 type ChargeRequest struct {
-	StudentID    int64       `json:"studentId"`
-	GroupID      *int64      `json:"groupId"`
-	Purpose      string      `json:"purpose"`
-	Amount       money.Diram `json:"amount"`
-	Method       string      `json:"method"`
-	Lessons      int         `json:"lessons"`
-	DiscountCoin int         `json:"discountCoin"`
-	CashierName  string      `json:"cashierName"`
+	StudentID    int64        `json:"studentId"`
+	GroupID      *int64       `json:"groupId"`
+	Purpose      string       `json:"purpose"`
+	Amount       money.Somoni `json:"amount"`
+	Method       string       `json:"method"`
+	Lessons      int          `json:"lessons"`
+	DiscountCoin int          `json:"discountCoin"`
+	CashierName  string       `json:"cashierName"`
 	// p2p-реквизиты (CTR-FIN-060): заполняются при method == p2p.
 	TxNo      string `json:"txNo"`
 	CardLast4 string `json:"cardLast4"`
@@ -128,7 +128,7 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 		}
 
 		// Скидка за баллы: не выше того, что даёт курс и остаток баллов, и не выше потолка процента.
-		var discount money.Diram
+		var discount money.Somoni
 		coinsSpent := 0
 		if req.DiscountCoin > 0 {
 			coin, err := s.repo.StudentCoinForUpdate(ctx, tx, req.StudentID)
@@ -138,19 +138,14 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 			if req.DiscountCoin > coin {
 				return PaymentDTO{}, apierr.Field("Недостаточно баллов у ученика", "discountCoin", "Не больше остатка баллов")
 			}
-			requestedSomoni := int64(req.DiscountCoin / set.CoinRate) // курс: баллов за 1 сомони
-			capDiram := money.Diram(int64(req.Amount) * int64(set.MaxDiscountPct) / 100)
-			capSomoni := capDiram.Somoni()
-			grantedSomoni := requestedSomoni
-			if grantedSomoni > capSomoni {
-				grantedSomoni = capSomoni
-			}
-			discount = money.FromSomoni(grantedSomoni)
-			coinsSpent = int(grantedSomoni) * set.CoinRate
+			requested := money.FromSomoni(int64(req.DiscountCoin / set.CoinRate)) // курс: баллов за 1 сомони
+			capWhole := money.FromSomoni(req.Amount.Percent(int64(set.MaxDiscountPct)).Dirams() / money.DiramPerSomoni)
+			discount = money.Min(requested, capWhole)
+			coinsSpent = int(discount.Dirams()/money.DiramPerSomoni) * set.CoinRate
 		}
 		final := req.Amount - discount
 		if final < 0 {
-			final = money.Diram(0)
+			final = money.Somoni(0)
 		}
 
 		open, err := s.repo.OpenShift(ctx, tx, centerID)
@@ -172,7 +167,7 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 
 		// Распределение на начисление месяца: гасим долг суммой платежа, остаток — в переплату (BR-029).
 		var allocCharge *Charge
-		var allocated, overpay money.Diram
+		var allocated, overpay money.Somoni
 		if allocPeriod != nil {
 			ch, ok, err := s.repo.FindChargeForUpdate(ctx, tx, centerID, req.StudentID, *req.GroupID, *allocPeriod)
 			if err != nil {
@@ -236,9 +231,9 @@ func (s *Service) Charge(ctx context.Context, actor audit.Actor, centerID int64,
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "payment.created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After: map[string]any{"payment": p.ID, "receipt": receiptNo, "student": req.StudentID, "amount": req.Amount.Somoni(),
-				"discount": discount.Somoni(), "final": final.Somoni(), "lessons": req.Lessons, "method": req.Method,
-				"period": req.Period, "allocated": allocated.Somoni(), "overpay": overpay.Somoni()},
+			After: map[string]any{"payment": p.ID, "receipt": receiptNo, "student": req.StudentID, "amount": req.Amount,
+				"discount": discount, "final": final, "lessons": req.Lessons, "method": req.Method,
+				"period": req.Period, "allocated": allocated, "overpay": overpay},
 			Reason: "Принята оплата",
 		}); err != nil {
 			return PaymentDTO{}, err
@@ -254,7 +249,7 @@ var acquiringActor = audit.Actor{Name: "Эквайринг", Role: "Систем
 // транзакции tx (атомарно с идемпотентным захватом event_id). Выполняется от системного актора: без
 // guard блокировки (A13 — факт оплаты не теряется в любом состоянии подписки, BR-026) и без кассовой
 // смены (A6). Если ученик не найден в центре — matched=false, платёж не создаётся. Деньги — только маска.
-func (s *Service) RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, centerID, studentID int64, groupID *int64, amount money.Diram, cardLast4 string) (int64, bool, error) {
+func (s *Service) RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, centerID, studentID int64, groupID *int64, amount money.Somoni, cardLast4 string) (int64, bool, error) {
 	center, err := s.repo.Center(ctx, tx, centerID)
 	if err != nil {
 		return 0, false, err
@@ -287,7 +282,7 @@ func (s *Service) RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, cente
 	}
 	if err := s.audit.Log(ctx, tx, audit.Event{
 		Actor: acquiringActor, Action: "payment.accepted", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-		After:  map[string]any{"payment": p.ID, "receipt": receiptNo, "student": studentID, "amount": amount.Somoni(), "method": MethodAcquiring},
+		After:  map[string]any{"payment": p.ID, "receipt": receiptNo, "student": studentID, "amount": amount, "method": MethodAcquiring},
 		Reason: "Платёж эквайринга",
 	}); err != nil {
 		return 0, false, err
@@ -354,16 +349,16 @@ func (s *Service) Refund(ctx context.Context, actor audit.Actor, centerID, payme
 		// Сигнал крупного сторно (SYS-AUD-040): сумма возврата ≥ порога центра.
 		if set, err := s.repo.Settings(ctx, tx, centerID); err != nil {
 			return err
-		} else if set != nil && set.LargeReversal > 0 && p.FinalDiram.Somoni() >= int64(set.LargeReversal) {
+		} else if set != nil && set.LargeReversal > 0 && p.FinalDiram >= set.LargeReversal {
 			if err := s.raiseAlert(ctx, tx, actor, center, AlertLargeReversal, map[string]any{
-				"payment": p.ID, "amount": p.FinalDiram.Somoni(), "receipt": p.ReceiptNo,
+				"payment": p.ID, "amount": p.FinalDiram, "receipt": p.ReceiptNo,
 			}); err != nil {
 				return err
 			}
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "payment.refunded", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			Before: map[string]any{"status": PayPaid}, After: map[string]any{"payment": p.ID, "receipt": p.ReceiptNo, "final": p.FinalDiram.Somoni()},
+			Before: map[string]any{"status": PayPaid}, After: map[string]any{"payment": p.ID, "receipt": p.ReceiptNo, "final": p.FinalDiram},
 			Reason: reason,
 		}); err != nil {
 			return err

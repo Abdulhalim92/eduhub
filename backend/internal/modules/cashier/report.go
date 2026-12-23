@@ -24,7 +24,7 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 		return ProfitReportDTO{}, err
 	}
 
-	rep := ProfitReportDTO{Period: period, ByMethod: map[string]money.Diram{}, Reversals: []ReversalLineDTO{}}
+	rep := ProfitReportDTO{Period: period, ByMethod: map[string]money.Somoni{}, Reversals: []ReversalLineDTO{}}
 
 	payments, err := s.repo.Payments(ctx, centerID)
 	if err != nil {
@@ -121,7 +121,7 @@ func (s *Service) DebtorsSummary(ctx context.Context, centerID int64) ([]DebtorD
 		return nil, err
 	}
 	type agg struct {
-		outstanding, overdue money.Diram
+		outstanding, overdue money.Somoni
 		count                int
 	}
 	byStudent := map[int64]*agg{}

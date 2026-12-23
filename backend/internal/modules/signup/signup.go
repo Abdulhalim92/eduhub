@@ -202,8 +202,8 @@ func (h *Handler) RegisterPublic(r gin.IRoutes) {
 
 func (h *Handler) submit(c *gin.Context) {
 	var in SubmitInput
-	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &in); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.Submit(c.Request.Context(), in)

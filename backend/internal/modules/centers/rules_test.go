@@ -83,8 +83,8 @@ func TestRiskScoreAt(t *testing.T) {
 	mk := func(login *time.Time, lessons int, exp *time.Time, price, balance int64) Row {
 		r := baseRow()
 		r.LastLoginAt, r.Lessons7d, r.ExpiresAt = login, lessons, exp
-		r.PlanPriceDiram = money.Diram(price)
-		r.BalanceDiram = money.Diram(balance)
+		r.PlanPriceDiram = money.Somoni(price)
+		r.BalanceDiram = money.Somoni(balance)
 		return r
 	}
 	paid := int64(90000)
@@ -177,7 +177,7 @@ func TestSuggestPlan(t *testing.T) {
 	// Центр на «Про» → рекомендован следующий уровень «Макс» с разницей 600 сомони.
 	r := baseRow() // PlanPriceDiram = 900
 	s := suggestPlan(r, plans)
-	if s == nil || s.PlanID != "max" || s.Delta != 600 || s.Price.Somoni() != 1500 {
+	if s == nil || s.PlanID != "max" || s.Delta != money.FromSomoni(600) || s.Price != money.FromSomoni(1500) {
 		t.Fatalf("ожидался апгрейд на «Макс» (+600), got %+v", s)
 	}
 
@@ -193,8 +193,8 @@ func TestDTOFinanceOverdraft(t *testing.T) {
 	r.BalanceDiram = money.FromSomoni(-150)
 	dto := toDTO(r)
 	// Овердрафт отключён (BR-005): доступно = баланс, отрицательный баланс — статус «overdraft».
-	if dto.Available.Somoni() != -150 {
-		t.Fatalf("available = %d, ожидалось -150 (баланс; овердрафт отключён, BR-005)", dto.Available.Somoni())
+	if dto.Available != money.FromSomoni(-150) {
+		t.Fatalf("available = %v, ожидалось -150 (баланс; овердрафт отключён, BR-005)", dto.Available)
 	}
 	if dto.FinanceStatus != "overdraft" {
 		t.Fatalf("financeStatus = %s, ожидался overdraft", dto.FinanceStatus)

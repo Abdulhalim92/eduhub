@@ -15,15 +15,15 @@ import (
 type incomeBody struct {
 	Period   string `json:"period"`
 	Accruals []struct {
-		TeacherID int64       `json:"teacherId"`
-		Amount    money.Diram `json:"amount"`
+		TeacherID int64        `json:"teacherId"`
+		Amount    money.Somoni `json:"amount"`
 	} `json:"accruals"`
 	Entries []struct {
-		TeacherID int64       `json:"teacherId"`
-		Kind      string      `json:"kind"`
-		Amount    money.Diram `json:"amount"`
+		TeacherID int64        `json:"teacherId"`
+		Kind      string       `json:"kind"`
+		Amount    money.Somoni `json:"amount"`
 	} `json:"entries"`
-	Net money.Diram `json:"net"`
+	Net money.Somoni `json:"net"`
 }
 
 // LRN-TCH / CTR-PAY-010/030: преподаватель видит только свои начисления, записи и выплаты.
@@ -42,8 +42,8 @@ func TestTeacherIncomeSelfOnly(t *testing.T) {
 	}
 	l1, l2, l3 := e.lesson, lessonOn("2026-01-12"), lessonOn("2026-01-19")
 	acc := func(teacher, lesson int64, somoni int64, at string) {
-		if err := e.db.Exec(`INSERT INTO salary_accruals (center_id, teacher_id, lesson_id, amount_diram, scheme_type, at)
-			VALUES (?, ?, ?, ?, 'fixed', ?)`, e.center, teacher, lesson, int64(money.FromSomoni(somoni)), at).Error; err != nil {
+		if err := e.db.Exec(`INSERT INTO salary_accruals (center_id, teacher_id, lesson_id, amount_somoni, scheme_type, at)
+			VALUES (?, ?, ?, ?, 'fixed', ?)`, e.center, teacher, lesson, money.FromSomoni(somoni), at).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -62,8 +62,8 @@ func TestTeacherIncomeSelfOnly(t *testing.T) {
 	entry(e.other, cashier.SalaryBonus, 5)
 
 	payout := func(teacher int64, period string, somoni int64) {
-		if err := e.db.Exec(`INSERT INTO salary_payouts (center_id, teacher_id, period, amount_diram, paid_by)
-			VALUES (?, ?, ?, ?, 'x')`, e.center, teacher, period+"-01", int64(money.FromSomoni(somoni))).Error; err != nil {
+		if err := e.db.Exec(`INSERT INTO salary_payouts (center_id, teacher_id, period, amount_somoni, paid_by)
+			VALUES (?, ?, ?, ?, 'x')`, e.center, teacher, period+"-01", money.FromSomoni(somoni)).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -89,7 +89,7 @@ func TestTeacherIncomeSelfOnly(t *testing.T) {
 		}
 	}
 	if inc.Net != money.FromSomoni(380) {
-		t.Fatalf("net = %d, ожидалось 380 (%s)", inc.Net.Somoni(), body)
+		t.Fatalf("net = %v, ожидалось 380 (%s)", inc.Net, body)
 	}
 
 	// Итог совпадает с ведомостью администратора (выплата считает ту же формулу).
@@ -106,9 +106,9 @@ func TestTeacherIncomeSelfOnly(t *testing.T) {
 		t.Fatalf("payouts: %d %s", code, body)
 	}
 	var payouts []struct {
-		TeacherID int64       `json:"teacherId"`
-		Period    string      `json:"period"`
-		Amount    money.Diram `json:"amount"`
+		TeacherID int64        `json:"teacherId"`
+		Period    string       `json:"period"`
+		Amount    money.Somoni `json:"amount"`
 	}
 	if err := json.Unmarshal([]byte(body), &payouts); err != nil {
 		t.Fatal(err)

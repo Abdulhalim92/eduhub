@@ -19,24 +19,24 @@ type Modules struct {
 
 // DTO — тариф для ответа (planDto): план + isFree, centers, mrr.
 type DTO struct {
-	ID      string      `json:"id"`
-	Name    string      `json:"name"`
-	Price   money.Diram `json:"price"` // в JSON — целые сомони
-	Limits  Limits      `json:"limits"`
-	Modules Modules     `json:"modules"`
-	Active  bool        `json:"active"`
-	IsFree  bool        `json:"isFree"`
-	Centers int         `json:"centers"`
-	MRR     int64       `json:"mrr"` // сомони: centers * price
+	ID      string       `json:"id"`
+	Name    string       `json:"name"`
+	Price   money.Somoni `json:"price"` // в JSON — сомони с двумя знаками
+	Limits  Limits       `json:"limits"`
+	Modules Modules      `json:"modules"`
+	Active  bool         `json:"active"`
+	IsFree  bool         `json:"isFree"`
+	Centers int          `json:"centers"`
+	MRR     money.Somoni `json:"mrr"` // сомони: centers * price
 }
 
 // ListMeta — сводка над списком тарифов.
 type ListMeta struct {
-	Total       int   `json:"total"`
-	Active      int   `json:"active"`
-	PaidCenters int   `json:"paidCenters"`
-	MRR         int64 `json:"mrr"`
-	NearLimit   int   `json:"nearLimit"`
+	Total       int          `json:"total"`
+	Active      int          `json:"active"`
+	PaidCenters int          `json:"paidCenters"`
+	MRR         money.Somoni `json:"mrr"`
+	NearLimit   int          `json:"nearLimit"`
 }
 
 // ListResponse — ответ plans.list.
@@ -47,18 +47,18 @@ type ListResponse struct {
 
 // CreateRequest — тело POST /plans. Цена — целые сомони.
 type CreateRequest struct {
-	Name    string   `json:"name"`
-	Price   *int64   `json:"price"`
-	Limits  *Limits  `json:"limits"`
-	Modules *Modules `json:"modules"`
+	Name    string        `json:"name"`
+	Price   *money.Somoni `json:"price"`
+	Limits  *Limits       `json:"limits"`
+	Modules *Modules      `json:"modules"`
 }
 
 // UpdateRequest — тело PATCH /plans/{id}. Все поля опциональны.
 type UpdateRequest struct {
-	Price   *int64   `json:"price"`
-	Limits  *Limits  `json:"limits"`
-	Modules *Modules `json:"modules"`
-	Active  *bool    `json:"active"`
+	Price   *money.Somoni `json:"price"`
+	Limits  *Limits       `json:"limits"`
+	Modules *Modules      `json:"modules"`
+	Active  *bool         `json:"active"`
 }
 
 func toDTO(p Plan, centers int) DTO {
@@ -80,6 +80,6 @@ func toDTO(p Plan, centers int) DTO {
 		Active:  p.Active,
 		IsFree:  p.PriceDiram == 0,
 		Centers: centers,
-		MRR:     int64(centers) * p.PriceDiram.Somoni(),
+		MRR:     p.PriceDiram.MulRatio(int64(centers), 1),
 	}
 }

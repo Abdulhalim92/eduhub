@@ -86,8 +86,8 @@ func TestCentersExpiring(t *testing.T) {
 	if res.Meta.Count != 3 || res.Meta.Within7 != 2 || res.Meta.Expired != 1 || res.Meta.Invoiced != 1 {
 		t.Fatalf("плитки: %+v (ожидалось count=3, within7=2, expired=1, invoiced=1)", res.Meta)
 	}
-	if res.Meta.Amount.Somoni() != 2700 { // 3 × 900
-		t.Fatalf("amount=%d сомони, ожидалось 2700", res.Meta.Amount.Somoni())
+	if res.Meta.Amount != money.FromSomoni(2700) { // 3 × 900
+		t.Fatalf("amount=%v сомони, ожидалось 2700", res.Meta.Amount)
 	}
 	// Сортировка по возрастанию дней: просроченный → через 5 → через 10.
 	if len(res.Items) != 3 || res.Items[0].Name != "Просрочен" || res.Items[2].Name != "Через 10 дней" {

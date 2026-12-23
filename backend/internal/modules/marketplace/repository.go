@@ -314,18 +314,18 @@ func (r *Repository) NewRequestCount(ctx context.Context) (int, error) {
 
 // CenterInfo — срез центра для проверок маркетплейса.
 type CenterInfo struct {
-	ID                  int64       `gorm:"column:id"`
-	Name                string      `gorm:"column:name"`
-	Status              string      `gorm:"column:status"`
-	BalanceDiram        money.Diram `gorm:"column:balance_diram"`
-	OverdraftLimitDiram money.Diram `gorm:"column:overdraft_limit_diram"`
+	ID                  int64        `gorm:"column:id"`
+	Name                string       `gorm:"column:name"`
+	Status              string       `gorm:"column:status"`
+	BalanceDiram        money.Somoni `gorm:"column:balance_somoni"`
+	OverdraftLimitDiram money.Somoni `gorm:"column:overdraft_limit_somoni"`
 }
 
 // Center читает срез центра или NOT_FOUND.
 func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*CenterInfo, error) {
 	var c CenterInfo
 	res := tx.WithContext(ctx).Table("centers").
-		Select("id, name, status, balance_diram, overdraft_limit_diram").
+		Select("id, name, status, balance_somoni, overdraft_limit_somoni").
 		Where("id = ?", id).Scan(&c)
 	if res.Error != nil {
 		return nil, fmt.Errorf("marketplace: center: %w", res.Error)

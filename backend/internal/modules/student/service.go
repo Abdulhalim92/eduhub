@@ -192,7 +192,7 @@ func (s *Service) Finance(ctx context.Context, studentID, tenantID int64) (Finan
 		r := rows[i]
 		out.Receipts = append(out.Receipts, ReceiptDTO{
 			ID: r.ID, ReceiptNo: r.ReceiptNo, Purpose: r.Purpose,
-			Amount: money.Diram(r.AmountDiram), Discount: money.Diram(r.DiscountDiram), Final: money.Diram(r.FinalDiram),
+			Amount: money.Somoni(r.AmountDiram), Discount: money.Somoni(r.DiscountDiram), Final: money.Somoni(r.FinalDiram),
 			Method: r.Method, Lessons: r.Lessons, Status: r.Status, CreatedAt: r.CreatedAt, RefundedAt: r.RefundedAt,
 		})
 	}

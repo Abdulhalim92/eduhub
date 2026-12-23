@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"testing"
 
 	"github.com/line/eduhub-backend/internal/modules/cabinet"
@@ -60,8 +61,8 @@ func TestProfileLedger(t *testing.T) {
 	if len(prof.Ledger) == 0 {
 		t.Fatal("ожидалась хотя бы одна операция по балансу")
 	}
-	if prof.Ledger[0].Amount.Somoni() != 500 {
-		t.Fatalf("сумма операции = %d, ожидалось 500", prof.Ledger[0].Amount.Somoni())
+	if prof.Ledger[0].Amount != money.FromSomoni(500) {
+		t.Fatalf("сумма операции = %v, ожидалось 500", prof.Ledger[0].Amount)
 	}
 }
 
@@ -103,7 +104,7 @@ func TestRequestInvoiceAmount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after[0].Invoice == nil || after[0].Invoice.Amount.Somoni() != 1200 {
+	if after[0].Invoice == nil || after[0].Invoice.Amount != money.FromSomoni(1200) {
 		t.Fatalf("ожидалась сумма счёта 1200: %+v", after[0].Invoice)
 	}
 }

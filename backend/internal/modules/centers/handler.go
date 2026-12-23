@@ -101,8 +101,8 @@ func (h *Handler) nearLimit(c *gin.Context) {
 
 func (h *Handler) connect(c *gin.Context) {
 	var req ConnectInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.Connect(c.Request.Context(), auth.ActorFrom(c), req)
@@ -115,8 +115,8 @@ func (h *Handler) connect(c *gin.Context) {
 
 func (h *Handler) sendOffers(c *gin.Context) {
 	var req SendOffersRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.SendOffers(c.Request.Context(), auth.ActorFrom(c), req.IDs, req.PlanID)
@@ -129,8 +129,8 @@ func (h *Handler) sendOffers(c *gin.Context) {
 
 func (h *Handler) remind(c *gin.Context) {
 	var req RemindRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.RemindCenters(c.Request.Context(), auth.ActorFrom(c), req.IDs)
@@ -157,8 +157,8 @@ func (h *Handler) setManager(c *gin.Context) {
 		return
 	}
 	var req SetManagerRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	dto, err := h.svc.SetManager(c.Request.Context(), auth.ActorFrom(c), id, req.Manager)
@@ -190,8 +190,8 @@ func (h *Handler) adminAccess(c *gin.Context) {
 		return
 	}
 	var req AdminAccessRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.ResetAdminAccess(c.Request.Context(), auth.ActorFrom(c), id, req.Reason)
@@ -209,8 +209,8 @@ func (h *Handler) setStatus(c *gin.Context) {
 		return
 	}
 	var req StatusRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	dto, err := h.svc.SetStatus(c.Request.Context(), auth.ActorFrom(c), id, req.Status, req.Reason)
@@ -223,8 +223,8 @@ func (h *Handler) setStatus(c *gin.Context) {
 
 func (h *Handler) enterSupport(c *gin.Context) {
 	var req SupportRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.EnterSupport(c.Request.Context(), auth.ActorFrom(c), req.CenterID, req.Reason)

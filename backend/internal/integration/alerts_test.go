@@ -9,7 +9,7 @@ import (
 	"github.com/line/eduhub-backend/pkg/money"
 )
 
-func diramPtr(somoni int64) *money.Diram {
+func diramPtr(somoni int64) *money.Somoni {
 	d := money.FromSomoni(somoni)
 	return &d
 }
@@ -18,7 +18,7 @@ func diramPtr(somoni int64) *money.Diram {
 func setLargeReversal(t *testing.T, svc *cashier.Service, center int64, somoni int) {
 	t.Helper()
 	if _, err := svc.UpdateSettings(context.Background(), actor(), center, cashier.UpdateSettingsRequest{
-		CoinRate: 10, MaxDiscountPct: 25, CoinTTLDays: 180, LargeReversalSomoni: somoni,
+		CoinRate: 10, MaxDiscountPct: 25, CoinTTLDays: 180, LargeReversalSomoni: money.FromSomoni(int64(somoni)),
 	}); err != nil {
 		t.Fatalf("настройки: %v", err)
 	}

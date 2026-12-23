@@ -58,17 +58,17 @@ func (s *Service) SetCourseGranter(g CourseGranter) { s.granter = g }
 
 // EvidenceInput — основание «деньги поступили вне системы» (BR-002).
 type EvidenceInput struct {
-	Method         string `json:"method"`
-	Reference      string `json:"reference"`
-	ReceivedAmount int64  `json:"receivedAmount"` // сомони
-	ReceivedOn     string `json:"receivedOn"`
-	Comment        string `json:"comment"`
-	Confirmed      bool   `json:"confirmed"`
+	Method         string       `json:"method"`
+	Reference      string       `json:"reference"`
+	ReceivedAmount money.Somoni `json:"receivedAmount"` // сомони
+	ReceivedOn     string       `json:"receivedOn"`
+	Comment        string       `json:"comment"`
+	Confirmed      bool         `json:"confirmed"`
 }
 
 // validateEvidence проверяет основание оплаты/пополнения. expected != nil — сумма обязана совпасть
 // со счётом (оплата); nil — любая положительная (пополнение баланса). Возвращает ошибки и канал.
-func validateEvidence(in EvidenceInput, expectedSomoni *int64, notBefore *time.Time) (map[string]string, string) {
+func validateEvidence(in EvidenceInput, expectedSomoni *money.Somoni, notBefore *time.Time) (map[string]string, string) {
 	f := map[string]string{}
 	channel, ok := payChannels[in.Method]
 	if !ok {
@@ -79,9 +79,9 @@ func validateEvidence(in EvidenceInput, expectedSomoni *int64, notBefore *time.T
 	}
 	if expectedSomoni != nil {
 		if in.ReceivedAmount != *expectedSomoni {
-			f["receivedAmount"] = fmt.Sprintf("Сумма поступления должна совпадать со счётом (%d сомони). Частичная оплата не поддерживается", *expectedSomoni)
+			f["receivedAmount"] = fmt.Sprintf("Сумма поступления должна совпадать со счётом (%s сомони). Частичная оплата не поддерживается", *expectedSomoni)
 		}
-	} else if in.ReceivedAmount < 1 || in.ReceivedAmount > 1_000_000 {
+	} else if in.ReceivedAmount < money.FromDirams(1) || in.ReceivedAmount > money.FromSomoni(1_000_000) {
 		f["receivedAmount"] = "Сумма — целое число сомони от 1 до 1 000 000"
 	}
 	day, err := time.Parse("2006-01-02", in.ReceivedOn)
@@ -124,7 +124,7 @@ func (s *Service) Get(ctx context.Context, id string) (InvoiceDTO, error) {
 }
 
 // NewCourseInvoice создаёт счёт на курс (kind=course) внутри транзакции вызывающего (marketplace).
-func (s *Service) NewCourseInvoice(ctx context.Context, tx *gorm.DB, centerID, courseID int64, title string, amount money.Diram, actor audit.Actor) (*Invoice, error) {
+func (s *Service) NewCourseInvoice(ctx context.Context, tx *gorm.DB, centerID, courseID int64, title string, amount money.Somoni, actor audit.Actor) (*Invoice, error) {
 	inv := &Invoice{CenterID: centerID, Kind: KindCourse, CourseID: &courseID, Purpose: "Курс: " + title, AmountDiram: amount}
 	if err := s.newInvoice(ctx, tx, inv, actor); err != nil {
 		return nil, err
@@ -148,7 +148,7 @@ func (s *Service) SettleFromBalanceTx(ctx context.Context, tx *gorm.DB, inv *Inv
 	}
 	pay := Payment{
 		Channel: "balance", Method: "Списание с баланса на платформе", Reference: "BAL-" + strings.TrimPrefix(inv.ID, "INV-"),
-		ReceivedAmount: inv.AmountDiram.Somoni(), ReceivedOn: truncDay(time.Now()).Format("2006-01-02"),
+		ReceivedAmount: inv.AmountDiram, ReceivedOn: truncDay(time.Now()).Format("2006-01-02"),
 		Via: "balance", ConfirmedBy: ActorRef{Name: actor.Name, Role: actor.Role},
 	}
 	return s.applyPaid(ctx, tx, inv, pay, actor)
@@ -184,7 +184,7 @@ func (s *Service) OpenInvoiceDTOs(ctx context.Context, centerID int64) ([]Invoic
 }
 
 // ValidateEvidence — экспортированная проверка основания оплаты/пополнения (для finance).
-func ValidateEvidence(in EvidenceInput, expectedSomoni *int64, notBefore *time.Time) (map[string]string, string) {
+func ValidateEvidence(in EvidenceInput, expectedSomoni *money.Somoni, notBefore *time.Time) (map[string]string, string) {
 	return validateEvidence(in, expectedSomoni, notBefore)
 }
 
@@ -213,7 +213,7 @@ func (s *Service) ConfirmPayment(ctx context.Context, actor audit.Actor, id stri
 		if inv.Status != StatusPending {
 			return InvoiceDTO{}, alreadyClosed(inv)
 		}
-		expected := inv.AmountDiram.Somoni()
+		expected := inv.AmountDiram
 		fields, channel := validateEvidence(in, &expected, &inv.IssuedAt)
 		if len(fields) > 0 {
 			return InvoiceDTO{}, apierr.Validation("Проверьте данные оплаты", fields)
@@ -256,7 +256,7 @@ func (s *Service) PayFromBalance(ctx context.Context, actor audit.Actor, id, ide
 		}
 		pay := Payment{
 			Channel: "balance", Method: "Списание с баланса на платформе", Reference: "BAL-" + strings.TrimPrefix(inv.ID, "INV-"),
-			ReceivedAmount: inv.AmountDiram.Somoni(), ReceivedOn: truncDay(time.Now()).Format("2006-01-02"),
+			ReceivedAmount: inv.AmountDiram, ReceivedOn: truncDay(time.Now()).Format("2006-01-02"),
 			Via: "balance", ConfirmedBy: ActorRef{Name: actor.Name, Role: actor.Role},
 		}
 		if err := s.applyPaid(ctx, tx, inv, pay, actor); err != nil {
@@ -281,7 +281,7 @@ func (s *Service) PayOnline(ctx context.Context, id, idemKey string) (InvoiceDTO
 		mask := "•••• 4242"
 		pay := Payment{
 			Channel: "online", Method: "Онлайн (карта)", Reference: "ONL-" + tail,
-			ReceivedAmount: inv.AmountDiram.Somoni(), ReceivedOn: truncDay(time.Now()).Format("2006-01-02"),
+			ReceivedAmount: inv.AmountDiram, ReceivedOn: truncDay(time.Now()).Format("2006-01-02"),
 			Via: "online", TxID: &txID, CardMask: &mask, ConfirmedBy: ActorRef{Name: systemActor.Name, Role: systemActor.Role},
 		}
 		if err := s.applyPaid(ctx, tx, inv, pay, systemActor); err != nil {

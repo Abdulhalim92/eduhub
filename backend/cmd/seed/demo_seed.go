@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/line/eduhub-backend/pkg/money"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -240,13 +241,14 @@ func (e *demoEnv) buildGroups() {
 			continue
 		}
 		var row struct {
-			ID, TeacherID, PriceDiram int64
-			Name, Course, Days        string
-			StartTime                 string
-			DurationMin               int
-			VisitPoints               int
+			ID, TeacherID      int64
+			PriceDiram         money.Somoni
+			Name, Course, Days string
+			StartTime          string
+			DurationMin        int
+			VisitPoints        int
 		}
-		e.scan(&row, `SELECT id, COALESCE(teacher_id, 0) AS teacher_id, price_diram, name, course, days, start_time,
+		e.scan(&row, `SELECT id, COALESCE(teacher_id, 0) AS teacher_id, price_somoni, name, course, days, start_time,
 			duration_min, visit_points FROM groups WHERE id = ?`, gid)
 		g := &demoGroup{ID: row.ID, TeacherID: row.TeacherID, Name: row.Name, Course: row.Course, Days: parseDays(row.Days),
 			Start: row.StartTime, Dur: row.DurationMin, Visit: row.VisitPoints}
@@ -255,9 +257,9 @@ func (e *demoEnv) buildGroups() {
 			g.Price = 40000
 		}
 		if row.PriceDiram > 0 {
-			g.Price = row.PriceDiram
+			g.Price = row.PriceDiram.Dirams()
 		}
-		e.exec("UPDATE groups SET price_diram = ?, updated_at = now() WHERE id = ? AND price_diram = 0", g.Price, g.ID)
+		e.exec("UPDATE groups SET price_somoni = ?, updated_at = now() WHERE id = ? AND price_somoni = 0", money.FromDirams(g.Price), g.ID)
 		e.scan(&g.Students, `SELECT id, joined_at AS joined, (status = 'blocked') AS blocked, COALESCE(account_id, 0) AS account_id, coin
 			FROM students WHERE group_id = ? ORDER BY id`, g.ID)
 		e.groups = append(e.groups, g)
@@ -279,9 +281,9 @@ func (e *demoEnv) buildGroups() {
 	end := e.today.AddDate(0, 0, 90)
 	mk := func(name, course, days, startTime string, dur int, price int64, hw int) *demoGroup {
 		id := e.id(`INSERT INTO groups (center_id, name, course, branch, branch_id, teacher_id, status, days, start_time,
-			duration_min, hw_points, visit_points, exam_day, exam_points, capacity, starts_at, ends_at, price_diram)
+			duration_min, hw_points, visit_points, exam_day, exam_points, capacity, starts_at, ends_at, price_somoni)
 			VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1, 5, 50, 16, ?, ?, ?) RETURNING id`,
-			demoCenterID, name, course, br.Branch, bid, e.teacherID, days, startTime, dur, hw, start, end, price)
+			demoCenterID, name, course, br.Branch, bid, e.teacherID, days, startTime, dur, hw, start, end, money.FromDirams(price))
 		return &demoGroup{ID: id, TeacherID: e.teacherID, Name: name, Course: course, Days: parseDays(days), Start: startTime, Dur: dur, Price: price, Visit: 1}
 	}
 	ga := mk(demoGroupA, "Математика", "0,2,4", "17:00", 90, 45000, 5)

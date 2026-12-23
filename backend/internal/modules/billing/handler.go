@@ -105,8 +105,8 @@ func (h *Handler) topUpRequest(c *gin.Context) {
 		return
 	}
 	var in TopUpRequestInput
-	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &in); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.RequestTopUp(c.Request.Context(), auth.ActorFrom(c), id, in)
@@ -164,8 +164,8 @@ func (h *Handler) remind(c *gin.Context) {
 	var req struct {
 		IDs []string `json:"ids"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.Remind(c.Request.Context(), auth.ActorFrom(c), req.IDs)
@@ -178,8 +178,8 @@ func (h *Handler) remind(c *gin.Context) {
 
 func (h *Handler) confirm(c *gin.Context) {
 	var in EvidenceInput
-	if err := c.ShouldBindJSON(&in); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &in); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	dto, err := h.svc.ConfirmPayment(c.Request.Context(), auth.ActorFrom(c), c.Param("id"), in, idemKey(c))
@@ -212,8 +212,8 @@ func (h *Handler) cancel(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	dto, err := h.svc.Cancel(c.Request.Context(), auth.ActorFrom(c), c.Param("id"), req.Reason)
@@ -245,8 +245,8 @@ func (h *Handler) requestPlanChange(c *gin.Context) {
 		return
 	}
 	var req PlanChangeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.RequestPlanChange(c.Request.Context(), auth.ActorFrom(c), id, req, idemKey(c))

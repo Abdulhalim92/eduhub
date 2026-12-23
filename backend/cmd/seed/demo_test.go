@@ -115,9 +115,9 @@ func TestSeedDemo(t *testing.T) {
 	if n := mismatches(t, db); n != 0 {
 		t.Fatalf("у %d учеников coin != сумма лотов", n)
 	}
-	if n := count(t, db, `SELECT count(*) FROM charges c WHERE c.paid_diram <>
-		COALESCE((SELECT SUM(amount_diram - overpay_diram) FROM payments p WHERE p.charge_id = c.id AND p.status = 'paid'), 0)`); n != 0 {
-		t.Fatalf("у %d начислений paid_diram != сумма оплаченных платежей", n)
+	if n := count(t, db, `SELECT count(*) FROM charges c WHERE c.paid_somoni <>
+		COALESCE((SELECT SUM(amount_somoni - overpay_somoni) FROM payments p WHERE p.charge_id = c.id AND p.status = 'paid'), 0)`); n != 0 {
+		t.Fatalf("у %d начислений paid_somoni != сумма оплаченных платежей", n)
 	}
 	if count(t, db, "SELECT count(*) FROM payments WHERE status = 'refunded' AND refund_reason <> ''") == 0 {
 		t.Fatal("нет возвратов с причиной")

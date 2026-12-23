@@ -3,7 +3,6 @@ package sms
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
-	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
 )
 
@@ -45,8 +44,8 @@ func (h *Handler) sales(c *gin.Context) {
 
 func (h *Handler) accrue(c *gin.Context) {
 	var req AccrueRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.Accrue(c.Request.Context(), auth.ActorFrom(c), req, c.GetHeader("Idempotency-Key"))
@@ -59,8 +58,8 @@ func (h *Handler) accrue(c *gin.Context) {
 
 func (h *Handler) updatePackage(c *gin.Context) {
 	var req UpdatePackageRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.UpdatePackage(c.Request.Context(), auth.ActorFrom(c), c.Param("id"), req)

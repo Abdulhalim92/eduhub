@@ -1,6 +1,7 @@
 package marketplace
 
 import (
+	"github.com/line/eduhub-backend/pkg/money"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -80,8 +81,8 @@ func int64Param(c *gin.Context, name string) (int64, error) {
 }
 
 func bind(c *gin.Context, dst any) bool {
-	if err := c.ShouldBindJSON(dst); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, dst); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return false
 	}
 	return true
@@ -96,9 +97,9 @@ func (h *Handler) list(c *gin.Context) {
 
 func (h *Handler) create(c *gin.Context) {
 	var req struct {
-		Title     string `json:"title"`
-		Direction string `json:"direction"`
-		Price     *int64 `json:"price"`
+		Title     string        `json:"title"`
+		Direction string        `json:"direction"`
+		Price     *money.Somoni `json:"price"`
 	}
 	if !bind(c, &req) {
 		return
@@ -114,8 +115,8 @@ func (h *Handler) setPrice(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Price  *int64 `json:"price"`
-		Reason string `json:"reason"`
+		Price  *money.Somoni `json:"price"`
+		Reason string        `json:"reason"`
 	}
 	if !bind(c, &req) {
 		return

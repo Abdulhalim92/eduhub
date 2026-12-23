@@ -233,7 +233,7 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "payment.points", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
 			After: map[string]any{"payment": p.ID, "student": req.StudentID, "points": req.Points, "rate": set.CoinRate,
-				"amount": moneyDiram.Somoni(), "period": req.Period},
+				"amount": moneyDiram, "period": req.Period},
 			Reason: "Оплата начисления баллами",
 		}); err != nil {
 			return PaymentDTO{}, err
@@ -244,7 +244,7 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 
 // pointsHeadroom — единое правило оплаты баллами: debt — остаток долга месяца, halfLeft — сколько ещё
 // можно закрыть баллами до 50% стоимости месяца (с учётом уже оплаченного баллами). Оба значения >= 0.
-func pointsHeadroom(total, paid, alreadyByPoints money.Diram) (debt, halfLeft money.Diram) {
+func pointsHeadroom(total, paid, alreadyByPoints money.Somoni) (debt, halfLeft money.Somoni) {
 	debt = total - paid
 	if debt < 0 {
 		debt = 0
@@ -258,7 +258,7 @@ func pointsHeadroom(total, paid, alreadyByPoints money.Diram) (debt, halfLeft mo
 
 // maxPointsFor — максимум баллов, который можно применить к начислению сейчас: min(остаток баллов,
 // 50%-лимит, долг), в целых сомони по курсу, округление вниз до кратного курсу.
-func maxPointsFor(balancePoints, coinRate int, total, paid, alreadyByPoints money.Diram) int {
+func maxPointsFor(balancePoints, coinRate int, total, paid, alreadyByPoints money.Somoni) int {
 	if coinRate < 1 || balancePoints < 1 {
 		return 0
 	}

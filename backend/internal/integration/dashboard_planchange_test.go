@@ -84,7 +84,7 @@ func TestPlanChangeInfoHasAfterBalanceHistory(t *testing.T) {
 		t.Fatalf("after должен содержать 3 лимита (staff/storage/branches), got %d", len(pro.After))
 	}
 	if pro.BalanceAfter != money.FromSomoni(100) { // 1000 − 900
-		t.Fatalf("balanceAfter = %d, ожидалось 100", pro.BalanceAfter.Somoni())
+		t.Fatalf("balanceAfter = %v, ожидалось 100", pro.BalanceAfter)
 	}
 	if info.History == nil {
 		t.Fatal("history должен быть не nil (пустой список, если смен не было)")

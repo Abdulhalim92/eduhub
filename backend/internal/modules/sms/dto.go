@@ -8,20 +8,20 @@ import (
 
 // PackageDTO — пакет каталога с числом продаж и центров.
 type PackageDTO struct {
-	ID          string      `json:"id"`
-	SMS         int         `json:"sms"`
-	Price       money.Diram `json:"price"`
-	Description string      `json:"description"`
-	Active      bool        `json:"active"`
-	Sold        int         `json:"sold"`
-	Centers     int         `json:"centers"`
+	ID          string       `json:"id"`
+	SMS         int          `json:"sms"`
+	Price       money.Somoni `json:"price"`
+	Description string       `json:"description"`
+	Active      bool         `json:"active"`
+	Sold        int          `json:"sold"`
+	Centers     int          `json:"centers"`
 }
 
 // PackagesMeta — сводка каталога.
 type PackagesMeta struct {
-	Total   int `json:"total"`   // суммарный остаток SMS по всем продажам
-	Revenue int64 `json:"revenue"` // сомони: сумма по оплаченным продажам
-	Low     int `json:"low"`     // продаж с остатком ≤10%
+	Total   int          `json:"total"`   // суммарный остаток SMS по всем продажам
+	Revenue money.Somoni `json:"revenue"` // сомони: сумма по оплаченным продажам
+	Low     int          `json:"low"`     // продаж с остатком ≤10%
 }
 
 // PackagesResponse — ответ sms.packages.
@@ -32,20 +32,20 @@ type PackagesResponse struct {
 
 // SaleDTO — продажа для ответа.
 type SaleDTO struct {
-	ID         string      `json:"id"`
-	CenterID   int64       `json:"centerId"`
-	Center     string      `json:"center"`
-	PackageID  string      `json:"packageId"`
-	SMS        int         `json:"sms"`
-	Remaining  int         `json:"remaining"`
-	Price      money.Diram `json:"price"`
-	BoughtAt   time.Time   `json:"boughtAt"`
-	Status     string      `json:"status"`
-	Method     string      `json:"method"`
-	Reference  string      `json:"reference"`
-	Reason     string      `json:"reason"`
-	Low        bool        `json:"low"`
-	UsedPct    int         `json:"usedPct"`
+	ID        string       `json:"id"`
+	CenterID  int64        `json:"centerId"`
+	Center    string       `json:"center"`
+	PackageID string       `json:"packageId"`
+	SMS       int          `json:"sms"`
+	Remaining int          `json:"remaining"`
+	Price     money.Somoni `json:"price"`
+	BoughtAt  time.Time    `json:"boughtAt"`
+	Status    string       `json:"status"`
+	Method    string       `json:"method"`
+	Reference string       `json:"reference"`
+	Reason    string       `json:"reason"`
+	Low       bool         `json:"low"`
+	UsedPct   int          `json:"usedPct"`
 }
 
 // SalesCounts — счётчики продаж по статусам и остаткам.

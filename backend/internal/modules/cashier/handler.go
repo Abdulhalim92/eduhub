@@ -247,9 +247,11 @@ func (h *Handler) closeShift(c *gin.Context) {
 	}
 	// Необязательный пересчёт наличности: {countedCash} — при расхождении поднимается сигнал.
 	var req struct {
-		CountedCash *money.Diram `json:"countedCash"`
+		CountedCash *money.Somoni `json:"countedCash"`
 	}
-	_ = c.ShouldBindJSON(&req)
+	if !httpx.BindOptionalJSON(c, &req) {
+		return
+	}
 	res, err := h.svc.CloseShift(c.Request.Context(), auth.ActorFrom(c), id, sid, req.CountedCash)
 	reply(c, res, err)
 }
@@ -317,8 +319,10 @@ func (h *Handler) reconcile(c *gin.Context) {
 	var req struct {
 		SelfConfirm bool `json:"selfConfirm"`
 	}
-	// Тело необязательно: отсутствие selfConfirm равнозначно false.
-	_ = c.ShouldBindJSON(&req)
+	// Тело необязательно: отсутствие selfConfirm равнозначно false; некорректное тело — 400.
+	if !httpx.BindOptionalJSON(c, &req) {
+		return
+	}
 	res, err := h.svc.Reconcile(c.Request.Context(), auth.ActorFrom(c), id, pid, req.SelfConfirm)
 	reply(c, res, err)
 }
@@ -438,8 +442,8 @@ func (h *Handler) correctCharge(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Amount money.Diram `json:"amount"`
-		Reason string      `json:"reason"`
+		Amount money.Somoni `json:"amount"`
+		Reason string       `json:"reason"`
 	}
 	if !bindJSON(c, &req) {
 		return
@@ -611,8 +615,8 @@ func idParam(c *gin.Context, name string) (int64, bool) {
 }
 
 func bindJSON(c *gin.Context, dst any) bool {
-	if err := c.ShouldBindJSON(dst); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, dst); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return false
 	}
 	return true

@@ -44,7 +44,7 @@ func TestSalaryEntriesAndPayout(t *testing.T) {
 		t.Fatalf("выплата: %v", err)
 	}
 	if pay.Amount != money.FromSomoni(50) {
-		t.Fatalf("итог выплаты = %d, ожидалось 50", pay.Amount.Somoni())
+		t.Fatalf("итог выплаты = %v, ожидалось 50", pay.Amount)
 	}
 
 	// Повтор за тот же период — конфликт (крит.2: ведомость закрыта).
@@ -58,6 +58,6 @@ func TestSalaryEntriesAndPayout(t *testing.T) {
 		t.Fatalf("отчёт: %v", err)
 	}
 	if rep.Salary != money.FromSomoni(50) {
-		t.Fatalf("salary в отчёте = %d, ожидалось 50", rep.Salary.Somoni())
+		t.Fatalf("salary в отчёте = %v, ожидалось 50", rep.Salary)
 	}
 }

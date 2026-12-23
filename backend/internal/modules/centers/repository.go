@@ -13,16 +13,16 @@ import (
 )
 
 type pendingChangeRow struct {
-	CenterID    int64       `gorm:"column:center_id"`
-	InvoiceID   string      `gorm:"column:id"`
-	PlanID      *string     `gorm:"column:plan_to_id"`
-	PlanName    *string     `gorm:"column:plan_to_name"`
-	AmountDiram money.Diram `gorm:"column:amount_diram"`
-	Deferred    bool        `gorm:"column:deferred"`
-	DueAt       *time.Time  `gorm:"column:due_at"`
+	CenterID    int64        `gorm:"column:center_id"`
+	InvoiceID   string       `gorm:"column:id"`
+	PlanID      *string      `gorm:"column:plan_to_id"`
+	PlanName    *string      `gorm:"column:plan_to_name"`
+	AmountDiram money.Somoni `gorm:"column:amount_somoni"`
+	Deferred    bool         `gorm:"column:deferred"`
+	DueAt       *time.Time   `gorm:"column:due_at"`
 }
 
-const pendingChangeSelect = `SELECT center_id, id, plan_to_id, plan_to_name, amount_diram, deferred, due_at
+const pendingChangeSelect = `SELECT center_id, id, plan_to_id, plan_to_name, amount_somoni, deferred, due_at
 	FROM invoices WHERE kind = 'plan_change' AND status = 'pending'`
 
 func toPendingChange(row pendingChangeRow) PendingChange {
@@ -101,9 +101,9 @@ type Repository struct {
 func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 
 const rowSelect = `c.id, c.name, c.city, c.owner, c.phone, c.plan_id, c.subscription_state,
-	p.name AS plan_name, p.price_diram AS plan_price_diram,
+	p.name AS plan_name, p.price_somoni AS plan_price_somoni,
 	p.limit_staff, p.limit_storage_gb, p.limit_branches,
-	c.balance_diram, c.overdraft_limit_diram,
+	c.balance_somoni, c.overdraft_limit_somoni,
 	c.staff_used, c.storage_used_gb, c.branches_used,
 	c.last_login_at, c.lessons_7d, c.status, c.expires_at,
 	m.name AS manager_name, c.contacted, c.reminded,
@@ -257,17 +257,17 @@ func (r *Repository) AllCenterIDs(ctx context.Context) ([]int64, error) {
 
 // PlanRef — краткая ссылка на тариф для подбора предложения.
 type PlanRef struct {
-	ID         string      `gorm:"column:id"`
-	Name       string      `gorm:"column:name"`
-	PriceDiram money.Diram `gorm:"column:price_diram"`
+	ID         string       `gorm:"column:id"`
+	Name       string       `gorm:"column:name"`
+	PriceDiram money.Somoni `gorm:"column:price_somoni"`
 }
 
 // ActivePlansAbove возвращает активные тарифы дороже заданной цены, от дешёвого к дорогому
 // (первый — рекомендованное повышение на следующий уровень).
-func (r *Repository) ActivePlansAbove(ctx context.Context, tx *gorm.DB, price money.Diram) ([]PlanRef, error) {
+func (r *Repository) ActivePlansAbove(ctx context.Context, tx *gorm.DB, price money.Somoni) ([]PlanRef, error) {
 	var out []PlanRef
-	err := tx.WithContext(ctx).Table("plans").Select("id, name, price_diram").
-		Where("active = true AND price_diram > ?", int64(price)).Order("price_diram").Scan(&out).Error
+	err := tx.WithContext(ctx).Table("plans").Select("id, name, price_somoni").
+		Where("active = true AND price_somoni > ?", price).Order("price_somoni").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("centers: plans above: %w", err)
 	}
@@ -278,8 +278,8 @@ func (r *Repository) ActivePlansAbove(ctx context.Context, tx *gorm.DB, price mo
 // рекомендованного тарифа центрам у лимита (GET /plans/near-limit, BR-021).
 func (r *Repository) AllActivePlans(ctx context.Context) ([]PlanRef, error) {
 	var out []PlanRef
-	err := r.db.WithContext(ctx).Table("plans").Select("id, name, price_diram").
-		Where("active = true").Order("price_diram").Scan(&out).Error
+	err := r.db.WithContext(ctx).Table("plans").Select("id, name, price_somoni").
+		Where("active = true").Order("price_somoni").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("centers: active plans: %w", err)
 	}

@@ -73,7 +73,7 @@ func TestPublishRequiresPriceAndLesson(t *testing.T) {
 	ctx := context.Background()
 
 	// Черновик без цены и уроков.
-	zero := int64(0)
+	zero := money.FromSomoni(0)
 	dto, err := mkt.Create(ctx, actor(), "Новый курс", "Языки", &zero)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestPublishRequiresPriceAndLesson(t *testing.T) {
 		t.Fatal("без цены и уроков публикация должна отклоняться (BR-013)")
 	}
 	// Задать цену.
-	price := int64(500)
+	price := money.FromSomoni(500)
 	if _, err := mkt.SetPrice(ctx, actor(), dto.ID, &price, "стартовая цена"); err != nil {
 		t.Fatal(err)
 	}
@@ -168,8 +168,8 @@ func TestSellBalanceAndInsufficient(t *testing.T) {
 	if activeAccess(t, db, rich, courseID) == nil {
 		t.Fatal("доступ должен появиться сразу при оплате с баланса")
 	}
-	if centerBalance(t, db, rich) != 10000 {
-		t.Fatalf("баланс после списания 900 = %d дирам, ожидалось 10000", centerBalance(t, db, rich))
+	if centerBalance(t, db, rich) != money.FromDirams(10000) {
+		t.Fatalf("баланс после списания 900 = %v дирам, ожидалось 10000", centerBalance(t, db, rich))
 	}
 
 	poor := makeCenter(t, db, "pro", 0, 0, 1)
@@ -328,7 +328,7 @@ func TestProgramCounts(t *testing.T) {
 	db, _ := freshDB(t)
 	mkt, _ := newMarketplace(db)
 	ctx := context.Background()
-	zero := int64(100)
+	zero := money.FromSomoni(100)
 	dto, err := mkt.Create(ctx, actor(), "Курс с программой", "Языки", &zero)
 	if err != nil {
 		t.Fatal(err)

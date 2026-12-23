@@ -122,7 +122,7 @@ func TestCTR_SCH_020_SalaryRedirect(t *testing.T) {
 		t.Fatal(err)
 	}
 	subAcc, err := cash.ListAccruals(ctx, center, sub, "", "")
-	if err != nil || len(subAcc) != 1 || subAcc[0].Amount.Somoni() != 200 {
+	if err != nil || len(subAcc) != 1 || subAcc[0].Amount != money.FromSomoni(200) {
 		t.Fatalf("ставка должна начислиться заменяющему: %+v / %v", subAcc, err)
 	}
 	mainAcc, _ := cash.ListAccruals(ctx, center, tid, "", "")

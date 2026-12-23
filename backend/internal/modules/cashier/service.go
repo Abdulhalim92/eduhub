@@ -4,6 +4,7 @@
 package cashier
 
 import (
+	"github.com/line/eduhub-backend/pkg/money"
 	"strconv"
 
 	"github.com/line/eduhub-backend/internal/audit"
@@ -51,5 +52,5 @@ func writable(center *CenterInfo, what string) error {
 
 // defaultSettings — значения по умолчанию, если настройки кассы не заданы.
 func defaultSettings(centerID int64) *CashSettings {
-	return &CashSettings{CenterID: centerID, CoinRate: 10, MaxDiscountPct: 25, CoinTTLDays: 180, LargeReversal: 1000}
+	return &CashSettings{CenterID: centerID, CoinRate: 10, MaxDiscountPct: 25, CoinTTLDays: 180, LargeReversal: money.FromSomoni(1000)}
 }
