@@ -8,10 +8,10 @@ import (
 
 // SettingsDTO — настройки кассы центра.
 type SettingsDTO struct {
-	CoinRate            int `json:"coinRate"`
-	MaxDiscountPct      int `json:"maxDiscountPct"`
-	CoinTTLDays         int `json:"coinTtlDays"`
-	LargeReversalSomoni int `json:"largeReversalSomoni"`
+	CoinRate            int          `json:"coinRate"`
+	MaxDiscountPct      int          `json:"maxDiscountPct"`
+	CoinTTLDays         int          `json:"coinTtlDays"`
+	LargeReversalSomoni money.Somoni `json:"largeReversalSomoni"`
 }
 
 func settingsToDTO(s *CashSettings) SettingsDTO {
@@ -20,25 +20,25 @@ func settingsToDTO(s *CashSettings) SettingsDTO {
 
 // PaymentDTO — чек/оплата.
 type PaymentDTO struct {
-	ID           int64       `json:"id"`
-	ReceiptNo    string      `json:"receiptNo"`
-	StudentID    int64       `json:"studentId"`
-	StudentName  string      `json:"studentName,omitempty"`
-	GroupID      *int64      `json:"groupId,omitempty"`
-	GroupName    string      `json:"groupName,omitempty"`
-	Purpose      string      `json:"purpose"`
-	Amount       money.Diram `json:"amount"`
-	DiscountCoin int         `json:"discountCoin"`
-	Discount     money.Diram `json:"discount"`
-	Final        money.Diram `json:"final"`
-	Method       string      `json:"method"`
-	Lessons      int         `json:"lessons"`
-	ShiftID      *int64      `json:"shiftId,omitempty"`
-	Status       string      `json:"status"`
-	RefundReason string      `json:"refundReason,omitempty"`
-	CashierName  string      `json:"cashierName"`
-	CreatedAt    time.Time   `json:"createdAt"`
-	RefundedAt   *time.Time  `json:"refundedAt,omitempty"`
+	ID           int64        `json:"id"`
+	ReceiptNo    string       `json:"receiptNo"`
+	StudentID    int64        `json:"studentId"`
+	StudentName  string       `json:"studentName,omitempty"`
+	GroupID      *int64       `json:"groupId,omitempty"`
+	GroupName    string       `json:"groupName,omitempty"`
+	Purpose      string       `json:"purpose"`
+	Amount       money.Somoni `json:"amount"`
+	DiscountCoin int          `json:"discountCoin"`
+	Discount     money.Somoni `json:"discount"`
+	Final        money.Somoni `json:"final"`
+	Method       string       `json:"method"`
+	Lessons      int          `json:"lessons"`
+	ShiftID      *int64       `json:"shiftId,omitempty"`
+	Status       string       `json:"status"`
+	RefundReason string       `json:"refundReason,omitempty"`
+	CashierName  string       `json:"cashierName"`
+	CreatedAt    time.Time    `json:"createdAt"`
+	RefundedAt   *time.Time   `json:"refundedAt,omitempty"`
 	// Сверка платежа (CTR-FIN-070, BR-040).
 	ReconciledAt   *time.Time `json:"reconciledAt,omitempty"`
 	SelfReconciled bool       `json:"selfReconciled"`
@@ -47,7 +47,7 @@ type PaymentDTO struct {
 	CardLast4 string     `json:"cardLast4,omitempty"`
 	PaidAt    *time.Time `json:"paidAt,omitempty"`
 	// Переплата сверх долга месяца (CTR-FIN-020), ушедшая в лишний остаток ученика.
-	Overpay money.Diram `json:"overpay,omitempty"`
+	Overpay money.Somoni `json:"overpay,omitempty"`
 }
 
 func paymentToDTO(p *Payment) PaymentDTO {
@@ -63,17 +63,17 @@ func paymentToDTO(p *Payment) PaymentDTO {
 
 // ExpenseDTO — расход центра (CTR-FIN-080).
 type ExpenseDTO struct {
-	ID             int64       `json:"id"`
-	Category       string      `json:"category"`
-	Amount         money.Diram `json:"amount"`
-	Note           string      `json:"note"`
-	SpentOn        time.Time   `json:"spentOn"`
-	Period         *time.Time  `json:"period,omitempty"`
-	RecurringID    *int64      `json:"recurringId,omitempty"`
-	Status         string      `json:"status"`
-	ReversalReason string      `json:"reversalReason,omitempty"`
-	ReversedAt     *time.Time  `json:"reversedAt,omitempty"`
-	CreatedAt      time.Time   `json:"createdAt"`
+	ID             int64        `json:"id"`
+	Category       string       `json:"category"`
+	Amount         money.Somoni `json:"amount"`
+	Note           string       `json:"note"`
+	SpentOn        time.Time    `json:"spentOn"`
+	Period         *time.Time   `json:"period,omitempty"`
+	RecurringID    *int64       `json:"recurringId,omitempty"`
+	Status         string       `json:"status"`
+	ReversalReason string       `json:"reversalReason,omitempty"`
+	ReversedAt     *time.Time   `json:"reversedAt,omitempty"`
+	CreatedAt      time.Time    `json:"createdAt"`
 }
 
 func expenseToDTO(e *Expense) ExpenseDTO {
@@ -92,11 +92,11 @@ type ExpenseListDTO struct {
 
 // RecurringDTO — шаблон повторяющегося расхода.
 type RecurringDTO struct {
-	ID       int64       `json:"id"`
-	Category string      `json:"category"`
-	Amount   money.Diram `json:"amount"`
-	Note     string      `json:"note"`
-	Active   bool        `json:"active"`
+	ID       int64        `json:"id"`
+	Category string       `json:"category"`
+	Amount   money.Somoni `json:"amount"`
+	Note     string       `json:"note"`
+	Active   bool         `json:"active"`
 }
 
 func recurringToDTO(r *RecurringExpense) RecurringDTO {
@@ -106,46 +106,46 @@ func recurringToDTO(r *RecurringExpense) RecurringDTO {
 // ProfitReportDTO — отчёт о прибыли владельцу за период (CTR-FIN-080, CTR-FIN-070).
 // Деньги и баллы раздельно; расходы (прямые) и зарплата раздельно; прибыль считается по деньгам.
 type ProfitReportDTO struct {
-	Period         string                 `json:"period"`
-	MoneyReceived  money.Diram            `json:"moneyReceived"`
-	PointsUsed     money.Diram            `json:"pointsUsed"` // баллы как скидка на кассовый платёж
-	PointsPaid     money.Diram            `json:"pointsPaid"` // оплата месяца баллами (CTR-FIN-030)
-	Discounts      money.Diram            `json:"discounts"`  // ручные скидки начислений периода (CTR-FIN-100)
-	ByMethod       map[string]money.Diram `json:"byMethod"`
-	ExpensesDirect money.Diram            `json:"expensesDirect"`
-	Salary         money.Diram            `json:"salary"`
-	ExpensesTotal  money.Diram            `json:"expensesTotal"`
-	Profit         money.Diram            `json:"profit"`
-	Unreconciled   money.Diram            `json:"unreconciled"`
-	SelfReconciled money.Diram            `json:"selfReconciled"`
-	Reversals      []ReversalLineDTO      `json:"reversals"`
+	Period         string                  `json:"period"`
+	MoneyReceived  money.Somoni            `json:"moneyReceived"`
+	PointsUsed     money.Somoni            `json:"pointsUsed"` // баллы как скидка на кассовый платёж
+	PointsPaid     money.Somoni            `json:"pointsPaid"` // оплата месяца баллами (CTR-FIN-030)
+	Discounts      money.Somoni            `json:"discounts"`  // ручные скидки начислений периода (CTR-FIN-100)
+	ByMethod       map[string]money.Somoni `json:"byMethod"`
+	ExpensesDirect money.Somoni            `json:"expensesDirect"`
+	Salary         money.Somoni            `json:"salary"`
+	ExpensesTotal  money.Somoni            `json:"expensesTotal"`
+	Profit         money.Somoni            `json:"profit"`
+	Unreconciled   money.Somoni            `json:"unreconciled"`
+	SelfReconciled money.Somoni            `json:"selfReconciled"`
+	Reversals      []ReversalLineDTO       `json:"reversals"`
 }
 
 // ReversalLineDTO — строка списка сторнированных платежей.
 type ReversalLineDTO struct {
-	PaymentID  int64       `json:"paymentId"`
-	ReceiptNo  string      `json:"receiptNo"`
-	Amount     money.Diram `json:"amount"`
-	Reason     string      `json:"reason"`
-	ReversedAt *time.Time  `json:"reversedAt,omitempty"`
+	PaymentID  int64        `json:"paymentId"`
+	ReceiptNo  string       `json:"receiptNo"`
+	Amount     money.Somoni `json:"amount"`
+	Reason     string       `json:"reason"`
+	ReversedAt *time.Time   `json:"reversedAt,omitempty"`
 }
 
 // ChargeDTO — начисление ученику (CTR-FIN-050). Суммы — целые сомони; долг и просрочка вычисляются.
 type ChargeDTO struct {
-	ID          int64       `json:"id"`
-	StudentID   int64       `json:"studentId"`
-	StudentName string      `json:"studentName,omitempty"`
-	GroupID     int64       `json:"groupId"`
-	GroupName   string      `json:"groupName,omitempty"`
-	Period      string      `json:"period"` // YYYY-MM
-	Base        money.Diram `json:"base"`
-	Discount    money.Diram `json:"discount"` // ручные скидки отдельной строкой (CTR-FIN-100)
-	Total       money.Diram `json:"total"`
-	Paid        money.Diram `json:"paid"`
-	Outstanding money.Diram `json:"outstanding"`
-	Overdue     bool        `json:"overdue"`
-	Source      string      `json:"source"`
-	Note        string      `json:"note"`
+	ID          int64        `json:"id"`
+	StudentID   int64        `json:"studentId"`
+	StudentName string       `json:"studentName,omitempty"`
+	GroupID     int64        `json:"groupId"`
+	GroupName   string       `json:"groupName,omitempty"`
+	Period      string       `json:"period"` // YYYY-MM
+	Base        money.Somoni `json:"base"`
+	Discount    money.Somoni `json:"discount"` // ручные скидки отдельной строкой (CTR-FIN-100)
+	Total       money.Somoni `json:"total"`
+	Paid        money.Somoni `json:"paid"`
+	Outstanding money.Somoni `json:"outstanding"`
+	Overdue     bool         `json:"overdue"`
+	Source      string       `json:"source"`
+	Note        string       `json:"note"`
 	// Заполняются только в выдаче ученика/родителя: курс обмена и максимум баллов к применению сейчас.
 	CoinRate  int  `json:"coinRate,omitempty"`
 	MaxPoints *int `json:"maxPoints,omitempty"`
@@ -165,11 +165,11 @@ func chargeToDTO(c *Charge, overdue bool) ChargeDTO {
 
 // DebtorDTO — строка свода должников (CTR-ANL-010): суммарный остаток и просроченная часть ученика.
 type DebtorDTO struct {
-	StudentID   int64       `json:"studentId"`
-	StudentName string      `json:"studentName,omitempty"`
-	Outstanding money.Diram `json:"outstanding"`
-	Overdue     money.Diram `json:"overdue"`
-	Charges     int         `json:"charges"`
+	StudentID   int64        `json:"studentId"`
+	StudentName string       `json:"studentName,omitempty"`
+	Outstanding money.Somoni `json:"outstanding"`
+	Overdue     money.Somoni `json:"overdue"`
+	Charges     int          `json:"charges"`
 }
 
 // ShiftDTO — кассовая смена.
@@ -191,26 +191,26 @@ func shiftToDTO(s *CashShift) ShiftDTO {
 
 // ZReport — Z-отчёт смены: разбивка выручки по способам, возвраты, итог.
 type ZReport struct {
-	Shift    ShiftDTO    `json:"shift"`
-	Cash     money.Diram `json:"cash"`
-	POS      money.Diram `json:"pos"`
-	Card     money.Diram `json:"card"`
-	Gross    money.Diram `json:"gross"`
-	Refunds  money.Diram `json:"refunds"`
-	Net      money.Diram `json:"net"`
-	Payments int         `json:"payments"`
-	Refunded int         `json:"refunded"`
+	Shift    ShiftDTO     `json:"shift"`
+	Cash     money.Somoni `json:"cash"`
+	POS      money.Somoni `json:"pos"`
+	Card     money.Somoni `json:"card"`
+	Gross    money.Somoni `json:"gross"`
+	Refunds  money.Somoni `json:"refunds"`
+	Net      money.Somoni `json:"net"`
+	Payments int          `json:"payments"`
+	Refunded int          `json:"refunded"`
 }
 
 // SchemeDTO — схема расчёта зарплаты преподавателя.
 type SchemeDTO struct {
-	ID          int64       `json:"id"`
-	TeacherID   int64       `json:"teacherId"`
-	GroupID     *int64      `json:"groupId,omitempty"`
-	Type        string      `json:"type"`
-	Rate        money.Diram `json:"rate"`
-	Percent     int         `json:"percent"`
-	LessonPrice money.Diram `json:"lessonPrice"`
+	ID          int64        `json:"id"`
+	TeacherID   int64        `json:"teacherId"`
+	GroupID     *int64       `json:"groupId,omitempty"`
+	Type        string       `json:"type"`
+	Rate        money.Somoni `json:"rate"`
+	Percent     int          `json:"percent"`
+	LessonPrice money.Somoni `json:"lessonPrice"`
 }
 
 func schemeToDTO(s *SalaryScheme) SchemeDTO {
@@ -222,13 +222,13 @@ func schemeToDTO(s *SalaryScheme) SchemeDTO {
 
 // AccrualDTO — начисление зарплаты за занятие.
 type AccrualDTO struct {
-	ID         int64       `json:"id"`
-	TeacherID  int64       `json:"teacherId"`
-	LessonID   int64       `json:"lessonId"`
-	Amount     money.Diram `json:"amount"`
-	SchemeType string      `json:"schemeType"`
-	Detail     string      `json:"detail"`
-	At         time.Time   `json:"at"`
+	ID         int64        `json:"id"`
+	TeacherID  int64        `json:"teacherId"`
+	LessonID   int64        `json:"lessonId"`
+	Amount     money.Somoni `json:"amount"`
+	SchemeType string       `json:"schemeType"`
+	Detail     string       `json:"detail"`
+	At         time.Time    `json:"at"`
 }
 
 func accrualToDTO(a *SalaryAccrual) AccrualDTO {
@@ -240,13 +240,13 @@ func accrualToDTO(a *SalaryAccrual) AccrualDTO {
 
 // SalaryEntryDTO — ручная запись зарплаты (аванс/штраф/премия).
 type SalaryEntryDTO struct {
-	ID        int64       `json:"id"`
-	TeacherID int64       `json:"teacherId"`
-	Kind      string      `json:"kind"`
-	Amount    money.Diram `json:"amount"`
-	Reason    string      `json:"reason"`
-	Period    string      `json:"period"` // YYYY-MM
-	CreatedAt time.Time   `json:"createdAt"`
+	ID        int64        `json:"id"`
+	TeacherID int64        `json:"teacherId"`
+	Kind      string       `json:"kind"`
+	Amount    money.Somoni `json:"amount"`
+	Reason    string       `json:"reason"`
+	Period    string       `json:"period"` // YYYY-MM
+	CreatedAt time.Time    `json:"createdAt"`
 }
 
 func salaryEntryToDTO(e *SalaryEntry) SalaryEntryDTO {
@@ -258,11 +258,11 @@ func salaryEntryToDTO(e *SalaryEntry) SalaryEntryDTO {
 
 // SalaryPayoutDTO — отметка выплаты зарплаты преподавателю за период.
 type SalaryPayoutDTO struct {
-	ID        int64       `json:"id"`
-	TeacherID int64       `json:"teacherId"`
-	Period    string      `json:"period"` // YYYY-MM
-	Amount    money.Diram `json:"amount"`
-	PaidAt    time.Time   `json:"paidAt"`
+	ID        int64        `json:"id"`
+	TeacherID int64        `json:"teacherId"`
+	Period    string       `json:"period"` // YYYY-MM
+	Amount    money.Somoni `json:"amount"`
+	PaidAt    time.Time    `json:"paidAt"`
 }
 
 func salaryPayoutToDTO(p *SalaryPayout) SalaryPayoutDTO {

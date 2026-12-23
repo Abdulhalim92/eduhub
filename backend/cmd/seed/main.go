@@ -516,7 +516,7 @@ func seedBilling(ctx context.Context, db *gorm.DB) error {
 	return nil
 }
 
-func som(v int64) money.Diram { return money.FromSomoni(v) }
+func som(v int64) money.Somoni { return money.FromSomoni(v) }
 
 func seedPlans(ctx context.Context, db *gorm.DB) error {
 	rows := []plans.Plan{

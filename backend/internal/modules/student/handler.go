@@ -46,8 +46,8 @@ func (h *Handler) payPoints(c *gin.Context) {
 		return
 	}
 	var req PayPointsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), sid, tid, req, c.GetHeader("Idempotency-Key"))
@@ -118,8 +118,8 @@ func (h *Handler) submitTest(c *gin.Context) {
 	var req struct {
 		Answers []int `json:"answers"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.SubmitTest(c.Request.Context(), sid, tid, testID, req.Answers)

@@ -91,7 +91,7 @@ func TestTopUpRequestDTOHasCenterName(t *testing.T) {
 	ctx := context.Background()
 	center := makeCenter(t, db, "pro", 0, 0, 0)
 
-	if _, err := newBilling(db).RequestTopUp(ctx, actor(), center, billing.TopUpRequestInput{Amount: 100, Note: "тест"}); err != nil {
+	if _, err := newBilling(db).RequestTopUp(ctx, actor(), center, billing.TopUpRequestInput{Amount: money.FromSomoni(100), Note: "тест"}); err != nil {
 		t.Fatal(err)
 	}
 	s, err := newBilling(db).Settlement(ctx, center)

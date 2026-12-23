@@ -9,15 +9,15 @@ import (
 
 // CenterBrief — краткая карточка центра для карточки счёта (center{} в invoiceDto).
 type CenterBrief struct {
-	ID                  int64       `json:"id" gorm:"column:id"`
-	Name                string      `json:"name" gorm:"column:name"`
-	City                string      `json:"city" gorm:"column:city"`
-	Owner               string      `json:"owner" gorm:"column:owner"`
-	Phone               string      `json:"phone" gorm:"column:phone"`
-	Plan                string      `json:"plan" gorm:"column:plan"`
-	BalanceDiram        money.Diram `json:"-" gorm:"column:balance_diram"`
-	OverdraftLimitDiram money.Diram `json:"-" gorm:"column:overdraft_limit_diram"`
-	Status              string      `json:"-" gorm:"column:status"`
+	ID                  int64        `json:"id" gorm:"column:id"`
+	Name                string       `json:"name" gorm:"column:name"`
+	City                string       `json:"city" gorm:"column:city"`
+	Owner               string       `json:"owner" gorm:"column:owner"`
+	Phone               string       `json:"phone" gorm:"column:phone"`
+	Plan                string       `json:"plan" gorm:"column:plan"`
+	BalanceDiram        money.Somoni `json:"-" gorm:"column:balance_somoni"`
+	OverdraftLimitDiram money.Somoni `json:"-" gorm:"column:overdraft_limit_somoni"`
+	Status              string       `json:"-" gorm:"column:status"`
 }
 
 // PlanRef — к какому тарифу ведёт счёт смены тарифа.
@@ -38,12 +38,12 @@ type EventDTO struct {
 
 // FromBalance — хватает ли баланса для оплаты открытого счёта.
 type FromBalance struct {
-	Balance        money.Diram `json:"balance"`
-	OverdraftLimit money.Diram `json:"overdraftLimit"`
-	Available      money.Diram `json:"available"`
-	After          money.Diram `json:"after"`
-	UsesOverdraft  bool        `json:"usesOverdraft"`
-	Possible       bool        `json:"possible"`
+	Balance        money.Somoni `json:"balance"`
+	OverdraftLimit money.Somoni `json:"overdraftLimit"`
+	Available      money.Somoni `json:"available"`
+	After          money.Somoni `json:"after"`
+	UsesOverdraft  bool         `json:"usesOverdraft"`
+	Possible       bool         `json:"possible"`
 }
 
 // InvoiceDTO — счёт для ответа (invoiceDto из контракта). Деньги — целые сомони.
@@ -54,7 +54,7 @@ type InvoiceDTO struct {
 	Center      CenterBrief  `json:"center"`
 	Kind        string       `json:"kind"`
 	Purpose     string       `json:"purpose"`
-	Amount      money.Diram  `json:"amount"`
+	Amount      money.Somoni `json:"amount"`
 	Status      string       `json:"status"`
 	IssuedAt    time.Time    `json:"issuedAt"`
 	DueAt       *time.Time   `json:"dueAt"`

@@ -21,13 +21,13 @@ const lowThreshold = 0.10
 
 // Package — SMS-пакет каталога.
 type Package struct {
-	ID          string      `gorm:"column:id;primaryKey"`
-	SMS         int         `gorm:"column:sms"`
-	PriceDiram  money.Diram `gorm:"column:price_diram"`
-	Description string      `gorm:"column:description"`
-	Active      bool        `gorm:"column:active"`
-	CreatedAt   time.Time   `gorm:"column:created_at"`
-	UpdatedAt   time.Time   `gorm:"column:updated_at"`
+	ID          string       `gorm:"column:id;primaryKey"`
+	SMS         int          `gorm:"column:sms"`
+	PriceDiram  money.Somoni `gorm:"column:price_somoni"`
+	Description string       `gorm:"column:description"`
+	Active      bool         `gorm:"column:active"`
+	CreatedAt   time.Time    `gorm:"column:created_at"`
+	UpdatedAt   time.Time    `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -35,18 +35,18 @@ func (Package) TableName() string { return "sms_packages" }
 
 // Sale — продажа/начисление пакета центру. Цена зафиксирована на момент продажи (BR-020).
 type Sale struct {
-	ID         string      `gorm:"column:id;primaryKey"`
-	CenterID   int64       `gorm:"column:center_id"`
-	PackageID  string      `gorm:"column:package_id"`
-	SMS        int         `gorm:"column:sms"`
-	Remaining  int         `gorm:"column:remaining"`
-	PriceDiram money.Diram `gorm:"column:price_diram"`
-	BoughtAt   time.Time   `gorm:"column:bought_at"`
-	Status     string      `gorm:"column:status"`
-	Method     string      `gorm:"column:method"`
-	Reference  string      `gorm:"column:reference"`
-	Reason     string      `gorm:"column:reason"`
-	ActorName  string      `gorm:"column:actor_name"`
+	ID         string       `gorm:"column:id;primaryKey"`
+	CenterID   int64        `gorm:"column:center_id"`
+	PackageID  string       `gorm:"column:package_id"`
+	SMS        int          `gorm:"column:sms"`
+	Remaining  int          `gorm:"column:remaining"`
+	PriceDiram money.Somoni `gorm:"column:price_somoni"`
+	BoughtAt   time.Time    `gorm:"column:bought_at"`
+	Status     string       `gorm:"column:status"`
+	Method     string       `gorm:"column:method"`
+	Reference  string       `gorm:"column:reference"`
+	Reason     string       `gorm:"column:reason"`
+	ActorName  string       `gorm:"column:actor_name"`
 }
 
 // TableName задаёт имя таблицы для GORM.

@@ -73,18 +73,18 @@ func Load() (Config, error) {
 	cfg.AcquiringKey = sum[:]
 
 	cfg.Integrations = Integrations{
-		SMSGatewayURL:      os.Getenv("SMS_GATEWAY_URL"),
-		SMSGatewayLogin:    os.Getenv("SMS_GATEWAY_LOGIN"),
-		SMSGatewayPassword: os.Getenv("SMS_GATEWAY_PASSWORD"),
+		SMSGatewayURL:         os.Getenv("SMS_GATEWAY_URL"),
+		SMSGatewayLogin:       os.Getenv("SMS_GATEWAY_LOGIN"),
+		SMSGatewayPassword:    os.Getenv("SMS_GATEWAY_PASSWORD"),
 		TelegramBotToken:      os.Getenv("TELEGRAM_BOT_TOKEN"),
 		TelegramWebhookSecret: os.Getenv("TELEGRAM_WEBHOOK_SECRET"),
-		GeocoderURL:        os.Getenv("GEOCODER_URL"),
-		GeocoderKey:        os.Getenv("GEOCODER_KEY"),
-		S3Endpoint:         os.Getenv("S3_ENDPOINT"),
-		S3Bucket:           os.Getenv("S3_BUCKET"),
-		S3AccessKey:        os.Getenv("S3_ACCESS_KEY"),
-		S3SecretKey:        os.Getenv("S3_SECRET_KEY"),
-		S3UseSSL:           os.Getenv("S3_USE_SSL") == "true",
+		GeocoderURL:           os.Getenv("GEOCODER_URL"),
+		GeocoderKey:           os.Getenv("GEOCODER_KEY"),
+		S3Endpoint:            os.Getenv("S3_ENDPOINT"),
+		S3Bucket:              os.Getenv("S3_BUCKET"),
+		S3AccessKey:           os.Getenv("S3_ACCESS_KEY"),
+		S3SecretKey:           os.Getenv("S3_SECRET_KEY"),
+		S3UseSSL:              os.Getenv("S3_USE_SSL") == "true",
 	}
 	return cfg, nil
 }

@@ -57,8 +57,8 @@ func (h *Handler) filters(c *gin.Context) {
 
 func (h *Handler) createLead(c *gin.Context) {
 	var req CreateLeadInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.CreateLead(c.Request.Context(), req)

@@ -10,20 +10,20 @@ import (
 	"gorm.io/gorm"
 )
 
-func studentOverpay(t *testing.T, db *gorm.DB, studentID int64) int64 {
+func studentOverpay(t *testing.T, db *gorm.DB, studentID int64) money.Somoni {
 	t.Helper()
-	var d int64
-	db.Raw("SELECT COALESCE(overpay_diram,0) FROM students WHERE id = ?", studentID).Scan(&d)
-	return money.Diram(d).Somoni()
+	var d money.Somoni
+	db.Raw("SELECT COALESCE(overpay_somoni,0) FROM students WHERE id = ?", studentID).Scan(&d)
+	return d
 }
 
-func outstandingOf(t *testing.T, svc *cashier.Service, center, student int64, period string) int64 {
+func outstandingOf(t *testing.T, svc *cashier.Service, center, student int64, period string) money.Somoni {
 	t.Helper()
 	list, err := svc.ListCharges(context.Background(), center, student, period)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("начисление ученика: %+v / %v", list, err)
 	}
-	return list[0].Outstanding.Somoni()
+	return list[0].Outstanding
 }
 
 // mkCharge создаёт ручное начисление на 300 за период и возвращает его.
@@ -50,7 +50,7 @@ func TestCTR_FIN_020_PartialPayment(t *testing.T) {
 	}, ""); err != nil {
 		t.Fatalf("оплата: %v", err)
 	}
-	if outstandingOf(t, svc, center, students[0], period) != 200 {
+	if outstandingOf(t, svc, center, students[0], period) != money.FromSomoni(200) {
 		t.Fatalf("долг должен быть 200")
 	}
 	list, _ := svc.ListCharges(ctx, center, students[0], period)
@@ -76,8 +76,8 @@ func TestCTR_FIN_020_Overpayment(t *testing.T) {
 	if outstandingOf(t, svc, center, students[0], period) != 0 {
 		t.Fatal("месяц должен быть закрыт (долг 0)")
 	}
-	if studentOverpay(t, db, students[0]) != 50 {
-		t.Fatalf("лишний остаток ученика должен быть 50, got %d", studentOverpay(t, db, students[0]))
+	if studentOverpay(t, db, students[0]) != money.FromSomoni(50) {
+		t.Fatalf("лишний остаток ученика должен быть 50, got %v", studentOverpay(t, db, students[0]))
 	}
 }
 
@@ -98,8 +98,8 @@ func TestCTR_FIN_020_AccumulatePayments(t *testing.T) {
 	}
 	pay(100)
 	pay(100)
-	if outstandingOf(t, svc, center, students[0], period) != 100 {
-		t.Fatalf("после 100+100 долг должен быть 100, got %d", outstandingOf(t, svc, center, students[0], period))
+	if outstandingOf(t, svc, center, students[0], period) != money.FromSomoni(100) {
+		t.Fatalf("после 100+100 долг должен быть 100, got %v", outstandingOf(t, svc, center, students[0], period))
 	}
 }
 
@@ -133,8 +133,8 @@ func TestCTR_FIN_020_IdempotentPeriodPayment(t *testing.T) {
 	if err != nil || p2.ID != p1.ID {
 		t.Fatalf("повтор ключа должен вернуть тот же платёж: %+v / %v", p2, err)
 	}
-	if outstandingOf(t, svc, center, students[0], period) != 200 {
-		t.Fatalf("повтор не должен гасить дважды, долг должен быть 200, got %d", outstandingOf(t, svc, center, students[0], period))
+	if outstandingOf(t, svc, center, students[0], period) != money.FromSomoni(200) {
+		t.Fatalf("повтор не должен гасить дважды, долг должен быть 200, got %v", outstandingOf(t, svc, center, students[0], period))
 	}
 }
 
@@ -155,11 +155,11 @@ func TestCTR_FIN_020_RefundReversesAllocation(t *testing.T) {
 	if _, err := svc.Refund(ctx, actor(), center, p.ID, "ошибка"); err != nil {
 		t.Fatal(err)
 	}
-	if outstandingOf(t, svc, center, students[0], period) != 300 {
-		t.Fatalf("сторно должно восстановить долг 300, got %d", outstandingOf(t, svc, center, students[0], period))
+	if outstandingOf(t, svc, center, students[0], period) != money.FromSomoni(300) {
+		t.Fatalf("сторно должно восстановить долг 300, got %v", outstandingOf(t, svc, center, students[0], period))
 	}
 	if studentOverpay(t, db, students[0]) != 0 {
-		t.Fatalf("сторно должно снять переплату, got %d", studentOverpay(t, db, students[0]))
+		t.Fatalf("сторно должно снять переплату, got %v", studentOverpay(t, db, students[0]))
 	}
 }
 

@@ -8,13 +8,13 @@ import (
 
 // PendingChange — открытый счёт центра на смену тарифа (pendingChange в centerDto).
 type PendingChange struct {
-	InvoiceID string      `json:"invoiceId"`
-	PlanID    string      `json:"planId"`
-	PlanName  string      `json:"planName"`
-	Amount    money.Diram `json:"amount"`
-	Deferred  bool        `json:"deferred"`
-	DueAt     *time.Time  `json:"dueAt"`
-	Overdue   bool        `json:"overdue"`
+	InvoiceID string       `json:"invoiceId"`
+	PlanID    string       `json:"planId"`
+	PlanName  string       `json:"planName"`
+	Amount    money.Somoni `json:"amount"`
+	Deferred  bool         `json:"deferred"`
+	DueAt     *time.Time   `json:"dueAt"`
+	Overdue   bool         `json:"overdue"`
 }
 
 // UsageItem — использование одного лимита (как в api.js usageOf).
@@ -62,11 +62,11 @@ type DTO struct {
 	Contacted         bool       `json:"contacted"`
 	Reminded          bool       `json:"reminded"`
 
-	Balance       money.Diram `json:"balance"`
-	MonthlyPrice  money.Diram `json:"monthlyPrice"`
-	Available     money.Diram `json:"available"`
-	FinanceStatus string      `json:"financeStatus"`
-	SMSBalance    int         `json:"smsBalance"`
+	Balance       money.Somoni `json:"balance"`
+	MonthlyPrice  money.Somoni `json:"monthlyPrice"`
+	Available     money.Somoni `json:"available"`
+	FinanceStatus string       `json:"financeStatus"`
+	SMSBalance    int          `json:"smsBalance"`
 
 	IsChurn    bool        `json:"isChurn"`
 	IsExpiring bool        `json:"isExpiring"`
@@ -95,10 +95,10 @@ type Offer struct {
 
 // Suggestion — рекомендованный центру тариф и разница в цене к текущему (PLT-DSH, near-limit, BR-021).
 type Suggestion struct {
-	PlanID string      `json:"planId"`
-	Name   string      `json:"name"`
-	Price  money.Diram `json:"price"` // в JSON — целые сомони
-	Delta  int64       `json:"delta"` // сомони: цена рекомендованного минус цена текущего тарифа
+	PlanID string       `json:"planId"`
+	Name   string       `json:"name"`
+	Price  money.Somoni `json:"price"` // в JSON — целые сомони
+	Delta  money.Somoni `json:"delta"` // сомони: цена рекомендованного минус цена текущего тарифа
 }
 
 // ListMeta — сводка над списком центров.
@@ -120,12 +120,12 @@ type ListResponse struct {
 
 // ChurnMeta — плитки экрана «Риск оттока» (PLT-DSH-020).
 type ChurnMeta struct {
-	Total          int         `json:"total"`
-	High           int         `json:"high"`
-	MRRAtRisk      money.Diram `json:"mrrAtRisk"`
-	WithoutManager int         `json:"withoutManager"`
-	Contacted      int         `json:"contacted"`
-	ActiveCenters  int         `json:"activeCenters"`
+	Total          int          `json:"total"`
+	High           int          `json:"high"`
+	MRRAtRisk      money.Somoni `json:"mrrAtRisk"`
+	WithoutManager int          `json:"withoutManager"`
+	Contacted      int          `json:"contacted"`
+	ActiveCenters  int          `json:"activeCenters"`
 }
 
 // ChurnResponse — ответ GET /centers/churn.
@@ -136,11 +136,11 @@ type ChurnResponse struct {
 
 // ExpiringMeta — плитки экрана «Истекающие подписки» (PLT-DSH-030).
 type ExpiringMeta struct {
-	Count    int         `json:"count"`
-	Within7  int         `json:"within7"`
-	Amount   money.Diram `json:"amount"`
-	Invoiced int         `json:"invoiced"`
-	Expired  int         `json:"expired"`
+	Count    int          `json:"count"`
+	Within7  int          `json:"within7"`
+	Amount   money.Somoni `json:"amount"`
+	Invoiced int          `json:"invoiced"`
+	Expired  int          `json:"expired"`
 }
 
 // ExpiringResponse — ответ GET /centers/expiring.

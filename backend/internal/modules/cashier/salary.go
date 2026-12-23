@@ -14,12 +14,12 @@ import (
 
 // UpsertSchemeRequest — тело схемы зарплаты преподавателя.
 type UpsertSchemeRequest struct {
-	TeacherID   int64       `json:"teacherId"`
-	GroupID     *int64      `json:"groupId"`
-	Type        string      `json:"type"`
-	Rate        money.Diram `json:"rate"`
-	Percent     int         `json:"percent"`
-	LessonPrice money.Diram `json:"lessonPrice"`
+	TeacherID   int64        `json:"teacherId"`
+	GroupID     *int64       `json:"groupId"`
+	Type        string       `json:"type"`
+	Rate        money.Somoni `json:"rate"`
+	Percent     int          `json:"percent"`
+	LessonPrice money.Somoni `json:"lessonPrice"`
 }
 
 var schemeTypes = map[string]bool{SchemeFixed: true, SchemePerHead: true, SchemeRevShare: true}
@@ -65,7 +65,7 @@ func (s *Service) UpsertScheme(ctx context.Context, actor audit.Actor, centerID 
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "salary.scheme_updated", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
 			After: map[string]any{"teacher": req.TeacherID, "group": req.GroupID, "type": req.Type,
-				"rate": req.Rate.Somoni(), "percent": req.Percent, "lessonPrice": req.LessonPrice.Somoni()},
+				"rate": req.Rate, "percent": req.Percent, "lessonPrice": req.LessonPrice},
 			Reason: "Схема зарплаты изменена",
 		}); err != nil {
 			return err
@@ -126,11 +126,11 @@ func (s *Service) ListAccruals(ctx context.Context, centerID, teacherID int64, f
 
 // CreateSalaryEntryRequest — тело ручной записи зарплаты. Сумма — в сомони.
 type CreateSalaryEntryRequest struct {
-	TeacherID int64       `json:"teacherId"`
-	Kind      string      `json:"kind"`
-	Amount    money.Diram `json:"amount"`
-	Period    string      `json:"period"` // YYYY-MM
-	Reason    string      `json:"reason"`
+	TeacherID int64        `json:"teacherId"`
+	Kind      string       `json:"kind"`
+	Amount    money.Somoni `json:"amount"`
+	Period    string       `json:"period"` // YYYY-MM
+	Reason    string       `json:"reason"`
 }
 
 // CreateSalaryEntry вносит ручную запись зарплаты (аванс/штраф/премия) с обязательной причиной
@@ -169,7 +169,7 @@ func (s *Service) CreateSalaryEntry(ctx context.Context, actor audit.Actor, cent
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "salary.entry_created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After:  map[string]any{"teacher": req.TeacherID, "kind": req.Kind, "amount": req.Amount.Somoni(), "period": req.Period},
+			After:  map[string]any{"teacher": req.TeacherID, "kind": req.Kind, "amount": req.Amount, "period": req.Period},
 			Reason: e.Reason,
 		}); err != nil {
 			return err
@@ -251,7 +251,7 @@ func (s *Service) MarkSalaryPayout(ctx context.Context, actor audit.Actor, cente
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "salary.paid_out", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After:  map[string]any{"teacher": req.TeacherID, "period": req.Period, "amount": net.Somoni()},
+			After:  map[string]any{"teacher": req.TeacherID, "period": req.Period, "amount": net},
 			Reason: "Выплата зарплаты за " + req.Period,
 		}); err != nil {
 			return err
@@ -295,13 +295,13 @@ func salaryMonthBounds(month time.Time) (start, endInclusive time.Time) {
 }
 
 // salaryNet считает итог к выплате преподавателю за месяц: начислено по схемам + премии − авансы − штрафы.
-func (s *Service) salaryNet(ctx context.Context, centerID, teacherID int64, month time.Time) (money.Diram, error) {
+func (s *Service) salaryNet(ctx context.Context, centerID, teacherID int64, month time.Time) (money.Somoni, error) {
 	start, endInclusive := salaryMonthBounds(month)
 	accruals, err := s.repo.Accruals(ctx, centerID, OnlyTeacher(teacherID), &start, &endInclusive)
 	if err != nil {
 		return 0, err
 	}
-	var net money.Diram
+	var net money.Somoni
 	for i := range accruals {
 		net += accruals[i].AmountDiram
 	}

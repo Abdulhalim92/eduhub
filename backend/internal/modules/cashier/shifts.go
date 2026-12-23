@@ -50,7 +50,7 @@ func (s *Service) OpenShift(ctx context.Context, actor audit.Actor, centerID int
 // CloseShift закрывает смену и возвращает Z-отчёт. Повторное закрытие — не ошибка (идемпотентно).
 // counted — фактически пересчитанная наличность (nil — не считали): при расхождении с ожидаемой кассой
 // (наличные Z-отчёта) поднимается сигнал security.alert (SYS-AUD-040).
-func (s *Service) CloseShift(ctx context.Context, actor audit.Actor, centerID, shiftID int64, counted *money.Diram) (ZReport, error) {
+func (s *Service) CloseShift(ctx context.Context, actor audit.Actor, centerID, shiftID int64, counted *money.Somoni) (ZReport, error) {
 	var out ZReport
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		center, err := s.repo.Center(ctx, tx, centerID)
@@ -83,7 +83,7 @@ func (s *Service) CloseShift(ctx context.Context, actor audit.Actor, centerID, s
 		// Сигнал расхождения кассы — только при фактическом закрытии с пересчётом (SYS-AUD-040).
 		if justClosed && counted != nil && *counted != z.Cash {
 			if err := s.raiseAlert(ctx, tx, actor, center, AlertShiftDiscrepancy, map[string]any{
-				"shift": sh.ID, "expected": z.Cash.Somoni(), "counted": counted.Somoni(),
+				"shift": sh.ID, "expected": z.Cash, "counted": counted,
 			}); err != nil {
 				return err
 			}
@@ -147,7 +147,7 @@ func (s *Service) zReport(ctx context.Context, sh *CashShift) (ZReport, error) {
 	}
 	z.Net = z.Gross - z.Refunds
 	if z.Net < 0 {
-		z.Net = money.Diram(0)
+		z.Net = money.Somoni(0)
 	}
 	return z, nil
 }

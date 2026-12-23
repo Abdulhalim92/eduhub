@@ -190,8 +190,8 @@ func (h *Handler) attendance(c *gin.Context) {
 	var req struct {
 		Entries []journal.AttendanceEntry `json:"entries"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.TeacherSetAttendance(c.Request.Context(), cid, sid, id, req.Entries)
@@ -221,8 +221,8 @@ func (h *Handler) grantPoints(c *gin.Context) {
 		return
 	}
 	var req journal.GrantPointsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.TeacherGrantPoints(c.Request.Context(), auth.ActorFrom(c), cid, sid, id, req, c.GetHeader("Idempotency-Key"))
@@ -235,8 +235,8 @@ func (h *Handler) createTest(c *gin.Context) {
 		return
 	}
 	var req journal.CreateTestRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.TeacherCreateTest(c.Request.Context(), cid, sid, req)

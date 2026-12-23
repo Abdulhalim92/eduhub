@@ -3,6 +3,7 @@ package cabinet
 import (
 	"context"
 	"fmt"
+	"github.com/line/eduhub-backend/pkg/money"
 	"regexp"
 	"sort"
 	"strings"
@@ -18,22 +19,22 @@ var timeRe = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 
 // GroupInput — тело создания/правки группы.
 type GroupInput struct {
-	Name        string `json:"name"`
-	Course      string `json:"course"`
-	Branch      string `json:"branch"`
-	TeacherID   int64  `json:"teacherId"`
-	Schedule    string `json:"schedule"`
-	StartTime   string `json:"startTime"`
-	DurationMin int    `json:"durationMin"`
-	HWPoints    int    `json:"hwPoints"`
-	VisitPoints int    `json:"visitPoints"`
-	ExamDay     int    `json:"examDay"`
-	ExamPoints  int    `json:"examPoints"`
-	Capacity    int    `json:"capacity"`
-	Price       int    `json:"price"` // цена группы за месяц, в сомони (CTR-FIN-050)
-	StartsAt    string `json:"startsAt"`
-	EndsAt      string `json:"endsAt"`
-	Status      string `json:"status"`
+	Name        string       `json:"name"`
+	Course      string       `json:"course"`
+	Branch      string       `json:"branch"`
+	TeacherID   int64        `json:"teacherId"`
+	Schedule    string       `json:"schedule"`
+	StartTime   string       `json:"startTime"`
+	DurationMin int          `json:"durationMin"`
+	HWPoints    int          `json:"hwPoints"`
+	VisitPoints int          `json:"visitPoints"`
+	ExamDay     int          `json:"examDay"`
+	ExamPoints  int          `json:"examPoints"`
+	Capacity    int          `json:"capacity"`
+	Price       money.Somoni `json:"price"` // цена группы за месяц, в сомони (CTR-FIN-050)
+	StartsAt    string       `json:"startsAt"`
+	EndsAt      string       `json:"endsAt"`
+	Status      string       `json:"status"`
 }
 
 // GroupOptions — справочники для форм групп.
@@ -186,7 +187,9 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 	checkInt(fields, "visitPoints", in.VisitPoints, 0, 100, "Баллы за посещение — от 0 до 100")
 	checkInt(fields, "examPoints", in.ExamPoints, 0, 1000, "Баллы за экзамен — от 0 до 1000")
 	checkInt(fields, "capacity", in.Capacity, 1, 50, "Мест — от 1 до 50")
-	checkInt(fields, "price", in.Price, 0, 100000, "Цена группы — от 0 до 100000 сомони")
+	if in.Price < 0 || in.Price > money.FromSomoni(100000) {
+		fields["price"] = "Цена группы — от 0 до 100000 сомони"
+	}
 	checkInt(fields, "examDay", in.ExamDay, 0, 6, "Выберите день экзамена")
 	if !timeRe.MatchString(in.StartTime) {
 		fields["startTime"] = "Укажите время начала в формате ЧЧ:ММ"
@@ -243,7 +246,7 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 	target.StartTime, target.DurationMin = in.StartTime, in.DurationMin
 	target.HWPoints, target.VisitPoints, target.ExamPoints = in.HWPoints, in.VisitPoints, in.ExamPoints
 	target.ExamDay, target.Capacity = in.ExamDay, in.Capacity
-	target.PriceDiram = int64(in.Price) * 100
+	target.PriceDiram = in.Price
 	target.StartsAt, target.EndsAt = &startsAt, &endsAt
 	target.Status = status
 	return nil

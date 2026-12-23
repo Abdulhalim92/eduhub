@@ -18,11 +18,11 @@ type StatusCounts struct {
 // ListMeta — сводка над реестром счетов (PLT-BIL-050).
 type ListMeta struct {
 	Total        int          `json:"total"`
-	PendingSum   money.Diram  `json:"pendingSum"`
+	PendingSum   money.Somoni `json:"pendingSum"`
 	PendingCount int          `json:"pendingCount"`
-	OverdueSum   money.Diram  `json:"overdueSum"`
+	OverdueSum   money.Somoni `json:"overdueSum"`
 	OverdueCount int          `json:"overdueCount"`
-	Paid30       money.Diram  `json:"paid30"`
+	Paid30       money.Somoni `json:"paid30"`
 	Trials       int          `json:"trials"`
 	Counts       StatusCounts `json:"counts"`
 }

@@ -3,7 +3,6 @@ package plans
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
-	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
 )
 
@@ -33,8 +32,8 @@ func (h *Handler) list(c *gin.Context) {
 
 func (h *Handler) create(c *gin.Context) {
 	var req CreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	dto, err := h.svc.Create(c.Request.Context(), auth.ActorFrom(c), req)
@@ -47,8 +46,8 @@ func (h *Handler) create(c *gin.Context) {
 
 func (h *Handler) update(c *gin.Context) {
 	var req UpdateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	dto, err := h.svc.Update(c.Request.Context(), auth.ActorFrom(c), c.Param("id"), req)

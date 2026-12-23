@@ -54,8 +54,8 @@ func TestSMSAccrueBalance(t *testing.T) {
 	if smsBalanceOf(t, db, center) != 500 {
 		t.Fatalf("SMS-баланс центра = %d, ожидалось 500", smsBalanceOf(t, db, center))
 	}
-	if centerBalance(t, db, center) != 38000 { // 500 - 120 = 380 сомони
-		t.Fatalf("баланс после списания 120 = %d дирам, ожидалось 38000", centerBalance(t, db, center))
+	if centerBalance(t, db, center) != money.FromDirams(38000) { // 500 - 120 = 380 сомони
+		t.Fatalf("баланс после списания 120 = %v дирам, ожидалось 38000", centerBalance(t, db, center))
 	}
 }
 
@@ -89,13 +89,13 @@ func TestSMSAccrueManual(t *testing.T) {
 	center := makeCenter(t, db, "pro", 0, 0, 1)
 
 	bad := smsAccrue(sms.ModeManual, "sms1000", center)
-	bad.Method, bad.Reference, bad.ReceivedAmount, bad.ReceivedOn, bad.Confirmed = "Безнал (Р/С)", "ПП № 9", 100, time.Now().Format("2006-01-02"), true
+	bad.Method, bad.Reference, bad.ReceivedAmount, bad.ReceivedOn, bad.Confirmed = "Безнал (Р/С)", "ПП № 9", money.FromSomoni(100), time.Now().Format("2006-01-02"), true
 	if _, err := svc.Accrue(ctx, actor(), bad, ""); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("сумма не равная цене пакета должна отклоняться (BR-002)")
 	}
 
 	ok := smsAccrue(sms.ModeManual, "sms1000", center)
-	ok.Method, ok.Reference, ok.ReceivedAmount, ok.ReceivedOn, ok.Confirmed = "Безнал (Р/С)", "ПП № 9", 210, time.Now().Format("2006-01-02"), true
+	ok.Method, ok.Reference, ok.ReceivedAmount, ok.ReceivedOn, ok.Confirmed = "Безнал (Р/С)", "ПП № 9", money.FromSomoni(210), time.Now().Format("2006-01-02"), true
 	sale, err := svc.Accrue(ctx, actor(), ok, "")
 	if err != nil {
 		t.Fatalf("ручное начисление: %v", err)
@@ -123,7 +123,7 @@ func TestSMSAccrueBonus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("бонусное начисление: %v", err)
 	}
-	if sale.Status != sms.StatusBonus || sale.Price.Somoni() != 0 {
+	if sale.Status != sms.StatusBonus || sale.Price != money.FromSomoni(0) {
 		t.Fatalf("бонус должен быть бесплатным: %+v", sale)
 	}
 }
@@ -166,7 +166,7 @@ func TestSMSUpdatePackageKeepsOldSalesPrice(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Без причины — отказ.
-	newPrice := int64(150)
+	newPrice := money.FromSomoni(150)
 	if _, err := svc.UpdatePackage(ctx, actor(), "sms500", sms.UpdatePackageRequest{Price: &newPrice, Description: "новое описание"}); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("смена цены без причины должна отклоняться")
 	}
@@ -175,9 +175,9 @@ func TestSMSUpdatePackageKeepsOldSalesPrice(t *testing.T) {
 		t.Fatalf("смена цены: %v", err)
 	}
 	// Прошлая продажа сохраняет цену 120 (BR-020).
-	var priceDiram int64
-	db.Raw("SELECT price_diram FROM sms_sales WHERE center_id = ?", center).Scan(&priceDiram)
-	if priceDiram != 12000 {
+	var priceDiram money.Somoni
+	db.Raw("SELECT price_somoni FROM sms_sales WHERE center_id = ?", center).Scan(&priceDiram)
+	if priceDiram != money.FromSomoni(120) {
 		t.Fatalf("прошлая продажа должна сохранить цену 120 сомони (12000 дирам), got %d", priceDiram)
 	}
 }

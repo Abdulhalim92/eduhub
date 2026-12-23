@@ -49,11 +49,11 @@ type Modules struct {
 
 // PlanOption — краткая карточка активного тарифа для форм.
 type PlanOption struct {
-	ID      string      `json:"id"`
-	Name    string      `json:"name"`
-	Price   money.Diram `json:"price"`
-	Limits  Limits      `json:"limits"`
-	Modules Modules     `json:"modules"`
+	ID      string       `json:"id"`
+	Name    string       `json:"name"`
+	Price   money.Somoni `json:"price"`
+	Limits  Limits       `json:"limits"`
+	Modules Modules      `json:"modules"`
 }
 
 // Response — тело ответа dictionaries.get.
@@ -82,19 +82,19 @@ func (s *Service) Get(ctx context.Context) (Response, error) {
 	}
 
 	var plans []struct {
-		ID              string      `gorm:"column:id"`
-		Name            string      `gorm:"column:name"`
-		PriceDiram      money.Diram `gorm:"column:price_diram"`
-		LimitStaff      int         `gorm:"column:limit_staff"`
-		LimitStorageGB  int         `gorm:"column:limit_storage_gb"`
-		LimitBranches   int         `gorm:"column:limit_branches"`
-		ModulePayroll   bool        `gorm:"column:module_payroll"`
-		ModuleInventory bool        `gorm:"column:module_inventory"`
-		ModuleCRM       bool        `gorm:"column:module_crm"`
-		ModuleGeo       bool        `gorm:"column:module_geo"`
+		ID              string       `gorm:"column:id"`
+		Name            string       `gorm:"column:name"`
+		PriceDiram      money.Somoni `gorm:"column:price_somoni"`
+		LimitStaff      int          `gorm:"column:limit_staff"`
+		LimitStorageGB  int          `gorm:"column:limit_storage_gb"`
+		LimitBranches   int          `gorm:"column:limit_branches"`
+		ModulePayroll   bool         `gorm:"column:module_payroll"`
+		ModuleInventory bool         `gorm:"column:module_inventory"`
+		ModuleCRM       bool         `gorm:"column:module_crm"`
+		ModuleGeo       bool         `gorm:"column:module_geo"`
 	}
 	if err := s.db.WithContext(ctx).Table("plans").
-		Where("active").Order("price_diram ASC").Scan(&plans).Error; err != nil {
+		Where("active").Order("price_somoni ASC").Scan(&plans).Error; err != nil {
 		return Response{}, fmt.Errorf("dictionaries: plans: %w", err)
 	}
 	opts := make([]PlanOption, 0, len(plans))

@@ -22,7 +22,7 @@ import (
 
 // PaymentRecorder создаёт платёж эквайринга в переданной транзакции (реализует cashier.Service).
 type PaymentRecorder interface {
-	RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, centerID, studentID int64, groupID *int64, amount money.Diram, cardLast4 string) (int64, bool, error)
+	RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, centerID, studentID int64, groupID *int64, amount money.Somoni, cardLast4 string) (int64, bool, error)
 }
 
 // systemActor — актор журнала безопасности для отклонённых вебхуков.
@@ -91,11 +91,11 @@ func (s *Service) ListConnections(ctx context.Context, centerID int64) ([]Connec
 
 // webhookPayload — тело вебхука эквайринга.
 type webhookPayload struct {
-	EventID   string      `json:"eventId"`
-	Amount    money.Diram `json:"amount"`
-	StudentID int64       `json:"studentId"`
-	GroupID   *int64      `json:"groupId"`
-	CardLast4 string      `json:"cardLast4"`
+	EventID   string       `json:"eventId"`
+	Amount    money.Somoni `json:"amount"`
+	StudentID int64        `json:"studentId"`
+	GroupID   *int64       `json:"groupId"`
+	CardLast4 string       `json:"cardLast4"`
 }
 
 // HandleWebhook обрабатывает вебхук эквайринга: центр определяется по conn_token, подпись проверяется

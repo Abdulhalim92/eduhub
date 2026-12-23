@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"testing"
 	"time"
 )
@@ -9,7 +10,7 @@ import (
 // fakeReminder — тестовый отправитель напоминаний (реализует billing.ReminderSender структурно).
 type fakeReminder struct{ calls []string }
 
-func (f *fakeReminder) SendInvoiceReminder(_ context.Context, _ int64, _, invoiceID string, _ int64, _ string) (bool, error) {
+func (f *fakeReminder) SendInvoiceReminder(_ context.Context, _ int64, _, invoiceID string, _ money.Somoni, _ string) (bool, error) {
 	f.calls = append(f.calls, invoiceID)
 	return true, nil
 }

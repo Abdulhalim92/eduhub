@@ -93,7 +93,7 @@ type AddStaffRequest struct {
 
 // StaffResult — сотрудник + выданные данные для входа (пароль показывается один раз).
 type StaffResult struct {
-	Staff       StaffDTO            `json:"staff"`
+	Staff       StaffDTO           `json:"staff"`
 	Credentials credentials.Issued `json:"credentials"`
 }
 

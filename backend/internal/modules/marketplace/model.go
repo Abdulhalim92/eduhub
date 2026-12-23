@@ -57,21 +57,21 @@ type Program struct {
 
 // Course — методика: курс платформы (owner_center_id NULL) или собственный курс центра.
 type Course struct {
-	ID            int64       `gorm:"column:id;primaryKey"`
-	Title         string      `gorm:"column:title"`
-	Direction     string      `gorm:"column:direction"`
-	Description   string      `gorm:"column:description"`
-	Note          string      `gorm:"column:note"`
-	Status        string      `gorm:"column:status"`
-	PriceDiram    money.Diram `gorm:"column:price_diram"`
-	OwnerCenterID *int64      `gorm:"column:owner_center_id"`
-	Lessons       int         `gorm:"column:lessons"`
-	Tests         int         `gorm:"column:tests"`
-	BuyersOther   int         `gorm:"column:buyers_other"`
-	Content       Program     `gorm:"column:content;type:jsonb;serializer:json"`
-	ContentSeq    int64       `gorm:"column:content_seq"`
-	CreatedAt     time.Time   `gorm:"column:created_at"`
-	UpdatedAt     time.Time   `gorm:"column:updated_at"`
+	ID            int64        `gorm:"column:id;primaryKey"`
+	Title         string       `gorm:"column:title"`
+	Direction     string       `gorm:"column:direction"`
+	Description   string       `gorm:"column:description"`
+	Note          string       `gorm:"column:note"`
+	Status        string       `gorm:"column:status"`
+	PriceDiram    money.Somoni `gorm:"column:price_somoni"`
+	OwnerCenterID *int64       `gorm:"column:owner_center_id"`
+	Lessons       int          `gorm:"column:lessons"`
+	Tests         int          `gorm:"column:tests"`
+	BuyersOther   int          `gorm:"column:buyers_other"`
+	Content       Program      `gorm:"column:content;type:jsonb;serializer:json"`
+	ContentSeq    int64        `gorm:"column:content_seq"`
+	CreatedAt     time.Time    `gorm:"column:created_at"`
+	UpdatedAt     time.Time    `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.

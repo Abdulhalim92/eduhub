@@ -21,8 +21,8 @@ func TestSalaryRepoTeacherScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	acc := func(teacher, lesson int64) {
-		if err := e.db.Exec(`INSERT INTO salary_accruals (center_id, teacher_id, lesson_id, amount_diram, scheme_type, at)
-			VALUES (?, ?, ?, ?, 'fixed', now())`, e.center, teacher, lesson, int64(money.FromSomoni(100))).Error; err != nil {
+		if err := e.db.Exec(`INSERT INTO salary_accruals (center_id, teacher_id, lesson_id, amount_somoni, scheme_type, at)
+			VALUES (?, ?, ?, ?, 'fixed', now())`, e.center, teacher, lesson, money.FromSomoni(100)).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -33,7 +33,7 @@ func TestSalaryRepoTeacherScope(t *testing.T) {
 			TeacherID: tid, Kind: cashier.SalaryBonus, Amount: money.FromSomoni(10), Period: "2026-03", Reason: "тест"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := e.db.Exec(`INSERT INTO salary_payouts (center_id, teacher_id, period, amount_diram, paid_by, paid_at)
+		if err := e.db.Exec(`INSERT INTO salary_payouts (center_id, teacher_id, period, amount_somoni, paid_by, paid_at)
 			VALUES (?, ?, '2026-03-01', 1, 'тест', now())`, e.center, tid).Error; err != nil {
 			t.Fatal(err)
 		}

@@ -121,18 +121,18 @@ func (r *Repository) InitProfile(ctx context.Context, tx *gorm.DB, centerID int6
 
 // LedgerRow — проводка по балансу центра для карточки профиля (CTR-PRF-010).
 type LedgerRow struct {
-	At                time.Time   `gorm:"column:at"`
-	Type              string      `gorm:"column:type"`
-	AmountDiram       money.Diram `gorm:"column:amount_diram"`
-	BalanceAfterDiram money.Diram `gorm:"column:balance_after_diram"`
-	Comment           string      `gorm:"column:comment"`
+	At                time.Time    `gorm:"column:at"`
+	Type              string       `gorm:"column:type"`
+	AmountDiram       money.Somoni `gorm:"column:amount_somoni"`
+	BalanceAfterDiram money.Somoni `gorm:"column:balance_after_somoni"`
+	Comment           string       `gorm:"column:comment"`
 }
 
 // LedgerTail возвращает последние проводки по балансу центра (новые сверху).
 func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) ([]LedgerRow, error) {
 	var out []LedgerRow
 	err := r.db.WithContext(ctx).Table("ledger").
-		Select("at, type, amount_diram, balance_after_diram, comment").
+		Select("at, type, amount_somoni, balance_after_somoni, comment").
 		Where("center_id = ?", centerID).Order("at DESC, id DESC").Limit(limit).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: ledger tail: %w", err)

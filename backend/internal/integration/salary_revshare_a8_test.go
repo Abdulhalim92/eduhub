@@ -55,7 +55,7 @@ func TestRevShareSalaryIgnoresDiscount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(accruals) != 1 || accruals[0].Amount.Somoni() != 100 {
+	if len(accruals) != 1 || accruals[0].Amount != money.FromSomoni(100) {
 		t.Fatalf("revshare от базового прайса должен быть 100 сомони без учёта скидки, got %+v", accruals)
 	}
 }

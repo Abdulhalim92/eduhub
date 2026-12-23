@@ -53,7 +53,7 @@ func TestOverdraftDisabled_AvailableEqualsBalance(t *testing.T) {
 		t.Fatal(err)
 	}
 	if dto.Available != money.FromSomoni(2400) {
-		t.Fatalf("available должно равняться балансу 2400, got %d", dto.Available.Somoni())
+		t.Fatalf("available должно равняться балансу 2400, got %v", dto.Available)
 	}
 }
 
@@ -69,6 +69,6 @@ func TestOverdraftDisabled_SettlementAvailableEqualsBalance(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.Available != money.FromSomoni(2400) {
-		t.Fatalf("settlement.available должно равняться балансу 2400, got %d", s.Available.Somoni())
+		t.Fatalf("settlement.available должно равняться балансу 2400, got %v", s.Available)
 	}
 }

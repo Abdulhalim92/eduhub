@@ -92,7 +92,7 @@ func TestPaymentDiscountLessonsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("оплата: %v", err)
 	}
-	if p.Discount.Somoni() != 50 || p.Final.Somoni() != 150 {
+	if p.Discount != money.FromSomoni(50) || p.Final != money.FromSomoni(150) {
 		t.Fatalf("скидка должна упереться в потолок 25%% (50 сомони), final 150: %+v", p)
 	}
 	if p.DiscountCoin != 500 || p.ReceiptNo == "" || p.Status != cashier.PayPaid {
@@ -135,8 +135,8 @@ func TestRefundSterno(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Курс 10 → 30 сомони скидки (в пределах потолка 50), списано 300 баллов; 4 урока.
-	if p.Discount.Somoni() != 30 || lessonPaid(t, db, student, gid) != 4 || studentCoin(t, db, student) != 700 {
-		t.Fatalf("исходная оплата неверна: discount=%d уроки=%d баллы=%d", p.Discount.Somoni(), lessonPaid(t, db, student, gid), studentCoin(t, db, student))
+	if p.Discount != money.FromSomoni(30) || lessonPaid(t, db, student, gid) != 4 || studentCoin(t, db, student) != 700 {
+		t.Fatalf("исходная оплата неверна: discount=%v уроки=%v баллы=%v", p.Discount, lessonPaid(t, db, student, gid), studentCoin(t, db, student))
 	}
 
 	// Возврат без причины — отказ.
@@ -194,15 +194,15 @@ func TestShiftZReport(t *testing.T) {
 	if err != nil || z.Shift.Status != cashier.ShiftClosed {
 		t.Fatalf("смена должна закрыться с Z-отчётом: %+v / %v", z, err)
 	}
-	if z.Cash.Somoni() != 100 || z.POS.Somoni() != 200 || z.Gross.Somoni() != 300 {
+	if z.Cash != money.FromSomoni(100) || z.POS != money.FromSomoni(200) || z.Gross != money.FromSomoni(300) {
 		t.Fatalf("разбивка Z-отчёта неверна: %+v", z)
 	}
-	if z.Refunds.Somoni() != 100 || z.Net.Somoni() != 200 {
+	if z.Refunds != money.FromSomoni(100) || z.Net != money.FromSomoni(200) {
 		t.Fatalf("возвраты/итог Z-отчёта неверны: %+v", z)
 	}
 	// Повторное закрытие — не ошибка, тот же Z-отчёт.
 	z2, err := svc.CloseShift(ctx, actor(), center, sh.ID, nil)
-	if err != nil || z2.Net.Somoni() != 200 {
+	if err != nil || z2.Net != money.FromSomoni(200) {
 		t.Fatalf("повторное закрытие должно быть идемпотентным: %+v / %v", z2, err)
 	}
 }
@@ -271,12 +271,12 @@ func TestSalarySchemesAndAccrualOnConduct(t *testing.T) {
 	if len(accruals) != 3 {
 		t.Fatalf("ожидалось 3 начисления, got %d", len(accruals))
 	}
-	var total int64
+	var total money.Somoni
 	for _, a := range accruals {
-		total += a.Amount.Somoni()
+		total += a.Amount
 	}
-	if total != 360 { // 200 + 60 + 100
-		t.Fatalf("сумма начислений должна быть 360 сомони, got %d", total)
+	if total != money.FromSomoni(360) { // 200 + 60 + 100
+		t.Fatalf("сумма начислений должна быть 360 сомони, got %s", total)
 	}
 
 	// Идемпотентность: повторное «Проведён» того же занятия не создаёт новое начисление.

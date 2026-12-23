@@ -51,8 +51,8 @@ func (h *Handler) payChildPoints(c *gin.Context) {
 		return
 	}
 	var req student.PayPointsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.PayChildWithPoints(c.Request.Context(), auth.ActorFrom(c), acc, sid, req, c.GetHeader("Idempotency-Key"))

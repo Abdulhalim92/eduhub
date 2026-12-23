@@ -41,8 +41,8 @@ func (h *Handler) RegisterSelect(r gin.IRoutes) {
 
 func (h *Handler) otpRequest(c *gin.Context) {
 	var req OtpRequestInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	if err := h.svc.RequestOtp(c.Request.Context(), req.Phone); err != nil {
@@ -54,8 +54,8 @@ func (h *Handler) otpRequest(c *gin.Context) {
 
 func (h *Handler) otpVerify(c *gin.Context) {
 	var req OtpVerifyInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.VerifyOtp(c.Request.Context(), req.Phone, req.Code)
@@ -73,8 +73,8 @@ func (h *Handler) selectMembership(c *gin.Context) {
 		return
 	}
 	var req SelectMembershipInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	sess, err := h.svc.SelectMembership(c.Request.Context(), *p.AccountID, req.TenantID, req.Role)
@@ -118,8 +118,8 @@ func (h *Handler) attachGuardian(c *gin.Context) {
 		return
 	}
 	var req AttachGuardianInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.AttachGuardian(c.Request.Context(), auth.ActorFrom(c), id, sid, req)

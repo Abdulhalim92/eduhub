@@ -55,17 +55,17 @@ func TestCTR_FIN_080_ProfitReport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("отчёт: %v", err)
 	}
-	if rep.MoneyReceived.Somoni() != 10000 || rep.PointsUsed.Somoni() != 0 {
+	if rep.MoneyReceived != money.FromSomoni(10000) || rep.PointsUsed != money.FromSomoni(0) {
 		t.Fatalf("деньги/баллы: %+v", rep)
 	}
-	if rep.ByMethod["cash"].Somoni() != 10000 {
+	if rep.ByMethod["cash"] != money.FromSomoni(10000) {
 		t.Fatalf("разбивка по способам: %+v", rep.ByMethod)
 	}
-	if rep.ExpensesDirect.Somoni() != 3500 || rep.Salary.Somoni() != 4000 || rep.ExpensesTotal.Somoni() != 7500 {
+	if rep.ExpensesDirect != money.FromSomoni(3500) || rep.Salary != money.FromSomoni(4000) || rep.ExpensesTotal != money.FromSomoni(7500) {
 		t.Fatalf("расходы: %+v", rep)
 	}
-	if rep.Profit.Somoni() != 2500 {
-		t.Fatalf("прибыль должна быть 2500, got %d", rep.Profit.Somoni())
+	if rep.Profit != money.FromSomoni(2500) {
+		t.Fatalf("прибыль должна быть 2500, got %v", rep.Profit)
 	}
 }
 
@@ -113,17 +113,17 @@ func TestCTR_FIN_070_ReportReconciliationLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Деньги: pA 300 + pB 200 + pC 100 + pE 90 = 690 (pD сторнирован — не в поступлениях).
-	if rep.MoneyReceived.Somoni() != 690 {
-		t.Fatalf("поступления без сторно должны быть 690, got %d", rep.MoneyReceived.Somoni())
+	if rep.MoneyReceived != money.FromSomoni(690) {
+		t.Fatalf("поступления без сторно должны быть 690, got %v", rep.MoneyReceived)
 	}
-	if rep.PointsUsed.Somoni() != 10 {
-		t.Fatalf("баллы отдельной строкой должны быть 10, got %d", rep.PointsUsed.Somoni())
+	if rep.PointsUsed != money.FromSomoni(10) {
+		t.Fatalf("баллы отдельной строкой должны быть 10, got %v", rep.PointsUsed)
 	}
-	if rep.Unreconciled.Somoni() != 200 {
-		t.Fatalf("несверенные должны быть 200 (pB), got %d", rep.Unreconciled.Somoni())
+	if rep.Unreconciled != money.FromSomoni(200) {
+		t.Fatalf("несверенные должны быть 200 (pB), got %v", rep.Unreconciled)
 	}
-	if rep.SelfReconciled.Somoni() != 100 {
-		t.Fatalf("самосверки должны быть 100 (pC), got %d", rep.SelfReconciled.Somoni())
+	if rep.SelfReconciled != money.FromSomoni(100) {
+		t.Fatalf("самосверки должны быть 100 (pC), got %v", rep.SelfReconciled)
 	}
 	if len(rep.Reversals) != 1 || rep.Reversals[0].PaymentID != pD.ID {
 		t.Fatalf("в списке сторно должен быть pD: %+v", rep.Reversals)

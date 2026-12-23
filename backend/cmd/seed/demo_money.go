@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/line/eduhub-backend/pkg/money"
 	"time"
 )
 
@@ -17,8 +18,8 @@ type demoDiscount struct {
 func (e *demoEnv) buildDiscounts() {
 	family := e.id(`INSERT INTO discount_rules (center_id, name, kind, percent, valid_until, status)
 		VALUES (?, 'Семейная скидка 10%', 'percent', 10, NULL, 'active') RETURNING id`, demoCenterID)
-	large := e.id(`INSERT INTO discount_rules (center_id, name, kind, amount_diram, valid_until, status)
-		VALUES (?, 'Многодетная семья, 50 сомони', 'fixed', 5000, ?, 'active') RETURNING id`, demoCenterID, e.now.AddDate(0, 6, 0))
+	large := e.id(`INSERT INTO discount_rules (center_id, name, kind, amount_somoni, valid_until, status)
+		VALUES (?, 'Многодетная семья, 50 сомони', 'fixed', 50, ?, 'active') RETURNING id`, demoCenterID, e.now.AddDate(0, 6, 0))
 	old := e.id(`INSERT INTO discount_rules (center_id, name, kind, percent, valid_until, status)
 		VALUES (?, 'Акция «Начало учебного года» 15%', 'percent', 15, ?, 'archived') RETURNING id`, demoCenterID, e.now.AddDate(0, -2, 0))
 	var all []demoStudent
@@ -47,13 +48,13 @@ func (e *demoEnv) activeDiscounts() map[int64]demoDiscount {
 		StudentID   int64
 		Kind        string
 		Percent     int
-		AmountDiram int64
+		AmountDiram money.Somoni
 	}
-	e.scan(&rows, `SELECT a.student_id, r.kind, r.percent, r.amount_diram FROM discount_assignments a
+	e.scan(&rows, `SELECT a.student_id, r.kind, r.percent, r.amount_somoni FROM discount_assignments a
 		JOIN discount_rules r ON r.id = a.rule_id WHERE a.center_id = ? AND a.status = 'active'`, demoCenterID)
 	out := make(map[int64]demoDiscount, len(rows))
 	for _, r := range rows {
-		out[r.StudentID] = demoDiscount{kind: r.Kind, percent: r.Percent, amount: r.AmountDiram}
+		out[r.StudentID] = demoDiscount{kind: r.Kind, percent: r.Percent, amount: r.AmountDiram.Dirams()}
 	}
 	return out
 }
@@ -131,7 +132,7 @@ func (e *demoEnv) buildCharges() {
 				var d int64
 				if x, ok := disc[s.ID]; ok {
 					if x.kind == "percent" {
-						d = base * int64(x.percent) / 100
+						d = money.FromDirams(base).Percent(int64(x.percent)).Dirams()
 					} else {
 						d = min(x.amount, base)
 					}
@@ -173,9 +174,9 @@ func (e *demoEnv) buildCharges() {
 				if created.After(e.today) {
 					created = e.today
 				}
-				cid := e.id(`INSERT INTO charges (center_id, student_id, group_id, period, base_diram, total_diram, paid_diram, source, discount_diram, created_at)
+				cid := e.id(`INSERT INTO charges (center_id, student_id, group_id, period, base_somoni, total_somoni, paid_somoni, source, discount_somoni, created_at)
 					VALUES (?, ?, ?, ?, ?, ?, ?, 'monthly', ?, ?) ON CONFLICT DO NOTHING RETURNING id`,
-					demoCenterID, s.ID, g.ID, period, base, total, paid, d, atTime(created, "03:00"))
+					demoCenterID, s.ID, g.ID, period, money.FromDirams(base), money.FromDirams(total), money.FromDirams(paid), money.FromDirams(d), atTime(created, "03:00"))
 				if cid == 0 {
 					continue
 				}
@@ -241,10 +242,10 @@ func (e *demoEnv) payment(chargeID, studentID int64, g *demoGroup, period time.T
 	if last4 == nil {
 		last4 = ""
 	}
-	e.exec(`INSERT INTO payments (center_id, student_id, group_id, purpose, amount_diram, discount_coin, discount_diram, final_diram, method,
+	e.exec(`INSERT INTO payments (center_id, student_id, group_id, purpose, amount_somoni, discount_coin, discount_somoni, final_somoni, method,
 			lessons, shift_id, status, refund_reason, receipt_no, cashier_name, refunded_at, created_at, tx_no, card_last4, paid_at, charge_id)
 		VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, ?, ?, 'R-' || nextval('receipt_no_seq')::text, ?, ?, ?, ?, ?, ?, ?)`,
-		demoCenterID, studentID, g.ID, purpose, p.amount, discountCoin, p.amount, p.method, shift, status, reason, cashier,
+		demoCenterID, studentID, g.ID, purpose, money.FromDirams(p.amount), discountCoin, money.FromDirams(p.amount), p.method, shift, status, reason, cashier,
 		refundedAt, ts, txNo, last4, paidAt, chargeID)
 	if p.method == "points" {
 		e.spendPoints(studentID, discountCoin)
@@ -253,8 +254,8 @@ func (e *demoEnv) payment(chargeID, studentID int64, g *demoGroup, period time.T
 
 // buildExpenses: регулярные расходы с материализацией по месяцам и разовые расходы по категориям.
 func (e *demoEnv) buildExpenses() {
-	rent := e.id(`INSERT INTO recurring_expenses (center_id, category, amount_diram, note) VALUES (?, 'Аренда', 500000, 'Аренда помещения') RETURNING id`, demoCenterID)
-	net := e.id(`INSERT INTO recurring_expenses (center_id, category, amount_diram, note) VALUES (?, 'Интернет и связь', 30000, 'Интернет, тариф «Бизнес»') RETURNING id`, demoCenterID)
+	rent := e.id(`INSERT INTO recurring_expenses (center_id, category, amount_somoni, note) VALUES (?, 'Аренда', 5000, 'Аренда помещения') RETURNING id`, demoCenterID)
+	net := e.id(`INSERT INTO recurring_expenses (center_id, category, amount_somoni, note) VALUES (?, 'Интернет и связь', 300, 'Интернет, тариф «Бизнес»') RETURNING id`, demoCenterID)
 	clamp := func(d time.Time) time.Time {
 		if d.After(e.today) {
 			return e.today
@@ -269,8 +270,8 @@ func (e *demoEnv) buildExpenses() {
 			amount int64
 			note   string
 		}{{rent, "Аренда", 500000, "Аренда помещения"}, {net, "Интернет и связь", 30000, "Интернет, тариф «Бизнес»"}} {
-			e.exec(`INSERT INTO expenses (center_id, category, amount_diram, note, spent_on, period, recurring_id) VALUES (?, ?, ?, ?, ?, ?, ?)
-				ON CONFLICT DO NOTHING`, demoCenterID, r.cat, r.amount, r.note, clamp(period.AddDate(0, 0, 4)), period, r.id)
+			e.exec(`INSERT INTO expenses (center_id, category, amount_somoni, note, spent_on, period, recurring_id) VALUES (?, ?, ?, ?, ?, ?, ?)
+				ON CONFLICT DO NOTHING`, demoCenterID, r.cat, money.FromDirams(r.amount), r.note, clamp(period.AddDate(0, 0, 4)), period, r.id)
 		}
 		for i, x := range []struct {
 			cat    string
@@ -281,14 +282,14 @@ func (e *demoEnv) buildExpenses() {
 			{"Маркетинг", 45000, "Реклама в социальных сетях"},
 			{"Канцелярия и материалы", 12000 + int64(mo+3)*800, "Маркеры, бумага, тетради"},
 		} {
-			e.exec(`INSERT INTO expenses (center_id, category, amount_diram, note, spent_on) VALUES (?, ?, ?, ?, ?)`,
-				demoCenterID, x.cat, x.amount, x.note, clamp(period.AddDate(0, 0, 8+i*6)))
+			e.exec(`INSERT INTO expenses (center_id, category, amount_somoni, note, spent_on) VALUES (?, ?, ?, ?, ?)`,
+				demoCenterID, x.cat, money.FromDirams(x.amount), x.note, clamp(period.AddDate(0, 0, 8+i*6)))
 		}
 		if mo == -1 {
-			e.exec(`INSERT INTO expenses (center_id, category, amount_diram, note, spent_on) VALUES (?, 'Ремонт и обслуживание', 80000, 'Ремонт проектора', ?)`,
+			e.exec(`INSERT INTO expenses (center_id, category, amount_somoni, note, spent_on) VALUES (?, 'Ремонт и обслуживание', 800, 'Ремонт проектора', ?)`,
 				demoCenterID, clamp(period.AddDate(0, 0, 14)))
-			e.exec(`INSERT INTO expenses (center_id, category, amount_diram, note, spent_on, status, reversal_reason, reversed_at)
-				VALUES (?, 'Ремонт и обслуживание', 80000, 'Ремонт проектора (дубль)', ?, 'reversed', 'Счёт внесён дважды', ?)`,
+			e.exec(`INSERT INTO expenses (center_id, category, amount_somoni, note, spent_on, status, reversal_reason, reversed_at)
+				VALUES (?, 'Ремонт и обслуживание', 800, 'Ремонт проектора (дубль)', ?, 'reversed', 'Счёт внесён дважды', ?)`,
 				demoCenterID, clamp(period.AddDate(0, 0, 14)), atTime(clamp(period.AddDate(0, 0, 15)), "12:00"))
 		}
 	}

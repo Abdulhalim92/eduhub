@@ -58,7 +58,7 @@ func (s *Service) Packages(ctx context.Context) (PackagesResponse, error) {
 		centers[sale.PackageID][sale.CenterID] = true
 		meta.Total += sale.Remaining
 		if sale.Status == StatusPaid {
-			meta.Revenue += sale.PriceDiram.Somoni()
+			meta.Revenue += sale.PriceDiram
 		}
 		if sale.low() {
 			meta.Low++
@@ -142,16 +142,16 @@ func saleMatches(sale Sale, center, term, status, packageID string) bool {
 
 // AccrueRequest — тело POST /sms/sales.
 type AccrueRequest struct {
-	CenterID       int64  `json:"centerId"`
-	PackageID      string `json:"packageId"`
-	Mode           string `json:"mode"`
-	Method         string `json:"method"`
-	Reference      string `json:"reference"`
-	ReceivedAmount int64  `json:"receivedAmount"`
-	ReceivedOn     string `json:"receivedOn"`
-	Comment        string `json:"comment"`
-	Confirmed      bool   `json:"confirmed"`
-	Reason         string `json:"reason"`
+	CenterID       int64        `json:"centerId"`
+	PackageID      string       `json:"packageId"`
+	Mode           string       `json:"mode"`
+	Method         string       `json:"method"`
+	Reference      string       `json:"reference"`
+	ReceivedAmount money.Somoni `json:"receivedAmount"`
+	ReceivedOn     string       `json:"receivedOn"`
+	Comment        string       `json:"comment"`
+	Confirmed      bool         `json:"confirmed"`
+	Reason         string       `json:"reason"`
 }
 
 // Accrue начисляет пакет центру (PLT-SMS-020). Идемпотентно.
@@ -193,12 +193,12 @@ func (s *Service) Accrue(ctx context.Context, actor audit.Actor, req AccrueReque
 			sale.Reference = fmt.Sprintf("SMS-пакет %d", pkg.SMS)
 			if err := s.audit.Log(ctx, tx, audit.Event{
 				Actor: actor, Action: "balance.charge", EntityType: "center", EntityID: strconv.FormatInt(center.ID, 10),
-				After: map[string]any{"balance": newBalance.Somoni()}, Reason: "SMS-пакет " + strconv.Itoa(pkg.SMS) + " · " + saleID,
+				After: map[string]any{"balance": newBalance}, Reason: "SMS-пакет " + strconv.Itoa(pkg.SMS) + " · " + saleID,
 			}); err != nil {
 				return SaleDTO{}, err
 			}
 		case ModeManual:
-			expected := pkg.PriceDiram.Somoni()
+			expected := pkg.PriceDiram
 			fields, _ := billing.ValidateEvidence(billing.EvidenceInput{
 				Method: req.Method, Reference: req.Reference, ReceivedAmount: req.ReceivedAmount, ReceivedOn: req.ReceivedOn, Comment: req.Comment, Confirmed: req.Confirmed,
 			}, &expected, nil)
@@ -242,9 +242,9 @@ func (s *Service) Accrue(ctx context.Context, actor audit.Actor, req AccrueReque
 
 // UpdatePackageRequest — тело PUT /sms/packages/{id}.
 type UpdatePackageRequest struct {
-	Price       *int64 `json:"price"`
-	Description string `json:"description"`
-	Reason      string `json:"reason"`
+	Price       *money.Somoni `json:"price"`
+	Description string        `json:"description"`
+	Reason      string        `json:"reason"`
 }
 
 // UpdatePackage меняет цену/описание с причиной; новая цена — только для новых продаж (BR-020).
@@ -257,8 +257,8 @@ func (s *Service) UpdatePackage(ctx context.Context, actor audit.Actor, id strin
 		}
 		desc := strings.TrimSpace(req.Description)
 		fields := map[string]string{}
-		if req.Price == nil || *req.Price < 1 || *req.Price > maxPackagePriceSomoni {
-			fields["price"] = "Цена — целое число сомони от 1 до 100 000"
+		if req.Price == nil || *req.Price < money.FromDirams(1) || *req.Price > money.FromSomoni(maxPackagePriceSomoni) {
+			fields["price"] = "Цена — от 0.01 до 100 000 сомони"
 		}
 		if n := len([]rune(desc)); n < 5 || n > 80 {
 			fields["description"] = "Описание — от 5 до 80 символов"
@@ -266,21 +266,21 @@ func (s *Service) UpdatePackage(ctx context.Context, actor audit.Actor, id strin
 		if len([]rune(strings.TrimSpace(req.Reason))) < 5 {
 			fields["reason"] = "Укажите причину (минимум 5 символов)"
 		}
-		if len(fields) == 0 && req.Price != nil && money.FromSomoni(*req.Price) == pkg.PriceDiram && desc == pkg.Description {
+		if len(fields) == 0 && req.Price != nil && *req.Price == pkg.PriceDiram && desc == pkg.Description {
 			fields["price"] = "Ничего не изменилось"
 		}
 		if len(fields) > 0 {
 			return apierr.Validation("Проверьте данные пакета", fields)
 		}
-		before := map[string]any{"price": pkg.PriceDiram.Somoni(), "description": pkg.Description}
-		pkg.PriceDiram = money.FromSomoni(*req.Price)
+		before := map[string]any{"price": pkg.PriceDiram, "description": pkg.Description}
+		pkg.PriceDiram = *req.Price
 		pkg.Description = desc
 		if err := s.repo.SavePackage(ctx, tx, pkg); err != nil {
 			return err
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "sms.package.updated", EntityType: "sms-package", EntityID: pkg.ID, EntityName: "Пакет " + strconv.Itoa(pkg.SMS) + " SMS",
-			Before: before, After: map[string]any{"price": pkg.PriceDiram.Somoni(), "description": pkg.Description}, Reason: strings.TrimSpace(req.Reason),
+			Before: before, After: map[string]any{"price": pkg.PriceDiram, "description": pkg.Description}, Reason: strings.TrimSpace(req.Reason),
 		}); err != nil {
 			return err
 		}

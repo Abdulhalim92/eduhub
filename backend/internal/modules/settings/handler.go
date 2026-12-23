@@ -3,7 +3,6 @@ package settings
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
-	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
 )
 
@@ -33,8 +32,8 @@ func (h *Handler) list(c *gin.Context) {
 
 func (h *Handler) set(c *gin.Context) {
 	var req SetRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.Set(c.Request.Context(), auth.ActorFrom(c), c.Param("key"), req.Value)

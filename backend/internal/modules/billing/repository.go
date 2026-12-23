@@ -27,18 +27,18 @@ func (r *Repository) DB() *gorm.DB { return r.db }
 
 // LedgerRow — проводка по балансу центра (таблица ledger, читается сырым SQL).
 type LedgerRow struct {
-	At                time.Time   `gorm:"column:at"`
-	Type              string      `gorm:"column:type"`
-	AmountDiram       money.Diram `gorm:"column:amount_diram"`
-	BalanceAfterDiram money.Diram `gorm:"column:balance_after_diram"`
-	Comment           string      `gorm:"column:comment"`
+	At                time.Time    `gorm:"column:at"`
+	Type              string       `gorm:"column:type"`
+	AmountDiram       money.Somoni `gorm:"column:amount_somoni"`
+	BalanceAfterDiram money.Somoni `gorm:"column:balance_after_somoni"`
+	Comment           string       `gorm:"column:comment"`
 }
 
 // LedgerTail возвращает последние проводки по балансу центра (новые сверху) для раздела «Баланс и счета».
 func (r *Repository) LedgerTail(ctx context.Context, centerID int64, limit int) ([]LedgerRow, error) {
 	var rows []LedgerRow
 	err := r.db.WithContext(ctx).Table("ledger").
-		Select("at, type, amount_diram, balance_after_diram, comment").
+		Select("at, type, amount_somoni, balance_after_somoni, comment").
 		Where("center_id = ?", centerID).Order("at DESC, id DESC").Limit(limit).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("billing: ledger tail: %w", err)
@@ -182,7 +182,7 @@ func (r *Repository) OpenInvoices(ctx context.Context, centerID int64) ([]Invoic
 }
 
 const centerBriefSelect = `c.id, c.name, c.city, c.owner, c.phone, p.name AS plan,
-	c.balance_diram, c.overdraft_limit_diram, c.status`
+	c.balance_somoni, c.overdraft_limit_somoni, c.status`
 
 // CenterBriefByID возвращает краткую карточку центра для DTO счёта.
 func (r *Repository) CenterBriefByID(ctx context.Context, id int64) (CenterBrief, error) {
@@ -221,22 +221,22 @@ func (r *Repository) CenterBriefs(ctx context.Context) (map[int64]CenterBrief, e
 
 // CenterInfo — срез центра для счетов и смены тарифа.
 type CenterInfo struct {
-	ID                  int64       `gorm:"column:id"`
-	Name                string      `gorm:"column:name"`
-	City                string      `gorm:"column:city"`
-	Owner               string      `gorm:"column:owner"`
-	Phone               string      `gorm:"column:phone"`
-	PlanID              string      `gorm:"column:plan_id"`
-	PlanName            string      `gorm:"column:plan_name"`
-	PlanPriceDiram      money.Diram `gorm:"column:plan_price_diram"`
-	BalanceDiram        money.Diram `gorm:"column:balance_diram"`
-	OverdraftLimitDiram money.Diram `gorm:"column:overdraft_limit_diram"`
-	Status              string      `gorm:"column:status"`
-	ExpiresAt           *time.Time  `gorm:"column:expires_at"`
-	ScheduledPlanID     *string     `gorm:"column:scheduled_plan_id"`
-	StaffUsed           int         `gorm:"column:staff_used"`
-	StorageUsedGB       int         `gorm:"column:storage_used_gb"`
-	BranchesUsed        int         `gorm:"column:branches_used"`
+	ID                  int64        `gorm:"column:id"`
+	Name                string       `gorm:"column:name"`
+	City                string       `gorm:"column:city"`
+	Owner               string       `gorm:"column:owner"`
+	Phone               string       `gorm:"column:phone"`
+	PlanID              string       `gorm:"column:plan_id"`
+	PlanName            string       `gorm:"column:plan_name"`
+	PlanPriceDiram      money.Somoni `gorm:"column:plan_price_somoni"`
+	BalanceDiram        money.Somoni `gorm:"column:balance_somoni"`
+	OverdraftLimitDiram money.Somoni `gorm:"column:overdraft_limit_somoni"`
+	Status              string       `gorm:"column:status"`
+	ExpiresAt           *time.Time   `gorm:"column:expires_at"`
+	ScheduledPlanID     *string      `gorm:"column:scheduled_plan_id"`
+	StaffUsed           int          `gorm:"column:staff_used"`
+	StorageUsedGB       int          `gorm:"column:storage_used_gb"`
+	BranchesUsed        int          `gorm:"column:branches_used"`
 }
 
 // Center читает срез центра с полями тарифа.
@@ -244,8 +244,8 @@ func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*Center
 	var c CenterInfo
 	res := tx.WithContext(ctx).Raw(`
 		SELECT c.id, c.name, c.city, c.owner, c.phone, c.plan_id,
-		       p.name AS plan_name, p.price_diram AS plan_price_diram,
-		       c.balance_diram, c.overdraft_limit_diram, c.status, c.expires_at, c.scheduled_plan_id,
+		       p.name AS plan_name, p.price_somoni AS plan_price_somoni,
+		       c.balance_somoni, c.overdraft_limit_somoni, c.status, c.expires_at, c.scheduled_plan_id,
 		       c.staff_used, c.storage_used_gb, c.branches_used
 		FROM centers c JOIN plans p ON p.id = c.plan_id WHERE c.id = ?`, id).Scan(&c)
 	if res.Error != nil {
@@ -288,20 +288,20 @@ func (r *Repository) PlanChangeHistory(ctx context.Context, centerID int64) ([]P
 
 // PlanInfo — тариф для расчёта смены.
 type PlanInfo struct {
-	ID             string      `gorm:"column:id"`
-	Name           string      `gorm:"column:name"`
-	PriceDiram     money.Diram `gorm:"column:price_diram"`
-	LimitStaff     int         `gorm:"column:limit_staff"`
-	LimitStorageGB int         `gorm:"column:limit_storage_gb"`
-	LimitBranches  int         `gorm:"column:limit_branches"`
-	Active         bool        `gorm:"column:active"`
+	ID             string       `gorm:"column:id"`
+	Name           string       `gorm:"column:name"`
+	PriceDiram     money.Somoni `gorm:"column:price_somoni"`
+	LimitStaff     int          `gorm:"column:limit_staff"`
+	LimitStorageGB int          `gorm:"column:limit_storage_gb"`
+	LimitBranches  int          `gorm:"column:limit_branches"`
+	Active         bool         `gorm:"column:active"`
 }
 
 // Plan читает тариф по id.
 func (r *Repository) Plan(ctx context.Context, tx *gorm.DB, id string) (*PlanInfo, error) {
 	var p PlanInfo
 	res := tx.WithContext(ctx).Table("plans").
-		Select("id, name, price_diram, limit_staff, limit_storage_gb, limit_branches, active").
+		Select("id, name, price_somoni, limit_staff, limit_storage_gb, limit_branches, active").
 		Where("id = ?", id).Scan(&p)
 	if res.Error != nil {
 		return nil, fmt.Errorf("billing: plan: %w", res.Error)
@@ -316,8 +316,8 @@ func (r *Repository) Plan(ctx context.Context, tx *gorm.DB, id string) (*PlanInf
 func (r *Repository) ActivePlans(ctx context.Context) ([]PlanInfo, error) {
 	var out []PlanInfo
 	err := r.db.WithContext(ctx).Table("plans").
-		Select("id, name, price_diram, limit_staff, limit_storage_gb, limit_branches, active").
-		Where("active").Order("price_diram ASC").Scan(&out).Error
+		Select("id, name, price_somoni, limit_staff, limit_storage_gb, limit_branches, active").
+		Where("active").Order("price_somoni ASC").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("billing: active plans: %w", err)
 	}

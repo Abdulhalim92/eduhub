@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -34,9 +35,9 @@ func TestBranchesBackfill(t *testing.T) {
 	if err := migrate.To(url, 47); err != nil {
 		t.Fatal(err)
 	}
-	c1 := makeCenter(t, db, "pro", 0, 0, 0)
-	c2 := makeCenter(t, db, "pro", 0, 0, 0)
-	c3 := makeCenter(t, db, "pro", 0, 0, 0)
+	c1 := legacyCenter(t, db)
+	c2 := legacyCenter(t, db)
+	c3 := legacyCenter(t, db)
 	st := &cabinet.Staff{CenterID: c1, Name: "Учитель Один", Role: "teacher", Phone: "+992 90 111 11 11", Status: "active", HiredAt: time.Now()}
 	mustExec(t, db, st)
 
@@ -147,7 +148,7 @@ func TestBranchesFindOrCreateOnWrites(t *testing.T) {
 	seedProPlan(t, db)
 	cab := newCabinet(db)
 	ctx := context.Background()
-	center := makeCenter(t, db, "pro", 0, 0, 0)
+	center := legacyCenter(t, db)
 	st := &cabinet.Staff{CenterID: center, Name: "Учитель Два", Role: "teacher", Phone: "+992 90 222 22 22", Status: "active", HiredAt: time.Now()}
 	mustExec(t, db, st)
 
@@ -231,7 +232,7 @@ func TestBranchesFindOrCreateOnWrites(t *testing.T) {
 func TestBranchesSingleMainPerCenter(t *testing.T) {
 	db, _ := freshDB(t)
 	seedProPlan(t, db)
-	center := makeCenter(t, db, "pro", 0, 0, 0)
+	center := legacyCenter(t, db)
 	if err := db.Exec(`INSERT INTO branches (center_id, name, is_main) VALUES (?, 'A', TRUE)`, center).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -244,4 +245,17 @@ func TestBranchesSingleMainPerCenter(t *testing.T) {
 	if err := db.Exec(`INSERT INTO branches (center_id, name) VALUES (?, 'a')`, center).Error; err == nil {
 		t.Fatal("дубль имени без учёта регистра должен отклоняться")
 	}
+}
+
+// legacyCenter создаёт центр на схеме до миграции 0059 (денежные колонки ещё *_diram со значениями по умолчанию).
+func legacyCenter(t *testing.T, db *gorm.DB) int64 {
+	t.Helper()
+	var id int64
+	err := db.Raw(`INSERT INTO centers (name, city, owner, phone, plan_id, status, staff_used, storage_used_gb, branches_used)
+		VALUES (?, 'Душанбе', 'Владелец', '+992 90 000 00 00', 'pro', 'active', 0, 1, 1) RETURNING id`,
+		fmt.Sprintf("Центр %d", time.Now().UnixNano())).Scan(&id).Error
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

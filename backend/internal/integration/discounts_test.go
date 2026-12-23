@@ -37,11 +37,11 @@ func TestBR_037_PercentDiscountAppliedToCharge(t *testing.T) {
 		t.Fatalf("генерация: %v", err)
 	}
 	c0, _ := svc.ListCharges(ctx, center, students[0], period)
-	if len(c0) != 1 || c0[0].Base.Somoni() != 300 || c0[0].Discount.Somoni() != 30 || c0[0].Total.Somoni() != 270 {
+	if len(c0) != 1 || c0[0].Base != money.FromSomoni(300) || c0[0].Discount != money.FromSomoni(30) || c0[0].Total != money.FromSomoni(270) {
 		t.Fatalf("начисление со скидкой неверно: %+v", c0)
 	}
 	c1, _ := svc.ListCharges(ctx, center, students[1], period)
-	if len(c1) != 1 || c1[0].Discount.Somoni() != 0 || c1[0].Total.Somoni() != 300 {
+	if len(c1) != 1 || c1[0].Discount != money.FromSomoni(0) || c1[0].Total != money.FromSomoni(300) {
 		t.Fatalf("у неназначенного ученика скидки быть не должно: %+v", c1)
 	}
 }
@@ -81,7 +81,7 @@ func TestBR_037_FixedDiscount(t *testing.T) {
 		t.Fatal(err)
 	}
 	c0, _ := svc.ListCharges(ctx, center, students[0], period)
-	if c0[0].Discount.Somoni() != 50 || c0[0].Total.Somoni() != 250 {
+	if c0[0].Discount != money.FromSomoni(50) || c0[0].Total != money.FromSomoni(250) {
 		t.Fatalf("фиксированная скидка неверна: %+v", c0[0])
 	}
 }
@@ -110,11 +110,11 @@ func TestBR_037_RevokeAffectsFutureOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	march, _ := svc.ListCharges(ctx, center, students[0], "2026-03")
-	if march[0].Total.Somoni() != 270 {
+	if march[0].Total != money.FromSomoni(270) {
 		t.Fatalf("март (до снятия) должен остаться со скидкой 270: %+v", march[0])
 	}
 	april, _ := svc.ListCharges(ctx, center, students[0], "2026-04")
-	if april[0].Discount.Somoni() != 0 || april[0].Total.Somoni() != 300 {
+	if april[0].Discount != money.FromSomoni(0) || april[0].Total != money.FromSomoni(300) {
 		t.Fatalf("апрель (после снятия) должен быть без скидки 300: %+v", april[0])
 	}
 }
@@ -138,7 +138,7 @@ func TestBR_037_ExpiredRuleExcluded(t *testing.T) {
 		t.Fatal(err)
 	}
 	apr, _ := svc.ListCharges(ctx, center, students[0], "2026-04")
-	if apr[0].Discount.Somoni() != 0 {
+	if apr[0].Discount != money.FromSomoni(0) {
 		t.Fatalf("после срока действия скидки быть не должно: %+v", apr[0])
 	}
 	// Февраль (до срока) — со скидкой.
@@ -146,7 +146,7 @@ func TestBR_037_ExpiredRuleExcluded(t *testing.T) {
 		t.Fatal(err)
 	}
 	feb, _ := svc.ListCharges(ctx, center, students[0], "2026-02")
-	if feb[0].Discount.Somoni() != 30 {
+	if feb[0].Discount != money.FromSomoni(30) {
 		t.Fatalf("до срока действия скидка должна применяться: %+v", feb[0])
 	}
 }
@@ -171,7 +171,7 @@ func TestBR_037_ReportDiscounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Discounts.Somoni() != 30 {
+	if rep.Discounts != money.FromSomoni(30) {
 		t.Fatalf("в отчёте скидки должны быть 30: %+v", rep.Discounts)
 	}
 }

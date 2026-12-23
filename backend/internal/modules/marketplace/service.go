@@ -31,7 +31,7 @@ func NewService(repo *Repository, billingSvc *billing.Service, rec *audit.Record
 	return &Service{db: repo.DB(), repo: repo, billing: billingSvc, audit: rec}
 }
 
-func now() time.Time { return time.Now().UTC() }
+func now() time.Time      { return time.Now().UTC() }
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func courseEntity(c *Course) (string, string) { return itoa(c.ID), c.Title }
@@ -77,7 +77,7 @@ func (s *Service) List(ctx context.Context, q, direction, status string) (ListRe
 		}
 		buyers := n + c.BuyersOther
 		meta.Buyers += buyers
-		meta.Revenue += int64(buyers) * c.PriceDiram.Somoni()
+		meta.Revenue += c.PriceDiram.MulRatio(int64(buyers), 1)
 	}
 	if meta.Requests, err = s.repo.NewRequestCount(ctx); err != nil {
 		return ListResponse{}, err
@@ -86,7 +86,7 @@ func (s *Service) List(ctx context.Context, q, direction, status string) (ListRe
 }
 
 // Create добавляет черновик курса платформы (PLT-MKT-040).
-func (s *Service) Create(ctx context.Context, actor audit.Actor, title, direction string, price *int64) (CourseDTO, error) {
+func (s *Service) Create(ctx context.Context, actor audit.Actor, title, direction string, price *money.Somoni) (CourseDTO, error) {
 	title = strings.TrimSpace(title)
 	fields := map[string]string{}
 	if n := len([]rune(title)); n < 3 || n > 80 {
@@ -99,13 +99,13 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, title, directio
 	if !contains(courseDirections, direction) {
 		fields["direction"] = "Выберите направление"
 	}
-	if price == nil || *price < 0 || *price > maxPriceSomoni {
-		fields["price"] = "Цена — целое число сомони от 0 до 100 000"
+	if price == nil || *price < 0 || *price > money.FromSomoni(maxPriceSomoni) {
+		fields["price"] = "Цена — сумма в сомони от 0 до 100 000"
 	}
 	if len(fields) > 0 {
 		return CourseDTO{}, apierr.Validation("Проверьте данные курса", fields)
 	}
-	c := Course{Title: title, Direction: direction, Status: StatusDraft, PriceDiram: money.FromSomoni(*price), Note: "Черновик", Content: Program{Modules: []Module{}}, ContentSeq: 1}
+	c := Course{Title: title, Direction: direction, Status: StatusDraft, PriceDiram: *price, Note: "Черновик", Content: Program{Modules: []Module{}}, ContentSeq: 1}
 	if err := s.repo.CreateCourse(ctx, s.db, &c); err != nil {
 		return CourseDTO{}, err
 	}
@@ -115,7 +115,7 @@ func (s *Service) Create(ctx context.Context, actor audit.Actor, title, directio
 }
 
 // SetPrice меняет цену курса с обязательной причиной (BR-011).
-func (s *Service) SetPrice(ctx context.Context, actor audit.Actor, id int64, price *int64, reason string) (CourseDTO, error) {
+func (s *Service) SetPrice(ctx context.Context, actor audit.Actor, id int64, price *money.Somoni, reason string) (CourseDTO, error) {
 	var out CourseDTO
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		c, err := s.repo.CourseTx(ctx, tx, id, true)
@@ -123,9 +123,9 @@ func (s *Service) SetPrice(ctx context.Context, actor audit.Actor, id int64, pri
 			return err
 		}
 		fields := map[string]string{}
-		if price == nil || *price < 1 || *price > maxPriceSomoni {
-			fields["price"] = "Цена — целое число сомони от 1 до 100 000"
-		} else if money.FromSomoni(*price) == c.PriceDiram {
+		if price == nil || *price < money.FromDirams(1) || *price > money.FromSomoni(maxPriceSomoni) {
+			fields["price"] = "Цена — сумма в сомони от 1 до 100 000"
+		} else if *price == c.PriceDiram {
 			fields["price"] = "Цена не изменилась"
 		}
 		if len([]rune(strings.TrimSpace(reason))) < 5 {
@@ -134,8 +134,8 @@ func (s *Service) SetPrice(ctx context.Context, actor audit.Actor, id int64, pri
 		if len(fields) > 0 {
 			return apierr.Validation("Проверьте данные", fields)
 		}
-		before := c.PriceDiram.Somoni()
-		c.PriceDiram = money.FromSomoni(*price)
+		before := c.PriceDiram
+		c.PriceDiram = *price
 		if err := s.repo.SaveCourse(ctx, tx, c); err != nil {
 			return err
 		}
@@ -211,9 +211,9 @@ func (s *Service) Unpublish(ctx context.Context, actor audit.Actor, id int64, re
 
 // SellResult — исход передачи курса.
 type SellResult struct {
-	Mode      string      `json:"mode"` // granted | invoice | paid
-	InvoiceID *string     `json:"invoiceId"`
-	Course    *CourseDTO  `json:"course"`
+	Mode      string     `json:"mode"` // granted | invoice | paid
+	InvoiceID *string    `json:"invoiceId"`
+	Course    *CourseDTO `json:"course"`
 }
 
 // Sell передаёт курс центру: invoice | balance | bonus (PLT-MKT-080).
@@ -276,7 +276,7 @@ func (s *Service) sellTx(ctx context.Context, tx *gorm.DB, actor audit.Actor, ce
 	case SourceBalance:
 		available := center.BalanceDiram + center.OverdraftLimitDiram
 		if available < course.PriceDiram {
-			return "", nil, apierr.Field(fmt.Sprintf("Недостаточно средств на балансе на платформе (доступно %d сомони, нужно %d)", available.Somoni(), course.PriceDiram.Somoni()), "mode", "Не хватает баланса на платформе")
+			return "", nil, apierr.Field(fmt.Sprintf("Недостаточно средств на балансе на платформе (доступно %s сомони, нужно %s)", available, course.PriceDiram), "mode", "Не хватает баланса на платформе")
 		}
 		inv, err := s.billing.NewCourseInvoice(ctx, tx, centerID, course.ID, course.Title, course.PriceDiram, actor)
 		if err != nil {

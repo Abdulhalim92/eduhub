@@ -36,19 +36,19 @@ func publishBlockers(c Course) []string {
 
 // CourseDTO — курс для ответа (courseDto). Деньги — целые сомони.
 type CourseDTO struct {
-	ID              int64       `json:"id"`
-	Title           string      `json:"title"`
-	Direction       string      `json:"direction"`
-	Description     string      `json:"description"`
-	Note            string      `json:"note"`
-	Status          string      `json:"status"`
-	Price           money.Diram `json:"price"`
-	OwnerCenterID   *int64      `json:"ownerCenterId"`
-	Lessons         int         `json:"lessons"`
-	Tests           int         `json:"tests"`
-	Buyers          int         `json:"buyers"`
-	Cover           string      `json:"cover"`
-	PublishBlockers []string    `json:"publishBlockers"`
+	ID              int64        `json:"id"`
+	Title           string       `json:"title"`
+	Direction       string       `json:"direction"`
+	Description     string       `json:"description"`
+	Note            string       `json:"note"`
+	Status          string       `json:"status"`
+	Price           money.Somoni `json:"price"`
+	OwnerCenterID   *int64       `json:"ownerCenterId"`
+	Lessons         int          `json:"lessons"`
+	Tests           int          `json:"tests"`
+	Buyers          int          `json:"buyers"`
+	Cover           string       `json:"cover"`
+	PublishBlockers []string     `json:"publishBlockers"`
 }
 
 func toCourseDTO(c Course, activeBuyers int) CourseDTO {
@@ -62,11 +62,11 @@ func toCourseDTO(c Course, activeBuyers int) CourseDTO {
 
 // ListMeta — сводка каталога методик.
 type ListMeta struct {
-	Published int   `json:"published"`
-	Draft     int   `json:"draft"`
-	Buyers    int   `json:"buyers"`
-	Revenue   int64 `json:"revenue"` // сомони: сумма buyers*price
-	Requests  int   `json:"requests"`
+	Published int          `json:"published"`
+	Draft     int          `json:"draft"`
+	Buyers    int          `json:"buyers"`
+	Revenue   money.Somoni `json:"revenue"` // сомони: сумма buyers*price
+	Requests  int          `json:"requests"`
 }
 
 // ListResponse — ответ marketplace.list.
@@ -102,8 +102,8 @@ type Version struct {
 
 // InvoiceRef — краткая ссылка на счёт заявки: номер и сумма (целые сомони).
 type InvoiceRef struct {
-	ID     string      `json:"id"`
-	Amount money.Diram `json:"amount"`
+	ID     string       `json:"id"`
+	Amount money.Somoni `json:"amount"`
 }
 
 // RequestDTO — заявка центра на курс.

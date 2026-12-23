@@ -24,13 +24,13 @@ func chargeCount(t *testing.T, db *gorm.DB, centerID int64) int64 {
 func setGroupPrice(t *testing.T, cab *cabinet.Service, center, gid, tid int64, somoni int) {
 	t.Helper()
 	in := groupInput(tid, "Пн, Ср, Пт", "09:00")
-	in.Price = somoni
+	in.Price = money.FromSomoni(int64(somoni))
 	g, err := cab.GroupUpdate(context.Background(), center, gid, in)
 	if err != nil {
 		t.Fatalf("установка цены группы: %v", err)
 	}
-	if g.Price != somoni {
-		t.Fatalf("цена группы не сохранилась: %d", g.Price)
+	if g.Price != money.FromSomoni(int64(somoni)) {
+		t.Fatalf("цена группы не сохранилась: %s", g.Price)
 	}
 }
 
@@ -55,7 +55,7 @@ func TestCTR_FIN_050_MonthlyGenerate(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatalf("список начислений ученика: %+v / %v", list, err)
 	}
-	if list[0].Total.Somoni() != 300 || list[0].Base.Somoni() != 300 || list[0].Source != cashier.ChargeMonthly {
+	if list[0].Total != money.FromSomoni(300) || list[0].Base != money.FromSomoni(300) || list[0].Source != cashier.ChargeMonthly {
 		t.Fatalf("начисление неверно: %+v", list[0])
 	}
 	// Повтор — без дублей.
@@ -82,14 +82,14 @@ func TestCTR_FIN_050_FuturePriceOnly(t *testing.T) {
 	}
 	setGroupPrice(t, cab, center, gid, tid, 400)
 	march, err := svc.ListCharges(ctx, center, students[0], "2026-03")
-	if err != nil || march[0].Total.Somoni() != 300 {
+	if err != nil || march[0].Total != money.FromSomoni(300) {
 		t.Fatalf("начисление марта не должно меняться с новой ценой: %+v / %v", march, err)
 	}
 	if _, err := svc.GenerateMonthlyCharges(ctx, actor(), center, "2026-04"); err != nil {
 		t.Fatal(err)
 	}
 	april, err := svc.ListCharges(ctx, center, students[0], "2026-04")
-	if err != nil || april[0].Total.Somoni() != 400 {
+	if err != nil || april[0].Total != money.FromSomoni(400) {
 		t.Fatalf("начисление апреля должно быть по новой цене 400: %+v / %v", april, err)
 	}
 }
@@ -115,7 +115,7 @@ func TestBR_032_CorrectWithReason(t *testing.T) {
 		t.Fatal("корректировка без причины должна отклоняться")
 	}
 	out, err := svc.CorrectCharge(ctx, actor(), center, ch, money.FromSomoni(150), "вступил 15 марта")
-	if err != nil || out.Total.Somoni() != 150 {
+	if err != nil || out.Total != money.FromSomoni(150) {
 		t.Fatalf("корректировка: %+v / %v", out, err)
 	}
 	if auditCount(t, db, "charge.corrected") != 1 {
@@ -142,20 +142,20 @@ func TestCTR_FIN_050_Overdue(t *testing.T) {
 	if err != nil || cur.Overdue {
 		t.Fatalf("начисление за текущий месяц не должно быть просрочено: %+v / %v", cur, err)
 	}
-	// Частичная оплата (посев paid_diram; полная привязка платежей — шаг 3.6): остаток 200, всё ещё просрочен.
-	if err := db.Exec("UPDATE charges SET paid_diram = ? WHERE id = ?", money.FromSomoni(100), past.ID).Error; err != nil {
+	// Частичная оплата (посев paid_somoni; полная привязка платежей — шаг 3.6): остаток 200, всё ещё просрочен.
+	if err := db.Exec("UPDATE charges SET paid_somoni = ? WHERE id = ?", money.FromSomoni(100), past.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	list, err := svc.ListCharges(ctx, center, students[0], "2026-01")
-	if err != nil || list[0].Outstanding.Somoni() != 200 || !list[0].Overdue {
+	if err != nil || list[0].Outstanding != money.FromSomoni(200) || !list[0].Overdue {
 		t.Fatalf("остаток 200 и просрочка: %+v / %v", list, err)
 	}
 	// Полное погашение — не просрочен.
-	if err := db.Exec("UPDATE charges SET paid_diram = ? WHERE id = ?", money.FromSomoni(300), past.ID).Error; err != nil {
+	if err := db.Exec("UPDATE charges SET paid_somoni = ? WHERE id = ?", money.FromSomoni(300), past.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	list, _ = svc.ListCharges(ctx, center, students[0], "2026-01")
-	if list[0].Outstanding.Somoni() != 0 || list[0].Overdue {
+	if list[0].Outstanding != money.FromSomoni(0) || list[0].Overdue {
 		t.Fatalf("погашенное начисление не должно быть просрочено: %+v", list[0])
 	}
 }
@@ -171,7 +171,7 @@ func TestCTR_FIN_050_ManualAndConflict(t *testing.T) {
 	ch, err := svc.CreateCharge(ctx, actor(), center, cashier.CreateChargeRequest{
 		StudentID: students[0], GroupID: gid, Period: "2026-05", Amount: money.FromSomoni(150), Note: "середина месяца",
 	})
-	if err != nil || ch.Total.Somoni() != 150 || ch.Source != cashier.ChargeManual {
+	if err != nil || ch.Total != money.FromSomoni(150) || ch.Source != cashier.ChargeManual {
 		t.Fatalf("ручное начисление: %+v / %v", ch, err)
 	}
 	if _, err := svc.CreateCharge(ctx, actor(), center, cashier.CreateChargeRequest{

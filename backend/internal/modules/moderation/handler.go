@@ -129,8 +129,8 @@ func int64Param(c *gin.Context, name string) (int64, error) {
 }
 
 func bindJSON(c *gin.Context, dst any) bool {
-	if err := c.ShouldBindJSON(dst); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, dst); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return false
 	}
 	return true

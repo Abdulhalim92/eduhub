@@ -5,6 +5,7 @@ package reminders
 
 import (
 	"context"
+	"github.com/line/eduhub-backend/pkg/money"
 	"strconv"
 	"time"
 
@@ -29,7 +30,7 @@ func NewNotifySender(n *notify.Service, finder accountFinder, channels []string)
 // SendInvoiceReminder резолвит аккаунт владельца по телефону и доставляет напоминание по первому
 // включённому каналу (тумблер проверяет notify). sent=true — уведомление создано на включённом канале;
 // false — аккаунта нет или все каналы выключены.
-func (s *NotifySender) SendInvoiceReminder(ctx context.Context, centerID int64, ownerPhone, invoiceID string, amountSomoni int64, dueDate string) (bool, error) {
+func (s *NotifySender) SendInvoiceReminder(ctx context.Context, centerID int64, ownerPhone, invoiceID string, amountSomoni money.Somoni, dueDate string) (bool, error) {
 	if ownerPhone == "" {
 		return false, nil
 	}
@@ -39,10 +40,10 @@ func (s *NotifySender) SendInvoiceReminder(ctx context.Context, centerID int64, 
 	}
 	cid := centerID
 	day := time.Now().UTC().Format("2006-01-02")
-	data := map[string]string{"amount": strconv.FormatInt(amountSomoni, 10), "due": dueDate}
+	data := map[string]string{"amount": amountSomoni.String(), "due": dueDate}
 	for _, ch := range s.channels {
 		res, err := s.notify.Notify(ctx, notify.Request{
-			EventKey: "invoice_reminder:" + invoiceID + ":" + day + ":" + ch,
+			EventKey:  "invoice_reminder:" + invoiceID + ":" + day + ":" + ch,
 			AccountID: accID, CenterID: &cid, Channel: ch, Template: "invoice.reminder", Data: data,
 		})
 		if err != nil {

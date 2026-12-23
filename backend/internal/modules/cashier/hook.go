@@ -54,18 +54,18 @@ func (h *Hook) OnConducted(ctx context.Context, tx *gorm.DB, lesson journal.Less
 	}
 
 	heads := int64(len(presentStudentIDs))
-	var amount money.Diram
+	var amount money.Somoni
 	var detail string
 	switch scheme.Type {
 	case SchemeFixed:
 		amount = scheme.RateDiram
 		detail = "фиксированная за занятие"
 	case SchemePerHead:
-		amount = money.Diram(int64(scheme.RateDiram) * heads)
+		amount = scheme.RateDiram.MulRatio(heads, 1)
 		detail = fmt.Sprintf("за присутствовавших: %d", heads)
 	case SchemeRevShare:
-		perHead := money.Diram(int64(scheme.LessonPriceDiram) * int64(scheme.Percent) / 100)
-		amount = money.Diram(int64(perHead) * heads)
+		perHead := scheme.LessonPriceDiram.Percent(int64(scheme.Percent))
+		amount = perHead.MulRatio(heads, 1)
 		detail = fmt.Sprintf("%d%% от цены урока × %d", scheme.Percent, heads)
 	default:
 		return nil
@@ -83,7 +83,7 @@ func (h *Hook) OnConducted(ctx context.Context, tx *gorm.DB, lesson journal.Less
 		Action:     "salary.accrued",
 		EntityType: "center",
 		EntityID:   itoa(lesson.CenterID),
-		After:      map[string]any{"teacher": *lesson.TeacherID, "lesson": lesson.ID, "amount": amount.Somoni(), "scheme": scheme.Type},
+		After:      map[string]any{"teacher": *lesson.TeacherID, "lesson": lesson.ID, "amount": amount, "scheme": scheme.Type},
 		Reason:     "Начислена зарплата за проведённое занятие",
 	})
 }

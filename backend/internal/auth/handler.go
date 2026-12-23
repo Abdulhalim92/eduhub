@@ -28,8 +28,8 @@ func (h *Handler) Register(r gin.IRoutes) {
 
 func (h *Handler) login(c *gin.Context) {
 	var req LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	sess, err := h.svc.Login(c.Request.Context(), req)
@@ -42,8 +42,8 @@ func (h *Handler) login(c *gin.Context) {
 
 func (h *Handler) refresh(c *gin.Context) {
 	var req RefreshRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	if req.RefreshToken == "" {
@@ -60,8 +60,8 @@ func (h *Handler) refresh(c *gin.Context) {
 
 func (h *Handler) changePassword(c *gin.Context) {
 	var req ChangePasswordRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	sess, err := h.svc.ChangePassword(c.Request.Context(), req)
@@ -74,8 +74,8 @@ func (h *Handler) changePassword(c *gin.Context) {
 
 func (h *Handler) logout(c *gin.Context) {
 	var req RefreshRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	if err := h.svc.Logout(c.Request.Context(), ActorFrom(c), req.RefreshToken); err != nil {
@@ -87,8 +87,8 @@ func (h *Handler) logout(c *gin.Context) {
 
 func (h *Handler) staffLogin(c *gin.Context) {
 	var req LoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	sess, err := h.svc.StaffLogin(c.Request.Context(), req)
@@ -101,8 +101,8 @@ func (h *Handler) staffLogin(c *gin.Context) {
 
 func (h *Handler) staffChangePassword(c *gin.Context) {
 	var req ChangePasswordRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректное тело запроса"))
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	sess, err := h.svc.StaffChangePassword(c.Request.Context(), req)

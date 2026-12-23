@@ -13,10 +13,10 @@ import (
 
 // AddExpenseRequest — тело разового расхода. Сумма — в сомони, дата — YYYY-MM-DD (по умолчанию сегодня).
 type AddExpenseRequest struct {
-	Category string      `json:"category"`
-	Amount   money.Diram `json:"amount"`
-	Note     string      `json:"note"`
-	SpentOn  string      `json:"spentOn"`
+	Category string       `json:"category"`
+	Amount   money.Somoni `json:"amount"`
+	Note     string       `json:"note"`
+	SpentOn  string       `json:"spentOn"`
 }
 
 // AddExpense вносит разовый расход центра (CTR-FIN-080). Пишется в аудит.
@@ -55,7 +55,7 @@ func (s *Service) AddExpense(ctx context.Context, actor audit.Actor, centerID in
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "expense.created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After:  map[string]any{"expense": e.ID, "category": category, "amount": req.Amount.Somoni()},
+			After:  map[string]any{"expense": e.ID, "category": category, "amount": req.Amount},
 			Reason: "Добавлен расход",
 		}); err != nil {
 			return err
@@ -120,16 +120,16 @@ func (s *Service) ReverseExpense(ctx context.Context, actor audit.Actor, centerI
 		// Сигнал крупного сторно (SYS-AUD-040): сумма расхода ≥ порога центра.
 		if set, err := s.repo.Settings(ctx, tx, centerID); err != nil {
 			return err
-		} else if set != nil && set.LargeReversal > 0 && e.AmountDiram.Somoni() >= int64(set.LargeReversal) {
+		} else if set != nil && set.LargeReversal > 0 && e.AmountDiram >= set.LargeReversal {
 			if err := s.raiseAlert(ctx, tx, actor, center, AlertLargeReversal, map[string]any{
-				"expense": e.ID, "amount": e.AmountDiram.Somoni(),
+				"expense": e.ID, "amount": e.AmountDiram,
 			}); err != nil {
 				return err
 			}
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "expense.reversed", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			Before: map[string]any{"status": ExpenseActive}, After: map[string]any{"expense": e.ID, "amount": e.AmountDiram.Somoni()},
+			Before: map[string]any{"status": ExpenseActive}, After: map[string]any{"expense": e.ID, "amount": e.AmountDiram},
 			Reason: reason,
 		}); err != nil {
 			return err
@@ -142,9 +142,9 @@ func (s *Service) ReverseExpense(ctx context.Context, actor audit.Actor, centerI
 
 // CreateRecurringRequest — тело шаблона повторяющегося расхода.
 type CreateRecurringRequest struct {
-	Category string      `json:"category"`
-	Amount   money.Diram `json:"amount"`
-	Note     string      `json:"note"`
+	Category string       `json:"category"`
+	Amount   money.Somoni `json:"amount"`
+	Note     string       `json:"note"`
 }
 
 // CreateRecurring заводит шаблон повторяющегося расхода.
@@ -168,7 +168,7 @@ func (s *Service) CreateRecurring(ctx context.Context, actor audit.Actor, center
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "expense.recurring_created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After:  map[string]any{"recurring": rec.ID, "category": category, "amount": req.Amount.Somoni()},
+			After:  map[string]any{"recurring": rec.ID, "category": category, "amount": req.Amount},
 			Reason: "Добавлен повторяющийся расход",
 		}); err != nil {
 			return err

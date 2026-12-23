@@ -347,7 +347,7 @@ func suggestPlan(r Row, plans []PlanRef) *Suggestion {
 				PlanID: p.ID,
 				Name:   p.Name,
 				Price:  p.PriceDiram,
-				Delta:  p.PriceDiram.Somoni() - r.PlanPriceDiram.Somoni(),
+				Delta:  p.PriceDiram - r.PlanPriceDiram,
 			}
 		}
 	}

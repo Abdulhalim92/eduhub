@@ -15,7 +15,7 @@ type TeacherSalaryDTO struct {
 	Period   string           `json:"period"` // YYYY-MM
 	Accruals []AccrualDTO     `json:"accruals"`
 	Entries  []SalaryEntryDTO `json:"entries"`
-	Net      money.Diram      `json:"net"`
+	Net      money.Somoni     `json:"net"`
 }
 
 // TeacherSalary возвращает начисления, записи и итог преподавателя за месяц (только свои, CTR-PAY-010/030).

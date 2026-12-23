@@ -43,10 +43,10 @@ func TestCTR_ANL_010_Debtors(t *testing.T) {
 		t.Fatalf("должников должно быть 2 (s2 без долга исключён): %+v", debtors)
 	}
 	// Сортировка по убыванию: первым s1 (400), затем s0 (300).
-	if debtors[0].StudentID != students[1] || debtors[0].Outstanding.Somoni() != 400 || debtors[0].Overdue.Somoni() != 0 {
+	if debtors[0].StudentID != students[1] || debtors[0].Outstanding != money.FromSomoni(400) || debtors[0].Overdue != money.FromSomoni(0) {
 		t.Fatalf("первый должник s1: остаток 400, просрочка 0: %+v", debtors[0])
 	}
-	if debtors[1].StudentID != students[0] || debtors[1].Outstanding.Somoni() != 300 || debtors[1].Overdue.Somoni() != 300 {
+	if debtors[1].StudentID != students[0] || debtors[1].Outstanding != money.FromSomoni(300) || debtors[1].Overdue != money.FromSomoni(300) {
 		t.Fatalf("второй должник s0: остаток 300, просрочка 300: %+v", debtors[1])
 	}
 }

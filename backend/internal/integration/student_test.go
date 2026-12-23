@@ -107,7 +107,7 @@ func TestStudentPointsAndFinance(t *testing.T) {
 		t.Fatal(err)
 	}
 	fin, err := svc.Finance(ctx, sid, center)
-	if err != nil || fin.LessonsPaid != 8 || len(fin.Receipts) != 1 || fin.Receipts[0].Final.Somoni() != 300 {
+	if err != nil || fin.LessonsPaid != 8 || len(fin.Receipts) != 1 || fin.Receipts[0].Final != money.FromSomoni(300) {
 		t.Fatalf("финансы: %+v / %v", fin, err)
 	}
 }

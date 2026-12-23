@@ -14,7 +14,7 @@ import (
 
 // chargeOverdue сообщает, просрочено ли начисление: есть непогашенный остаток и наступило 1-е число
 // месяца, следующего за периодом начисления (по бизнес-календарю Asia/Dushanbe, BR-029).
-func chargeOverdue(period time.Time, outstanding money.Diram) bool {
+func chargeOverdue(period time.Time, outstanding money.Somoni) bool {
 	if outstanding <= 0 {
 		return false
 	}
@@ -90,11 +90,11 @@ func (s *Service) GenerateMonthlyCharges(ctx context.Context, actor audit.Actor,
 
 // CreateChargeRequest — тело ручного начисления. Сумма — в сомони.
 type CreateChargeRequest struct {
-	StudentID int64       `json:"studentId"`
-	GroupID   int64       `json:"groupId"`
-	Period    string      `json:"period"`
-	Amount    money.Diram `json:"amount"`
-	Note      string      `json:"note"`
+	StudentID int64        `json:"studentId"`
+	GroupID   int64        `json:"groupId"`
+	Period    string       `json:"period"`
+	Amount    money.Somoni `json:"amount"`
+	Note      string       `json:"note"`
 }
 
 // CreateCharge вносит ручное начисление с заданной суммой (вступление в середине месяца и т.п.).
@@ -131,7 +131,7 @@ func (s *Service) CreateCharge(ctx context.Context, actor audit.Actor, centerID 
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "charge.created", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After:  map[string]any{"charge": c.ID, "student": req.StudentID, "amount": req.Amount.Somoni()},
+			After:  map[string]any{"charge": c.ID, "student": req.StudentID, "amount": req.Amount},
 			Reason: "Создано начисление",
 		}); err != nil {
 			return err
@@ -143,7 +143,7 @@ func (s *Service) CreateCharge(ctx context.Context, actor audit.Actor, centerID 
 }
 
 // CorrectCharge меняет сумму начисления с обязательной причиной; пишет «было → стало» в аудит (BR-032).
-func (s *Service) CorrectCharge(ctx context.Context, actor audit.Actor, centerID, chargeID int64, amount money.Diram, reason string) (ChargeDTO, error) {
+func (s *Service) CorrectCharge(ctx context.Context, actor audit.Actor, centerID, chargeID int64, amount money.Somoni, reason string) (ChargeDTO, error) {
 	if strings.TrimSpace(reason) == "" {
 		return ChargeDTO{}, apierr.Field("Укажите причину корректировки", "reason", "Причина обязательна")
 	}
@@ -167,7 +167,7 @@ func (s *Service) CorrectCharge(ctx context.Context, actor audit.Actor, centerID
 		}
 		if err := s.audit.Log(ctx, tx, audit.Event{
 			Actor: actor, Action: "charge.corrected", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			Before: map[string]any{"total": was.Somoni()}, After: map[string]any{"charge": c.ID, "total": amount.Somoni()},
+			Before: map[string]any{"total": was}, After: map[string]any{"charge": c.ID, "total": amount},
 			Reason: reason,
 		}); err != nil {
 			return err
@@ -244,7 +244,7 @@ func (s *Service) TransferDebt(ctx context.Context, actor audit.Actor, centerID,
 			}
 			if err := s.audit.Log(ctx, tx, audit.Event{
 				Actor: actor, Action: "charge.transferred_in", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-				After:  map[string]any{"charge": to.ID, "student": studentID, "group": toGroupID, "amount": outstanding.Somoni()},
+				After:  map[string]any{"charge": to.ID, "student": studentID, "group": toGroupID, "amount": outstanding},
 				Reason: "Перенос долга из группы " + itoa(fromGroupID),
 			}); err != nil {
 				return err
@@ -257,7 +257,7 @@ func (s *Service) TransferDebt(ctx context.Context, actor audit.Actor, centerID,
 			}
 			if err := s.audit.Log(ctx, tx, audit.Event{
 				Actor: actor, Action: "charge.transferred_out", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-				Before: map[string]any{"total": wasTotal.Somoni()}, After: map[string]any{"charge": from.ID, "total": from.TotalDiram.Somoni()},
+				Before: map[string]any{"total": wasTotal}, After: map[string]any{"charge": from.ID, "total": from.TotalDiram},
 				Reason: "Перенос долга в группу " + itoa(toGroupID),
 			}); err != nil {
 				return err

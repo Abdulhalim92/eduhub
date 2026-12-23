@@ -47,17 +47,17 @@ type UsageItem struct {
 
 // PlanOption — вариант смены тарифа (planOptions).
 type PlanOption struct {
-	ID          string      `json:"id"`
-	Name        string      `json:"name"`
-	Price       money.Diram `json:"price"`
-	Delta       int64       `json:"delta"` // сомони; может быть отрицательной
-	Fits        bool        `json:"fits"`
-	Payable     bool        `json:"payable"`
-	Recommended bool        `json:"recommended"`
-	Exceeded    []string    `json:"exceeded"`
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	Price       money.Somoni `json:"price"`
+	Delta       money.Somoni `json:"delta"` // сомони; может быть отрицательной
+	Fits        bool         `json:"fits"`
+	Payable     bool         `json:"payable"`
+	Recommended bool         `json:"recommended"`
+	Exceeded    []string     `json:"exceeded"`
 	// After — использование лимитов центра на этом тарифе; BalanceAfter — баланс после списания цены.
-	After        []UsageItem `json:"after"`
-	BalanceAfter money.Diram `json:"balanceAfter"`
+	After        []UsageItem  `json:"after"`
+	BalanceAfter money.Somoni `json:"balanceAfter"`
 }
 
 // PlanHistoryItem — запись истории смен тарифа центра (из журнала аудита).
@@ -150,7 +150,7 @@ func (s *Service) planOptions(ctx context.Context, c *CenterInfo) ([]PlanOption,
 		exceeded := fitExceed(c, p)
 		opt := PlanOption{
 			ID: p.ID, Name: p.Name, Price: p.PriceDiram,
-			Delta:        p.PriceDiram.Somoni() - c.PlanPriceDiram.Somoni(),
+			Delta:        p.PriceDiram - c.PlanPriceDiram,
 			Fits:         len(exceeded) == 0,
 			Payable:      p.PriceDiram == 0 || available >= p.PriceDiram,
 			Exceeded:     exceeded,
@@ -258,7 +258,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 		case req.DeferPayment && !req.DeferConfirmed:
 			fields["payment"] = "Подтвердите, что тариф будет изменён до поступления оплаты"
 		case req.PayFromBalance && available < plan.PriceDiram:
-			fields["payment"] = fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %d сомони, нужно %d", available.Somoni(), plan.PriceDiram.Somoni())
+			fields["payment"] = fmt.Sprintf("Недостаточно средств на балансе на платформе: доступно %s сомони, нужно %s", available, plan.PriceDiram)
 		}
 		if len(fields) > 0 {
 			return PlanChangeResponse{}, apierr.Validation("Проверьте данные", fields)
@@ -277,7 +277,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 				return PlanChangeResponse{}, err
 			}
 			pay := Payment{Channel: "balance", Method: "Списание с баланса на платформе", Reference: "BAL-" + strings.TrimPrefix(inv.ID, "INV-"),
-				ReceivedAmount: inv.AmountDiram.Somoni(), ReceivedOn: truncDay(time.Now()).Format("2006-01-02"), Via: "balance", ConfirmedBy: ActorRef{Name: actor.Name, Role: actor.Role}}
+				ReceivedAmount: inv.AmountDiram, ReceivedOn: truncDay(time.Now()).Format("2006-01-02"), Via: "balance", ConfirmedBy: ActorRef{Name: actor.Name, Role: actor.Role}}
 			if err := s.applyPaid(ctx, tx, inv, pay, actor); err != nil {
 				return PlanChangeResponse{}, err
 			}
@@ -388,7 +388,7 @@ func (s *Service) newInvoice(ctx context.Context, tx *gorm.DB, inv *Invoice, act
 	}
 	return s.audit.Log(ctx, tx, audit.Event{
 		Actor: actor, Action: "invoice.created", EntityType: "center", EntityID: itoa(inv.CenterID),
-		After: map[string]any{"id": inv.ID, "amount": inv.AmountDiram.Somoni(), "kind": inv.Kind}, Reason: inv.Purpose,
+		After: map[string]any{"id": inv.ID, "amount": inv.AmountDiram, "kind": inv.Kind}, Reason: inv.Purpose,
 	})
 }
 

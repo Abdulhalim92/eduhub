@@ -148,7 +148,7 @@ func TestPlanCreateAppearsInList(t *testing.T) {
 	svc := newPlans(db)
 	ctx := context.Background()
 
-	price := int64(500)
+	price := money.FromSomoni(500)
 	dto, err := svc.Create(ctx, actor(), plans.CreateRequest{
 		Name:    "Стандарт",
 		Price:   &price,
@@ -158,7 +158,7 @@ func TestPlanCreateAppearsInList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("создание тарифа: %v", err)
 	}
-	if dto.Price.Somoni() != 500 || !dto.Active {
+	if dto.Price != money.FromSomoni(500) || !dto.Active {
 		t.Fatalf("созданный тариф некорректен: %+v", dto)
 	}
 	res, err := svc.List(ctx)

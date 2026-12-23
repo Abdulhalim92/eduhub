@@ -150,11 +150,11 @@ func TestCTR_FIN_030_PayWithPoints(t *testing.T) {
 		t.Fatalf("оплата баллами: %v", err)
 	}
 	// Курс 10 → 500 баллов = 50 сомони; долг 300 − 50 = 250.
-	if p.Final.Somoni() != 50 || p.DiscountCoin != 500 || p.Method != cashier.MethodPoints {
+	if p.Final != money.FromSomoni(50) || p.DiscountCoin != 500 || p.Method != cashier.MethodPoints {
 		t.Fatalf("запись оплаты баллами неверна (курс фиксируется): %+v", p)
 	}
-	if outstandingOf(t, svc, center, students[0], period) != 250 {
-		t.Fatalf("долг должен быть 250, got %d", outstandingOf(t, svc, center, students[0], period))
+	if outstandingOf(t, svc, center, students[0], period) != money.FromSomoni(250) {
+		t.Fatalf("долг должен быть 250, got %v", outstandingOf(t, svc, center, students[0], period))
 	}
 }
 

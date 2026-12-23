@@ -11,7 +11,7 @@ func TestMaxPointsFor(t *testing.T) {
 	tests := []struct {
 		name                         string
 		balance, rate                int
-		total, paid, alreadyByPoints money.Diram
+		total, paid, alreadyByPoints money.Somoni
 		want                         int
 	}{
 		{"лимит 50% месяца", 10000, 10, som(300), 0, 0, 1500},
