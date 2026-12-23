@@ -1,8 +1,8 @@
 # Схема базы данных
 
-Фактическая схема PostgreSQL бэкенда (`backend/`) после миграции `0046`: 62 таблиц, 605 полей, 98 внешних ключей. Снимок снят с локальной базы, в которой применены все миграции, поэтому учитывает и `CREATE TABLE`, и последующие `ALTER`.
+Фактическая схема PostgreSQL бэкенда (`backend/`) после миграции `0060`: 64 таблиц, 626 полей, 103 внешних ключей. Снимок снят с локальной базы, в которой применены все миграции, поэтому учитывает и `CREATE TABLE`, и последующие `ALTER`.
 
-- Источник правды — миграции `backend/internal/migrate/migrations/`. Этот документ их не заменяет и после новых миграций устаревает.
+- Источник правды — миграции `backend/internal/migrate/migrations/`. Этот документ их не заменяет; после новой миграции его пересобирают командой `python3 docs/db/tools/build.py` (временная база, рабочая не затрагивается).
 - Целевая модель данных описана в `docs/tz/20-data-model.md`; расхождения с ней собраны в разделе [«Расхождения с моделью данных ТЗ»](#расхождения-с-моделью-данных-тз).
 - Назначения таблиц и описания полей составлены по комментариям миграций. Описания с пометкой *(по названию)* выведены из имени поля, в миграциях они не прокомментированы.
 - Допустимые значения полей взяты из CHECK-ограничений базы.
@@ -12,13 +12,13 @@
 
 | Правило в `20-data-model.md` | Фактическая схема |
 |:--|:--|
-| RLS на каждой таблице центра, тест на таблицу без политики | RLS (`FORCE`) только на `students`, политика `students_tenant_isolation`. У остальных 38 таблиц с `center_id` изоляция держится на условиях `WHERE` в репозиториях. |
-| Составные ключи (`tenant_id`, `id`) | Составных внешних ключей нет: база не мешает связать строку с объектом другого центра. |
-| Идентификаторы UUID v7 | `id bigint` (identity) у 48 таблиц, `text` у `invoices`, `plans`, `sms_packages`, `sms_sales`; у 10 таблиц ключ без колонки `id`. |
-| Колонка центра `tenant_id` | `center_id` в 39 таблицах; `tenant_id` в `users`, `memberships`, `catalog_leads`, `student_guardians`, `nps_responses`. |
-| Деньги `BIGINT`, суффикс `_dirams` | `bigint` с суффиксом `_diram`; исключение — `cash_settings.large_reversal_somoni integer` (сомони). |
-| Баллы `BIGINT` | `integer` в `point_grants`, `point_lots`, `group_point_budgets`, `students.coin`. |
-| Финансовые журналы только на добавление | Соблюдено: триггеры запрещают `UPDATE`/`DELETE` в `ledger` и `audit_log`, у `audit_log` хеш-цепочка sha256. |
+| RLS на каждой таблице центра, тест на таблицу без политики | RLS есть у `students` (политики `students_tenant_isolation`). У остальных 44 таблиц с колонкой центра изоляция держится на условиях `WHERE` в репозиториях. |
+| Составные ключи (`tenant_id`, `id`) | База не мешает связать строку с объектом другого центра: изоляция обеспечивается кодом. |
+| Идентификаторы UUID v7 | `id bigint` (identity) у 49 таблиц, `text` у 4 (`invoices`, `plans`, `sms_packages`, `sms_sales`); у 11 таблиц ключ без колонки `id`. |
+| Колонка центра `tenant_id` | `center_id` в 40 таблицах; `tenant_id` в `catalog_leads`, `memberships`, `nps_responses`, `student_guardians`, `users`. |
+| Деньги `NUMERIC(14,2)` в сомони, суффикс `_somoni` | 30 колонок `*_somoni` — все `numeric(14,2)`, как требует `BR-027`. |
+| Баллы — целые числа | `integer` в `group_point_budgets.amount`, `point_grants.amount`, `point_lots.amount`, `point_lots.remaining`, `students.coin`. |
+| Финансовые журналы только на добавление | Триггеры `ledger` (`trg_ledger_no_update`) и `audit_log` (`trg_audit_log_chain`, `trg_audit_log_no_update`) запрещают изменение; у `audit_log` хеш-цепочка sha256. |
 
 ## Домены и связи между ними
 
@@ -26,8 +26,8 @@
 
 ```mermaid
 flowchart LR
-    D0["Платформа и тарифы<br/>9 табл."]
-    D1["Идентификация и доступ<br/>8 табл."]
+    D0["Платформа и тарифы<br/>10 табл."]
+    D1["Идентификация и доступ<br/>9 табл."]
     D2["Люди центра<br/>3 табл."]
     D3["Каталог и маркетплейс<br/>5 табл."]
     D4["Учёба и журнал<br/>8 табл."]
@@ -38,13 +38,13 @@ flowchart LR
     D9["Аудит<br/>1 табл."]
     D1 -->|2| D0
     D2 -->|3| D0
-    D2 -->|2| D1
+    D2 -->|3| D1
     D2 -->|1| D4
     D3 -->|5| D0
     D3 -->|1| D1
     D3 -->|1| D2
     D3 -->|1| D4
-    D4 -->|6| D0
+    D4 -->|8| D0
     D4 -->|1| D1
     D4 -->|5| D2
     D5 -->|9| D0
@@ -62,8 +62,8 @@ flowchart LR
 
 ## Содержание
 
-- [Платформа и тарифы](#платформа-и-тарифы): [`branch_submissions`](#branch_submissions), [`center_integrations`](#center_integrations), [`center_profiles`](#center_profiles), [`centers`](#centers), [`managers`](#managers), [`plans`](#plans), [`platform_settings`](#platform_settings), [`sms_packages`](#sms_packages), [`sms_sales`](#sms_sales)
-- [Идентификация и доступ](#идентификация-и-доступ): [`access_credentials`](#access_credentials), [`accounts`](#accounts), [`connect_requests`](#connect_requests), [`login_attempts`](#login_attempts), [`memberships`](#memberships), [`otp_codes`](#otp_codes), [`telegram_links`](#telegram_links), [`users`](#users)
+- [Платформа и тарифы](#платформа-и-тарифы): [`branch_submissions`](#branch_submissions), [`branches`](#branches), [`center_integrations`](#center_integrations), [`center_profiles`](#center_profiles), [`centers`](#centers), [`managers`](#managers), [`plans`](#plans), [`platform_settings`](#platform_settings), [`sms_packages`](#sms_packages), [`sms_sales`](#sms_sales)
+- [Идентификация и доступ](#идентификация-и-доступ): [`access_credentials`](#access_credentials), [`accounts`](#accounts), [`connect_requests`](#connect_requests), [`login_attempts`](#login_attempts), [`memberships`](#memberships), [`otp_codes`](#otp_codes), [`revoked_tokens`](#revoked_tokens), [`telegram_links`](#telegram_links), [`users`](#users)
 - [Люди центра](#люди-центра): [`staff`](#staff), [`student_guardians`](#student_guardians), [`students`](#students)
 - [Каталог и маркетплейс](#каталог-и-маркетплейс): [`catalog_leads`](#catalog_leads), [`course_access`](#course_access), [`course_requests`](#course_requests), [`courses`](#courses), [`nps_responses`](#nps_responses)
 - [Учёба и журнал](#учёба-и-журнал): [`attendance`](#attendance), [`files`](#files), [`groups`](#groups), [`lessons`](#lessons), [`notifications`](#notifications), [`teacher_shifts`](#teacher_shifts), [`test_submissions`](#test_submissions), [`tests`](#tests)
@@ -78,6 +78,11 @@ flowchart LR
 ```mermaid
 erDiagram
     branch_submissions {
+        bigint id PK
+        bigint center_id FK
+        bigint branch_id FK
+    }
+    branches {
         bigint id PK
         bigint center_id FK
     }
@@ -112,7 +117,9 @@ erDiagram
         bigint center_id FK
         text package_id FK
     }
+    branches |o--o{ branch_submissions : "branch_id"
     centers ||--o{ branch_submissions : "center_id"
+    centers ||--o{ branches : "center_id"
     centers ||--o{ center_integrations : "center_id"
     centers ||--o| center_profiles : "center_id"
     managers |o--o{ centers : "manager_id"
@@ -129,7 +136,7 @@ erDiagram
 
 Заявки центров на публикацию филиала в каталоге и очередь модерации: адрес, координаты центра и геокодера, описания на трёх языках.
 
-Требования: PLT-MOD· создана в `0005_moderation`.
+Требования: PLT-MOD· создана в `0005_moderation`· изменена в `0049_branch_id_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -155,13 +162,46 @@ erDiagram
 | `decided_at` | `timestamp with time zone` |  | Когда модератор принял решение. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `branch_id` | `bigint` | FK → [`branches`](#branches) | Филиал, к которому относится заявка на публикацию. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
 branch_submissions_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'published'::text, 'returned'::text, 'rejected'::text])))
-CREATE INDEX idx_branch_submissions_center ON public.branch_submissions USING btree (center_id)
 CREATE INDEX idx_branch_submissions_status ON public.branch_submissions USING btree (status)
+CREATE INDEX idx_branch_submissions_center ON public.branch_submissions USING btree (center_id)
+```
+
+</details>
+
+### branches
+
+Филиалы центра как самостоятельные записи: основной филиал, статус «действует» или «приостановлен» при выходе за лимит тарифа. Статус не зависит от публикации в каталоге.
+
+Требования: CTR-ORG-010, BR-044· создана в `0048_branches`.
+
+| Поле | Тип | Ключ | Описание |
+|:--|:--|:--|:--|
+| `id` | `bigint` | PK | Идентификатор записи. |
+| `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
+| `name` | `text` | NOT NULL | Название. |
+| `is_main` | `boolean` | NOT NULL | Основной филиал центра; у центра не больше одного. По умолчанию: `false`. |
+| `status` | `text` | NOT NULL | Состояние филиала: active — действует, suspended — приостановлен сверх лимита тарифа. Значения: `active`, `suspended`. По умолчанию: `'active'::text`. |
+| `suspended_reason` | `text` |  | Причина приостановки: plan_downgrade — переход на «Старт» при неоплате, plan_change — смена тарифа. Значения: `plan_downgrade`, `plan_change`. |
+| `suspended_at` | `timestamp with time zone` |  | Когда филиал приостановлен; NULL — действует. |
+| `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
+| `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+
+**Ссылаются сюда:** [`branch_submissions`](#branch_submissions) (branch_id), [`groups`](#groups) (branch_id), [`teacher_shifts`](#teacher_shifts) (branch_id)
+
+<details><summary>Ограничения и индексы</summary>
+
+```sql
+branches_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text])))
+branches_suspended_reason_check: CHECK ((suspended_reason = ANY (ARRAY['plan_downgrade'::text, 'plan_change'::text])))
+CREATE INDEX idx_branches_center_status ON public.branches USING btree (center_id, status, created_at, id)
+CREATE UNIQUE INDEX uq_branches_center_main ON public.branches USING btree (center_id) WHERE is_main
+CREATE UNIQUE INDEX uq_branches_center_name ON public.branches USING btree (center_id, lower(name))
 ```
 
 </details>
@@ -208,7 +248,7 @@ center_integrations_kind_check: CHECK ((kind = ANY (ARRAY['sms'::text, 'telegram
 
 Учебные центры, подключённые к платформе: тариф, баланс на платформе, подписка, использование лимитов, статус.
 
-Требования: PLT-CTR, BR-034· создана в `0001_init`· изменена в `0029_center_offer`, `0032_subscription_state`, `0037_center_scheduled_plan`.
+Требования: PLT-CTR, BR-034· создана в `0001_init`· изменена в `0029_center_offer`, `0032_subscription_state`, `0037_center_scheduled_plan`, `0054_center_downgraded_at`, `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -218,8 +258,6 @@ center_integrations_kind_check: CHECK ((kind = ANY (ARRAY['sms'::text, 'telegram
 | `owner` | `text` | NOT NULL | Имя владельца центра. |
 | `phone` | `text` | NOT NULL | Контактный телефон центра. |
 | `plan_id` | `text` | FK → [`plans`](#plans)<br>NOT NULL | Текущий тариф. |
-| `balance_diram` | `bigint` | NOT NULL | Баланс центра на платформе в дирамах; кэш, источник истины — ledger. По умолчанию: `0`. |
-| `overdraft_limit_diram` | `bigint` | NOT NULL | Лимит овердрафта; в первой версии всегда 0 (BR-005/BR-006). По умолчанию: `0`. |
 | `staff_used` | `integer` | NOT NULL | Сколько сотрудников использовано из лимита тарифа. По умолчанию: `0`. |
 | `storage_used_gb` | `integer` | NOT NULL | Занятый объём хранилища, ГБ (по факту загруженных файлов). По умолчанию: `0`. |
 | `branches_used` | `integer` | NOT NULL | Сколько филиалов использовано из лимита. По умолчанию: `0`. |
@@ -235,21 +273,24 @@ center_integrations_kind_check: CHECK ((kind = ANY (ARRAY['sms'::text, 'telegram
 | `offer_plan_id` | `text` | FK → [`plans`](#plans) | Адресное предложение сменить тариф; NULL — предложения нет. |
 | `subscription_state` | `text` | NOT NULL | Состояние подписки (active, grace, read_only, suspended); пересчитывает воркер от expires_at. По умолчанию: `'active'::text`. |
 | `scheduled_plan_id` | `text` | FK → [`plans`](#plans) | Тариф для запланированного понижения после окончания оплаченного периода; NULL — не запланировано. |
+| `downgraded_at` | `timestamp with time zone` |  | Когда центр автоматически переведён на тариф «Старт» при неоплате; NULL — не переводился. |
+| `balance_somoni` | `numeric(14,2)` | NOT NULL | Баланс центра на платформе; кэш, источник истины — ledger; сомони с точностью до дирама. По умолчанию: `0`. |
+| `overdraft_limit_somoni` | `numeric(14,2)` | NOT NULL | Лимит овердрафта; в первой версии всегда 0 (BR-005/BR-006); сомони с точностью до дирама. По умолчанию: `0`. |
 
-**Ссылаются сюда:** [`acquiring_connections`](#acquiring_connections) (center_id), [`acquiring_unmatched`](#acquiring_unmatched) (center_id), [`asset_issues`](#asset_issues) (center_id), [`assets`](#assets) (center_id), [`branch_submissions`](#branch_submissions) (center_id), [`cash_settings`](#cash_settings) (center_id), [`cash_shifts`](#cash_shifts) (center_id), [`catalog_leads`](#catalog_leads) (tenant_id), [`center_integrations`](#center_integrations) (center_id), [`center_profiles`](#center_profiles) (center_id), [`charges`](#charges) (center_id), [`coin_rule_grants`](#coin_rule_grants) (center_id), [`coin_rules`](#coin_rules) (center_id), [`course_access`](#course_access) (center_id), [`course_requests`](#course_requests) (center_id), [`courses`](#courses) (owner_center_id), [`discount_assignments`](#discount_assignments) (center_id), [`discount_rules`](#discount_rules) (center_id), [`expenses`](#expenses) (center_id), [`files`](#files) (center_id), [`groups`](#groups) (center_id), [`invoices`](#invoices) (center_id), [`ledger`](#ledger) (center_id), [`lessons`](#lessons) (center_id), [`memberships`](#memberships) (tenant_id), [`notifications`](#notifications) (center_id), [`nps_responses`](#nps_responses) (tenant_id), [`payments`](#payments) (center_id), [`point_grants`](#point_grants) (center_id), [`point_lots`](#point_lots) (center_id), [`recurring_expenses`](#recurring_expenses) (center_id), [`rewards`](#rewards) (center_id), [`salary_accruals`](#salary_accruals) (center_id), [`salary_entries`](#salary_entries) (center_id), [`salary_payouts`](#salary_payouts) (center_id), [`salary_schemes`](#salary_schemes) (center_id), [`sms_sales`](#sms_sales) (center_id), [`staff`](#staff) (center_id), [`student_guardians`](#student_guardians) (tenant_id), [`students`](#students) (center_id), [`teacher_shifts`](#teacher_shifts) (center_id), [`tests`](#tests) (center_id), [`topup_requests`](#topup_requests) (center_id), [`users`](#users) (tenant_id)
+**Ссылаются сюда:** [`acquiring_connections`](#acquiring_connections) (center_id), [`acquiring_unmatched`](#acquiring_unmatched) (center_id), [`asset_issues`](#asset_issues) (center_id), [`assets`](#assets) (center_id), [`branch_submissions`](#branch_submissions) (center_id), [`branches`](#branches) (center_id), [`cash_settings`](#cash_settings) (center_id), [`cash_shifts`](#cash_shifts) (center_id), [`catalog_leads`](#catalog_leads) (tenant_id), [`center_integrations`](#center_integrations) (center_id), [`center_profiles`](#center_profiles) (center_id), [`charges`](#charges) (center_id), [`coin_rule_grants`](#coin_rule_grants) (center_id), [`coin_rules`](#coin_rules) (center_id), [`course_access`](#course_access) (center_id), [`course_requests`](#course_requests) (center_id), [`courses`](#courses) (owner_center_id), [`discount_assignments`](#discount_assignments) (center_id), [`discount_rules`](#discount_rules) (center_id), [`expenses`](#expenses) (center_id), [`files`](#files) (center_id), [`groups`](#groups) (center_id), [`invoices`](#invoices) (center_id), [`ledger`](#ledger) (center_id), [`lessons`](#lessons) (center_id), [`memberships`](#memberships) (tenant_id), [`notifications`](#notifications) (center_id), [`nps_responses`](#nps_responses) (tenant_id), [`payments`](#payments) (center_id), [`point_grants`](#point_grants) (center_id), [`point_lots`](#point_lots) (center_id), [`recurring_expenses`](#recurring_expenses) (center_id), [`rewards`](#rewards) (center_id), [`salary_accruals`](#salary_accruals) (center_id), [`salary_entries`](#salary_entries) (center_id), [`salary_payouts`](#salary_payouts) (center_id), [`salary_schemes`](#salary_schemes) (center_id), [`sms_sales`](#sms_sales) (center_id), [`staff`](#staff) (center_id), [`student_guardians`](#student_guardians) (tenant_id), [`students`](#students) (center_id), [`teacher_shifts`](#teacher_shifts) (center_id), [`tests`](#tests) (center_id), [`topup_requests`](#topup_requests) (center_id), [`users`](#users) (tenant_id)
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
 UNIQUE (name)
 centers_branches_used_check: CHECK ((branches_used >= 0))
-centers_overdraft_limit_diram_check: CHECK ((overdraft_limit_diram >= 0))
+centers_overdraft_limit_somoni_check: CHECK ((overdraft_limit_somoni >= (0)::numeric))
 centers_staff_used_check: CHECK ((staff_used >= 0))
 centers_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 centers_storage_used_gb_check: CHECK ((storage_used_gb >= 0))
 CREATE INDEX idx_centers_city ON public.centers USING btree (city)
-CREATE INDEX idx_centers_plan_id ON public.centers USING btree (plan_id)
 CREATE INDEX idx_centers_status ON public.centers USING btree (status)
+CREATE INDEX idx_centers_plan_id ON public.centers USING btree (plan_id)
 ```
 
 </details>
@@ -280,13 +321,12 @@ UNIQUE (name)
 
 Тарифы платформы: цена, лимиты (сотрудники, хранилище, филиалы) и включённые модули.
 
-Требования: PLT-TRF· создана в `0001_init`.
+Требования: PLT-TRF· создана в `0001_init`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
 | `id` | `text` | PK | Код тарифа (строка, например free). |
 | `name` | `text` | NOT NULL | Название тарифа, уникально. |
-| `price_diram` | `bigint` | NOT NULL | Цена тарифа за период в дирамах. По умолчанию: `0`. |
 | `limit_staff` | `integer` | NOT NULL | Лимит сотрудников. |
 | `limit_storage_gb` | `integer` | NOT NULL | Лимит файлового хранилища, ГБ. |
 | `limit_branches` | `integer` | NOT NULL | Лимит филиалов. |
@@ -297,6 +337,7 @@ UNIQUE (name)
 | `active` | `boolean` | NOT NULL | Тариф доступен для выбора. По умолчанию: `true`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `price_somoni` | `numeric(14,2)` | NOT NULL | Цена тарифа за период; сомони с точностью до дирама. По умолчанию: `0`. |
 
 **Ссылаются сюда:** [`centers`](#centers) (offer_plan_id), [`centers`](#centers) (plan_id), [`centers`](#centers) (scheduled_plan_id)
 
@@ -307,7 +348,7 @@ UNIQUE (name)
 plans_limit_branches_check: CHECK ((limit_branches >= 1))
 plans_limit_staff_check: CHECK ((limit_staff >= 1))
 plans_limit_storage_gb_check: CHECK ((limit_storage_gb >= 1))
-plans_price_diram_check: CHECK ((price_diram >= 0))
+plans_price_somoni_check: CHECK ((price_somoni >= (0)::numeric))
 ```
 
 </details>
@@ -328,24 +369,24 @@ plans_price_diram_check: CHECK ((price_diram >= 0))
 
 Каталог SMS-пакетов, которые платформа продаёт центрам.
 
-Требования: PLT-SMS· создана в `0004_sms`.
+Требования: PLT-SMS· создана в `0004_sms`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
 | `id` | `text` | PK | Код пакета. |
 | `sms` | `integer` | NOT NULL | Число SMS в пакете. |
-| `price_diram` | `bigint` | NOT NULL | Цена в дирамах. |
 | `description` | `text` | NOT NULL | Описание пакета. По умолчанию: `''::text`. |
 | `active` | `boolean` | NOT NULL | Пакет продаётся. По умолчанию: `true`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `price_somoni` | `numeric(14,2)` | NOT NULL | Сумма в сомони с точностью до дирама. |
 
 **Ссылаются сюда:** [`sms_sales`](#sms_sales) (package_id)
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-sms_packages_price_diram_check: CHECK ((price_diram >= 0))
+sms_packages_price_somoni_check: CHECK ((price_somoni >= (0)::numeric))
 sms_packages_sms_check: CHECK ((sms > 0))
 ```
 
@@ -355,7 +396,7 @@ sms_packages_sms_check: CHECK ((sms > 0))
 
 Продажи и бонусные начисления SMS-пакетов центрам с остатком SMS. Цена фиксируется в строке продажи: смена цены пакета действует только на новые продажи.
 
-Требования: PLT-SMS, BR-020· создана в `0004_sms`.
+Требования: PLT-SMS, BR-020· создана в `0004_sms`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -364,21 +405,21 @@ sms_packages_sms_check: CHECK ((sms > 0))
 | `package_id` | `text` | FK → [`sms_packages`](#sms_packages)<br>NOT NULL | Проданный пакет. |
 | `sms` | `integer` | NOT NULL | Сколько SMS начислено. |
 | `remaining` | `integer` | NOT NULL | Остаток неизрасходованных SMS. |
-| `price_diram` | `bigint` | NOT NULL | Цена на момент продажи. |
 | `bought_at` | `timestamp with time zone` | NOT NULL | Когда куплен пакет. По умолчанию: `now()`. |
 | `status` | `text` | NOT NULL | paid — оплачен, bonus — подарен. Значения: `paid`, `bonus`. |
 | `method` | `text` | NOT NULL | Способ оплаты. По умолчанию: `''::text`. |
 | `reference` | `text` | NOT NULL | Номер документа или транзакции для сверки. По умолчанию: `''::text`. |
 | `reason` | `text` | NOT NULL | Причина действия, видна в истории и журнале. По умолчанию: `''::text`. |
 | `actor_name` | `text` | NOT NULL | Кто выполнил действие (имя для истории). По умолчанию: `''::text`. |
+| `price_somoni` | `numeric(14,2)` | NOT NULL | Цена на момент продажи; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
 sms_sales_remaining_check: CHECK ((remaining >= 0))
 sms_sales_status_check: CHECK ((status = ANY (ARRAY['paid'::text, 'bonus'::text])))
-CREATE INDEX idx_sms_sales_status ON public.sms_sales USING btree (status)
 CREATE INDEX idx_sms_sales_package ON public.sms_sales USING btree (package_id)
+CREATE INDEX idx_sms_sales_status ON public.sms_sales USING btree (status)
 CREATE INDEX idx_sms_sales_center ON public.sms_sales USING btree (center_id)
 ```
 
@@ -407,6 +448,9 @@ erDiagram
     }
     otp_codes {
         text phone PK
+    }
+    revoked_tokens {
+        text jti PK
     }
     telegram_links {
         bigint account_id PK,FK
@@ -463,7 +507,7 @@ access_credentials_owner_kind_check: CHECK ((owner_kind = ANY (ARRAY['staff'::te
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
 
-**Ссылаются сюда:** [`memberships`](#memberships) (account_id), [`notifications`](#notifications) (account_id), [`nps_responses`](#nps_responses) (rater_account_id), [`student_guardians`](#student_guardians) (account_id), [`students`](#students) (account_id), [`telegram_links`](#telegram_links) (account_id)
+**Ссылаются сюда:** [`memberships`](#memberships) (account_id), [`notifications`](#notifications) (account_id), [`nps_responses`](#nps_responses) (rater_account_id), [`staff`](#staff) (account_id), [`student_guardians`](#student_guardians) (account_id), [`students`](#students) (account_id), [`telegram_links`](#telegram_links) (account_id)
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -542,8 +586,8 @@ CREATE INDEX idx_connect_requests_status ON public.connect_requests USING btree 
 memberships_role_check: CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'cashier'::text, 'teacher'::text, 'student'::text, 'parent'::text])))
 memberships_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))
 CREATE UNIQUE INDEX uq_membership ON public.memberships USING btree (account_id, tenant_id, role)
-CREATE INDEX idx_memberships_account ON public.memberships USING btree (account_id)
 CREATE INDEX idx_memberships_tenant ON public.memberships USING btree (tenant_id, role)
+CREATE INDEX idx_memberships_account ON public.memberships USING btree (account_id)
 ```
 
 </details>
@@ -561,6 +605,26 @@ CREATE INDEX idx_memberships_tenant ON public.memberships USING btree (tenant_id
 | `expires_at` | `timestamp with time zone` | NOT NULL | До какого момента код действует. |
 | `attempts` | `integer` | NOT NULL | Число попыток ввода. По умолчанию: `0`. |
 | `requested_at` | `timestamp with time zone` | NOT NULL | Когда код запрошен. По умолчанию: `now()`. |
+
+### revoked_tokens
+
+Отозванные refresh-токены (выход из системы): хранится только идентификатор jti, не сам токен. Записи после истечения срока удаляет воркер.
+
+Требования: SYS-ACC-030· создана в `0047_revoked_tokens`.
+
+| Поле | Тип | Ключ | Описание |
+|:--|:--|:--|:--|
+| `jti` | `text` | PK | Уникальный идентификатор отозванного токена (claim jti). |
+| `revoked_at` | `timestamp with time zone` | NOT NULL | Когда токен отозван (UTC). По умолчанию: `now()`. |
+| `expires_at` | `timestamp with time zone` | NOT NULL | Когда истекает срок токена; после него запись можно удалить. |
+
+<details><summary>Ограничения и индексы</summary>
+
+```sql
+CREATE INDEX idx_revoked_tokens_expires_at ON public.revoked_tokens USING btree (expires_at)
+```
+
+</details>
 
 ### telegram_links
 
@@ -621,6 +685,7 @@ erDiagram
     staff {
         bigint id PK
         bigint center_id FK
+        bigint account_id FK
     }
     student_guardians {
         bigint id PK
@@ -634,6 +699,7 @@ erDiagram
         bigint group_id FK
         bigint account_id FK
     }
+    accounts |o--o{ staff : "account_id"
     accounts ||--o{ student_guardians : "account_id"
     students ||--o{ student_guardians : "student_id"
     accounts |o--o{ students : "account_id"
@@ -646,7 +712,7 @@ erDiagram
 
 Сотрудники центра (преподаватели и администраторы): роль, статус, даты найма и увольнения.
 
-Требования: CTR-*· создана в `0006_cabinet`· изменена в `0012_drop_center_manager`.
+Требования: CTR-*· создана в `0006_cabinet`· изменена в `0012_drop_center_manager`, `0053_staff_suspension`, `0056_staff_account`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -655,11 +721,14 @@ erDiagram
 | `name` | `text` | NOT NULL | ФИО сотрудника. |
 | `role` | `text` | NOT NULL | Роль в центре. Значения: `teacher`, `admin`. |
 | `phone` | `text` | NOT NULL | Телефон. По умолчанию: `''::text`. |
-| `status` | `text` | NOT NULL | Работает или уволен. Значения: `active`, `dismissed`. |
+| `status` | `text` | NOT NULL | Работает или уволен. Значения: `active`, `dismissed`, `suspended`. |
 | `hired_at` | `timestamp with time zone` | NOT NULL | Дата найма. По умолчанию: `now()`. |
 | `dismissed_at` | `timestamp with time zone` |  | Дата увольнения. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `suspended_reason` | `text` |  | Причина приостановки сотрудника сверх лимита тарифа: plan_downgrade или plan_change. Значения: `plan_downgrade`, `plan_change`. |
+| `suspended_at` | `timestamp with time zone` |  | Когда сотрудник приостановлен; NULL — не приостановлен. |
+| `account_id` | `bigint` | FK → [`accounts`](#accounts) | Аккаунт сотрудника по телефону для входа в Web-приложение; NULL — не привязан. |
 
 **Ссылаются сюда:** [`groups`](#groups) (teacher_id), [`lessons`](#lessons) (teacher_id), [`salary_accruals`](#salary_accruals) (teacher_id), [`salary_entries`](#salary_entries) (teacher_id), [`salary_payouts`](#salary_payouts) (teacher_id), [`salary_schemes`](#salary_schemes) (teacher_id), [`teacher_shifts`](#teacher_shifts) (teacher_id)
 
@@ -667,9 +736,11 @@ erDiagram
 
 ```sql
 staff_role_check: CHECK ((role = ANY (ARRAY['teacher'::text, 'admin'::text])))
-staff_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'dismissed'::text])))
+staff_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'dismissed'::text, 'suspended'::text])))
+staff_suspended_reason_check: CHECK ((suspended_reason = ANY (ARRAY['plan_downgrade'::text, 'plan_change'::text])))
 CREATE INDEX idx_staff_status ON public.staff USING btree (status)
 CREATE INDEX idx_staff_center ON public.staff USING btree (center_id)
+CREATE INDEX idx_staff_account_id ON public.staff USING btree (account_id)
 ```
 
 </details>
@@ -706,7 +777,7 @@ CREATE INDEX idx_guardians_tenant ON public.student_guardians USING btree (tenan
 
 Ученики центра: контакты, группа, баллы, переплата, привязка к аккаунту. Единственная таблица с включённым RLS.
 
-Требования: CTR-*, LRN-PRN-010· создана в `0006_cabinet`· изменена в `0010_identity`, `0021_payment_allocation`, `0031_rls_students`, `0040_student_birth_date`· RLS включён.
+Требования: CTR-*, LRN-PRN-010· создана в `0006_cabinet`· изменена в `0010_identity`, `0021_payment_allocation`, `0031_rls_students`, `0040_student_birth_date`, `0060_drop_money_diram_columns`· RLS включён.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -721,8 +792,8 @@ CREATE INDEX idx_guardians_tenant ON public.student_guardians USING btree (tenan
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
 | `account_id` | `bigint` | FK → [`accounts`](#accounts) | Аккаунт для входа; NULL — профиль ребёнка без своего входа. |
-| `overpay_diram` | `bigint` | NOT NULL | Переплата ученика; на другие месяцы не распределяется. По умолчанию: `0`. |
 | `birth_date` | `date` |  | Дата рождения; нужна для возрастного порога самостоятельного входа (BR-036). |
+| `overpay_somoni` | `numeric(14,2)` | NOT NULL | Переплата ученика; на другие месяцы не распределяется; сомони с точностью до дирама. По умолчанию: `0`. |
 
 **Ссылаются сюда:** [`attendance`](#attendance) (student_id), [`charges`](#charges) (student_id), [`coin_rule_grants`](#coin_rule_grants) (student_id), [`discount_assignments`](#discount_assignments) (student_id), [`lesson_balances`](#lesson_balances) (student_id), [`nps_responses`](#nps_responses) (student_id), [`payments`](#payments) (student_id), [`point_grants`](#point_grants) (student_id), [`point_lots`](#point_lots) (student_id), [`student_guardians`](#student_guardians) (student_id), [`test_submissions`](#test_submissions) (student_id)
 
@@ -860,9 +931,9 @@ CREATE UNIQUE INDEX uq_course_access_active ON public.course_access USING btree 
 
 ```sql
 course_requests_status_check: CHECK ((status = ANY (ARRAY['new'::text, 'invoiced'::text, 'fulfilled'::text, 'rejected'::text])))
-CREATE INDEX idx_course_requests_center ON public.course_requests USING btree (center_id)
 CREATE INDEX idx_course_requests_status ON public.course_requests USING btree (status)
 CREATE INDEX idx_course_requests_course ON public.course_requests USING btree (course_id)
+CREATE INDEX idx_course_requests_center ON public.course_requests USING btree (center_id)
 ```
 
 </details>
@@ -871,7 +942,7 @@ CREATE INDEX idx_course_requests_course ON public.course_requests USING btree (c
 
 Курсы магазина методик: платформенные (owner_center_id = NULL) и собственные курсы центров. Программа (модули → уроки → материалы) хранится JSONB-документом.
 
-Требования: BR-014, BR-015· создана в `0003_marketplace`.
+Требования: BR-014, BR-015· создана в `0003_marketplace`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -881,7 +952,6 @@ CREATE INDEX idx_course_requests_course ON public.course_requests USING btree (c
 | `description` | `text` | NOT NULL | Описание курса. По умолчанию: `''::text`. |
 | `note` | `text` | NOT NULL | Служебная заметка. По умолчанию: `''::text`. |
 | `status` | `text` | NOT NULL | draft — черновик, published — в магазине, private — скрыт. Значения: `draft`, `published`, `private`. |
-| `price_diram` | `bigint` | NOT NULL | Цена курса для центров. По умолчанию: `0`. |
 | `owner_center_id` | `bigint` | FK → [`centers`](#centers) | Центр-владелец; NULL — курс платформы. |
 | `lessons` | `integer` | NOT NULL | Число уроков в программе. По умолчанию: `0`. |
 | `tests` | `integer` | NOT NULL | Число тестов в программе. По умолчанию: `0`. |
@@ -890,19 +960,20 @@ CREATE INDEX idx_course_requests_course ON public.course_requests USING btree (c
 | `content_seq` | `bigint` | NOT NULL | Счётчик id узлов программы. По умолчанию: `1`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `price_somoni` | `numeric(14,2)` | NOT NULL | Цена курса для центров; сомони с точностью до дирама. По умолчанию: `0`. |
 
 **Ссылаются сюда:** [`course_access`](#course_access) (course_id), [`course_requests`](#course_requests) (course_id)
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-courses_price_diram_check: CHECK ((price_diram >= 0))
+courses_price_somoni_check: CHECK ((price_somoni >= (0)::numeric))
 courses_status_check: CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'private'::text])))
+CREATE INDEX idx_courses_status ON public.courses USING btree (status)
+CREATE UNIQUE INDEX uq_courses_center_title ON public.courses USING btree (owner_center_id, lower(title)) WHERE (owner_center_id IS NOT NULL)
+CREATE INDEX idx_courses_direction ON public.courses USING btree (direction)
 CREATE INDEX idx_courses_owner ON public.courses USING btree (owner_center_id)
 CREATE UNIQUE INDEX uq_courses_platform_title ON public.courses USING btree (lower(title)) WHERE (owner_center_id IS NULL)
-CREATE INDEX idx_courses_direction ON public.courses USING btree (direction)
-CREATE UNIQUE INDEX uq_courses_center_title ON public.courses USING btree (owner_center_id, lower(title)) WHERE (owner_center_id IS NOT NULL)
-CREATE INDEX idx_courses_status ON public.courses USING btree (status)
 ```
 
 </details>
@@ -954,6 +1025,7 @@ erDiagram
         bigint id PK
         bigint center_id FK
         bigint teacher_id FK
+        bigint branch_id FK
     }
     lessons {
         bigint id PK
@@ -970,6 +1042,7 @@ erDiagram
         bigint id PK
         bigint center_id FK
         bigint teacher_id FK
+        bigint branch_id FK
     }
     test_submissions {
         bigint id PK
@@ -984,10 +1057,12 @@ erDiagram
     }
     lessons ||--o{ attendance : "lesson_id"
     students ||--o{ attendance : "student_id"
+    branches |o--o{ groups : "branch_id"
     staff |o--o{ groups : "teacher_id"
     groups ||--o{ lessons : "group_id"
     staff |o--o{ lessons : "teacher_id"
     accounts ||--o{ notifications : "account_id"
+    branches |o--o{ teacher_shifts : "branch_id"
     staff ||--o{ teacher_shifts : "teacher_id"
     students ||--o{ test_submissions : "student_id"
     tests ||--o{ test_submissions : "test_id"
@@ -995,7 +1070,7 @@ erDiagram
     lessons |o--o{ tests : "lesson_id"
 ```
 
-На схеме связи `center_id`/`tenant_id` → `centers` (6) не показаны; таблицы из других доменов показаны без полей: [`students`](#students), [`staff`](#staff), [`accounts`](#accounts). В блоках только ключевые поля (PK, FK); все поля — в таблицах ниже.
+На схеме связи `center_id`/`tenant_id` → `centers` (6) не показаны; таблицы из других доменов показаны без полей: [`students`](#students), [`branches`](#branches), [`staff`](#staff), [`accounts`](#accounts). В блоках только ключевые поля (PK, FK); все поля — в таблицах ниже.
 
 ### attendance
 
@@ -1020,8 +1095,8 @@ erDiagram
 ```sql
 UNIQUE (lesson_id, student_id)
 attendance_status_check: CHECK ((status = ANY (ARRAY['present'::text, 'late'::text, 'absent'::text, 'excused'::text])))
-CREATE INDEX idx_attendance_lesson ON public.attendance USING btree (lesson_id)
 CREATE INDEX idx_attendance_student ON public.attendance USING btree (student_id)
+CREATE INDEX idx_attendance_lesson ON public.attendance USING btree (lesson_id)
 ```
 
 </details>
@@ -1058,7 +1133,7 @@ CREATE INDEX idx_files_center ON public.files USING btree (center_id)
 
 Учебные группы центра: курс, филиал, преподаватель, расписание, вместимость, цена и правила начисления баллов.
 
-Требования: CTR-GRP-010, BR-028· создана в `0006_cabinet`· изменена в `0019_group_price`.
+Требования: CTR-GRP-010, BR-028· создана в `0006_cabinet`· изменена в `0019_group_price`, `0049_branch_id_columns`, `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1081,7 +1156,8 @@ CREATE INDEX idx_files_center ON public.files USING btree (center_id)
 | `ends_at` | `date` |  | Дата окончания курса. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
-| `price_diram` | `bigint` | NOT NULL | Цена группы в месяц, база для начислений; 0 — цена не задана. По умолчанию: `0`. |
+| `branch_id` | `bigint` | FK → [`branches`](#branches) | Филиал, в котором занимается группа. |
+| `price_somoni` | `numeric(14,2)` | NOT NULL | Цена группы в месяц, база для начислений; 0 — цена не задана; сомони с точностью до дирама. По умолчанию: `0`. |
 
 **Ссылаются сюда:** [`catalog_leads`](#catalog_leads) (group_id), [`charges`](#charges) (group_id), [`group_point_budgets`](#group_point_budgets) (group_id), [`lesson_balances`](#lesson_balances) (group_id), [`lessons`](#lessons) (group_id), [`payments`](#payments) (group_id), [`point_grants`](#point_grants) (group_id), [`salary_schemes`](#salary_schemes) (group_id), [`students`](#students) (group_id), [`tests`](#tests) (group_id)
 
@@ -1089,6 +1165,7 @@ CREATE INDEX idx_files_center ON public.files USING btree (center_id)
 
 ```sql
 groups_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text])))
+CREATE INDEX idx_groups_branch_id ON public.groups USING btree (branch_id)
 CREATE INDEX idx_groups_teacher ON public.groups USING btree (teacher_id)
 CREATE INDEX idx_groups_center ON public.groups USING btree (center_id)
 ```
@@ -1099,7 +1176,7 @@ CREATE INDEX idx_groups_center ON public.groups USING btree (center_id)
 
 Конкретные занятия группы: автоматически из расписания или внеплановые. Одно занятие на группу в день.
 
-Требования: LRN-TCH· создана в `0008_journal`.
+Требования: LRN-TCH· создана в `0008_journal`· изменена в `0058_lesson_started_at`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1115,6 +1192,7 @@ CREATE INDEX idx_groups_center ON public.groups USING btree (center_id)
 | `conducted_at` | `timestamp with time zone` |  | Когда отмечено проведённым. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `started_at` | `timestamp with time zone` |  | Когда преподаватель нажал «Начать урок»; фактическая длительность = conducted_at − started_at. |
 
 **Ссылаются сюда:** [`attendance`](#attendance) (lesson_id), [`point_grants`](#point_grants) (lesson_id), [`salary_accruals`](#salary_accruals) (lesson_id), [`tests`](#tests) (lesson_id)
 
@@ -1123,8 +1201,8 @@ CREATE INDEX idx_groups_center ON public.groups USING btree (center_id)
 ```sql
 UNIQUE (group_id, date)
 lessons_status_check: CHECK ((status = ANY (ARRAY['planned'::text, 'conducted'::text])))
-CREATE INDEX idx_lessons_center ON public.lessons USING btree (center_id)
 CREATE INDEX idx_lessons_group_date ON public.lessons USING btree (group_id, date)
+CREATE INDEX idx_lessons_center ON public.lessons USING btree (center_id)
 ```
 
 </details>
@@ -1165,7 +1243,7 @@ CREATE INDEX idx_notifications_failed ON public.notifications USING btree (statu
 
 Смены преподавателя с гео-чек-ином: начало, конец, координаты, филиал.
 
-Требования: LRN-TCH-010· создана в `0008_journal`.
+Требования: LRN-TCH-010· создана в `0008_journal`· изменена в `0049_branch_id_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1177,11 +1255,13 @@ CREATE INDEX idx_notifications_failed ON public.notifications USING btree (statu
 | `gps_lat` | `double precision` | NOT NULL | Широта при чек-ине. По умолчанию: `0`. |
 | `gps_lng` | `double precision` | NOT NULL | Долгота при чек-ине. По умолчанию: `0`. |
 | `ended_at` | `timestamp with time zone` |  | Конец смены; NULL — смена открыта. |
+| `branch_id` | `bigint` | FK → [`branches`](#branches) | Филиал, в котором открыта смена. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
 CREATE INDEX idx_teacher_shifts_center ON public.teacher_shifts USING btree (center_id)
+CREATE INDEX idx_teacher_shifts_branch_id ON public.teacher_shifts USING btree (branch_id)
 ```
 
 </details>
@@ -1341,7 +1421,7 @@ CREATE INDEX idx_acquiring_connections_center ON public.acquiring_connections US
 
 Платежи из вебхука эквайринга, для которых не нашёлся ученик; очередь ручного разбора.
 
-Требования: INT-ACQ-010· создана в `0018_acquiring`.
+Требования: INT-ACQ-010· создана в `0018_acquiring`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1349,11 +1429,11 @@ CREATE INDEX idx_acquiring_connections_center ON public.acquiring_connections US
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `conn_token` | `text` | NOT NULL | Токен подключения, с которого пришло событие. |
 | `event_id` | `text` | NOT NULL | id события провайдера. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма платежа. |
 | `student_ref` | `text` | NOT NULL | Ссылка на ученика из платежа, по которой не нашлось совпадения. По умолчанию: `''::text`. |
 | `payload` | `text` | NOT NULL | Исходное тело события. По умолчанию: `''::text`. |
 | `resolved` | `boolean` | NOT NULL | Разобрано вручную. По умолчанию: `false`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма платежа; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1367,7 +1447,7 @@ CREATE INDEX idx_acquiring_unmatched_center ON public.acquiring_unmatched USING 
 
 Начисления ученику за месяц по связке ученик + группа. Долг = total − paid; просрочка — с 1-го числа следующего месяца.
 
-Требования: CTR-FIN-050, BR-028/029/032· создана в `0020_charges`· изменена в `0033_discounts`.
+Требования: CTR-FIN-050, BR-028/029/032· создана в `0020_charges`· изменена в `0033_discounts`, `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1376,13 +1456,13 @@ CREATE INDEX idx_acquiring_unmatched_center ON public.acquiring_unmatched USING 
 | `student_id` | `bigint` | FK → [`students`](#students)<br>NOT NULL | Ученик. |
 | `group_id` | `bigint` | FK → [`groups`](#groups)<br>NOT NULL | Группа. |
 | `period` | `date` | NOT NULL | Месяц начисления (первое число). |
-| `base_diram` | `bigint` | NOT NULL | Цена группы на момент создания. |
-| `total_diram` | `bigint` | NOT NULL | Сумма после ручных корректировок и скидок. |
-| `paid_diram` | `bigint` | NOT NULL | Сколько погашено платежами. По умолчанию: `0`. |
 | `source` | `text` | NOT NULL | monthly — ежемесячная задача, manual — вручную. Значения: `monthly`, `manual`. |
 | `note` | `text` | NOT NULL | Свободный комментарий. По умолчанию: `''::text`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
-| `discount_diram` | `bigint` | NOT NULL | Скидка (снимок); к оплате = база − скидки. По умолчанию: `0`. |
+| `base_somoni` | `numeric(14,2)` | NOT NULL | Цена группы на момент создания; сомони с точностью до дирама. |
+| `total_somoni` | `numeric(14,2)` | NOT NULL | Сумма после ручных корректировок и скидок; сомони с точностью до дирама. |
+| `paid_somoni` | `numeric(14,2)` | NOT NULL | Сколько погашено платежами; сомони с точностью до дирама. По умолчанию: `0`. |
+| `discount_somoni` | `numeric(14,2)` | NOT NULL | Скидка (снимок); к оплате = база − скидки; сомони с точностью до дирама. По умолчанию: `0`. |
 
 **Ссылаются сюда:** [`payments`](#payments) (charge_id)
 
@@ -1390,8 +1470,8 @@ CREATE INDEX idx_acquiring_unmatched_center ON public.acquiring_unmatched USING 
 
 ```sql
 charges_source_check: CHECK ((source = ANY (ARRAY['monthly'::text, 'manual'::text])))
-CREATE INDEX idx_charges_center_period ON public.charges USING btree (center_id, period)
 CREATE UNIQUE INDEX uq_charge_period ON public.charges USING btree (center_id, student_id, group_id, period)
+CREATE INDEX idx_charges_center_period ON public.charges USING btree (center_id, period)
 ```
 
 </details>
@@ -1428,7 +1508,7 @@ CREATE INDEX idx_discount_assign_student ON public.discount_assignments USING bt
 
 Правила ручных скидок, которые задаёт владелец центра: процент или фиксированная сумма, срок действия.
 
-Требования: CTR-FIN-100, BR-037· создана в `0033_discounts`.
+Требования: CTR-FIN-100, BR-037· создана в `0033_discounts`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1437,11 +1517,11 @@ CREATE INDEX idx_discount_assign_student ON public.discount_assignments USING bt
 | `name` | `text` | NOT NULL | Название правила. |
 | `kind` | `text` | NOT NULL | percent — процент, fixed — фиксированная сумма. Значения: `percent`, `fixed`. |
 | `percent` | `integer` | NOT NULL | Процент скидки (1–100) для kind = percent. По умолчанию: `0`. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма скидки для kind = fixed. По умолчанию: `0`. |
 | `valid_until` | `timestamp with time zone` |  | Срок действия; NULL — бессрочно. |
 | `status` | `text` | NOT NULL | active или archived. Значения: `active`, `archived`. По умолчанию: `'active'::text`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма скидки для kind = fixed; сомони с точностью до дирама. По умолчанию: `0`. |
 
 **Ссылаются сюда:** [`discount_assignments`](#discount_assignments) (rule_id)
 
@@ -1498,7 +1578,7 @@ CREATE INDEX idx_invoice_events_invoice ON public.invoice_events USING btree (in
 
 Счета платформы центру: продление, смена тарифа, покупка курса, пробный период. Номера вида INV-N.
 
-Требования: PLT-BIL· создана в `0002_billing`.
+Требования: PLT-BIL· создана в `0002_billing`· изменена в `0055_invoices_accept_suspension`, `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1506,7 +1586,6 @@ CREATE INDEX idx_invoice_events_invoice ON public.invoice_events USING btree (in
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `kind` | `text` | NOT NULL | За что счёт: продление, смена тарифа, курс, пробный период. Значения: `renewal`, `plan_change`, `course`, `trial`. |
 | `purpose` | `text` | NOT NULL | Назначение платежа текстом. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма счёта. |
 | `status` | `text` | NOT NULL | pending, paid, cancelled или trial. Значения: `pending`, `paid`, `cancelled`, `trial`. |
 | `issued_at` | `timestamp with time zone` | NOT NULL | Когда выставлен. По умолчанию: `now()`. |
 | `due_at` | `timestamp with time zone` |  | Срок оплаты. |
@@ -1527,13 +1606,15 @@ CREATE INDEX idx_invoice_events_invoice ON public.invoice_events USING btree (in
 | `payment` | `jsonb` |  | Платёжные данные: только маска карты и id транзакции, без номеров и токенов. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `accept_suspension` | `boolean` | NOT NULL | При смене тарифа подтверждена приостановка сотрудников и филиалов сверх лимита. По умолчанию: `false`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма счёта; сомони с точностью до дирама. |
 
 **Ссылаются сюда:** [`invoice_events`](#invoice_events) (invoice_id), [`ledger`](#ledger) (invoice_id)
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-invoices_amount_diram_check: CHECK ((amount_diram >= 0))
+invoices_amount_somoni_check: CHECK ((amount_somoni >= (0)::numeric))
 invoices_kind_check: CHECK ((kind = ANY (ARRAY['renewal'::text, 'plan_change'::text, 'course'::text, 'trial'::text])))
 invoices_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'paid'::text, 'cancelled'::text, 'trial'::text])))
 CREATE INDEX idx_invoices_center_id ON public.invoices USING btree (center_id)
@@ -1545,9 +1626,9 @@ CREATE INDEX idx_invoices_kind ON public.invoices USING btree (kind)
 
 ### ledger
 
-Журнал проводок по балансу центра на платформе. Источник истины для centers.balance_diram, только добавление; ошибка исправляется сторно.
+Журнал проводок по балансу центра на платформе. Источник истины для centers.balance_somoni, только добавление; ошибка исправляется сторно.
 
-Требования: BR-010, PLT-BAL-030· создана в `0002_billing`· изменена в `0036_ledger_storno`· триггеры `trg_ledger_no_update`.
+Требования: BR-010, PLT-BAL-030· создана в `0002_billing`· изменена в `0036_ledger_storno`, `0059_money_somoni_columns`, `0060_drop_money_diram_columns`· триггеры `trg_ledger_no_update`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1555,13 +1636,13 @@ CREATE INDEX idx_invoices_kind ON public.invoices USING btree (kind)
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `at` | `timestamp with time zone` | NOT NULL | Время проводки. По умолчанию: `now()`. |
 | `type` | `text` | NOT NULL | topup — пополнение, charge — списание, storno — сторно. Значения: `topup`, `charge`, `storno`. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма со знаком: пополнение +, списание −. |
-| `balance_after_diram` | `bigint` | NOT NULL | Баланс центра после проводки. |
 | `method` | `text` | NOT NULL | Способ оплаты. По умолчанию: `''::text`. |
 | `reference` | `text` | NOT NULL | Номер документа или транзакции для сверки. По умолчанию: `''::text`. |
 | `invoice_id` | `text` | FK → [`invoices`](#invoices) | Связанный счёт. |
 | `actor_name` | `text` | NOT NULL | Кто выполнил действие (имя для истории). По умолчанию: `''::text`. |
 | `comment` | `text` | NOT NULL | Комментарий к проводке. По умолчанию: `''::text`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма со знаком: пополнение +, списание −; сомони с точностью до дирама. |
+| `balance_after_somoni` | `numeric(14,2)` | NOT NULL | Баланс центра после проводки; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1597,7 +1678,7 @@ lesson_balances_paid_check: CHECK ((paid >= 0))
 
 Платежи учеников в кассу центра: сумма, скидка баллами, способ оплаты, смена, возврат, сверка, привязка к начислению. Деньги центра отделены от баланса на платформе.
 
-Требования: CTR-FIN, BR-022, BR-029, BR-033, BR-040· создана в `0009_finance`· изменена в `0015_reconciliation`, `0017_p2p`, `0018_acquiring`, `0021_payment_allocation`, `0022_point_lots`.
+Требования: CTR-FIN, BR-022, BR-029, BR-033, BR-040· создана в `0009_finance`· изменена в `0015_reconciliation`, `0017_p2p`, `0018_acquiring`, `0021_payment_allocation`, `0022_point_lots`, `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1606,10 +1687,7 @@ lesson_balances_paid_check: CHECK ((paid >= 0))
 | `student_id` | `bigint` | FK → [`students`](#students)<br>NOT NULL | Ученик. |
 | `group_id` | `bigint` | FK → [`groups`](#groups) | Группа. |
 | `purpose` | `text` | NOT NULL | Назначение платежа. По умолчанию: `''::text`. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма до скидки. |
 | `discount_coin` | `integer` | NOT NULL | Сколько баллов списано в счёт скидки. По умолчанию: `0`. |
-| `discount_diram` | `bigint` | NOT NULL | Скидка баллами в дирамах. По умолчанию: `0`. |
-| `final_diram` | `bigint` | NOT NULL | Итог к оплате. |
 | `method` | `text` | NOT NULL | Наличные, POS, карта, перевод (p2p), эквайринг или баллы. Значения: `cash`, `pos`, `card`, `p2p`, `acq`, `points`. |
 | `lessons` | `integer` | NOT NULL | Сколько уроков оплачено. По умолчанию: `0`. |
 | `shift_id` | `bigint` | FK → [`cash_shifts`](#cash_shifts) | Кассовая смена. |
@@ -1627,20 +1705,23 @@ lesson_balances_paid_check: CHECK ((paid >= 0))
 | `card_last4` | `text` | NOT NULL | Последние 4 цифры карты или кошелька. По умолчанию: `''::text`. |
 | `paid_at` | `timestamp with time zone` |  | Дата перевода. |
 | `charge_id` | `bigint` | FK → [`charges`](#charges) | Начисление, которое гасит платёж. |
-| `overpay_diram` | `bigint` | NOT NULL | Часть платежа, ушедшая в переплату (нужна для сторно). По умолчанию: `0`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма до скидки; сомони с точностью до дирама. |
+| `discount_somoni` | `numeric(14,2)` | NOT NULL | Скидка баллами; сомони с точностью до дирама. По умолчанию: `0`. |
+| `final_somoni` | `numeric(14,2)` | NOT NULL | Итог к оплате; сомони с точностью до дирама. |
+| `overpay_somoni` | `numeric(14,2)` | NOT NULL | Часть платежа, ушедшая в переплату (нужна для сторно); сомони с точностью до дирама. По умолчанию: `0`. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-payments_amount_diram_check: CHECK ((amount_diram >= 0))
-payments_final_diram_check: CHECK ((final_diram >= 0))
+payments_amount_somoni_check: CHECK ((amount_somoni >= (0)::numeric))
+payments_final_somoni_check: CHECK ((final_somoni >= (0)::numeric))
 payments_lessons_check: CHECK ((lessons >= 0))
 payments_method_check: CHECK ((method = ANY (ARRAY['cash'::text, 'pos'::text, 'card'::text, 'p2p'::text, 'acq'::text, 'points'::text])))
 payments_status_check: CHECK ((status = ANY (ARRAY['paid'::text, 'refunded'::text])))
-CREATE INDEX idx_payments_shift ON public.payments USING btree (shift_id)
 CREATE INDEX idx_payments_student ON public.payments USING btree (student_id)
-CREATE INDEX idx_payments_center ON public.payments USING btree (center_id)
 CREATE UNIQUE INDEX uq_payment_tx ON public.payments USING btree (center_id, tx_no) WHERE (tx_no <> ''::text)
+CREATE INDEX idx_payments_shift ON public.payments USING btree (shift_id)
+CREATE INDEX idx_payments_center ON public.payments USING btree (center_id)
 ```
 
 </details>
@@ -1649,24 +1730,24 @@ CREATE UNIQUE INDEX uq_payment_tx ON public.payments USING btree (center_id, tx_
 
 Запросы центра на пополнение баланса на платформе. Пополнение проводит платформа, после чего запрос закрывается.
 
-Требования: Q-018, CTR-STL-010· создана в `0038_topup_requests`.
+Требования: Q-018, CTR-STL-010· создана в `0038_topup_requests`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
 | `id` | `bigint` | PK | Идентификатор записи. |
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
-| `amount_diram` | `bigint` | NOT NULL | Запрошенная сумма пополнения. |
 | `note` | `text` | NOT NULL | Свободный комментарий. По умолчанию: `''::text`. |
 | `status` | `text` | NOT NULL | pending или resolved. Значения: `pending`, `resolved`. По умолчанию: `'pending'::text`. |
 | `created_by` | `text` | NOT NULL | Кто создал запись. По умолчанию: `''::text`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `resolved_by` | `text` |  | Кто на платформе закрыл запрос. |
 | `resolved_at` | `timestamp with time zone` |  | Когда закрыт. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Запрошенная сумма пополнения; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-topup_requests_amount_diram_check: CHECK ((amount_diram > 0))
+topup_requests_amount_somoni_check: CHECK ((amount_somoni > (0)::numeric))
 topup_requests_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'resolved'::text])))
 CREATE INDEX idx_topup_requests_center ON public.topup_requests USING btree (center_id, status)
 ```
@@ -1731,8 +1812,8 @@ erDiagram
 ```sql
 asset_issues_holder_kind_check: CHECK ((holder_kind = ANY (ARRAY['student'::text, 'staff'::text])))
 asset_issues_status_check: CHECK ((status = ANY (ARRAY['issued'::text, 'returned'::text])))
-CREATE INDEX idx_asset_issues_open ON public.asset_issues USING btree (center_id) WHERE (status = 'issued'::text)
 CREATE INDEX idx_asset_issues_center ON public.asset_issues USING btree (center_id)
+CREATE INDEX idx_asset_issues_open ON public.asset_issues USING btree (center_id) WHERE (status = 'issued'::text)
 ```
 
 </details>
@@ -1767,7 +1848,7 @@ CREATE INDEX idx_assets_center ON public.assets USING btree (center_id)
 
 Настройки кассы центра: курс баллов, максимальная скидка баллами, срок жизни баллов, порог крупного сторно. Одна строка на центр.
 
-Требования: CTR-SET-010· создана в `0009_finance`· изменена в `0022_point_lots`, `0024_alert_settings`.
+Требования: CTR-SET-010· создана в `0009_finance`· изменена в `0022_point_lots`, `0024_alert_settings`, `0059_money_somoni_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1777,7 +1858,7 @@ CREATE INDEX idx_assets_center ON public.assets USING btree (center_id)
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
 | `coin_ttl_days` | `integer` | NOT NULL | Срок жизни новых лотов баллов, дни. По умолчанию: `180`. |
-| `large_reversal_somoni` | `integer` | NOT NULL | Порог крупного сторно в сомони: от этой суммы поднимается сигнал security.alert; 0 — выключено. По умолчанию: `1000`. |
+| `large_reversal_somoni` | `numeric(14,2)` | NOT NULL | Порог крупного сторно в сомони с точностью до дирама: от этой суммы поднимается сигнал security.alert; 0 — выключено. По умолчанию: `1000`. |
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1818,14 +1899,13 @@ CREATE INDEX idx_cash_shifts_center ON public.cash_shifts USING btree (center_id
 
 Расходы центра по категориям: разовые и созданные из шаблонов повторяющихся. Отмена — сторно с причиной, исходная запись остаётся.
 
-Требования: CTR-FIN-080, BR-031· создана в `0016_expenses`.
+Требования: CTR-FIN-080, BR-031· создана в `0016_expenses`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
 | `id` | `bigint` | PK | Идентификатор записи. |
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `category` | `text` | NOT NULL | Категория расхода. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма расхода. |
 | `note` | `text` | NOT NULL | Свободный комментарий. По умолчанию: `''::text`. |
 | `spent_on` | `date` | NOT NULL | Дата расхода. |
 | `period` | `date` |  | Для созданных из шаблона — первое число месяца. |
@@ -1835,14 +1915,15 @@ CREATE INDEX idx_cash_shifts_center ON public.cash_shifts USING btree (center_id
 | `reversed_at` | `timestamp with time zone` |  | Когда сторнирован. |
 | `recorded_by` | `bigint` |  | Кто внёс (uid без FK). |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма расхода; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-expenses_amount_diram_check: CHECK ((amount_diram > 0))
+expenses_amount_somoni_check: CHECK ((amount_somoni > (0)::numeric))
 expenses_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'reversed'::text])))
-CREATE UNIQUE INDEX uq_expense_recurring_period ON public.expenses USING btree (center_id, recurring_id, period) WHERE (recurring_id IS NOT NULL)
 CREATE INDEX idx_expenses_center ON public.expenses USING btree (center_id, spent_on)
+CREATE UNIQUE INDEX uq_expense_recurring_period ON public.expenses USING btree (center_id, recurring_id, period) WHERE (recurring_id IS NOT NULL)
 ```
 
 </details>
@@ -1851,25 +1932,25 @@ CREATE INDEX idx_expenses_center ON public.expenses USING btree (center_id, spen
 
 Шаблоны повторяющихся расходов; за каждый месяц из шаблона создаётся одна запись в expenses.
 
-Требования: CTR-FIN-080· создана в `0016_expenses`.
+Требования: CTR-FIN-080· создана в `0016_expenses`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
 | `id` | `bigint` | PK | Идентификатор записи. |
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `category` | `text` | NOT NULL | Категория. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма за месяц. |
 | `note` | `text` | NOT NULL | Свободный комментарий. По умолчанию: `''::text`. |
 | `active` | `boolean` | NOT NULL | Шаблон действует. По умолчанию: `true`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `disabled_at` | `timestamp with time zone` |  | Когда отключён. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма за месяц; сомони с точностью до дирама. |
 
 **Ссылаются сюда:** [`expenses`](#expenses) (recurring_id)
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-recurring_expenses_amount_diram_check: CHECK ((amount_diram > 0))
+recurring_expenses_amount_somoni_check: CHECK ((amount_somoni > (0)::numeric))
 CREATE INDEX idx_recurring_expenses_center ON public.recurring_expenses USING btree (center_id)
 ```
 
@@ -1915,7 +1996,7 @@ erDiagram
 
 Начисления зарплаты преподавателю за проведённое занятие. Одно начисление на занятие.
 
-Требования: CTR-PAY· создана в `0009_finance`.
+Требования: CTR-PAY· создана в `0009_finance`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1923,10 +2004,10 @@ erDiagram
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `teacher_id` | `bigint` | FK → [`staff`](#staff)<br>NOT NULL | Преподаватель (сотрудник центра). |
 | `lesson_id` | `bigint` | FK → [`lessons`](#lessons)<br>NOT NULL | Занятие. |
-| `amount_diram` | `bigint` | NOT NULL | Начислено за занятие. |
 | `scheme_type` | `text` | NOT NULL | Тип схемы, по которой считали. |
 | `detail` | `text` | NOT NULL | Расшифровка расчёта. По умолчанию: `''::text`. |
 | `at` | `timestamp with time zone` | NOT NULL | Когда начислено. По умолчанию: `now()`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Начислено за занятие; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1941,7 +2022,7 @@ CREATE INDEX idx_salary_accruals_teacher ON public.salary_accruals USING btree (
 
 Ручные записи зарплаты за период: аванс, штраф, премия с обязательной причиной.
 
-Требования: CTR-PAY-030, Q-030· создана в `0046_salary_entries`.
+Требования: CTR-PAY-030, Q-030· создана в `0046_salary_entries`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1949,16 +2030,16 @@ CREATE INDEX idx_salary_accruals_teacher ON public.salary_accruals USING btree (
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `teacher_id` | `bigint` | FK → [`staff`](#staff)<br>NOT NULL | Преподаватель (сотрудник центра). |
 | `kind` | `text` | NOT NULL | advance — аванс, fine — штраф, bonus — премия. Значения: `advance`, `fine`, `bonus`. |
-| `amount_diram` | `bigint` | NOT NULL | Сумма, всегда положительная. |
 | `reason` | `text` | NOT NULL | Причина, обязательна. |
 | `period` | `date` | NOT NULL | Период ведомости (первое число месяца). |
 | `created_by` | `text` | NOT NULL | Кто создал запись. По умолчанию: `''::text`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Сумма, всегда положительная; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-salary_entries_amount_diram_check: CHECK ((amount_diram > 0))
+salary_entries_amount_somoni_check: CHECK ((amount_somoni > (0)::numeric))
 salary_entries_kind_check: CHECK ((kind = ANY (ARRAY['advance'::text, 'fine'::text, 'bonus'::text])))
 CREATE INDEX idx_salary_entries_center_period ON public.salary_entries USING btree (center_id, period, teacher_id)
 ```
@@ -1969,7 +2050,7 @@ CREATE INDEX idx_salary_entries_center_period ON public.salary_entries USING btr
 
 Отметки выплаты зарплаты за период (ведомость закрыта). Одна на центр, преподавателя и период.
 
-Требования: CTR-PAY-030, Q-030· создана в `0046_salary_entries`.
+Требования: CTR-PAY-030, Q-030· создана в `0046_salary_entries`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -1977,9 +2058,9 @@ CREATE INDEX idx_salary_entries_center_period ON public.salary_entries USING btr
 | `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
 | `teacher_id` | `bigint` | FK → [`staff`](#staff)<br>NOT NULL | Преподаватель (сотрудник центра). |
 | `period` | `date` | NOT NULL | Период ведомости. |
-| `amount_diram` | `bigint` | NOT NULL | Выплаченная сумма. |
 | `paid_by` | `text` | NOT NULL | Кто отметил выплату. По умолчанию: `''::text`. |
 | `paid_at` | `timestamp with time zone` | NOT NULL | Когда выплачено. По умолчанию: `now()`. |
+| `amount_somoni` | `numeric(14,2)` | NOT NULL | Выплаченная сумма; сомони с точностью до дирама. |
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1993,7 +2074,7 @@ UNIQUE (center_id, teacher_id, period)
 
 Схемы оплаты преподавателя: фикс за занятие, за присутствующего ученика или процент от выручки. Схема по умолчанию или для конкретной группы.
 
-Требования: CTR-PAY· создана в `0009_finance`.
+Требования: CTR-PAY· создана в `0009_finance`· изменена в `0060_drop_money_diram_columns`.
 
 | Поле | Тип | Ключ | Описание |
 |:--|:--|:--|:--|
@@ -2002,11 +2083,11 @@ UNIQUE (center_id, teacher_id, period)
 | `teacher_id` | `bigint` | FK → [`staff`](#staff)<br>NOT NULL | Преподаватель (сотрудник центра). |
 | `group_id` | `bigint` | FK → [`groups`](#groups) | Группа; NULL — схема по умолчанию для преподавателя. |
 | `type` | `text` | NOT NULL | fixed — за занятие, perhead — за присутствующего, revshare — процент. Значения: `fixed`, `perhead`, `revshare`. |
-| `rate_diram` | `bigint` | NOT NULL | fixed: ставка за занятие; perhead: за присутствующего ученика. По умолчанию: `0`. |
 | `percent` | `integer` | NOT NULL | revshare: процент. По умолчанию: `0`. |
-| `lesson_price_diram` | `bigint` | NOT NULL | revshare: цена урока на ученика. По умолчанию: `0`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+| `rate_somoni` | `numeric(14,2)` | NOT NULL | fixed: ставка за занятие; perhead: за присутствующего ученика; сомони с точностью до дирама. По умолчанию: `0`. |
+| `lesson_price_somoni` | `numeric(14,2)` | NOT NULL | revshare: цена урока на ученика; сомони с точностью до дирама. По умолчанию: `0`. |
 
 <details><summary>Ограничения и индексы</summary>
 

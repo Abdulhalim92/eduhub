@@ -18,7 +18,7 @@
 | `frontend/` | `npm run build`, `npm run lint` |
 | `webapp/` | `npm run build`, `npm run lint` |
 | `mobile/` | `flutter test`, `flutter analyze --no-fatal-infos` (новых warning/error нет), `flutter build web` |
-| `docs/` | автоматической проверки нет: ID, ссылки, поля, согласованность спецификации, ТЗ и трассировки сверять вручную |
+| `docs/` | спецификация: `python3 docs/spec/tools/build-spec.py --check` (ID, ссылки, поля), затем сборка `.docx` без `--check`; API: `python3 docs/postman/check_api_sync.py`; схема БД: `python3 docs/db/tools/build.py`; согласованность ТЗ и трассировки — вручную |
 
 ## Критерии готовности
 
@@ -29,7 +29,7 @@
 
 ## Чек-листы по типу задачи
 
-- **Согласованное с владельцем решение:** сначала Markdown в `docs/spec/src/` (требование, `BR-`, статусы), строка в `95-changelog.md`, закрытый `Q-NNN` убрать из `90-open-questions.md`, затем ТЗ (`docs/tz/`) и `85-traceability.md`. Допущение, принятое в коде без решения владельца, — новый `Q-NNN`. `.docx` автоматически не пересобирается, об этом сказать.
+- **Согласованное с владельцем решение:** сначала Markdown в `docs/spec/src/` (требование, `BR-`, статусы), строка в `95-changelog.md`, закрытый `Q-NNN` убрать из `90-open-questions.md`, затем ТЗ (`docs/tz/`) и `85-traceability.md`. Допущение, принятое в коде без решения владельца, — новый `Q-NNN`. затем пересобрать `.docx` (`python3 docs/spec/tools/build-spec.py`).
 - **Новый или изменённый эндпоинт:** сначала контракт в `docs/tz/50-api.md` и спецификации; правило живёт в сервисе бэкенда, клиенты читают флаг из DTO; денежное, тарифное или правовое действие пишет запись аудита; ошибка — единый формат `{code, message, fields}`; после правки обновить `docs/frontend-api-gaps.md` и список ограничений режима API в `docs/mobile/README.md`.
 - **Новый экран фронтенда:** страница в `frontend/src/pages/`, данные через RTK Query из `frontend/src/api/`, строки через `i18n`, пустое, загрузочное и ошибочное состояния, список — с фильтрами и пагинацией по 10.
 - **Новый экран мобильного приложения:** виджет в `mobile/lib/features/<роль>/` (новая логика в отдельных файлах, не в уже больших экранах); строки в `lib/l10n/app_strings.dart` на ru, tg и en; цвета только токенами `lib/app/theme.dart`; компоненты из `lib/app/design/`; данные через `EduRepository` (метод в интерфейсе, mock и HTTP; без серверного эндпоинта — `ApiException.notAvailable`); пустое, загрузочное и ошибочное состояния; список — с нумерованной пагинацией по 10 (`Paginator`); тесты на логику и экран.

@@ -63,7 +63,7 @@ frontend/     веб-фронтенд на React
 mobile/       Flutter-приложение (lib/, test/, assets/)
 docs/
   spec/src/   спецификация в Markdown (источник правды)
-  spec/       Specifikaciya_Liniya_v2_5.docx (выгрузка), build/
+  spec/       Specifikaciya_Liniya_v2_19.docx (выгрузка), build/, tools/ (сборка)
   tz/         ТЗ на бэкенд
   mobile/     руководство по мобильному приложению
   design/     mockups/, figma/
