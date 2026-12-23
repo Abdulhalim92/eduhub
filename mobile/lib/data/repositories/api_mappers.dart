@@ -1,3 +1,4 @@
+import '../../core/money/somoni_json.dart';
 import '../models/billing_models.dart';
 import '../models/journal_models.dart';
 import '../models/role_models.dart';
@@ -5,13 +6,10 @@ import '../models/role_models.dart';
 /// Преобразование DTO Go-бэкенда (backend/internal/modules/{student,parent,notify}/dto.go)
 /// в модели приложения. Бэкенд — источник истины: чего в ответе нет, остаётся пустым.
 ///
-/// Деньги: бэкенд отдаёт целые сомони (money.Diram.MarshalJSON), приложение хранит дирамы.
+/// Деньги: бэкенд отдаёт сомони с двумя знаками, приложение хранит дирамы
+/// (`somoniToDirams` в `core/money/somoni_json.dart`).
 
-const int kDiramPerSomoni = 100;
-
-/// Сомони из JSON → дирамы (целое, без float).
-int somoniToDirams(Object? somoni) =>
-    ((somoni as num?) ?? 0).toInt() * kDiramPerSomoni;
+export '../../core/money/somoni_json.dart';
 
 const _weekdayShort = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 

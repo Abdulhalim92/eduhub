@@ -1,3 +1,5 @@
+import '../../core/money/somoni_json.dart';
+
 /// Схема расчёта зарплаты преподавателя (SchemeDTO в cashier/dto.go, CTR-PAY-010).
 class SalaryScheme {
   const SalaryScheme({
@@ -26,9 +28,9 @@ class SalaryScheme {
       teacherId: (json['teacherId'] as num).toInt(),
       groupId: (json['groupId'] as num?)?.toInt(),
       type: (json['type'] ?? 'fixed').toString(),
-      rateDirams: (json['rate'] as num? ?? 0).toInt(),
+      rateDirams: somoniToDirams(json['rate']),
       percent: (json['percent'] as num? ?? 0).toInt(),
-      lessonPriceDirams: (json['lessonPrice'] as num? ?? 0).toInt(),
+      lessonPriceDirams: somoniToDirams(json['lessonPrice']),
     );
   }
 }
@@ -77,7 +79,7 @@ class SalaryAccrual {
       id: (json['id'] as num).toInt(),
       teacherId: (json['teacherId'] as num).toInt(),
       lessonId: (json['lessonId'] as num).toInt(),
-      amountDirams: (json['amount'] as num? ?? 0).toInt(),
+      amountDirams: somoniToDirams(json['amount']),
       schemeType: (json['schemeType'] ?? '').toString(),
       detail: (json['detail'] ?? '').toString(),
       at: DateTime.parse(json['at'].toString()),
@@ -166,7 +168,7 @@ class SalaryPayout {
   factory SalaryPayout.fromJson(Map<String, dynamic> json) => SalaryPayout(
         id: (json['id'] as num).toInt(),
         periodLabel: (json['period'] ?? '').toString(),
-        amountDirams: (json['amount'] as num? ?? 0).toInt(),
+        amountDirams: somoniToDirams(json['amount']),
         channel: PayoutChannel.fromApi((json['channel'] ?? '').toString()),
         requisites: (json['requisites'] ?? '').toString(),
         paidAt: DateTime.parse(json['paidAt'].toString()),

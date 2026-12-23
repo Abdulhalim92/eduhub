@@ -2,6 +2,7 @@
 /// Деньги — только целые дирамы.
 library;
 
+import '../../core/money/somoni_json.dart';
 import '../../core/salary/payout_status.dart';
 
 /// Вид ручной записи центра в ведомости: премия, аванс или штраф (всегда с причиной).
@@ -52,7 +53,7 @@ class SalaryAdjustment {
         id: (json['id'] as num).toInt(),
         centerId: (json['centerId'] as num? ?? 0).toInt(),
         kind: AdjustmentKind.fromApi((json['kind'] ?? '').toString()),
-        amountDirams: (json['amount'] as num? ?? 0).toInt().abs(),
+        amountDirams: somoniToDirams(json['amount']).abs(),
         reason: (json['reason'] ?? '').toString(),
         date: DateTime.parse(json['date'].toString()),
       );
