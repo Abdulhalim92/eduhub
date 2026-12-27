@@ -178,7 +178,7 @@ def func_bodies(src: str):
 
 
 def body_for(handler_body: str, pkg: str):
-    if not re.search(r'(ShouldBindJSON|bindJSON|BindJSON)\(', handler_body):
+    if not re.search(r'(ShouldBindJSON|bindJSON|BindJSON|BindOptionalJSON)\(', handler_body):
         return None
     m = re.search(r'var (\w+) struct \{(.*?)\n\t\}', handler_body, re.S)
     if m:
@@ -218,8 +218,9 @@ def collect_routes():
                 for mw in parts[:-1]:
                     if mw in role_vars:
                         roles += role_vars[mw]
-                    elif "RequireRole(" in mw:
-                        roles += [ROLE_NAMES.get(a.strip(), a.strip()) for a in re.findall(r'auth\.Role\w+', mw)]
+                # Встроенный auth.RequireRole(a, b) разрезан split(",") на части — роли ищем по всей строке middleware.
+                mw_src = rest[: rest.rfind(handler)] if handler else rest
+                roles += [ROLE_NAMES.get(a, a) for a in re.findall(r'auth\.Role\w+', mw_src)]
                 hb = bodies.get(hname, "")
                 public = (pkg, registrar) in PUBLIC_REGISTRARS or pkg == "server"
                 routes.append({

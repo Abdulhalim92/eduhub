@@ -528,7 +528,7 @@
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/nps` | superadmin |
+| `GET` | `/centers/:id/nps` | superadmin, center_admin |
 | `GET` | `/me/children/:sid/nps` | parent |
 | `POST` | `/me/children/:sid/nps` | parent |
 | `GET` | `/me/nps` | student |

@@ -7849,7 +7849,7 @@
                 }
               ]
             },
-            "description": "роли: superadmin. Обработчик `list` — `backend/internal/modules/nps/handler.go`."
+            "description": "роли: superadmin, center_admin. Обработчик `list` — `backend/internal/modules/nps/handler.go`."
           },
           "response": []
         },

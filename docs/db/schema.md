@@ -168,8 +168,8 @@ erDiagram
 
 ```sql
 branch_submissions_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'published'::text, 'returned'::text, 'rejected'::text])))
-CREATE INDEX idx_branch_submissions_status ON public.branch_submissions USING btree (status)
 CREATE INDEX idx_branch_submissions_center ON public.branch_submissions USING btree (center_id)
+CREATE INDEX idx_branch_submissions_status ON public.branch_submissions USING btree (status)
 ```
 
 </details>
@@ -289,8 +289,8 @@ centers_staff_used_check: CHECK ((staff_used >= 0))
 centers_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
 centers_storage_used_gb_check: CHECK ((storage_used_gb >= 0))
 CREATE INDEX idx_centers_city ON public.centers USING btree (city)
-CREATE INDEX idx_centers_status ON public.centers USING btree (status)
 CREATE INDEX idx_centers_plan_id ON public.centers USING btree (plan_id)
+CREATE INDEX idx_centers_status ON public.centers USING btree (status)
 ```
 
 </details>
@@ -418,9 +418,9 @@ sms_packages_sms_check: CHECK ((sms > 0))
 ```sql
 sms_sales_remaining_check: CHECK ((remaining >= 0))
 sms_sales_status_check: CHECK ((status = ANY (ARRAY['paid'::text, 'bonus'::text])))
+CREATE INDEX idx_sms_sales_center ON public.sms_sales USING btree (center_id)
 CREATE INDEX idx_sms_sales_package ON public.sms_sales USING btree (package_id)
 CREATE INDEX idx_sms_sales_status ON public.sms_sales USING btree (status)
-CREATE INDEX idx_sms_sales_center ON public.sms_sales USING btree (center_id)
 ```
 
 </details>
@@ -585,9 +585,9 @@ CREATE INDEX idx_connect_requests_status ON public.connect_requests USING btree 
 ```sql
 memberships_role_check: CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'cashier'::text, 'teacher'::text, 'student'::text, 'parent'::text])))
 memberships_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))
-CREATE UNIQUE INDEX uq_membership ON public.memberships USING btree (account_id, tenant_id, role)
-CREATE INDEX idx_memberships_tenant ON public.memberships USING btree (tenant_id, role)
 CREATE INDEX idx_memberships_account ON public.memberships USING btree (account_id)
+CREATE INDEX idx_memberships_tenant ON public.memberships USING btree (tenant_id, role)
+CREATE UNIQUE INDEX uq_membership ON public.memberships USING btree (account_id, tenant_id, role)
 ```
 
 </details>
@@ -738,9 +738,9 @@ erDiagram
 staff_role_check: CHECK ((role = ANY (ARRAY['teacher'::text, 'admin'::text])))
 staff_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'dismissed'::text, 'suspended'::text])))
 staff_suspended_reason_check: CHECK ((suspended_reason = ANY (ARRAY['plan_downgrade'::text, 'plan_change'::text])))
-CREATE INDEX idx_staff_status ON public.staff USING btree (status)
-CREATE INDEX idx_staff_center ON public.staff USING btree (center_id)
 CREATE INDEX idx_staff_account_id ON public.staff USING btree (account_id)
+CREATE INDEX idx_staff_center ON public.staff USING btree (center_id)
+CREATE INDEX idx_staff_status ON public.staff USING btree (status)
 ```
 
 </details>
@@ -767,8 +767,8 @@ CREATE INDEX idx_staff_account_id ON public.staff USING btree (account_id)
 ```sql
 student_guardians_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))
 CREATE INDEX idx_guardians_account ON public.student_guardians USING btree (account_id, status)
-CREATE UNIQUE INDEX uq_guardian ON public.student_guardians USING btree (student_id, account_id)
 CREATE INDEX idx_guardians_tenant ON public.student_guardians USING btree (tenant_id)
+CREATE UNIQUE INDEX uq_guardian ON public.student_guardians USING btree (student_id, account_id)
 ```
 
 </details>
@@ -801,9 +801,9 @@ CREATE INDEX idx_guardians_tenant ON public.student_guardians USING btree (tenan
 
 ```sql
 students_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'blocked'::text])))
-CREATE INDEX idx_students_group ON public.students USING btree (group_id)
-CREATE INDEX idx_students_center ON public.students USING btree (center_id)
 CREATE INDEX idx_students_account ON public.students USING btree (account_id)
+CREATE INDEX idx_students_center ON public.students USING btree (center_id)
+CREATE INDEX idx_students_group ON public.students USING btree (group_id)
 POLICY students_tenant_isolation USING (center_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::bigint) WITH CHECK (center_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::bigint)
 ```
 
@@ -931,9 +931,9 @@ CREATE UNIQUE INDEX uq_course_access_active ON public.course_access USING btree 
 
 ```sql
 course_requests_status_check: CHECK ((status = ANY (ARRAY['new'::text, 'invoiced'::text, 'fulfilled'::text, 'rejected'::text])))
-CREATE INDEX idx_course_requests_status ON public.course_requests USING btree (status)
-CREATE INDEX idx_course_requests_course ON public.course_requests USING btree (course_id)
 CREATE INDEX idx_course_requests_center ON public.course_requests USING btree (center_id)
+CREATE INDEX idx_course_requests_course ON public.course_requests USING btree (course_id)
+CREATE INDEX idx_course_requests_status ON public.course_requests USING btree (status)
 ```
 
 </details>
@@ -969,10 +969,10 @@ CREATE INDEX idx_course_requests_center ON public.course_requests USING btree (c
 ```sql
 courses_price_somoni_check: CHECK ((price_somoni >= (0)::numeric))
 courses_status_check: CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'private'::text])))
-CREATE INDEX idx_courses_status ON public.courses USING btree (status)
-CREATE UNIQUE INDEX uq_courses_center_title ON public.courses USING btree (owner_center_id, lower(title)) WHERE (owner_center_id IS NOT NULL)
 CREATE INDEX idx_courses_direction ON public.courses USING btree (direction)
 CREATE INDEX idx_courses_owner ON public.courses USING btree (owner_center_id)
+CREATE INDEX idx_courses_status ON public.courses USING btree (status)
+CREATE UNIQUE INDEX uq_courses_center_title ON public.courses USING btree (owner_center_id, lower(title)) WHERE (owner_center_id IS NOT NULL)
 CREATE UNIQUE INDEX uq_courses_platform_title ON public.courses USING btree (lower(title)) WHERE (owner_center_id IS NULL)
 ```
 
@@ -1002,8 +1002,8 @@ CREATE UNIQUE INDEX uq_courses_platform_title ON public.courses USING btree (low
 ```sql
 nps_responses_kind_check: CHECK ((kind = ANY (ARRAY['monthly'::text, 'trial'::text])))
 nps_responses_stars_check: CHECK (((stars >= 1) AND (stars <= 5)))
-CREATE UNIQUE INDEX uq_nps_monthly ON public.nps_responses USING btree (tenant_id, student_id, period) WHERE (kind = 'monthly'::text)
 CREATE INDEX idx_nps_tenant ON public.nps_responses USING btree (tenant_id, created_at)
+CREATE UNIQUE INDEX uq_nps_monthly ON public.nps_responses USING btree (tenant_id, student_id, period) WHERE (kind = 'monthly'::text)
 ```
 
 </details>
@@ -1095,8 +1095,8 @@ erDiagram
 ```sql
 UNIQUE (lesson_id, student_id)
 attendance_status_check: CHECK ((status = ANY (ARRAY['present'::text, 'late'::text, 'absent'::text, 'excused'::text])))
-CREATE INDEX idx_attendance_student ON public.attendance USING btree (student_id)
 CREATE INDEX idx_attendance_lesson ON public.attendance USING btree (lesson_id)
+CREATE INDEX idx_attendance_student ON public.attendance USING btree (student_id)
 ```
 
 </details>
@@ -1166,8 +1166,8 @@ CREATE INDEX idx_files_center ON public.files USING btree (center_id)
 ```sql
 groups_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'archived'::text])))
 CREATE INDEX idx_groups_branch_id ON public.groups USING btree (branch_id)
-CREATE INDEX idx_groups_teacher ON public.groups USING btree (teacher_id)
 CREATE INDEX idx_groups_center ON public.groups USING btree (center_id)
+CREATE INDEX idx_groups_teacher ON public.groups USING btree (teacher_id)
 ```
 
 </details>
@@ -1201,8 +1201,8 @@ CREATE INDEX idx_groups_center ON public.groups USING btree (center_id)
 ```sql
 UNIQUE (group_id, date)
 lessons_status_check: CHECK ((status = ANY (ARRAY['planned'::text, 'conducted'::text])))
-CREATE INDEX idx_lessons_group_date ON public.lessons USING btree (group_id, date)
 CREATE INDEX idx_lessons_center ON public.lessons USING btree (center_id)
+CREATE INDEX idx_lessons_group_date ON public.lessons USING btree (group_id, date)
 ```
 
 </details>
@@ -1260,8 +1260,8 @@ CREATE INDEX idx_notifications_failed ON public.notifications USING btree (statu
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
-CREATE INDEX idx_teacher_shifts_center ON public.teacher_shifts USING btree (center_id)
 CREATE INDEX idx_teacher_shifts_branch_id ON public.teacher_shifts USING btree (branch_id)
+CREATE INDEX idx_teacher_shifts_center ON public.teacher_shifts USING btree (center_id)
 ```
 
 </details>
@@ -1470,8 +1470,8 @@ CREATE INDEX idx_acquiring_unmatched_center ON public.acquiring_unmatched USING 
 
 ```sql
 charges_source_check: CHECK ((source = ANY (ARRAY['monthly'::text, 'manual'::text])))
-CREATE UNIQUE INDEX uq_charge_period ON public.charges USING btree (center_id, student_id, group_id, period)
 CREATE INDEX idx_charges_center_period ON public.charges USING btree (center_id, period)
+CREATE UNIQUE INDEX uq_charge_period ON public.charges USING btree (center_id, student_id, group_id, period)
 ```
 
 </details>
@@ -1498,8 +1498,8 @@ CREATE INDEX idx_charges_center_period ON public.charges USING btree (center_id,
 
 ```sql
 discount_assignments_status_check: CHECK ((status = ANY (ARRAY['active'::text, 'revoked'::text])))
-CREATE UNIQUE INDEX uq_discount_active ON public.discount_assignments USING btree (center_id, student_id, rule_id) WHERE (status = 'active'::text)
 CREATE INDEX idx_discount_assign_student ON public.discount_assignments USING btree (center_id, student_id, status)
+CREATE UNIQUE INDEX uq_discount_active ON public.discount_assignments USING btree (center_id, student_id, rule_id) WHERE (status = 'active'::text)
 ```
 
 </details>
@@ -1618,8 +1618,8 @@ invoices_amount_somoni_check: CHECK ((amount_somoni >= (0)::numeric))
 invoices_kind_check: CHECK ((kind = ANY (ARRAY['renewal'::text, 'plan_change'::text, 'course'::text, 'trial'::text])))
 invoices_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'paid'::text, 'cancelled'::text, 'trial'::text])))
 CREATE INDEX idx_invoices_center_id ON public.invoices USING btree (center_id)
-CREATE INDEX idx_invoices_status ON public.invoices USING btree (status)
 CREATE INDEX idx_invoices_kind ON public.invoices USING btree (kind)
+CREATE INDEX idx_invoices_status ON public.invoices USING btree (status)
 ```
 
 </details>
@@ -1718,10 +1718,10 @@ payments_final_somoni_check: CHECK ((final_somoni >= (0)::numeric))
 payments_lessons_check: CHECK ((lessons >= 0))
 payments_method_check: CHECK ((method = ANY (ARRAY['cash'::text, 'pos'::text, 'card'::text, 'p2p'::text, 'acq'::text, 'points'::text])))
 payments_status_check: CHECK ((status = ANY (ARRAY['paid'::text, 'refunded'::text])))
+CREATE INDEX idx_payments_center ON public.payments USING btree (center_id)
+CREATE INDEX idx_payments_shift ON public.payments USING btree (shift_id)
 CREATE INDEX idx_payments_student ON public.payments USING btree (student_id)
 CREATE UNIQUE INDEX uq_payment_tx ON public.payments USING btree (center_id, tx_no) WHERE (tx_no <> ''::text)
-CREATE INDEX idx_payments_shift ON public.payments USING btree (shift_id)
-CREATE INDEX idx_payments_center ON public.payments USING btree (center_id)
 ```
 
 </details>

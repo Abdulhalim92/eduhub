@@ -65,7 +65,7 @@ select json_agg(json_build_object(
               join pg_attribute a on a.attrelid=t.oid and a.attnum=k.n),
       'ref', case when co.contype='f' then co.confrelid::regclass::text end) order by co.contype, co.conname)
     from pg_constraint co where co.conrelid=t.oid),
-  'indexes', (select json_agg(pg_get_indexdef(i.indexrelid) order by 1)
+  'indexes', (select json_agg(pg_get_indexdef(i.indexrelid) order by pg_get_indexdef(i.indexrelid))
     from pg_index i where i.indrelid=t.oid
       and not exists (select 1 from pg_constraint co where co.conindid=i.indexrelid)),
   'policies', (select json_agg(json_build_object('name',p.polname,'cmd',p.polcmd,
