@@ -23,8 +23,6 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/centers/:id/groups/:gid/lessons", both, h.lessonsRange)
 	r.POST("/centers/:id/groups/:gid/lessons", both, h.openLesson)
 	r.GET("/centers/:id/lessons/:lid", both, h.getLesson)
-	r.PATCH("/centers/:id/lessons/:lid", both, h.conduct)
-	r.PUT("/centers/:id/lessons/:lid/attendance", both, h.setAttendance)
 	r.POST("/centers/:id/lessons/:lid/substitute", both, h.substitute)
 
 	r.POST("/centers/:id/shifts/start", both, h.startShift)
@@ -70,15 +68,6 @@ func (h *Handler) getLesson(c *gin.Context) {
 	reply(c, res, err)
 }
 
-func (h *Handler) conduct(c *gin.Context) {
-	id, lid, ok := centerAndParam(c, "lid")
-	if !ok {
-		return
-	}
-	res, err := h.svc.Conduct(c.Request.Context(), auth.ActorFrom(c), id, lid)
-	reply(c, res, err)
-}
-
 func (h *Handler) substitute(c *gin.Context) {
 	id, lid, ok := centerAndParam(c, "lid")
 	if !ok {
@@ -91,21 +80,6 @@ func (h *Handler) substitute(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Substitute(c.Request.Context(), auth.ActorFrom(c), id, lid, req.TeacherID)
-	reply(c, res, err)
-}
-
-func (h *Handler) setAttendance(c *gin.Context) {
-	id, lid, ok := centerAndParam(c, "lid")
-	if !ok {
-		return
-	}
-	var req struct {
-		Entries []AttendanceEntry `json:"entries"`
-	}
-	if !bindJSON(c, &req) {
-		return
-	}
-	res, err := h.svc.SetAttendance(c.Request.Context(), id, lid, req.Entries)
 	reply(c, res, err)
 }
 

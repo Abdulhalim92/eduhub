@@ -246,13 +246,13 @@ func (s *Service) StartLesson(ctx context.Context, centerID, staffID, lessonID i
 			return apierr.Conflict("Занятие уже проведено")
 		}
 		if l.StartedAt == nil {
-			now := time.Now().UTC()
+			now := s.now()
 			l.StartedAt = &now
 			if err := s.repo.SaveLesson(ctx, tx, l); err != nil {
 				return err
 			}
 		}
-		out = lessonToDTO(*l)
+		out = lessonToDTO(*l, s.now())
 		return nil
 	})
 	return out, err
@@ -271,7 +271,7 @@ func (s *Service) FinishLesson(ctx context.Context, actor audit.Actor, centerID,
 			return err
 		}
 		if l.Status == LessonConducted {
-			out = lessonToDTO(*l)
+			out = lessonToDTO(*l, s.now())
 			return nil
 		}
 		if err := writable(center, "проводить занятия"); err != nil {

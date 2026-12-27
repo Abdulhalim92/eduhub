@@ -99,18 +99,22 @@ func TestAttendanceMarking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	tid := lessonTeacher(t, db, center, l.ID)
+	if _, err := svc.StartLesson(ctx, center, tid, l.ID); err != nil {
+		t.Fatal(err)
+	}
 	// «Опоздал» без минут → отказ.
-	if _, err := svc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttLate}}); asAPIError(t, err).Code != apierr.CodeValidation {
+	if _, err := svc.TeacherSetAttendance(ctx, center, tid, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttLate}}); asAPIError(t, err).Code != apierr.CodeValidation {
 		t.Fatal("«Опоздал» без минут должно отклоняться")
 	}
 	// Чужой ученик (не из группы) → конфликт.
 	foreign := addStudent(t, newCabinet(db), center, 19)
-	if _, err := svc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{{StudentID: foreign, Status: journal.AttPresent}}); asAPIError(t, err).Code != apierr.CodeConflict {
+	if _, err := svc.TeacherSetAttendance(ctx, center, tid, l.ID, []journal.AttendanceEntry{{StudentID: foreign, Status: journal.AttPresent}}); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatal("ученик не из группы не должен отмечаться")
 	}
 	// Корректная отметка.
 	grade := 90
-	detail, err := svc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{
+	detail, err := svc.TeacherSetAttendance(ctx, center, tid, l.ID, []journal.AttendanceEntry{
 		{StudentID: students[0], Status: journal.AttPresent, Grade: &grade, Tags: "активен"},
 		{StudentID: students[1], Status: journal.AttLate, LateMin: 10},
 	})
@@ -135,13 +139,13 @@ func TestConductIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c1, err := svc.Conduct(ctx, actor(), center, l.ID)
-	if err != nil || c1.Status != journal.LessonConducted {
-		t.Fatalf("занятие должно стать проведённым: %+v / %v", c1, err)
+	c1 := conductAs(t, db, svc, center, l.ID, nil)
+	if c1.Status != journal.LessonConducted {
+		t.Fatalf("занятие должно стать проведённым: %+v", c1)
 	}
-	c2, err := svc.Conduct(ctx, actor(), center, l.ID)
-	if err != nil || c2.Status != journal.LessonConducted {
-		t.Fatalf("повторное «Проведён» должно быть идемпотентным: %+v / %v", c2, err)
+	c2 := finishAs(t, db, svc, center, l.ID)
+	if c2.Status != journal.LessonConducted {
+		t.Fatalf("повторное «Проведён» должно быть идемпотентным: %+v", c2)
 	}
 }
 

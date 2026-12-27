@@ -17,11 +17,6 @@ type AttendanceEntry struct {
 	Tags      string `json:"tags"`
 }
 
-// SetAttendance апсертит отметки посещаемости/оценок/тегов для занятия.
-func (s *Service) SetAttendance(ctx context.Context, centerID, lessonID int64, entries []AttendanceEntry) (LessonDetail, error) {
-	return s.setAttendance(ctx, centerID, lessonID, nil, entries)
-}
-
 // setAttendance — общая реализация; teacherID != nil ограничивает занятие своими (проверка в той же транзакции).
 func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, teacherID *int64, entries []AttendanceEntry) (LessonDetail, error) {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
@@ -40,6 +35,12 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 		}
 		if err != nil {
 			return err
+		}
+		if open, _ := MarksWindow(*lesson, s.now()); !open {
+			if lesson.StartedAt == nil {
+				return apierr.Conflict("Сначала начните урок")
+			}
+			return apierr.Conflict("Журнал занятия закрыт")
 		}
 		for i, e := range entries {
 			if !attStatuses[e.Status] {

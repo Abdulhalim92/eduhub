@@ -18,9 +18,13 @@ type LessonDTO struct {
 	ConductedAt *time.Time `json:"conductedAt"`
 	// ActualDurationMin — фактическая длительность (conductedAt − startedAt), null пока не проведено.
 	ActualDurationMin *int `json:"actualDurationMin"`
+	// Editable — принимает ли журнал занятия отметки сейчас (BR-046); EditableUntil — до какого момента,
+	// только для завершённого занятия (иначе null).
+	Editable      bool       `json:"editable"`
+	EditableUntil *time.Time `json:"editableUntil"`
 }
 
-func lessonToDTO(l Lesson) LessonDTO {
+func lessonToDTO(l Lesson, now time.Time) LessonDTO {
 	var actual *int
 	if l.StartedAt != nil && l.ConductedAt != nil {
 		m := int(l.ConductedAt.Sub(*l.StartedAt).Minutes())
@@ -29,7 +33,8 @@ func lessonToDTO(l Lesson) LessonDTO {
 		}
 		actual = &m
 	}
-	return LessonDTO{StartedAt: l.StartedAt, ActualDurationMin: actual,
+	editable, until := MarksWindow(l, now)
+	return LessonDTO{Editable: editable, EditableUntil: until, StartedAt: l.StartedAt, ActualDurationMin: actual,
 		ID: l.ID, GroupID: l.GroupID, TeacherID: l.TeacherID, Date: l.Date.Format(dateLayout),
 		StartTime: l.StartTime, DurationMin: l.DurationMin, Status: l.Status, AdHoc: l.AdHoc, ConductedAt: l.ConductedAt,
 	}

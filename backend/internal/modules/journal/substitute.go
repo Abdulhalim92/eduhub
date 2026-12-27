@@ -66,7 +66,7 @@ func (s *Service) Substitute(ctx context.Context, actor audit.Actor, centerID, l
 		}); err != nil {
 			return err
 		}
-		out = lessonToDTO(*l)
+		out = lessonToDTO(*l, s.now())
 		return nil
 	})
 	return out, err

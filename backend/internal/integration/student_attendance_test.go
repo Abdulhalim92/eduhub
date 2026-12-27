@@ -30,9 +30,7 @@ func TestStudentScheduleAttendance(t *testing.T) {
 		}
 		// Отметка другого ученика не должна попасть в расписание первого.
 		other := journal.AttendanceEntry{StudentID: students[1], Status: journal.AttAbsent}
-		if _, err := jsvc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{entry, other}); err != nil {
-			t.Fatal(err)
-		}
+		markAs(t, db, jsvc, center, l.ID, []journal.AttendanceEntry{entry, other})
 	}
 	// Занятие открыто, но отметки нет.
 	if _, err := jsvc.OpenLesson(ctx, center, gid, journal.OpenLessonRequest{Date: "2026-01-12"}); err != nil {
@@ -63,9 +61,7 @@ func TestStudentScheduleAttendance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := jsvc.SetAttendance(ctx, center, fl.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}}); err != nil {
-		t.Fatal(err)
-	}
+	markAs(t, db, jsvc, center, fl.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}})
 	fut, err := svc.ScheduleFor(ctx, students[0], center, "2099-01-01", "2099-01-31")
 	if err != nil {
 		t.Fatal(err)

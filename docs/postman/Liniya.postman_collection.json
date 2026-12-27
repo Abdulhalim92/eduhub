@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Линия — Backend API",
-    "description": "Сгенерировано docs/postman/generate.py по маршрутам backend/internal. Маршрутов: 237. Авторизация по умолчанию — Bearer {{accessToken}}; публичные маршруты помечены noauth. Общие скрипты: scripts/pre-request.js, scripts/post-response.js.",
+    "description": "Сгенерировано docs/postman/generate.py по маршрутам backend/internal. Маршрутов: 235. Авторизация по умолчанию — Bearer {{accessToken}}; публичные маршруты помечены noauth. Общие скрипты: scripts/pre-request.js, scripts/post-response.js.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -5367,85 +5367,6 @@
               ]
             },
             "description": "роли: superadmin, center_admin. Обработчик `getLesson` — `backend/internal/modules/journal/handler.go`."
-          },
-          "response": []
-        },
-        {
-          "name": "PATCH /centers/:id/lessons/:lid",
-          "request": {
-            "method": "PATCH",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/centers/:id/lessons/:lid",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "centers",
-                ":id",
-                "lessons",
-                ":lid"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "{{centerId}}"
-                },
-                {
-                  "key": "lid",
-                  "value": "{{lessonId}}"
-                }
-              ]
-            },
-            "description": "роли: superadmin, center_admin. Обработчик `conduct` — `backend/internal/modules/journal/handler.go`."
-          },
-          "response": []
-        },
-        {
-          "name": "PUT /centers/:id/lessons/:lid/attendance",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/centers/:id/lessons/:lid/attendance",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "centers",
-                ":id",
-                "lessons",
-                ":lid",
-                "attendance"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "{{centerId}}"
-                },
-                {
-                  "key": "lid",
-                  "value": "{{lessonId}}"
-                }
-              ]
-            },
-            "description": "роли: superadmin, center_admin. Обработчик `setAttendance` — `backend/internal/modules/journal/handler.go`.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"entries\": [\n    {\n      \"studentId\": \"{{studentId}}\",\n      \"status\": \"Пример\",\n      \"lateMin\": 1,\n      \"grade\": 1,\n      \"tags\": \"Пример\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
           },
           "response": []
         },

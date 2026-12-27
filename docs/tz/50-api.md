@@ -126,7 +126,7 @@
 
 | Метод | REST |
 |:--|:--|
-| `learning.lessons` | Занятия групп: `GET/POST /centers/{id}/groups/{gid}/lessons`, `GET /centers/{id}/lessons/{lid}`, `PATCH /centers/{id}/lessons/{lid}` (проведение), `PUT /centers/{id}/lessons/{lid}/attendance`, `POST /centers/{id}/lessons/{lid}/substitute` (замена), смены преподавателя `POST /centers/{id}/shifts/start`, `POST /centers/{id}/shifts/{sid}/end`. «Начать урок» — у преподавателя: `POST /me/teacher/lessons/{id}/start` |
+| `learning.lessons` | Занятия групп: `GET/POST /centers/{id}/groups/{gid}/lessons`, `GET /centers/{id}/lessons/{lid}` (журнал центра только для чтения, `BR-046`), `POST /centers/{id}/lessons/{lid}/substitute` (замена), смены преподавателя `POST /centers/{id}/shifts/start`, `POST /centers/{id}/shifts/{sid}/end`. «Начать урок» и проведение занятия — только у преподавателя: `POST /me/teacher/lessons/{id}/start`, `/finish`; маршрутов проведения и отметок в кабинете центра нет. В `LessonDTO` (везде, где он возвращается) поля `editable` (принимает ли журнал отметки сейчас) и `editableUntil` (время или `null`): не начато — `false`/`null`; начато и не закончено — `true`/`null`; закончено — `true` до `conductedAt + 1 час` (на момент `editableUntil` уже `false`), `editableUntil = conductedAt + 1 час` |
 | `learning.tests` | `POST /centers/{id}/tests`, `GET /centers/{id}/tests/{tid}`, `POST /centers/{id}/tests/{tid}/submit`; группа и занятие теста должны принадлежать центру, иначе `404` |
 | `learning.schedule.exception` | **Не реализовано:** исключения расписания (перенос, замена на период, каникулы) |
 | `learning.groups.course` | **Не реализовано:** прикрепление курса к группе (`PUT/DELETE /centers/{id}/groups/{groupId}/course`, `LRN-TCH-030`, `CTR-GRP-010`, `BR-042`, `BR-043`) |
@@ -157,10 +157,10 @@
 | `teacher.auth.changePassword` | `POST /auth/staff/password {login, password, newPassword}` — смена пароля сотрудника: те же проверки и блокировка, что при входе; новый пароль не короче 8 символов, с буквой и цифрой, не равен прежнему; смена пишется в аудит без паролей; ответ — полная сессия |
 | `teacher.schedule` | `GET /me/teacher/schedule?from=&to=` — занятия групп преподавателя и занятия, где он назначен заменой |
 | `teacher.groups` | `GET /me/teacher/groups`, `GET /me/teacher/groups/{id}` — свои группы и состав (без телефонов родителей и долгов) |
-| `teacher.lessons` | `GET /me/teacher/groups/{id}/lessons?from=&to=` · `GET /me/teacher/lessons/{id}`: у занятия `startedAt` (время «Начать урок» или `null`) и `actualDurationMin` (фактическая длительность после завершения, вычисляется, иначе `null`). Состав группы для преподавателя — `{id, name, status}` учеников, без телефонов родителей и долгов |
+| `teacher.lessons` | `GET /me/teacher/groups/{id}/lessons?from=&to=` · `GET /me/teacher/lessons/{id}`: у занятия `startedAt` (время «Начать урок» или `null`) и `actualDurationMin` (фактическая длительность после завершения, вычисляется, иначе `null`), `editable` и `editableUntil` (окно отметок, `BR-046`). Состав группы для преподавателя — `{id, name, status}` учеников, без телефонов родителей и долгов |
 | `teacher.lessons.start` | `POST /me/teacher/lessons/{id}/start` — «Начать урок»: время начала сохраняется (`LRN-TCH-010`); повторный вызов не меняет время; для уже проведённого занятия — `409 CONFLICT` |
 | `teacher.lessons.finish` | `POST /me/teacher/lessons/{id}/finish` — «Закончить урок»: только начатое занятие, иначе `409 CONFLICT`; время окончания, фактическая длительность, статус «Проведён», начисление зарплаты (`CTR-PAY-010`); повтор — прежний результат. Как провести занятие без «Начать урок» — `Q-042` |
-| `teacher.attendance` | `PUT /me/teacher/lessons/{id}/attendance` — отметки (`present`, `late` с минутами, `absent`, `excused`), оценки по шкале центра, теги (`LRN-TCH-020`) |
+| `teacher.attendance` | `PUT /me/teacher/lessons/{id}/attendance` — отметки (`present`, `late` с минутами, `absent`, `excused`), оценки (0..100; шкала — `Q-057`), теги (`LRN-TCH-020`). Принимаются только в окне `BR-046` (от «Начать урок» до часа после «Закончить урок», время серверное): занятие не начато — `409 CONFLICT` «Сначала начните урок»; окно закрыто — `409 CONFLICT` «Журнал занятия закрыт» |
 | `teacher.points` | `GET /me/teacher/groups/{id}/point-budget` · `POST /me/teacher/groups/{id}/points` (`Idempotency-Key`) — баллы в пределах бюджета группы (`LRN-TCH-040`, `BR-030`); настройку бюджета и замену преподавателя выполняет администратор. Повтор с тем же `Idempotency-Key` возвращает прежний результат без второго начисления и второй записи аудита; ключ необязателен; то же правило действует для `POST /centers/{id}/groups/{gid}/points` администратора |
 | `teacher.tests` | `POST /me/teacher/tests {groupId | lessonId, title, questions}` — тест своей группы или своего занятия (с `lessonId` группа берётся из занятия, несовпадающий `groupId` — `400 VALIDATION`); чужая группа или занятие — `404` · `GET /me/teacher/tests/{id}` — только тест своей группы или занятия, иначе `404` (`LRN-TCH-030`) |
 | `teacher.income` | `GET /me/teacher/salary/accruals?period=YYYY-MM` → `{period, accruals[], entries[], net}` — свои начисления за проведённые занятия и ручные записи (аванс, штраф, премия) за месяц и итог к выплате (тот же расчёт, что в ведомости центра); без `period` — текущий месяц по Asia/Dushanbe; неверный формат — `VALIDATION` · `GET /me/teacher/salary/payouts` — свои выплаты по убыванию периода. Только чтение; поля способа получения и реквизитов — после `Q-044` |
@@ -199,7 +199,7 @@
 
 <!-- routes:begin -->
 
-Всего маршрутов: 237. Пути — как в коде; `:param` — параметр пути.
+Всего маршрутов: 235. Пути — как в коде; `:param` — параметр пути.
 
 #### Служебное
 
@@ -434,8 +434,6 @@
 | `PUT` | `/centers/:id/groups/:gid/point-budget` | superadmin, center_admin |
 | `POST` | `/centers/:id/groups/:gid/points` | superadmin, center_admin |
 | `GET` | `/centers/:id/lessons/:lid` | superadmin, center_admin |
-| `PATCH` | `/centers/:id/lessons/:lid` | superadmin, center_admin |
-| `PUT` | `/centers/:id/lessons/:lid/attendance` | superadmin, center_admin |
 | `POST` | `/centers/:id/lessons/:lid/substitute` | superadmin, center_admin |
 | `POST` | `/centers/:id/shifts/:sid/end` | superadmin, center_admin |
 | `POST` | `/centers/:id/shifts/start` | superadmin, center_admin |

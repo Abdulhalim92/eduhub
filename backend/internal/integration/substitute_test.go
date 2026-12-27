@@ -84,12 +84,7 @@ func TestCTR_SCH_020_ConductedAndSame(t *testing.T) {
 		t.Fatal("замена на того же преподавателя должна давать VALIDATION")
 	}
 	// Проведённое занятие — замену нельзя.
-	if _, err := jsvc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := jsvc.Conduct(ctx, actor(), center, l.ID); err != nil {
-		t.Fatal(err)
-	}
+	conductAs(t, db, jsvc, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}})
 	if _, err := jsvc.Substitute(ctx, actor(), center, l.ID, sub); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatal("замена проведённого занятия должна давать CONFLICT")
 	}
@@ -115,12 +110,7 @@ func TestCTR_SCH_020_SalaryRedirect(t *testing.T) {
 	if _, err := jsvc.Substitute(ctx, actor(), center, l.ID, sub); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := jsvc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := jsvc.Conduct(ctx, actor(), center, l.ID); err != nil {
-		t.Fatal(err)
-	}
+	conductAs(t, db, jsvc, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}})
 	subAcc, err := cash.ListAccruals(ctx, center, sub, "", "")
 	if err != nil || len(subAcc) != 1 || subAcc[0].Amount != money.FromSomoni(200) {
 		t.Fatalf("ставка должна начислиться заменяющему: %+v / %v", subAcc, err)

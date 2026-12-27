@@ -5,6 +5,7 @@ package journal
 import (
 	"context"
 	"strconv"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/idempotency"
@@ -32,11 +33,13 @@ type Service struct {
 	hook   ConductHook
 	points PointsGranter
 	idem   *idempotency.Store
+	// clock — источник серверного времени (BR-046); в тестах подменяется через SetClock.
+	clock func() time.Time
 }
 
 // NewService создаёт сервис журнала.
 func NewService(repo *Repository, rec *audit.Recorder) *Service {
-	return &Service{db: repo.DB(), repo: repo, audit: rec}
+	return &Service{db: repo.DB(), repo: repo, audit: rec, clock: func() time.Time { return time.Now().UTC() }}
 }
 
 // SetConductHook подключает побочки «Проведён» (вызывается при сборке сервера).
@@ -47,6 +50,11 @@ func (s *Service) SetPointsGranter(g PointsGranter) { s.points = g }
 
 // SetIdempotency подключает хранилище ключей идемпотентности (начисление баллов).
 func (s *Service) SetIdempotency(st *idempotency.Store) { s.idem = st }
+
+// SetClock подменяет источник времени (тесты окна отметок BR-046).
+func (s *Service) SetClock(now func() time.Time) { s.clock = now }
+
+func (s *Service) now() time.Time { return s.clock() }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 

@@ -43,12 +43,7 @@ func TestRevShareSalaryIgnoresDiscount(t *testing.T) {
 		{StudentID: students[0], Status: journal.AttPresent},
 		{StudentID: students[1], Status: journal.AttPresent},
 	}
-	if _, err := jsvc.SetAttendance(ctx, center, l.ID, entries); err != nil {
-		t.Fatalf("посещаемость: %v", err)
-	}
-	if _, err := jsvc.Conduct(ctx, actor(), center, l.ID); err != nil {
-		t.Fatalf("проведение: %v", err)
-	}
+	conductAs(t, db, jsvc, center, l.ID, entries)
 
 	// Зарплата = 100 сомони (цена 100 × 50% × 2 присутствовавших); скидка 50% ученику не учтена (Q-030).
 	accruals, err := cash.ListAccruals(ctx, center, tid, "", "")

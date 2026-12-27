@@ -44,12 +44,7 @@ func TestCTR_FIN_080_ProfitReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := jsvc.SetAttendance(ctx, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := jsvc.Conduct(ctx, actor(), center, l.ID); err != nil {
-		t.Fatal(err)
-	}
+	conductAs(t, db, jsvc, center, l.ID, []journal.AttendanceEntry{{StudentID: students[0], Status: journal.AttPresent}})
 
 	rep, err := cash.ProfitReport(ctx, center, curPeriod())
 	if err != nil {

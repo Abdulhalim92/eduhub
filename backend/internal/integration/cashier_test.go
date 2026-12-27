@@ -234,12 +234,7 @@ func TestSalarySchemesAndAccrualOnConduct(t *testing.T) {
 		for _, s := range present {
 			entries = append(entries, journal.AttendanceEntry{StudentID: s, Status: journal.AttPresent})
 		}
-		if _, err := jsvc.SetAttendance(ctx, center, l.ID, entries); err != nil {
-			t.Fatalf("посещаемость %s: %v", date, err)
-		}
-		if _, err := jsvc.Conduct(ctx, actor(), center, l.ID); err != nil {
-			t.Fatalf("проведение %s: %v", date, err)
-		}
+		conductAs(t, db, jsvc, center, l.ID, entries)
 	}
 
 	// fixed: 200 сомони за занятие (оба присутствуют) — 05.01 (Пн).
@@ -281,9 +276,7 @@ func TestSalarySchemesAndAccrualOnConduct(t *testing.T) {
 
 	// Идемпотентность: повторное «Проведён» того же занятия не создаёт новое начисление.
 	l, _ := jsvc.OpenLesson(ctx, center, gid, journal.OpenLessonRequest{Date: "2026-01-05"})
-	if _, err := jsvc.Conduct(ctx, actor(), center, l.ID); err != nil {
-		t.Fatal(err)
-	}
+	finishAs(t, db, jsvc, center, l.ID)
 	again, _ := cash.ListAccruals(ctx, center, tid, "", "")
 	if len(again) != 3 {
 		t.Fatalf("повторное «Проведён» не должно дублировать начисление, got %d", len(again))

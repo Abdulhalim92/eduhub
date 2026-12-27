@@ -99,7 +99,7 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 		if existing, err := s.repo.LessonByGroupDate(ctx, tx, groupID, date); err != nil {
 			return err
 		} else if existing != nil {
-			out = lessonToDTO(*existing)
+			out = lessonToDTO(*existing, s.now())
 			return nil
 		}
 		teacher := group.TeacherID
@@ -118,7 +118,7 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 		if err := s.repo.CreateLesson(ctx, tx, l); err != nil {
 			return err
 		}
-		out = lessonToDTO(*l)
+		out = lessonToDTO(*l, s.now())
 		return nil
 	})
 	return out, err
@@ -150,37 +150,16 @@ func (s *Service) GetLesson(ctx context.Context, centerID, lessonID int64) (Less
 		}
 		students = append(students, dto)
 	}
-	return LessonDetail{Lesson: lessonToDTO(*l), Students: students}, nil
-}
-
-// Conduct переводит занятие в «Проведён» (идемпотентно). Побочки (зарплата/списание урока) — хук (нет модулей).
-func (s *Service) Conduct(ctx context.Context, actor audit.Actor, centerID, lessonID int64) (LessonDTO, error) {
-	var out LessonDTO
-	err := s.db.Transaction(func(tx *gorm.DB) error {
-		center, err := s.repo.Center(ctx, tx, centerID)
-		if err != nil {
-			return err
-		}
-		if err := writable(center, "проводить занятия"); err != nil {
-			return err
-		}
-		l, err := s.repo.FindLesson(ctx, tx, centerID, lessonID)
-		if err != nil {
-			return err
-		}
-		out, err = s.conductLocked(ctx, tx, actor, center, l)
-		return err
-	})
-	return out, err
+	return LessonDetail{Lesson: lessonToDTO(*l, s.now()), Students: students}, nil
 }
 
 // conductLocked переводит найденное занятие в «Проведён» внутри транзакции (идемпотентно).
 func (s *Service) conductLocked(ctx context.Context, tx *gorm.DB, actor audit.Actor, center *CenterInfo, l *Lesson) (LessonDTO, error) {
 	centerID := center.ID
 	if l.Status == LessonConducted {
-		return lessonToDTO(*l), nil
+		return lessonToDTO(*l, s.now()), nil
 	}
-	now := time.Now().UTC()
+	now := s.now()
 	l.Status = LessonConducted
 	l.ConductedAt = &now
 	if err := s.repo.SaveLesson(ctx, tx, l); err != nil {
@@ -202,7 +181,7 @@ func (s *Service) conductLocked(ctx context.Context, tx *gorm.DB, actor audit.Ac
 	}); err != nil {
 		return LessonDTO{}, err
 	}
-	return lessonToDTO(*l), nil
+	return lessonToDTO(*l, s.now()), nil
 }
 
 func dayOf(t time.Time) time.Time {
