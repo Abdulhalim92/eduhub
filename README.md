@@ -7,7 +7,7 @@ Multi-Tenant SaaS для учебных центров Таджикистана:
 | Слой | Где | Статус |
 |:--|:--|:--|
 | Требования | `docs/spec/src/` | Источник правды, версия 2.5 |
-| ТЗ на бэкенд (Go) | `docs/tz/` | Черновик 1, план разработки в `95-dev-plan.md` |
+| ТЗ на бэкенд (Go) | `docs/tz/` | Решения и состояние — `95-dev-plan.md`, планы работ — `docs/plans/v2.20/` |
 | Бэкенд | `backend/` | Go, модульный монолит, Clean Architecture, PostgreSQL. Запуск — `backend/README.md` |
 | Веб-фронтенд | `frontend/` | React 19 + TypeScript + Vite + RTK Query, данные только с сервера, без моков. Запуск — `frontend/README.md` |
 | Мобильное приложение | `mobile/` | Flutter, роли преподаватель, ученик, родитель, администратор. По умолчанию работает на моках без бэкенда, режим API включается `--dart-define=API_BASE_URL`. Руководство — `docs/mobile/README.md` |
@@ -52,22 +52,26 @@ flutter run -d chrome                # вход +992 90 555 01 01, код 1234
 | `backend/` (из `backend/`) | `go build ./...`, `go vet ./...`, `go test ./... -race -count=1`, `golangci-lint run`, `govulncheck ./...` |
 | `frontend/` (из `frontend/`) | `npm run build`, `npm run lint` |
 | `mobile/` (из `mobile/`) | `flutter test`, `flutter analyze --no-fatal-infos`, `flutter build web`; для экранов ещё скриншот |
-| `docs/spec/src/` | автоматической проверки сейчас нет: ID, ссылки и поля сверяются вручную |
+| `docs/spec/src/` | `python3 docs/spec/tools/build-spec.py --check` (ID, ссылки, поля), затем сборка `.docx` |
 | Решение владельца | спецификация и `95-changelog.md`, затем ТЗ и `85-traceability.md` |
 
 ## Структура
 
 ```
 backend/      Go-бэкенд (cmd/api, cmd/seed, cmd/worker, internal/modules/*)
-frontend/     веб-фронтенд на React
-mobile/       Flutter-приложение (lib/, test/, assets/)
+frontend/     веб-кабинеты платформы и центра на React
+webapp/       Web-приложение преподавателя, ученика и родителя (React, PWA)
+mobile/       Flutter-приложение (справка для переноса в webapp/)
 docs/
   spec/src/   спецификация в Markdown (источник правды)
-  spec/       Specifikaciya_Liniya_v2_19.docx (выгрузка), build/, tools/ (сборка)
+  spec/       Specifikaciya_Liniya_v2_20.docx (выгрузка), build/, tools/ (сборка и проверка)
   tz/         ТЗ на бэкенд
+  plans/      планы работ по слоям (v2.20/)
+  db/         схема БД (schema.md, schema.html, tools/build.py)
+  postman/    коллекция Postman и сверка API с кодом
   mobile/     руководство по мобильному приложению
-  design/     mockups/, figma/
-  frontend-api-gaps.md   расхождения фронтенда и API
+  frontend-api-gaps.md   расхождения кабинетов платформы и центра с API
+  webapp-api-gaps.md     расхождения Web-приложения с API
 .claude/      настройки агента: rules/, skills/, agents/, hooks/, settings.json
 .mcp.json     MCP-сервер code-review-graph
 CLAUDE.md     инструкции для Claude Code; CLAUDE.local.md — личный контекст (не в git)

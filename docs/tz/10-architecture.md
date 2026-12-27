@@ -35,28 +35,28 @@
 
 ```
 backend/
-  cmd/server/            точка входа HTTP
-  cmd/worker/            outbox, уведомления, фоновые задачи, сгорание баллов, подписки
-  cmd/seed/              генератор демонстрационных центров
-  internal/<module>/{transport,service,domain,repository}
-  internal/platform/     db (pgx pool, транзакции), httpx, config, clock, idgen, i18n, crypto
-  migrations/            SQL, up и down
-  api/openapi.yaml       контракт (источник для кода и проверки)
+  cmd/api/               точка входа HTTP
+  cmd/worker/            плановые задачи: начисления месяца, сгорание баллов, состояние подписки
+  cmd/seed/              миграции и демонстрационные данные
+  internal/modules/<module>/   handler.go, service.go, repository.go, model.go, dto.go
+  internal/                    auth, audit, clock, config, database, idempotency, ledger,
+                               middleware, migrate (миграции SQL up/down), scheduler, server
+  pkg/                         apierr, httpx, money, phone, secretbox, filestore, smsgw, telegram
 ```
 
-## Технологии (рекомендации, фиксируются ADR)
+## Технологии (фактический выбор; решения и статусы — реестр ADR в `95-dev-plan.md`)
 
 | Область | Выбор | Почему |
 |:--|:--|:--|
 | Язык | Go (актуальная стабильная версия), `go.mod` в `backend/` | Требование проекта |
-| HTTP | `net/http` + `chi` | Минимум магии, совместим со стандартной библиотекой |
-| БД | PostgreSQL 16+, драйвер `pgx` v5 | RLS, транзакции, `FOR UPDATE`, `jsonb` |
-| Миграции | `goose` или `golang-migrate`, SQL up/down | Правила `migrations.md` |
-| Запросы | `pgx` с ручными SQL или `sqlc` | Параметризация обязательна (`db.md`) |
-| Контракт | OpenAPI 3, генерация типов | Единый формат и проверка в CI |
+| HTTP | Gin | Зрелый роутер с middleware и привязкой JSON |
+| БД | PostgreSQL 18, драйвер `pgx` v5 | RLS, транзакции, `FOR UPDATE`, `jsonb` |
+| Миграции | `golang-migrate` (iofs), SQL up/down | Правила `migrations.md` |
+| Запросы | GORM поверх `pgx`, параметризованный SQL для сложных выборок | Параметризация обязательна (`db.md`) |
+| Контракт | `50-api.md` с реестром из кода, сверка `check_api_sync.py`, коллекция Postman | Контракт совпадает с кодом и проверяется командой |
 | Логи | `slog`, JSON, `request_id` | Правила `go.md` |
-| Метрики и трассы | Prometheus и OpenTelemetry | Наблюдаемость (`70-nfr.md`) |
-| Очередь | Таблица outbox в PostgreSQL и воркер | Нет отдельного брокера на старте, меньше эксплуатации |
+| Метрики и трассы | Prometheus и OpenTelemetry — цель, пока не подключены | Наблюдаемость (`70-nfr.md`) |
+| Фоновые задачи | Воркер с лидером через advisory lock; уведомления идемпотентны по ключу события, отдельного outbox нет | Нет отдельного брокера, меньше эксплуатации |
 | Кэш и лимиты | Таблицы PostgreSQL на старте, Redis добавить при необходимости | Проще в эксплуатации при размещении в стране |
 | Файлы | S3-совместимое хранилище | Скриншоты p2p, материалы, PDF |
 | PDF | Генерация на сервере (шаблоны ru/tg) | Квитанции без фискальной функции |
