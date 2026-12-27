@@ -184,7 +184,7 @@ class RewardItem {
   }
 }
 
-/// Бейдж достижения ученика (геймификация уровня Duolingo/Omuz).
+/// Бейдж достижения ученика (геймификация).
 class AchievementBadge {
   const AchievementBadge({
     required this.id,

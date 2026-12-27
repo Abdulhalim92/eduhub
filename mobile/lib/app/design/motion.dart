@@ -67,7 +67,7 @@ class CheckPop extends StatelessWidget {
   }
 }
 
-/// Плавный переход экранов в духе Duolingo: быстрый вертикальный/боковой сдвиг (6 %)
+/// Плавный переход экранов: быстрый вертикальный/боковой сдвиг (6 %)
 /// и проявление за 220 мс. Мгновенный, если включено уменьшение анимации.
 class LiniyaPageTransitionsBuilder extends PageTransitionsBuilder {
   const LiniyaPageTransitionsBuilder();
@@ -133,8 +133,8 @@ class TabTransitionFrame extends StatelessWidget {
 }
 
 /// Тактильный отклик нажатия (упругое сжатие 1.0 → 0.96) для узлов пути и карточек.
-class DuolingoPressScale extends StatefulWidget {
-  const DuolingoPressScale({
+class PressScale extends StatefulWidget {
+  const PressScale({
     super.key,
     required this.child,
     this.scaleDown = 0.96,
@@ -144,10 +144,10 @@ class DuolingoPressScale extends StatefulWidget {
   final double scaleDown;
 
   @override
-  State<DuolingoPressScale> createState() => _DuolingoPressScaleState();
+  State<PressScale> createState() => _PressScaleState();
 }
 
-class _DuolingoPressScaleState extends State<DuolingoPressScale> {
+class _PressScaleState extends State<PressScale> {
   bool _pressed = false;
 
   @override

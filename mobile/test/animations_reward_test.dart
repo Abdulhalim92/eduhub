@@ -38,7 +38,7 @@ void main() {
     });
 
     testWidgets(
-        'AnimatedCounterText, DuolingoPressScale и CelebrationBurst уважают disableAnimations',
+        'AnimatedCounterText, PressScale и CelebrationBurst уважают disableAnimations',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -51,7 +51,7 @@ void main() {
                     value: 42,
                     formatter: (v) => '$v XP',
                   ),
-                  const DuolingoPressScale(
+                  const PressScale(
                     child: SizedBox(width: 60, height: 40, child: Text('Tap')),
                   ),
                   const CelebrationBurst(
