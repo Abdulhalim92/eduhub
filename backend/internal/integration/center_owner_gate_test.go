@@ -14,7 +14,7 @@ import (
 )
 
 // TestOwnerSettlementOnlyGateWired — владелец истёкшего/заблокированного центра видит только раздел
-// «Баланс и счета» (Q-034, BR-034): прочие разделы кабинета закрыты (409), settlement доступен и на
+// «Баланс и счета» (BR-034): прочие разделы кабинета закрыты (409), settlement доступен и на
 // чтение, и на оплату.
 func TestOwnerSettlementOnlyGateWired(t *testing.T) {
 	db, _ := freshDB(t)

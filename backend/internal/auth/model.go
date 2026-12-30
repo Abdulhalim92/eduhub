@@ -14,7 +14,7 @@ type User struct {
 	MustChangePassword    bool       `gorm:"column:must_change_password"`
 	Active                bool       `gorm:"column:active"`
 	PasswordChangedAt     *time.Time `gorm:"column:password_changed_at"`
-	TempPasswordExpiresAt *time.Time `gorm:"column:temp_password_expires_at"` // срок временного пароля (Q-023)
+	TempPasswordExpiresAt *time.Time `gorm:"column:temp_password_expires_at"` // срок временного пароля
 	CreatedAt             time.Time  `gorm:"column:created_at"`
 	UpdatedAt             time.Time  `gorm:"column:updated_at"`
 }
@@ -37,6 +37,9 @@ func (LoginAttempt) TableName() string { return "login_attempts" }
 const (
 	RoleSuperAdmin  = "superadmin"
 	RoleCenterAdmin = "center_admin"
+	RoleOwner       = "owner"
+	RoleAdmin       = "admin"
+	RoleCashier     = "cashier"
 	RoleStudent     = "student"
 	RoleParent      = "parent"
 	RoleTeacher     = "teacher"
@@ -46,14 +49,16 @@ const (
 var roleLabels = map[string]string{
 	RoleSuperAdmin:  "SuperAdmin",
 	RoleCenterAdmin: "Владелец центра",
-	"cashier":       "Кассир",
+	RoleOwner:       "Владелец центра",
+	RoleAdmin:       "Администратор",
+	RoleCashier:     "Кассир",
 	RoleTeacher:     "Преподаватель",
 	"student":       "Студент",
 	"parent":        "Родитель",
 }
 
 // cabinetRoles — роли с веб-кабинетом (eduhub.html).
-var cabinetRoles = map[string]bool{RoleCenterAdmin: true}
+var cabinetRoles = map[string]bool{RoleCenterAdmin: true, RoleOwner: true, RoleAdmin: true, RoleCashier: true}
 
 // HasCabinet сообщает, есть ли у роли веб-кабинет (eduhub.html).
 func HasCabinet(role string) bool { return cabinetRoles[role] }
@@ -65,3 +70,9 @@ func RoleLabel(role string) string {
 	}
 	return role
 }
+
+// IsCenterOwnerRole сообщает, что роль — владелец центра (веб-вход center_admin или членство owner).
+func IsCenterOwnerRole(role string) bool { return role == RoleCenterAdmin || role == RoleOwner }
+
+// IsCenterStaffRole сообщает, что роль имеет кабинет центра (владелец, администратор, кассир).
+func IsCenterStaffRole(role string) bool { return HasCabinet(role) }

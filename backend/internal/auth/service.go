@@ -22,7 +22,7 @@ const (
 	lockAfter    = 5
 	lockDuration = 15 * time.Minute
 
-	// tempPasswordTTL — срок действия временного пароля с момента выдачи (Q-023, SYS-ACC-010, BR-025).
+	// tempPasswordTTL — срок действия временного пароля с момента выдачи (SYS-ACC-010, BR-025).
 	tempPasswordTTL = 24 * time.Hour
 )
 
@@ -125,7 +125,7 @@ func (s *Service) authenticate(ctx context.Context, login, password string) (*Us
 	if !u.Active {
 		return nil, apierr.New(apierr.CodeForbidden, "Доступ закрыт. Обратитесь к администратору центра")
 	}
-	// Истёкший временный пароль недействителен — ни для входа, ни для смены (Q-023, BR-025).
+	// Истёкший временный пароль недействителен — ни для входа, ни для смены (BR-025).
 	if u.MustChangePassword && u.TempPasswordExpiresAt != nil && time.Now().UTC().After(*u.TempPasswordExpiresAt) {
 		return nil, apierr.New(apierr.CodeUnauthorized, "Временный пароль истёк. Запросите новый")
 	}

@@ -131,3 +131,19 @@ func (s *Service) staffSession(login string, row *StaffCredential) (Session, err
 	return Session{Login: login, Role: RoleTeacher, RoleLabel: RoleLabel(RoleTeacher), Name: row.Name,
 		CenterID: &row.CenterID, CenterName: &row.CenterName, Token: access, RefreshToken: refresh}, nil
 }
+
+// ChangeOwnStaffPassword — смена пароля сотрудником из профиля (SYS-ACC-050): текущий пароль проверяется с той же
+// блокировкой после серии ошибок, что и вход (BR-025); правила нового пароля — как у POST /auth/staff/password.
+// Сотрудник без выданного логина — 409 (вход только по SMS-коду, пароля нет).
+func (s *Service) ChangeOwnStaffPassword(ctx context.Context, staffID int64, current, newPassword string) error {
+	var login string
+	res := s.db.WithContext(ctx).Table("access_credentials").Select("login").Where("owner_kind = 'staff' AND owner_id = ?", staffID).Limit(1).Scan(&login)
+	if res.Error != nil {
+		return fmt.Errorf("auth: own credential: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return apierr.New(apierr.CodeConflict, "Вход по SMS-коду: пароля нет")
+	}
+	_, err := s.StaffChangePassword(ctx, ChangePasswordRequest{Login: login, Password: current, NewPassword: newPassword})
+	return err
+}

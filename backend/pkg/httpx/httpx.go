@@ -140,6 +140,34 @@ func OK(c *gin.Context, body any) {
 	c.JSON(http.StatusOK, body)
 }
 
+// Reply отправляет результат вызова сервиса: ошибку — в формате {code, message, fields}, иначе 200 с телом.
+func Reply(c *gin.Context, body any, err error) {
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	OK(c, body)
+}
+
+// BindJSON разбирает тело запроса в dst; при ошибке отвечает 400 с полями и возвращает false.
+func BindJSON(c *gin.Context, dst any) bool {
+	if err := ShouldBindJSON(c, dst); err != nil {
+		Fail(c, BindError(err))
+		return false
+	}
+	return true
+}
+
+// IDParam — положительный целый идентификатор из параметра пути name; иначе отвечает 400 и возвращает false.
+func IDParam(c *gin.Context, name string) (int64, bool) {
+	id, err := strconv.ParseInt(c.Param(name), 10, 64)
+	if err != nil || id <= 0 {
+		Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
+		return 0, false
+	}
+	return id, true
+}
+
 // Page — разобранные параметры пагинации.
 type Page struct {
 	Page     int

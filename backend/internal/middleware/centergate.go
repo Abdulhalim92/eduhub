@@ -93,7 +93,7 @@ var settlementRoutes = map[string]bool{
 func isSettlementRoute(fullPath string) bool { return settlementRoutes[fullPath] }
 
 // CenterOwnerSettlementOnly ограничивает кабинет владельца истёкшего/заблокированного центра только
-// разделом «Баланс и счета» (Q-034, BR-034): любые прочие маршруты /centers/:id/... (профиль, люди,
+// разделом «Баланс и счета» (BR-034): любые прочие маршруты /centers/:id/... (профиль, люди,
 // группы, финансы и т.д.) закрыты, пока подписка не оплачена. Ограничение касается только роли
 // «владелец центра»; SuperAdmin (режим поддержки) видит весь кабинет на чтение (NFR-SEC-030).
 func CenterOwnerSettlementOnly(writable func(ctx context.Context, centerID int64) (bool, error)) gin.HandlerFunc {
@@ -103,8 +103,8 @@ func CenterOwnerSettlementOnly(writable func(ctx context.Context, centerID int64
 			c.Next()
 			return
 		}
-		if p.Role != auth.RoleCenterAdmin {
-			c.Next() // ограничение только для владельца центра
+		if !auth.IsCenterStaffRole(p.Role) {
+			c.Next() // ограничение для ролей центра (владелец, администратор, кассир)
 			return
 		}
 		if !strings.HasPrefix(c.FullPath(), "/centers/:id") || isSettlementRoute(c.FullPath()) {

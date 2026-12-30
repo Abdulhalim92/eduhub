@@ -28,6 +28,7 @@ type Entry struct {
 	Before     json.RawMessage `gorm:"column:before;type:jsonb"`
 	After      json.RawMessage `gorm:"column:after;type:jsonb"`
 	Reason     *string         `gorm:"column:reason"`
+	CenterID   *int64          `gorm:"column:center_id"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -54,6 +55,39 @@ type Event struct {
 	Before     any
 	After      any
 	Reason     string
+	// CenterID — центр записи (журнал центра, BR-060); 0 — определить автоматически: из сущности
+	// «центр» (EntityID), иначе из контекста запроса (WithCenter), иначе запись платформы без центра.
+	CenterID int64
+}
+
+type centerKey struct{}
+
+// WithCenter кладёт в контекст центр запроса: записи аудита без явного центра относятся к нему.
+func WithCenter(ctx context.Context, centerID int64) context.Context {
+	return context.WithValue(ctx, centerKey{}, centerID)
+}
+
+// CenterFrom читает центр запроса из контекста; ok=false — центра нет.
+func CenterFrom(ctx context.Context) (int64, bool) {
+	id, ok := ctx.Value(centerKey{}).(int64)
+	return id, ok && id > 0
+}
+
+// resolveCenter определяет центр записи: явный, из сущности «центр», из контекста.
+func resolveCenter(ctx context.Context, ev Event) *int64 {
+	if ev.CenterID > 0 {
+		id := ev.CenterID
+		return &id
+	}
+	if ev.EntityType == "center" {
+		if id, err := strconv.ParseInt(ev.EntityID, 10, 64); err == nil && id > 0 {
+			return &id
+		}
+	}
+	if id, ok := CenterFrom(ctx); ok {
+		return &id
+	}
+	return nil
 }
 
 // Recorder пишет события в журнал.
@@ -85,6 +119,7 @@ func (r *Recorder) Log(ctx context.Context, db *gorm.DB, ev Event) error {
 		Before:     before,
 		After:      after,
 		Reason:     ptr(ev.Reason),
+		CenterID:   resolveCenter(ctx, ev),
 	}
 	// Для событий центра без явного имени подставляем название центра из той же транзакции,
 	// чтобы лента активности (GET /centers/activity) показывала его единообразно со всеми

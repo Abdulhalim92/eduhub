@@ -37,6 +37,10 @@ func bearer(verify func(string) (*Claims, error)) gin.HandlerFunc {
 			return
 		}
 		c.Set(principalKey, claims)
+		// Центр из токена (сотрудник, ученик, родитель с выбранным центром) — центр записей аудита запроса (BR-060).
+		if claims.TenantID != nil {
+			c.Request = c.Request.WithContext(audit.WithCenter(c.Request.Context(), *claims.TenantID))
+		}
 		c.Next()
 	}
 }
