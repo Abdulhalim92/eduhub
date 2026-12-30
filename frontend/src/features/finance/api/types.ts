@@ -38,7 +38,7 @@ export interface TopUpPayload {
   confirmed: boolean
 }
 
-/** Запрос центра на пополнение баланса на платформе (CTR-STL-010, Q-018). Пополняет платформа, затем закрывает запрос. */
+/** Запрос центра на пополнение баланса на платформе (CTR-STL-010). Пополняет платформа, затем закрывает запрос. */
 export interface TopUpRequestDto {
   id: number
   centerId: number

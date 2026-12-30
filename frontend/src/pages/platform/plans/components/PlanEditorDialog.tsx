@@ -30,7 +30,7 @@ const formOf = (p: Plan | null): Form =>
         branches: String(p.limits.branches),
         modules: { ...p.modules },
       }
-    : { name: '', price: '', staff: '', storageGb: '', branches: '', modules: { payroll: false, inventory: false, crm: false, geo: true } }
+    : { name: '', price: '', staff: '', storageGb: '', branches: '', modules: { payroll: false, inventory: false, crm: false } }
 
 export function PlanEditorDialog({ editing, onClose }: { editing: Plan | 'new' | null; onClose: () => void }) {
   const { t } = useTranslation()

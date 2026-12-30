@@ -3,7 +3,7 @@ export interface PlanSummary {
   name: string
   price: number
   limits: { staff: number; storageGb: number; branches: number }
-  modules: Record<'payroll' | 'inventory' | 'crm' | 'geo', boolean>
+  modules: Record<'payroll' | 'inventory' | 'crm', boolean>
 }
 
 /** Канал поступления денег. bank/cash/card — вне системы (подтверждает SuperAdmin), online — шлюз, balance — списание с баланса. */

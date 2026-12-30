@@ -66,7 +66,7 @@ function SupportBanner() {
 
 const BALANCE_PATH = '/center/balance'
 
-/** Подписка истекла или центр заблокирован (BR-034, Q-034): сервер открывает кабинет центра только в «Баланс и счета»
+/** Подписка истекла или центр заблокирован (BR-034): сервер открывает кабинет центра только в «Баланс и счета»
    (CenterOwnerSettlementOnly), остальные разделы переводят туда. В режиме поддержки ограничения нет (locked = false). */
 function LockedBanner() {
   const { t } = useTranslation()

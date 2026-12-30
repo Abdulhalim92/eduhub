@@ -1,5 +1,5 @@
 /* «Финансы центра» (PLT-BAL): баланс на платформе, журнал операций, открытые счета, пополнение и сторно ошибочного пополнения.
-   Овердрафт отключён (Q-002): лимит не меняется. */
+   Овердрафт отключён: лимит не меняется. */
 import { baseApi, centerMoneyTags } from '@/api/baseApi'
 import type { CenterDto } from '@/features/centers/api/types'
 import type { CenterFinance, TopUpPayload } from './types'

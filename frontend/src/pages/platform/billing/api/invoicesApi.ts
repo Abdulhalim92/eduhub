@@ -1,4 +1,4 @@
-/* Реестр счетов (PLT-BIL-050), напоминания об оплате (PLT-BIL-060) и запросы центров на пополнение баланса (CTR-STL-010, Q-018).
+/* Реестр счетов (PLT-BIL-050), напоминания об оплате (PLT-BIL-060) и запросы центров на пополнение баланса (CTR-STL-010).
    Карточка счёта и операции со счётом — общие для нескольких экранов: features/billing/api/billingApi.ts. */
 import { baseApi } from '@/api/baseApi'
 import { toInvoice } from '@/features/billing/api/billingApi'

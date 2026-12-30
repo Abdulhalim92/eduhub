@@ -1,4 +1,4 @@
-/* Панель «Настройка модулей» (PLT-CTR-040) — ТОЛЬКО ПРОСМОТР модулей и лимитов тарифа центра (решение владельца, Q-024).
+/* Панель «Настройка модулей» (PLT-CTR-040) — ТОЛЬКО ПРОСМОТР модулей и лимитов тарифа центра (решение владельца).
    В прототипе переключатели и ползунки были демонстрационными и ничего не сохраняли; изменить модули и лимиты можно сменой тарифа.
    Рабочие действия: вход в кабинет (режим поддержки), данные для входа администратора, смена тарифа, включение интеграций центра.
    Для заблокированного центра — только просмотр (BR-012). */
@@ -15,7 +15,7 @@ import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { IntegrationsSection } from './IntegrationsSection'
 
-const MODULES = ['payroll', 'inventory', 'crm', 'geo'] as const
+const MODULES = ['payroll', 'inventory', 'crm'] as const
 const sectionTitle = 'text-[11px] font-bold tracking-wider text-slate-400 uppercase'
 
 type Props = {

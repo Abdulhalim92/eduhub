@@ -1,5 +1,5 @@
 /* Панель «Финансы центра» (PLT-BAL-010…060): баланс на платформе, доступно к расходу, открытые счета, журнал операций со сторно
-   ошибочного пополнения. Овердрафт отключён (Q-002). Все признаки и суммы — из DTO (financeStatus, available, fromBalance): правила считает api. */
+   ошибочного пополнения. Овердрафт отключён. Все признаки и суммы — из DTO (financeStatus, available, fromBalance): правила считает api. */
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'

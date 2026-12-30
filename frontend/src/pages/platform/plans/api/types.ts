@@ -1,6 +1,6 @@
 /* «Тарифы и лимиты» (PLT-TRF-010): типы ответа сервера (backend/internal/modules/plans/dto.go) и данных экрана. */
 
-export type PlanModuleKey = 'payroll' | 'inventory' | 'crm' | 'geo'
+export type PlanModuleKey = 'payroll' | 'inventory' | 'crm'
 export type PlanModules = Record<PlanModuleKey, boolean>
 
 export interface PlanLimits {
