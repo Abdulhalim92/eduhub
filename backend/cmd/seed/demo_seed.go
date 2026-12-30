@@ -3,13 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"github.com/line/eduhub-backend/pkg/money"
 	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/config"
+	"github.com/line/eduhub-backend/pkg/money"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
@@ -166,7 +166,20 @@ func seedDemo(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 		if e.err != nil || e.teacherID == 0 {
 			return e.err
 		}
+		e.staffRoles()
+		if e.err != nil {
+			return e.err
+		}
 		if e.id("SELECT count(*) FROM groups WHERE center_id = ? AND name IN (?, ?)", demoCenterID, demoGroupA, demoGroupB) > 0 {
+			e.buildCourses()
+			e.buildHomework()
+			e.buildExam()
+			e.buildAchievements()
+			e.buildRatings()
+			e.buildTransfers()
+			e.buildAcquiring(cfg.AcquiringKey)
+			e.buildPayoutMethod(cfg.AcquiringKey)
+			e.buildChats()
 			return e.err
 		}
 		e.buildGroups()
@@ -182,6 +195,15 @@ func seedDemo(ctx context.Context, db *gorm.DB, cfg config.Config) error {
 		e.buildLeads()
 		e.buildPlatformItems()
 		e.buildAssets()
+		e.buildCourses()
+		e.buildHomework()
+		e.buildExam()
+		e.buildAchievements()
+		e.buildRatings()
+		e.buildTransfers()
+		e.buildAcquiring(cfg.AcquiringKey)
+		e.buildPayoutMethod(cfg.AcquiringKey)
+		e.buildChats()
 		return e.err
 	})
 	if err != nil {
@@ -212,9 +234,9 @@ func (e *demoEnv) guardian(studentID, accountID int64, relation string) {
 // access создаёт веб-учётки, преподавателя и аккаунты по телефону; запоминает демо-преподавателя.
 func (e *demoEnv) access(hash string) {
 	e.exec(`INSERT INTO users (login, password_hash, role, name, tenant_id, must_change_password, active, password_changed_at)
-		VALUES ('demo_admin', ?, 'superadmin', 'Демо Суперадмин', NULL, false, true, now()) ON CONFLICT (login) DO NOTHING`, hash)
+		VALUES ('demo_admin', ?, 'superadmin', 'Фаррух Мирзоев', NULL, false, true, now()) ON CONFLICT (login) DO NOTHING`, hash)
 	e.exec(`INSERT INTO users (login, password_hash, role, name, tenant_id, must_change_password, active, password_changed_at)
-		VALUES ('demo_center', ?, 'center_admin', 'Демо Администратор', ?, false, true, now()) ON CONFLICT (login) DO NOTHING`, hash, demoCenterID)
+		VALUES ('demo_center', ?, 'center_admin', 'Шахло Каримова', ?, false, true, now()) ON CONFLICT (login) DO NOTHING`, hash, demoCenterID)
 
 	e.teacherID = e.id(`SELECT g.teacher_id FROM students s JOIN groups g ON g.id = s.group_id
 		WHERE s.center_id = ? AND s.phone = ? AND g.teacher_id IS NOT NULL LIMIT 1`, demoCenterID, demoStudentPhone)
@@ -225,7 +247,9 @@ func (e *demoEnv) access(hash string) {
 		slog.Info("demo teacher skipped (no teacher in center 1)")
 		return
 	}
-	acc := e.account(demoTeacherPhone, "Демо Преподаватель")
+	var teacherName string
+	e.scan(&teacherName, "SELECT name FROM staff WHERE id = ?", e.teacherID)
+	acc := e.account(demoTeacherPhone, teacherName)
 	e.exec("UPDATE staff SET account_id = ?, updated_at = now() WHERE id = ?", acc, e.teacherID)
 	e.membership(acc, "teacher")
 	e.exec(`INSERT INTO access_credentials (owner_kind, owner_id, login, password_hash, must_change)
@@ -265,13 +289,10 @@ func (e *demoEnv) buildGroups() {
 		e.groups = append(e.groups, g)
 	}
 
-	var br struct {
-		ID     *int64
-		Branch string
-	}
-	e.scan(&br, "SELECT branch_id AS id, branch FROM groups WHERE id = ?", demoGroupID)
-	if br.Branch == "" {
-		br.Branch = "Главный филиал"
+	var br struct{ ID *int64 }
+	e.scan(&br, "SELECT branch_id AS id FROM groups WHERE id = ?", demoGroupID)
+	if br.ID == nil {
+		br.ID = e.branchID(localBranch(demoCenterID, "Душанбе"))
 	}
 	var bid any
 	if br.ID != nil {
@@ -280,10 +301,10 @@ func (e *demoEnv) buildGroups() {
 	start := e.today.AddDate(0, 0, -60)
 	end := e.today.AddDate(0, 0, 90)
 	mk := func(name, course, days, startTime string, dur int, price int64, hw int) *demoGroup {
-		id := e.id(`INSERT INTO groups (center_id, name, course, branch, branch_id, teacher_id, status, days, start_time,
+		id := e.id(`INSERT INTO groups (center_id, name, course, branch_id, teacher_id, status, days, start_time,
 			duration_min, hw_points, visit_points, exam_day, exam_points, capacity, starts_at, ends_at, price_somoni)
-			VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1, 5, 50, 16, ?, ?, ?) RETURNING id`,
-			demoCenterID, name, course, br.Branch, bid, e.teacherID, days, startTime, dur, hw, start, end, money.FromDirams(price))
+			VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, 1, 5, 50, 16, ?, ?, ?) RETURNING id`,
+			demoCenterID, name, course, bid, e.teacherID, days, startTime, dur, hw, start, end, money.FromDirams(price))
 		return &demoGroup{ID: id, TeacherID: e.teacherID, Name: name, Course: course, Days: parseDays(days), Start: startTime, Dur: dur, Price: price, Visit: 1}
 	}
 	ga := mk(demoGroupA, "Математика", "0,2,4", "17:00", 90, 45000, 5)
@@ -296,7 +317,7 @@ func (e *demoEnv) buildGroups() {
 	}
 	for gi, g := range []*demoGroup{ga, gb} {
 		for i := 0; i < 9; i++ {
-			name := demoPersonName(gi*9 + i + 3)
+			name := studentName(demoCenterID, 40+gi*9+i)
 			phone := fmt.Sprintf("+992 91 %03d %02d %02d", 520+gi*20+i, 10+i, 20+i)
 			accPhone := ""
 			if i == 0 {
@@ -319,7 +340,9 @@ func (e *demoEnv) buildGroups() {
 	// Родители: второй родитель ведёт двух детей, демо-родитель получает ещё одного ребёнка.
 	par2 := e.account(demoParent2Phone, "Мунира Исмоилова")
 	e.membership(par2, "parent")
-	parent1 := e.account(demoParentPhone, "Демо Родитель")
+	var child string
+	e.scan(&child, "SELECT name FROM students WHERE center_id = ? AND phone = ?", demoCenterID, demoStudentPhone)
+	parent1 := e.account(demoParentPhone, parentName(child))
 	e.membership(parent1, "parent")
 	e.guardian(ga.Students[0].ID, par2, "Мать")
 	e.guardian(gb.Students[0].ID, par2, "Мать")
@@ -340,22 +363,4 @@ func parseDays(s string) []int {
 		}
 	}
 	return out
-}
-
-var (
-	demoMale   = []string{"Саидали", "Рустам", "Фирдавс", "Умар", "Далер", "Шахбоз", "Абдулло", "Мухаммад", "Бехруз", "Фаррух", "Сухроб", "Алишер"}
-	demoFemale = []string{"Шахзода", "Мадина", "Зарина", "Нилуфар", "Фарангис", "Лайло", "Мунира", "Сабрина", "Рузия", "Парвина", "Гулрух", "Дильноза"}
-	demoLast   = []string{"Исмоилов", "Назаров", "Рахимов", "Каримов", "Шарипов", "Сафаров", "Хакимов", "Мирзоев", "Одинаев", "Юсупов"}
-)
-
-func demoPersonName(i int) string {
-	last := demoLast[(i*7+3)%len(demoLast)]
-	if i%2 == 0 {
-		return demoMale[(i*5)%len(demoMale)] + " " + last
-	}
-	f := demoFemale[(i*5)%len(demoFemale)]
-	if strings.HasSuffix(last, "й") {
-		return f + " " + strings.TrimSuffix(last, "й") + "ая"
-	}
-	return f + " " + last + "а"
 }

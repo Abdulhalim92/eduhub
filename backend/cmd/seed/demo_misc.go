@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
-	"github.com/line/eduhub-backend/pkg/money"
 	"time"
+
+	"github.com/line/eduhub-backend/internal/modules/branches"
+	"github.com/line/eduhub-backend/pkg/money"
 )
 
 type demoScheme struct {
@@ -221,29 +223,35 @@ func (e *demoEnv) buildLeads() {
 			gb = g.ID
 		}
 	}
+	// Воронка BR-056: источники «Каталог», «Приложение», «Звонок», «Визит», «Соцсети»; trialD — дата пробного
+	// относительно сегодня (0 — нет).
 	leads := []struct {
-		name, parent, phone, source, note, status string
-		group                                     int64
-		ageD                                      int
+		name, parent, phone, source, note, status, reason string
+		group                                             int64
+		ageD, trialD                                      int
 	}{
-		{"Фарзона Рахимова", "Нигора Рахимова", "+992931230101", "catalog", "Хочет попробовать занятие в субботу", "new", ga, 1},
-		{"Комрон Азизов", "Дилшод Азизов", "+992931230102", "mobile", "", "new", 0, 2},
-		{"Мехрона Саидова", "Лайло Саидова", "+992931230103", "catalog", "Интересует подготовка к НЦТ", "contacted", gb, 5},
-		{"Аъзам Юсупов", "Бахтиёр Юсупов", "+992931230104", "instagram", "Просили перезвонить вечером", "contacted", 0, 8},
-		{"Зарина Каримова", "Фарида Каримова", "+992931230105", "catalog", "Пробное занятие назначено", "trial", ga, 10},
-		{"Нодир Шарипов", "Умед Шарипов", "+992931230106", "referral", "Пришёл по рекомендации", "trial", gb, 14},
-		{"Дилноза Назарова", "Ситора Назарова", "+992931230107", "catalog", "Записана в группу", "enrolled", ga, 21},
-		{"Рахим Одинаев", "Фарход Одинаев", "+992931230108", "mobile", "Записан в группу", "enrolled", gb, 28},
-		{"Сабрина Мирзоева", "Гулнора Мирзоева", "+992931230109", "catalog", "Выбрали другой центр, далеко ехать", "lost", 0, 18},
+		{"Фарзона Рахимова", "Нигора Рахимова", "+992931230101", "catalog", "Хочет попробовать занятие в субботу", "new", "", ga, 1, 0},
+		{"Комрон Азизов", "Дилшод Азизов", "+992931230102", "app", "", "new", "", 0, 2, 0},
+		{"Мехрона Саидова", "Лайло Саидова", "+992931230103", "catalog", "Интересует подготовка к НЦТ", "contacted", "", gb, 5, 0},
+		{"Аъзам Юсупов", "Бахтиёр Юсупов", "+992931230104", "social", "Просили перезвонить вечером", "contacted", "", 0, 8, 0},
+		{"Зарина Каримова", "Фарида Каримова", "+992931230105", "call", "Пробное занятие назначено", "trial_booked", "", ga, 3, 2},
+		{"Нодир Шарипов", "Умед Шарипов", "+992931230106", "visit", "Пришёл по рекомендации, понравилось", "came", "", gb, 14, -2},
+		{"Шахзод Раҷабов", "Фируза Раҷабова", "+992931230110", "catalog", "Не пришёл, просили перенести", "no_show", "", ga, 9, -3},
+		{"Дилноза Назарова", "Ситора Назарова", "+992931230107", "catalog", "Записана в группу", "enrolled", "", ga, 21, -18},
+		{"Рахим Одинаев", "Фарход Одинаев", "+992931230108", "app", "Записан в группу", "enrolled", "", gb, 28, -25},
+		{"Сабрина Мирзоева", "Гулнора Мирзоева", "+992931230109", "catalog", "", "lost", "Выбрали другой центр, далеко ехать", 0, 18, 0},
 	}
 	for _, l := range leads {
-		var gid any
+		var gid, trial any
 		if l.group != 0 {
 			gid = l.group
 		}
+		if l.trialD != 0 {
+			trial = e.now.AddDate(0, 0, l.trialD).Format("2006-01-02")
+		}
 		ts := e.now.AddDate(0, 0, -l.ageD)
-		e.exec(`INSERT INTO catalog_leads (tenant_id, group_id, name, phone, source, note, status, created_at, updated_at, parent_name)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, demoCenterID, gid, l.name, l.phone, l.source, l.note, l.status, ts, ts.Add(6*time.Hour), l.parent)
+		e.exec(`INSERT INTO catalog_leads (tenant_id, group_id, name, phone, source, note, status, created_at, updated_at, parent_name, trial_date, lost_reason)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, demoCenterID, gid, l.name, l.phone, l.source, l.note, l.status, ts, ts.Add(6*time.Hour), l.parent, trial, l.reason)
 	}
 }
 
@@ -258,36 +266,41 @@ func (e *demoEnv) buildPlatformItems() {
 		VALUES ('Студия «Мастер»', 'Куляб', 'Творчество', 'Рухшона Давлатова', '+992985550011', '', 'Нужна тестовая неделя', 'declined', ?, 'Нет подтверждённого адреса помещения', ?)`,
 		e.now.AddDate(0, 0, -20), e.now.AddDate(0, 0, -18))
 
-	sino := e.id(`INSERT INTO branches (center_id, name, is_main, status) VALUES (?, 'Филиал «Сино»', false, 'active') ON CONFLICT DO NOTHING RETURNING id`, demoCenterID)
-	if sino == 0 {
-		sino = e.id("SELECT id FROM branches WHERE center_id = ? AND lower(name) = lower('Филиал «Сино»')", demoCenterID)
-	}
+	// Заявка привязывается к филиалу при подаче, независимо от статуса модерации (как в moderation.Service):
+	// у заявки нет своего названия, оно берётся из филиала.
 	type sub struct {
 		name, addr, status, reason string
-		branchID                   any
 		lat, lng                   float64
 		ageD                       int
 		gpsOK                      bool
 	}
-	var bid any
-	if sino != 0 {
-		bid = sino
-	}
 	for _, s := range []sub{
-		{"Филиал «Сино»", "ул. Рудаки, 114", "published", "", bid, 38.5598, 68.7740, 40, true},
-		{"Филиал «Шохмансур»", "пр. Исмоила Сомони, 27", "pending", "", nil, 38.5737, 68.7864, 2, true},
-		{"Филиал «Фирдавси»", "ул. Айни, 52", "returned", "Уточните адрес и приложите фото входа", nil, 38.5412, 68.7501, 9, false},
+		{"Филиал «Сино»", "ул. Рудаки, 114", "published", "", 38.5598, 68.7740, 40, true},
+		{"Филиал «Исмоили Сомони»", "пр. Исмоила Сомони, 27", "pending", "", 38.5737, 68.7864, 2, true},
+		{"Филиал «Фирдавси»", "ул. Айни, 52", "returned", "Уточните адрес и приложите фото входа", 38.5412, 68.7501, 9, false},
 	} {
 		ts := e.now.AddDate(0, 0, -s.ageD)
 		var decided any
 		if s.status != "pending" {
 			decided = ts.Add(24 * time.Hour)
 		}
-		e.exec(`INSERT INTO branch_submissions (center_id, branch, city, district, address, phone, gps_lat, gps_lng, geo_lat, geo_lng,
+		e.exec(`INSERT INTO branch_submissions (center_id, city, district, address, phone, gps_lat, gps_lng, geo_lat, geo_lng,
 				desc_ru, status, reason, gps_ok, submitted_at, submitted_by, decided_at, branch_id)
-			VALUES (?, ?, 'Душанбе', 'Центр', ?, '+992 90 100 10 01', ?, ?, ?, ?, 'Филиал учебного центра', ?, ?, ?, ?, ?, ?, ?)`,
-			demoCenterID, s.name, s.addr, s.lat, s.lng, s.lat, s.lng, s.status, s.reason, s.gpsOK, ts, demoAdminName, decided, s.branchID)
+			VALUES (?, 'Душанбе', 'Центр', ?, '+992 90 100 10 01', ?, ?, ?, ?, 'Филиал учебного центра', ?, ?, ?, ?, ?, ?, ?)`,
+			demoCenterID, s.addr, s.lat, s.lng, s.lat, s.lng, s.status, s.reason, s.gpsOK, ts, demoAdminName, decided, e.branchID(s.name))
 	}
+}
+
+// branchID — филиал демо-центра по названию (находит или создаёт, как при подаче заявки на модерацию).
+func (e *demoEnv) branchID(name string) *int64 {
+	if e.err != nil {
+		return nil
+	}
+	id, err := branches.EnsureID(e.ctx, e.tx, demoCenterID, name)
+	if err != nil {
+		e.err = fmt.Errorf("branch %q: %w", name, err)
+	}
+	return id
 }
 
 // buildAssets: инвентарь центра с выдачей ученику и сотруднику.

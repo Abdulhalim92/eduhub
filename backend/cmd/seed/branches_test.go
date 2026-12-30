@@ -18,14 +18,11 @@ func TestSeedBranches(t *testing.T) {
 	if err := seedCenters(ctx, db, managerIDs); err != nil {
 		t.Fatal(err)
 	}
-	if err := seedModeration(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if err := seedCabinet(ctx, db); err != nil {
-		t.Fatal(err)
-	}
 	for i := 0; i < 2; i++ {
-		if err := seedBranches(ctx, db); err != nil {
+		if err := seedModeration(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+		if err := seedCabinet(ctx, db); err != nil {
 			t.Fatal(err)
 		}
 	}

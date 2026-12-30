@@ -23,7 +23,6 @@ func baseSeed(t *testing.T, db *gorm.DB) {
 		func() error { return seedCenters(ctx, db, managerIDs) },
 		func() error { return seedModeration(ctx, db) },
 		func() error { return seedCabinet(ctx, db) },
-		func() error { return seedBranches(ctx, db) },
 		func() error { return seedPointLots(ctx, db) },
 		func() error { return seedMobileDemo(ctx, db) },
 	} {
@@ -47,7 +46,7 @@ var demoTables = []string{
 	"tests", "test_submissions", "group_point_budgets", "point_grants", "point_lots", "charges", "payments", "cash_shifts",
 	"discount_rules", "discount_assignments", "expenses", "recurring_expenses", "salary_schemes", "salary_accruals",
 	"salary_entries", "salary_payouts", "nps_responses", "notifications", "catalog_leads", "connect_requests",
-	"branch_submissions", "branches", "assets", "asset_issues",
+	"branch_submissions", "branches", "assets", "asset_issues", "staff",
 }
 
 func TestSeedDemo(t *testing.T) {
