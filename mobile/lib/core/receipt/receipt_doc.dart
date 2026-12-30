@@ -5,7 +5,7 @@ import '../../l10n/payment_strings.dart';
 import '../money/dirams.dart';
 
 /// Содержимое квитанции в виде готовых строк. Из одного [ReceiptDoc] строятся и экранный
-/// «лист», и PDF, поэтому они всегда совпадают. Квитанция не фискальный документ (Q-026).
+/// «лист», и PDF, поэтому они всегда совпадают. Квитанция не фискальный документ.
 class ReceiptDoc {
   const ReceiptDoc({
     required this.title,

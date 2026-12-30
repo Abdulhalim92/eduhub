@@ -536,7 +536,7 @@ void main() {
       expect(find.text('•••• •••• •••• 4417'), findsOneWidget);
       expect(find.textContaining('4400'), findsNothing);
       expect(find.byKey(const Key('payoutMaskNote')), findsOneWidget);
-      expect(find.textContaining('Q-044'), findsOneWidget);
+      expect(find.textContaining('владелец центра'), findsOneWidget);
 
       // Без правок сохраняется маска, а не полный номер.
       await tester.tap(find.byKey(const Key('savePayoutMethod')));

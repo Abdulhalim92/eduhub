@@ -349,9 +349,9 @@ extension TeacherProfileStrings on AppStrings {
   String get accountNumberLabel =>
       tr3('Номер счёта', 'Рақами ҳисоб', 'Account number');
   String get payoutMaskNote => tr3(
-      'Номер карты в системе хранится только в виде маски. Способ и реквизиты — допущение в спецификации (Q-044), порядок ввода уточняется.',
-      'Рақами корт дар низом танҳо дар шакли ниқоб нигоҳ дошта мешавад. Тарз ва реквизитҳо — фарзия дар мушаххасот (Q-044), тартиби ворид кардан возеҳ карда мешавад.',
-      'The card number is stored only as a mask. The method and details are an assumption in the specification (Q-044); the entry procedure is being clarified.');
+      'Номер карты в системе хранится только в виде маски. Полные реквизиты видит только владелец центра.',
+      'Рақами корт дар низом танҳо дар шакли ниқоб нигоҳ дошта мешавад. Реквизитҳои пурраро танҳо соҳиби марказ мебинад.',
+      'The card number is stored only as a mask. Only the center owner sees the full details.');
   String get payoutCardInvalid => tr3(
       'Введите номер карты (не менее 12 цифр)',
       'Рақами кортро ворид кунед (на камтар аз 12 рақам)',
