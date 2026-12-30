@@ -22,7 +22,7 @@ if (pm.response.text()) {
 
 // --- 1. базовые проверки ---
 pm.test('Ответ быстрее 3 секунд', () => pm.expect(pm.response.responseTime).to.be.below(3000));
-if (code !== 204 && pm.response.text() && !ct.includes('application/octet-stream') && !path.endsWith('/download')) {
+if (code !== 204 && pm.response.text() && !ct.includes('application/octet-stream') && !ct.includes('application/pdf') && !path.endsWith('/download')) {
     pm.test('Ответ в формате JSON', () => pm.expect(isJSON).to.equal(true));
 }
 
