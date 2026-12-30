@@ -69,11 +69,14 @@
 | `sms` | `GET /sms/packages`, `PUT /sms/packages/{id}`, `GET /sms/sales`, `POST /sms/sales` |
 | `marketplace` | Курсы платформы и центров: `/marketplace/courses` и вложенные маршруты (цена, публикация, снятие, выдача доступа, покупатели), `/marketplace/requests`, `/marketplace/access/{id}/revoke`, `/courses/{id}` и вложенные модули и материалы, `/centers/{id}/courses`, `/centers/{id}/courses/catalog`, `/centers/{id}/course-requests` — точные пути в реестре |
 | `moderation` | `GET /moderation`, `POST /moderation/{id}/decision`, `POST /moderation/{id}/requeue`, `GET/POST /centers/{id}/branches`, `PUT /centers/{id}/branches/{bid}`, `GET /geocode` |
-| `audit`, `support` | `GET /audit`, `POST /audit/verify` (проверка цепочки хэшей), `POST /support/sessions`. Не реализовано: `DELETE /support/sessions/{id}` |
+| `audit`, `support` | `GET /audit`, `POST /audit/verify` (проверка цепочки хэшей), `POST /support/sessions` (создаёт сессию поддержки на 30 минут: SuperAdmin в кабинете центра — только чтение, без финансов, `PLT-CTR-050`, `BR-022`; без сессии — `403`). Не реализовано: `DELETE /support/sessions/{id}` |
 | `identity` | `POST /auth/login`, `POST /auth/password`, `POST /auth/refresh`, `POST /auth/logout`, `POST /centers/{id}/admin-access`, `POST /centers/{id}/access` |
 | `identity.logout` | `POST /auth/logout {refreshToken}` (публичный, с ограничением частоты, как `/auth/refresh`): отзывает refresh-токен, ответ `204` и для уже отозванного, истёкшего или неверного токена (ответ не раскрывает валидность); первый отзыв пишет аудит `auth.logout` без токена. `POST /auth/refresh` с отозванным токеном — `401 UNAUTHORIZED`; отзыв проверяется и для веб-входа, и для входа по SMS-коду. У каждого токена уникальный идентификатор `jti` и тип в claim `typ`. Защищённые маршруты принимают в `Authorization: Bearer` только access-токен; токен выбора членства после входа по SMS-коду принимается только маршрутом `POST /auth/membership {tenantId, role}`; refresh-токен передаётся только в теле `POST /auth/refresh` и `POST /auth/logout`. Токен другого типа — `401 UNAUTHORIZED`. Допущение: токены, выпущенные до появления `typ`, обмениваются до истечения срока и отозвать их нельзя; ротация refresh-токена при обмене не выполняется |
 | `people`, `learning`, `points` | `GET /centers/{id}/dashboard`, `GET /centers/{id}/schedule`, `GET /centers/{id}/users`, `POST /centers/{id}/students`, `PATCH /centers/{id}/students/{sid}/status`, `GET/POST /centers/{id}/groups` и состав, `GET/POST /centers/{id}/coin-rules` (автоправила баллов), `GET /centers/{id}/analytics`, `POST /centers/{id}/students/{sid}/coin`, `GET/POST /centers/{id}/staff` |
-| `files` (ADR 0019) | `POST /centers/{id}/files` (запрос загрузки), `POST /centers/{id}/files/{fid}/confirm` (подтверждение), `GET /centers/{id}/files/{fid}/download`, `GET /centers/{id}/files` (список с `usedBytes`/`limitGb`), `DELETE /centers/{id}/files/{fid}` (удаление: освобождает квоту, пишет аудит `file.deleted`) |
+| `files` (ADR 0019) | `POST /centers/{id}/files` (запрос загрузки), `POST /centers/{id}/files/{fid}/confirm` (подтверждение), `GET /centers/{id}/files/{fid}/download`, `GET /centers/{id}/files` (список с `usedBytes`/`limitGb`), `DELETE /centers/{id}/files/{fid}` (удаление: освобождает квоту, пишет аудит `file.deleted`; файл, на который ссылается другая запись — картинка награды, сдача ДЗ, скриншот перевода, подтверждение выплаты, — не удаляется: `409 CONFLICT`). Ученик (`BR-058`): `POST /me/files {contentType, sizeBytes}` и `POST /me/files/{fid}/confirm` — файл сдачи ДЗ в хранилище своего центра с учётом квоты тарифа; типы — PNG, JPEG, PDF, Word, Excel, PowerPoint, до 10 МБ; подтвердить чужой файл — `404` |
+| `journal.gradeScale` | `GET /centers/{id}/grade-scale` (владелец, администратор) → `{scale}`; `PUT /centers/{id}/grade-scale {scale}` (владелец) — 5 или 100 (иначе `400 fields.scale`), аудит `center.grade_scale_changed`; выставленные оценки не пересчитываются (`BR-057`) |
+| `audit.center` | `GET /centers/{id}/audit?action=&actor=&from=&to=&page=` (владелец) — журнал своего центра (`SYS-AUD-050`, `BR-060`): записи с `center_id` центра, включая записи платформы о центре; `action` — действие или префикс, `actor` — подстрока имени, `from`/`to` — `YYYY-MM-DD` включительно (неверная дата — `400 fields.from`/`fields.to`); по 10, новые сверху; в ответе `actions` — действия центра для фильтра. `center_id` входит в хеш-цепочку (`audit_payload`) |
+| `documents.pdf` | Нефискальные PDF (`SYS-DOC-010`, `BR-061`), ответ `application/pdf` вложением, `Cache-Control: no-store`, на каждой странице «Не фискальный документ»: квитанция — `GET /centers/{id}/payments/{pid}/receipt.pdf` (владелец, администратор и кассир своего филиала), `GET /me/payments/{pid}/receipt.pdf` (ученик), `GET /me/children/{sid}/payments/{pid}/receipt.pdf` (родитель); счёт и акт — `GET /billing/invoices/{id}/invoice.pdf`, `.../act.pdf` (SuperAdmin), `GET /centers/{id}/invoices/{invId}/invoice.pdf`, `.../act.pdf` (владелец своего центра); акт по неоплаченному счёту — `409`; справка о выплатах — `GET /me/teacher/salary/statement.pdf?from=&to=` (преподаватель), `GET /centers/{id}/salary/teachers/{sid}/statement.pdf?from=&to=` (владелец); договор — `GET /me/children/{sid}/contract.pdf` (родитель; нет текста договора — `409`). Шаблон договора: `GET/PUT /centers/{id}/contract-template {text}` (владелец; до 20 000 символов, поля `{ребёнок}`, `{родитель}`, `{группа}`, `{цена}`, `{дата}`; аудит `center.contract_template_changed`). Чужой документ — `404` |
 
 ## Методы кабинета центра, Web-приложения и платформы (спецификация 2.4 и позже)
 
@@ -87,7 +90,7 @@
 | `auth.otpVerify` | `POST /auth/otp/verify`: одно членство — `{session: {token, refreshToken, …}}`; несколько — `{selectToken, memberships}` | `SYS-ACC-030` |
 | `auth.refresh` / `auth.logout` | `POST /auth/refresh` · `POST /auth/logout` | `SYS-ACC-030` |
 | `auth.selectMembership` | `POST /auth/membership {tenantId, role}` (токен выбора членства) | `BR-035` |
-| `auth.sessions` | **Не реализовано:** список и отзыв своих сессий (`GET /auth/sessions`, `DELETE /auth/sessions/{id}`) | `Q-023` |
+| `auth.sessions` | **Не реализовано:** список и отзыв своих сессий (`GET /auth/sessions`, `DELETE /auth/sessions/{id}`) | — |
 | `people.changePhone` | **Не реализовано:** смена телефона ученика с причиной | `BR-036` |
 
 ### Начисления и платежи
@@ -103,7 +106,7 @@
 | `finance.refunds` | `POST /centers/{id}/payments/{pid}/refund {reason}` | Возврат с обязательной причиной (`CTR-FIN-090`, `BR-031`) |
 | `finance.shifts` | `POST /centers/{id}/cash/shifts` · `GET /centers/{id}/cash/shifts/current` · `GET /centers/{id}/cash/shifts/{sid}` · `POST /centers/{id}/cash/shifts/{sid}/close` | Кассовая смена; нет открытой смены — `current` отдаёт `null` |
 | `finance.cash.settings` | `GET/PUT /centers/{id}/cash/settings` | Курс баллов, максимум скидки баллами, срок жизни баллов, порог крупного сторно |
-| `finance.acquiring` | `GET/POST /centers/{id}/acquiring/connections` · `GET /centers/{id}/acquiring/unmatched` · `POST /acquiring/webhooks/{conn}` (публичный, подпись, дедупликация по событию) | `INT-ACQ-010` |
+| `finance.acquiring` | `GET/POST /centers/{id}/acquiring/connections` · `GET /centers/{id}/acquiring/unmatched` · `POST /acquiring/webhooks/{conn}` (публичный, подпись, дедупликация по событию) | `INT-ACQ-010` · Онлайн-оплата (`CTR-FIN-060`): `POST /centers/{id}/acquiring/connections {paymentUrl?, webhookFormat?}` — адрес страницы оплаты провайдера (https) и пути полей вебхука (`eventId`, `orderRef`, `amount`, `status`, `paidValue`, `cardLast4`, `studentId`, `groupId`; путь вида `data.order`), без настройки — прежний формат. Родитель: `POST /me/children/{sid}/charges/{cid}/pay-online {amount?}` (`Idempotency-Key`) → `{id, orderRef, amount, status: created, redirectUrl, expiresAt}`; `amount` — часть долга от 1 сомони до остатка (иначе `400 fields.amount`), без суммы — весь остаток; намерение живёт 60 минут, новое намерение по тому же начислению закрывает прежние неоплаченные («Истекло»); оплата, пришедшая после срока, всё равно записывается; долг погашен или эквайринг не подключён — `409`, чужой ребёнок — `404`; `GET /me/children/{sid}/payment-intents/{iid}` — статус `created | paid | failed | expired`. Вебхук с `orderRef`: подпись до записи, идемпотентность по `eventId`; «оплачено» — платёж `acq` «Принят» с распределением на начисление месяца (излишек — в переплату), повторное событие по оплаченному заказу второй платёж не создаёт; отказ — намерение `failed`; неизвестный заказ — в `unmatched`. Платёж записывается в любом состоянии подписки |
 | `finance.debts` | `GET /centers/{id}/reports/debtors` · `POST /centers/{id}/students/{sid}/transfer-debt` | Должники и перенос долга |
 | `finance.receipts.get` | **Не реализовано:** квитанция платежа (PDF) | `SYS-DOC-010` |
 | `finance.balance` | **Не реализовано отдельным маршрутом:** финансы ученика для кабинета центра; ученику и родителю — `GET /me/finance`, `GET /me/children/{sid}/finance` | |
@@ -119,22 +122,27 @@
 | `expenses` | `GET /centers/{id}/expenses` · `POST /centers/{id}/expenses` · `POST /centers/{id}/expenses/{eid}/reverse` (сторно с причиной); повторяющиеся — `GET/POST /centers/{id}/expenses/recurring`, `POST /centers/{id}/expenses/recurring/{rid}/disable`, `POST /centers/{id}/expenses/recurring/run`. Не реализовано: справочник категорий расходов (категория — свободный текст) |
 | `reports.profit` | `GET /centers/{id}/reports/profit?from=&to=`. Не реализовано: отдельный отчёт по платежам владельцу |
 | `salary` (`CTR-PAY-030`) | `GET/PUT /centers/{id}/salary/schemes` · `GET /centers/{id}/salary/accruals?teacherId=&from=&to=` · `POST /centers/{id}/salary/entries {teacherId, kind, amount, period, reason}` (аванс/штраф/премия, причина обязательна) · `GET /centers/{id}/salary/entries` · `POST /centers/{id}/salary/payouts {teacherId, period}` (отметка выплаты, итог в расходы) · `GET /centers/{id}/salary/payouts`. Фильтр `teacherId`: не задан — все преподаватели, задан — только он, некорректное значение — `400 VALIDATION`. Границы месяца для начислений — по Asia/Dushanbe |
-| `salary.payouts.teacher` (`CTR-PAY-030`) | Свои выплаты преподавателя — `GET /me/teacher/salary/payouts` (см. «Преподаватель»). Поля способа получения (`channel`) и реквизитов (`requisites`) не реализованы, состав полей не утверждён: `Q-044` |
+| `salary.payouts.teacher` (`CTR-PAY-030`, `CTR-PAY-040`, `BR-054`) | Выплата (владелец): `POST /centers/{id}/salary/payouts {teacherId, period, amount?, method: card|wallet|bank|cash, txNo?, receiptNote?, proofFileId?}` (`Idempotency-Key`) — без `amount` выплачивается весь остаток; выплат за месяц может быть несколько, сумма не больше итога (больше остатка — `400 fields.amount`, выплачено полностью — `409`); безналичная выплата без `txNo` и наличная без `receiptNote` — `400`. Полные реквизиты преподавателя — только владельцу: `GET /centers/{id}/salary/payout-methods/{staffId}` (просмотр пишется в аудит). Преподаватель: `GET/PUT /me/teacher/payout-method {method, requisites}` — в ответе только `mask` (последние 4 знака), реквизиты хранятся зашифрованными; `GET /me/teacher/salary/payouts` — выплаты со способом и подтверждением; `GET /me/teacher/salary/months?from=&to=` — по месяцу `net`, `paid`, `status` (`accrued` — месяц идёт, `to_pay`, `partial`, `paid`), последний способ и дата; `GET /me/teacher/income-certificate?from=&to=` — данные справки о доходе (центр, преподаватель, месяцы, итоги); справка о выплатах в PDF — `documents.pdf` |
 | `discounts` | `GET/POST /centers/{id}/discount-rules`, `POST /centers/{id}/discount-rules/{rid}/archive`, `GET/POST /centers/{id}/students/{sid}/discounts {ruleId, reason}`, `POST /centers/{id}/students/{sid}/family-discounts`, `POST /centers/{id}/discount-assignments/{aid}/revoke` (`CTR-FIN-100`, `BR-037`) |
 
 ### Обучение
 
 | Метод | REST |
 |:--|:--|
-| `learning.lessons` | Занятия групп: `GET/POST /centers/{id}/groups/{gid}/lessons`, `GET /centers/{id}/lessons/{lid}` (журнал центра только для чтения, `BR-046`), `POST /centers/{id}/lessons/{lid}/substitute` (замена), смены преподавателя `POST /centers/{id}/shifts/start`, `POST /centers/{id}/shifts/{sid}/end`. «Начать урок» и проведение занятия — только у преподавателя: `POST /me/teacher/lessons/{id}/start`, `/finish`; маршрутов проведения и отметок в кабинете центра нет. В `LessonDTO` (везде, где он возвращается) поля `editable` (принимает ли журнал отметки сейчас) и `editableUntil` (время или `null`): не начато — `false`/`null`; начато и не закончено — `true`/`null`; закончено — `true` до `conductedAt + 1 час` (на момент `editableUntil` уже `false`), `editableUntil = conductedAt + 1 час` |
-| `learning.tests` | `POST /centers/{id}/tests`, `GET /centers/{id}/tests/{tid}`, `POST /centers/{id}/tests/{tid}/submit`; группа и занятие теста должны принадлежать центру, иначе `404` |
-| `learning.schedule.exception` | **Не реализовано:** исключения расписания (перенос, замена на период, каникулы) |
-| `learning.groups.course` | **Не реализовано:** прикрепление курса к группе (`PUT/DELETE /centers/{id}/groups/{groupId}/course`, `LRN-TCH-030`, `CTR-GRP-010`, `BR-042`, `BR-043`) |
-| `learning.courses.teacher` | **Не реализовано:** личные курсы преподавателя («Мои курсы», `LRN-TCH-030`, `PLT-MKT-100`, `BR-042`) |
-| `learning.courses.permissions` | **Не реализовано:** разрешения преподавателям на курсы каталога центра (`BR-043`) |
-| `learning.rooms` | **Не реализовано:** справочник аудиторий |
-| `learning.homework` | **Не реализовано:** домашние задания как отдельная сущность |
-| `leads` | `GET /centers/{id}/leads`, `POST /centers/{id}/leads/{lid}/{action}` (смена этапа воронки: `contacted`, `trial`, `enrolled`, `lost`); публичная заявка из каталога — `POST /catalog/leads` (`CTR-CRM-010`, `LRN-CAT-010`) |
+| `learning.lessons` | Занятия групп: `GET/POST /centers/{id}/groups/{gid}/lessons`, `GET /centers/{id}/lessons/{lid}` (журнал центра только для чтения, `BR-046`), `POST /centers/{id}/lessons/{lid}/substitute` (замена). «Начать урок» и проведение занятия — только у преподавателя: `POST /me/teacher/lessons/{id}/start`, `/finish`; маршрутов проведения и отметок в кабинете центра нет. В `LessonDTO` (везде, где он возвращается) поля `editable` (принимает ли журнал отметки сейчас) и `editableUntil` (время или `null`): не начато — `false`/`null`; начато и не закончено — `true`/`null`; закончено — `true` до `conductedAt + 1 час` (на момент `editableUntil` уже `false`), `editableUntil = conductedAt + 1 час` |
+| `learning.tests` | `POST /centers/{id}/tests`, `GET /centers/{id}/tests/{tid}`, `POST /centers/{id}/tests/{tid}/submit`; группа и занятие теста должны принадлежать центру, иначе `404` Правила `BR-048` — как у `teacher.tests`: только автопроверяемые вопросы, одна попытка, срок |
+| `learning.schedule.exception` | Исключения расписания (`CTR-SCH-010`, `BR-024`), владелец и администратор своего филиала (`BR-038`): `GET /centers/{id}/schedule/exceptions?from&to` (обязательны, до года) → `{items: [{id, kind, branchId, branchName, groupId, groupName, date, dateTo, newDate, newStartTime, substituteTeacherId, substituteTeacher, reason, createdBy, createdAt}]}`; `POST /centers/{id}/schedule/exceptions {kind, …, reason?}`: `holiday` — `date`, `dateTo?`, `branchId?` (без филиала — весь центр, только владелец); `move` — `groupId`, `date` (день по расписанию без созданного занятия), `newDate`, `newStartTime` (новый день — не каникулы, без занятия группы; преподаватель и аудитория свободны, иначе `400 fields.newStartTime` с названием группы); `substitute` — `groupId`, `date`, `dateTo`, `substituteTeacherId` (не основной преподаватель, свободен в каждом занятии периода, иначе `400 fields.substituteTeacherId` с датой и группой; пересечение с другой заменой группы — `409`). `DELETE /centers/{id}/schedule/exceptions/{eid}` (перенос, по которому уже создано занятие, — `409`). Действие исключений: в каникулы слотов нет и занятие не создаётся (`409`, в том числе внеплановое); перенесённый слот — в новый день со временем переноса и `movedFrom` в слотах журнала, ученика и преподавателя; в период замены слот и «Начать урок» — у преподавателя замены, основной получает `409`, занятие создаётся с преподавателем замены. Аудит `schedule.exception.created/deleted` |
+| `learning.groups.course` | Курс группы (`BR-042`, `CTR-GRP-010`): `PUT /centers/{id}/groups/{groupId}/course {courseId, copyHomework}` прикрепляет или заменяет курс одним действием, `DELETE …/course` открепляет (материалы курса скрываются, ничего не удаляется; повтор — не ошибка). Владелец и администратор филиала группы — любой курс каталога центра или личный курс преподавателя группы; преподаватель — `PUT/DELETE /me/teacher/groups/{id}/course`: свой личный курс или курс центра с разрешением. Курс другого центра — `404`, курс центра без разрешения или чужой личный курс — `409`. У группы в ответах — `courseId` (и `courseTitle` в кабинете преподавателя). `copyHomework: true` копирует ДЗ курса в группу (`learning.homework`); копирование тестов курса — с тестами (этап B4) |
+| `learning.courses.teacher` | «Мои курсы» (`LRN-TCH-030`): `GET/POST /me/teacher/courses` — личные курсы преподавателя в центре; структура — общими маршрутами `/courses/{id}`, `/courses/{id}/modules|lessons|materials` (преподаватель правит только свои личные курсы, курсы центра с разрешением — только читает). Типы материалов: `plan`, `video`, `pdf`, `slides`, `test`, `homework`, `practice`, `audio`, `link`. `POST /me/teacher/courses/{id}/transfer` — передача в каталог центра копией (оригинал остаётся у преподавателя; занятое название — `400 fields.title`). «Каталог центра» — `GET /me/teacher/catalog`: только курсы с разрешением. Личные курсы не попадают в курсы центра (`GET /centers/{id}/courses`) |
+| `learning.courses.permissions` | Разрешения (`BR-043`): `GET /centers/{id}/courses/{cid}/permissions` → `{staffIds}`, `POST …/permissions {staffId}` (повтор — не ошибка), `DELETE …/permissions/{staffId}`; только курсы каталога центра, только активные преподаватели центра. Отзыв разрешения не открепляет уже прикреплённый курс (`Q-043`). Действия пишутся в журнал аудита (`course.permission.granted|revoked`, `course.attached|replaced|detached`, `course.transferred`) |
+| `learning.rooms` | Аудитории (`CTR-SCH-010`): `GET /centers/{id}/rooms` → `{items: [{id, branchId, branchName, name, capacity, status, groups}]}` (администратор — свой филиал); `POST /centers/{id}/rooms {branchId, name, capacity 1..500}` (название уникально в филиале без учёта регистра — `400 fields.name`); `PATCH /centers/{id}/rooms/{rid} {name?, capacity?, status?: active|archived}`. Группа: поле `roomId` в `POST /centers/{id}/groups` и `PATCH /centers/{id}/groups/{gid}` (при изменении `null` — оставить, `0` — снять); аудитория должна быть из филиала группы и не в архиве, у активных групп в одной аудитории время не пересекается — иначе `400 fields.roomId` с названием группы. Аудит `room.created/updated` |
+| `learning.homework` | Домашние задания (`LRN-TCH-050`, `BR-047`). Преподаватель: `POST /me/teacher/groups/{id}/homeworks {title, body, mode, deadline, lessonId, acceptLate?}` (`acceptLate` по умолчанию `true`, `BR-058`) — режим `online` (срок обязателен, иначе `400 fields.deadline`) или `teacher_mark`, режим не меняется; `GET /me/teacher/groups/{id}/homeworks?page=` — новые первыми, по 10; `GET /me/teacher/homeworks/{hid}/submissions` — все ученики группы (у сдачи `fileIds`); `GET /me/teacher/homeworks/{hid}/files/{fid}` — `{url}` ссылка на файл сдачи своего задания (файл не из сдач — `404`); со статусом (`not_submitted`, `submitted`, `late`, `reviewed`, `marked`); `POST /me/teacher/homeworks/{hid}/submissions/{sid}/review {grade?, passed?, comment}` — для `online` оценка от 0 до шкалы центра (5 или 100, `BR-057`; вне шкалы — `400 fields.grade`) после сдачи, у сдачи сохраняется `gradeScale`, для `teacher_mark` — только `passed`. Ученик: `GET /me/homeworks?page=` (у задания `my` — своя сдача), `POST /me/homeworks/{hid}/submit {text, fileIds?}` — до 3 своих загруженных файлов (`POST /me/files`; больше 3 или чужой файл — `400 fields.fileIds`), до срока `submitted`, после — `late` (у задания `acceptLate: false` — `409`), пересдача до проверки заменяет ответ, после проверки — `409`; задание `teacher_mark` онлайн не сдаётся (`409`). Родитель: `GET /me/children/{sid}/homeworks` — задания, статусы, оценки и комментарии ребёнка; чужой ребёнок — `404`. При прикреплении курса `copyHomework: true` копирует ДЗ курса в группу как задания с отметкой преподавателя (`BR-042`), повтор без дублей |
+| `learning.achievements` | Достижения (`LRN-PRN-050`, `BR-052`): ученик — `GET /me/achievements`, родитель — `GET /me/children/{sid}/achievements` (чужой ребёнок — `404`), преподаватель группы — `GET /me/teacher/groups/{id}/achievements?period=ГГГГ-ММ` → `{items: [{kind, title, period, groupId, groupName, studentId, studentName, value}]}`. Виды: `best_grade` (средний балл журнала), `best_tests` (средний процент по всем тестам), `best_exams` (только тесты «Экзамен»), `no_absences` (хотя бы одна отметка и ни одного пропуска без причины), `best_homework` (доля ДЗ месяца, сданных вовремя: онлайн — до срока, с отметкой — «Сдал»). Выдаёт воркер за прошлый месяц по Asia/Dushanbe на каждом прогоне, идемпотентно; при равенстве — всем лучшим; без данных — не выдаются. Не путать с `me.points.achievements` (история баллов) |
+| `learning.ratings` | Оценки (`LRN-PRN-040`, `BR-051`): ученик со своим входом — `POST /me/ratings`, `GET /me/ratings`; родитель — `POST/GET /me/children/{sid}/ratings`; тело `{objectKind: lesson|course|center, objectId, stars 1..5, comment ≤1000}`. Занятие — только проведённое занятие группы ученика (иначе `409`/`404`), курс — курс группы ученика, центр — центр ученика. Один раз на объект от каждого автора: повтор — `409` «Вы уже оценили». Оценка 1–3 — уведомление `rating.low` владельцу центра (канал `log`, видно в `GET /me/notifications`). Кабинет центра: `GET /centers/{id}/ratings?objectKind=&low=1&page=` — с автором, учеником, названием объекта, средним по выборке; администратор — по ученикам своего филиала. Преподаватель: `GET /me/teacher/ratings` — средние по своим занятиям и курсам своих групп без имён. Ежемесячный опрос `me.nps` остаётся до удаления клиентами (в 2.20 исключён) |
+| `learning.stories` | История урока (`LRN-TCH-060`, `BR-046`, `BR-050`, `Q-048`): преподаватель — `PUT /me/teacher/lessons/{id}/story {text}` (1–2000 знаков; одна история на занятие, повтор правит её; только в окне отметок, иначе `409`; чужое занятие — `404`), `GET /me/teacher/lessons/{id}/story` (не опубликована — `404`). Ученик со своим входом — `GET /me/stories?page=&pageSize=`, родитель — `GET /me/children/{sid}/stories` (лента группы ребёнка, новые сверху). Реакция ученика или родителя — `PUT /me/stories/{storyId}/reaction {reaction: like|love|clap|smile|wow}` (одна на человека, повтор заменяет), `DELETE …/reaction` (повтор — не ошибка); чужая история — `404`. В ответе `reactions` — счётчики по всему набору, `myReaction` — своя реакция; фото и вложений нет, кабинету центра истории не отдаются |
+| `points.rewards` | Каталог наград и заказы (`CTR-CIN-020`, `BR-055`). Каталог ведёт владелец: `GET/POST /centers/{id}/rewards`, `PATCH …/rewards/{rid}` — `name`, `category`, `price` (баллы), `status` (`active` — «Активна», `archived` — «Скрыта»), `description` (≤600), `imageFileId` (файл центра), `remaining` (остаток) или `unlimited: true` (без ограничения). Ученик: `GET /me/rewards` (активные награды с остатком, `balance`, `affordable`), `POST /me/rewards/{rid}/redeem`, `GET /me/reward-orders`; родитель — то же под `/me/children/{sid}/…`. Обмен идемпотентен по `Idempotency-Key`: баллы списываются лотами по сроку, остаток − 1, заказ `pending`; мало баллов — `POINTS_INSUFFICIENT`, нет остатка или награда скрыта — `409`. Кабинет: `GET /centers/{id}/reward-orders?status=&page=` (администратор — по ученикам своего филиала), `POST …/reward-orders/{oid}/issue` → `issued`, `POST …/reward-orders/{oid}/cancel {reason ≥5}` → `cancelled`: баллы возвращаются лотами с исходным сроком, остаток восстанавливается; выданный заказ — `409`; повтор выдачи или отмены — прежний результат. Действия пишутся в журнал аудита |
+| `finance.transfers` | Заявки родителя о переводе (`CTR-FIN-065`, `BR-053`). Родитель: `POST /me/children/{sid}/transfer-requests {groupId, period ГГГГ-ММ, amount, txNo, cardLast4, transferredOn ГГГГ-ММ-ДД, screenshotFileId?}` — идемпотентно по `Idempotency-Key`; начисление месяца должно существовать (`400 fields.period`), номер транзакции, уже внесённый платежом или действующей заявкой, — `TX_DUPLICATE` (`BR-033`); `GET /me/children/{sid}/transfer-requests` — статусы и причина отклонения; `POST …/{rid}/withdraw` — отзыв до решения. Кабинет (владелец; администратор и кассир — свой филиал): `GET /centers/{id}/transfer-requests?status=&page=`, `POST …/{rid}/confirm` — p2p-платёж «Принят» на сумму заявки с распределением на начисление месяца тем же путём, что и у кассы (чек, аудит `payment.created`, `transfer.confirmed`), повтор — прежний результат; `POST …/{rid}/reject {reason ≥5}`. Автоподтверждение через провайдера с проверкой транзакций не реализовано (провайдер не выбран, `Q-006`). В режиме поддержки закрыто как финансы |
+| `leads` | Воронка заявок на пробный урок (`CTR-CRM-010`, `LRN-CAT-010`, `BR-056`). `GET /centers/{id}/leads?status=` → массив `[{id, tenantId, groupId, name, parentName, phone, source: catalog|app|call|visit|social, sourceLabel, note, status: new|contacted|trial_booked|came|no_show|enrolled|lost, statusLabel, trialDate, lostReason, studentId, requests, createdAt, updatedAt}]` (администратор — заявки групп своего филиала и без группы). `POST /centers/{id}/leads {name, parentName?, phone, source: call|visit|social, groupId?, trialDate?, note?}` — ручной ввод; с `trialDate` (нужна `groupId`) — сразу `trial_booked`. `POST /centers/{id}/leads/{lid}/{action}` с телом `{groupId?, trialDate?, reason?}`: `contact`, `trial` (группа и дата не раньше сегодняшней), `came`, `no_show`, `enroll` (только из `came`; модуль CRM, иначе `403`; создаёт ученика и аккаунт родителя), `decline` (`reason` обязательна); недопустимый переход — `409`. Публичная заявка — `POST /catalog/leads`; родитель со своим аккаунтом — `POST /me/trial-requests {centerId, groupId?, childName, note?}` (телефон и имя родителя из аккаунта) и `GET /me/trial-requests` → `{items: [{id, centerId, centerName, groupId, groupName, childName, status, statusLabel, trialDate, createdAt}]}`. Повтор открытой заявки (тот же телефон родителя и имя ребёнка) объединяется с ней (`requests` + 1). Аудит `lead.created`, `lead.merged`, `lead.<action>` без телефона и имени |
 | `settings` | `GET /settings`, `PUT /settings/{key}` — настройки платформы (SuperAdmin, «было → стало» в аудите); настройки кассы центра — `/centers/{id}/cash/settings` |
 | `ownership` | **Не реализовано:** передача владения центром (`BR-039`) |
 
@@ -145,7 +153,7 @@
 | `staff.list` | `GET /centers/{id}/staff` (`CTR-STF-010`): активные и приостановленные сотрудники; у приостановленного `status = suspended` и `suspendedReason` (`plan_downgrade` — переход на «Старт» при неоплате, `plan_change` — смена тарифа), `BR-044`. Приостановленный сотрудник не входит (`403 FORBIDDEN`), место по лимиту не занимает; увольнение приостановленного не меняет `staff_used` |
 | `staff.create` | `POST /centers/{id}/staff` — новый сотрудник; данные для входа — `POST /centers/{id}/access` (логин и временный пароль, `CTR-STF-010`, `BR-025`) |
 | `staff.fire` | Увольнение сотрудника — маршрут в реестре (`/centers/{id}/staff/…`, `CTR-STF-010`, `BR-011`) |
-| `staff.invite`, `invites.*` | **Не реализовано:** приглашение в штат по логину и ответ на приглашение (`/centers/{id}/staff/invites`, `/me/invites`, `CTR-STF-010`, `SYS-ACC-040`, `BR-041`) |
+| `staff.invite`, `invites.*` | Приглашение в штат (`BR-041`, `SYS-ACC-040`, `BR-023`, `BR-044`): `POST /centers/{id}/staff/invites {phone, role: teacher|admin|cashier, branchId?}` — логин существующего аккаунта (номер телефона); филиал обязателен для администратора и кассира; администратор филиала приглашает только преподавателей (`403`). Ошибки: аккаунт не найден или уже сотрудник — `400 fields.phone`; неверный филиал — `400 fields.branchId`; уже есть ожидающее приглашение или лимит исчерпан (активные + приглашённые) — `409`. `GET /centers/{id}/staff/invites?status=invited|accepted|declined|revoked|expired` → `{items: [{id, centerId, centerName, role, roleLabel, branchId, branchName, inviteeName, phone, invitedBy, invitedAt, expiresAt, respondedAt, status}]}`; `POST /centers/{id}/staff/invites/{iid}/revoke` (закрытое — `409`). Приглашённый (любая роль со своим аккаунтом): `GET /me/invites` — ожидающие; `POST /me/invites/{iid}/accept` — создаются сотрудник и активное членство с ролью и филиалом, роль доступна при следующем входе; `POST /me/invites/{iid}/decline`; чужое — `404`, закрытое или истёкшее — `409`. Срок — 7 дней, затем «Истекло» (задача воркера раз в цикл; истёкшее место не занимает и до прогона задачи). При понижении тарифа приглашения сверх нового лимита отзываются (сначала места получают активные сотрудники, затем приглашения по порядку отправки). Создание, принятие, отклонение, отзыв и истечение пишутся в аудит |
 
 ### Преподаватель (Web-приложение)
 
@@ -157,13 +165,14 @@
 | `teacher.auth.changePassword` | `POST /auth/staff/password {login, password, newPassword}` — смена пароля сотрудника: те же проверки и блокировка, что при входе; новый пароль не короче 8 символов, с буквой и цифрой, не равен прежнему; смена пишется в аудит без паролей; ответ — полная сессия |
 | `teacher.schedule` | `GET /me/teacher/schedule?from=&to=` — занятия групп преподавателя и занятия, где он назначен заменой |
 | `teacher.groups` | `GET /me/teacher/groups`, `GET /me/teacher/groups/{id}` — свои группы и состав (без телефонов родителей и долгов) |
-| `teacher.lessons` | `GET /me/teacher/groups/{id}/lessons?from=&to=` · `GET /me/teacher/lessons/{id}`: у занятия `startedAt` (время «Начать урок» или `null`) и `actualDurationMin` (фактическая длительность после завершения, вычисляется, иначе `null`), `editable` и `editableUntil` (окно отметок, `BR-046`). Состав группы для преподавателя — `{id, name, status}` учеников, без телефонов родителей и долгов |
+| `teacher.lessons` | `GET /me/teacher/groups/{id}/lessons?from=&to=` · `GET /me/teacher/lessons/{id}`: у занятия `startedAt` (время «Начать урок» или `null`) и `actualDurationMin` (фактическая длительность после завершения, вычисляется, иначе `null`), `editable` и `editableUntil` (окно отметок, `BR-046`). Состав группы для преподавателя — `{id, name, status}` учеников, без телефонов родителей и долгов · `POST /me/teacher/groups/{id}/lessons/start {date}` — «Начать урок» по слоту расписания своей группы на сегодня (Asia/Dushanbe): если центр не создал занятие, оно создаётся по расписанию группы и сразу начинается; повтор и параллельные нажатия дают одно занятие, время начала не меняется. Не сегодня или не день расписания — `400 VALIDATION` (`fields.date`), чужая группа — `404` |
 | `teacher.lessons.start` | `POST /me/teacher/lessons/{id}/start` — «Начать урок»: время начала сохраняется (`LRN-TCH-010`); повторный вызов не меняет время; для уже проведённого занятия — `409 CONFLICT` |
-| `teacher.lessons.finish` | `POST /me/teacher/lessons/{id}/finish` — «Закончить урок»: только начатое занятие, иначе `409 CONFLICT`; время окончания, фактическая длительность, статус «Проведён», начисление зарплаты (`CTR-PAY-010`); повтор — прежний результат. Как провести занятие без «Начать урок» — `Q-042` |
-| `teacher.attendance` | `PUT /me/teacher/lessons/{id}/attendance` — отметки (`present`, `late` с минутами, `absent`, `excused`), оценки (0..100; шкала — `Q-057`), теги (`LRN-TCH-020`). Принимаются только в окне `BR-046` (от «Начать урок» до часа после «Закончить урок», время серверное): занятие не начато — `409 CONFLICT` «Сначала начните урок»; окно закрыто — `409 CONFLICT` «Журнал занятия закрыт» |
+| `teacher.lessons.finish` | `POST /me/teacher/lessons/{id}/finish` — «Закончить урок»: только начатое занятие, иначе `409 CONFLICT`; время окончания, фактическая длительность, статус «Проведён», начисление зарплаты (`CTR-PAY-010`); повтор — прежний результат. Занятие проводится только через «Начать урок» (`BR-046`) |
+| `teacher.attendance` | `PUT /me/teacher/lessons/{id}/attendance` — отметки (`present`, `late` с минутами, `absent`, `excused`), оценки (от 0 до шкалы центра, `BR-057`; у отметки сохраняется `gradeScale`, у занятия `GET` отдаёт текущую `gradeScale` центра), теги (`LRN-TCH-020`). Принимаются только в окне `BR-046` (от «Начать урок» до часа после «Закончить урок», время серверное): занятие не начато — `409 CONFLICT` «Сначала начните урок»; окно закрыто — `409 CONFLICT` «Журнал занятия закрыт» |
+| `teacher.lessons.topic` | `PUT /me/teacher/lessons/{id}/topic {topic, courseItemId?}` — тема занятия (`LRN-TCH-010`, `BR-059`): свободный текст (пробелы по краям отбрасываются, пустая строка очищает тему; больше 200 символов — `400` с `fields.topic`) или урок программы курса группы `courseItemId` (id урока в программе; название подставляется в `topic`, связь — поле `courseItemId` у занятия; урок не из программы курса группы — `400 fields.courseItemId`). Только в окне `BR-046`: занятие не начато — `409 CONFLICT` «Сначала начните урок»; окно закрыто — `409 CONFLICT` «Журнал занятия закрыт»; чужое занятие — `404`. Ответ — занятие; поле `topic` есть у занятия во всех ответах журнала (`""` — тема не указана) |
 | `teacher.points` | `GET /me/teacher/groups/{id}/point-budget` · `POST /me/teacher/groups/{id}/points` (`Idempotency-Key`) — баллы в пределах бюджета группы (`LRN-TCH-040`, `BR-030`); настройку бюджета и замену преподавателя выполняет администратор. Повтор с тем же `Idempotency-Key` возвращает прежний результат без второго начисления и второй записи аудита; ключ необязателен; то же правило действует для `POST /centers/{id}/groups/{gid}/points` администратора |
-| `teacher.tests` | `POST /me/teacher/tests {groupId | lessonId, title, questions}` — тест своей группы или своего занятия (с `lessonId` группа берётся из занятия, несовпадающий `groupId` — `400 VALIDATION`); чужая группа или занятие — `404` · `GET /me/teacher/tests/{id}` — только тест своей группы или занятия, иначе `404` (`LRN-TCH-030`) |
-| `teacher.income` | `GET /me/teacher/salary/accruals?period=YYYY-MM` → `{period, accruals[], entries[], net}` — свои начисления за проведённые занятия и ручные записи (аванс, штраф, премия) за месяц и итог к выплате (тот же расчёт, что в ведомости центра); без `period` — текущий месяц по Asia/Dushanbe; неверный формат — `VALIDATION` · `GET /me/teacher/salary/payouts` — свои выплаты по убыванию периода. Только чтение; поля способа получения и реквизитов — после `Q-044` |
+| `teacher.tests` | `POST /me/teacher/tests {groupId | lessonId, title, questions}` — тест своей группы или своего занятия (с `lessonId` группа берётся из занятия, несовпадающий `groupId` — `400 VALIDATION`); чужая группа или занятие — `404` · `GET /me/teacher/tests/{id}` — только тест своей группы или занятия, иначе `404` (`LRN-TCH-030`) · Тест (`BR-048`): `isExam` (пометка «Экзамен»), `deadline` (необязательный срок), вопросы только с автопроверкой — `type`: `single` (`options`, `correct`), `multi` (`options`, `correctMulti` — точный набор), `short` (`answers` — эталоны, совпадение без учёта регистра и лишних пробелов); иной тип — `400 VALIDATION`. `GET /me/teacher/groups/{id}/tests` — тесты группы со сводкой (`submitted`, `avgPct`), `GET /me/teacher/tests/{id}/results` — все ученики группы с `scorePct` или `null` |
+| `teacher.income` | `GET /me/teacher/salary/accruals?period=YYYY-MM` → `{period, accruals[], entries[], net}` — свои начисления за проведённые занятия и ручные записи (аванс, штраф, премия) за месяц и итог к выплате (тот же расчёт, что в ведомости центра); без `period` — текущий месяц по Asia/Dushanbe; неверный формат — `VALIDATION` · `GET /me/teacher/salary/payouts` — свои выплаты по убыванию периода. Только чтение; способ получения и маска реквизитов — `BR-054` |
 
 Материалы и курсы преподавателя (`LRN-TCH-030`, «Мои курсы», «Каталог центра») не реализованы: зависят от `BR-042`, `BR-043` и `Q-043`.
 
@@ -172,14 +181,17 @@
 | Метод | REST |
 |:--|:--|
 | `me.memberships` | `GET /me` |
+| `me.profile` | Профиль (`SYS-ACC-050`, `BR-050`, `Q-052`), любая роль со своим аккаунтом (вход по номеру; без аккаунта — `403`): `GET /me/profile` → `{accountId, phone, displayName, language, avatarUrl, studentPhotoUrl?}` (`studentPhotoUrl` — у ученика со своим входом); `PATCH /me/profile {displayName?, language?: ru|tg}` (имя 1–100 знаков). Аватар: `POST /me/profile/avatar {contentType: image/jpeg|image/png|image/webp, sizeBytes ≤ 5 МБ}` → `{fileId, uploadUrl}` (иначе `400 fields.contentType|sizeBytes`), загрузка по ссылке, затем `POST /me/profile/avatar/{fileId}/confirm`; `DELETE /me/profile/avatar`. Личные файлы не расходуют квоту центра. Телефон: `POST /me/profile/phone {newPhone}` — код на новый номер (занятый или свой номер — `400 fields.newPhone`; частота — как у кода входа, `423`); `POST /me/profile/phone/confirm {code}` — без верного кода номер не меняется (`401`), смена пишется в аудит с маской. Код смены номера для входа не годится. Пароль: `POST /me/profile/password {currentPassword, newPassword}` — только сотрудник с выданным логином (правила и блокировка — как у `POST /auth/staff/password`, аудит `auth.password_changed`); у входа по коду — `409`. Ребёнок (родитель, по активной опеке; чужой — `404`): `GET/PATCH /me/children/{sid}/profile {displayName?}` → `{studentId, name, displayName, photoUrl}` (ФИО ведёт центр); фото — `POST /me/children/{sid}/photo` и `POST /me/children/{sid}/photo/{fileId}/confirm`. Фото ребёнка не отдаётся кабинету центра, журналу, чату и историям |
+| `me.chats` | Личные сообщения (`LRN-CHT-010`, `BR-049`, `Q-051`), любая роль со своим аккаунтом (без аккаунта — `403`): `GET /me/contacts` → `{items: [{accountId, name, avatarUrl, roles: [{role, centerId, centerName}]}]}` — люди с общим центром (сотрудники центра между собой; владелец, администратор и кассир — с учениками со своим входом и родителями центра; преподаватель — с учениками своих групп и их родителями; ученик — с одногруппниками), без телефонов; теневой профиль ребёнка не участвует; фото ученика не показывается. `POST /me/chats {accountId}` — найти или создать диалог (без общего центра — `404`). `GET /me/chats` → `{items: [{id, peer, lastMessage, unread}]}`; `GET /me/chats/unread` → `{total}`. `GET /me/chats/{did}/messages?before=&after=&limit=` → `{items, hasMore}` (по возрастанию, до 100). `POST /me/chats/{did}/messages {text}` (`Idempotency-Key`; 1–4000 знаков, только текст — прочие поля игнорируются; общий центр проверяется при каждой отправке, иначе `403`; не больше 30 сообщений в минуту, иначе `423`); получатель получает уведомление `chat.message` без текста. `POST /me/chats/{did}/read` — отметить прочитанным. Чужой диалог — `404`. Маршрутов для кабинета центра, платформы и режима поддержки нет; текст не попадает в логи и аудит |
 | `me.children` | `GET /me/children` |
 | `me.finance` | `GET /me/finance` (ученик) · `GET /me/children/{id}/finance` (родитель) |
-| `me.schedule` | `GET /me/schedule` (ученик) · `GET /me/children/{id}/schedule` (родитель): у каждого занятия поле `attendance` — отметка этого ученика (`present`, `late`, `absent`, `excused`); `null`, если отметки нет или занятие ещё не прошло (по времени Asia/Dushanbe) |
+| `me.schedule` | `GET /me/schedule` (ученик) · `GET /me/children/{id}/schedule` (родитель): у каждого занятия поле `attendance` — отметка этого ученика (`present`, `late`, `absent`, `excused`); `null`, если отметки нет или занятие ещё не прошло (по времени Asia/Dushanbe) | У занятия поле `topic` — тема, только у начатого занятия (`BR-059`); иначе `null`.
 | `me.nps` | `GET /me/nps` (ученик) · `GET /me/children/{id}/nps` (родитель, после проверки связи опеки; чужой ребёнок — `404`): `{submittedThisMonth}` — ежемесячная оценка за текущий месяц уже отправлена. Месяц считается по Asia/Dushanbe, так же как при отправке оценки. Отправка оценки — `POST /me/nps`, `POST /me/children/{id}/nps` (`LRN-PRN-040`) |
 | `me.charges.payPoints` | `POST /me/charges/pay-points {groupId, period, points}` (ученик) · `POST /me/children/{id}/pay-points` (родитель, после проверки связи опеки); `Idempotency-Key` — см. `points.spend` |
 | `me.charges` | `GET /me/charges` (ученик) · `GET /me/children/{id}/charges` (родитель): у каждого начисления `coinRate` (баллов за 1 сомони) и `maxPoints` — сколько баллов можно применить к нему сейчас: меньшее из остатка активных (не истёкших) лотов, остатка лимита 50 % месяца и долга, округлённое вниз до кратного курсу. Значение `maxPoints` из ответа принимается `pay-points` |
 | `me.points` | `GET /me/points` → `achievements`: единая история баллов, у записи `kind` (`grant` — начисление, `spend` — оплата баллами, `burn` — сгорание по сроку) и `amount` со знаком (начисление +, списание −); порядок — время по убыванию. Время сгорания — срок действия лота |
-| `me.tests` | `GET /me/tests`, `GET /me/tests/{tid}`, `POST /me/tests/{tid}/submit`: `submittedAt` — время проверки сдачи (`test_submissions.graded_at`) |
+| `parent.points` | `GET /me/children/{sid}/points` — баланс и история баллов ребёнка (`balance`, `achievements`) в том же виде, что `GET /me/points`; чужой ребёнок — `404` | |
+| `me.tests` | `GET /me/tests`, `GET /me/tests/{tid}`, `POST /me/tests/{tid}/submit`: `submittedAt` — время проверки сдачи (`test_submissions.graded_at`) · `GET /me/tests/{tid}` отдаёт вопросы с `type` и вариантами, без эталонов. Сдача `{answers}` — по вопросу число (один вариант), массив чисел (несколько), строка (короткий ответ) или `null`; балл считает сервер. Одна попытка: повтор — `409`; после `deadline` — `409` |
 | `me.materials` | `GET /me/materials` |
 | `me.notifications` | `GET /me/notifications` |
 | `catalog.search` | `GET /catalog/branches?lat=&lng=&q=`, `GET /catalog/filters` (публично, без входа) |
@@ -199,7 +211,7 @@
 
 <!-- routes:begin -->
 
-Всего маршрутов: 235. Пути — как в коде; `:param` — параметр пути.
+Всего маршрутов: 345. Пути — как в коде; `:param` — параметр пути.
 
 #### Служебное
 
@@ -225,9 +237,9 @@
 | `POST` | `/auth/membership` | токен выбора членства |
 | `POST` | `/auth/otp/request` | публичный |
 | `POST` | `/auth/otp/verify` | публичный |
-| `GET` | `/centers/:id/students/:sid/guardians` | superadmin, center_admin |
-| `POST` | `/centers/:id/students/:sid/guardians` | superadmin, center_admin |
-| `DELETE` | `/centers/:id/students/:sid/guardians/:aid` | superadmin, center_admin |
+| `GET` | `/centers/:id/students/:sid/guardians` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/students/:sid/guardians` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/students/:sid/guardians/:aid` | superadmin, center_admin, owner, admin |
 | `GET` | `/me` | любая авторизованная роль |
 
 #### Заявки на подключение
@@ -246,8 +258,11 @@
 | `GET` | `/catalog/branches` | публичный |
 | `GET` | `/catalog/filters` | публичный |
 | `POST` | `/catalog/leads` | публичный |
-| `GET` | `/centers/:id/leads` | superadmin, center_admin |
-| `POST` | `/centers/:id/leads/:lid/:action` | superadmin, center_admin |
+| `GET` | `/centers/:id/leads` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/leads` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/leads/:lid/:action` | superadmin, center_admin, owner, admin |
+| `GET` | `/me/trial-requests` | любая авторизованная роль |
+| `POST` | `/me/trial-requests` | любая авторизованная роль |
 
 #### Платформа — сводка
 
@@ -296,12 +311,12 @@
 | `GET` | `/billing/topup-requests` | superadmin |
 | `POST` | `/billing/topup-requests/:id/resolve` | superadmin |
 | `POST` | `/centers/:id/invoice` | superadmin |
-| `POST` | `/centers/:id/invoices/:invId/pay-from-balance` | superadmin, center_admin |
-| `POST` | `/centers/:id/invoices/:invId/pay-online` | superadmin, center_admin |
+| `POST` | `/centers/:id/invoices/:invId/pay-from-balance` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/invoices/:invId/pay-online` | superadmin, center_admin, owner |
 | `GET` | `/centers/:id/plan-change` | superadmin |
 | `POST` | `/centers/:id/plan-change` | superadmin |
-| `GET` | `/centers/:id/settlement` | superadmin, center_admin |
-| `POST` | `/centers/:id/topup-request` | superadmin, center_admin |
+| `GET` | `/centers/:id/settlement` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/topup-request` | superadmin, center_admin, owner |
 
 #### Платформа — баланс центров
 
@@ -316,23 +331,28 @@
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/course-requests` | superadmin, center_admin |
-| `POST` | `/centers/:id/course-requests` | superadmin, center_admin |
-| `DELETE` | `/centers/:id/course-requests/:rid` | superadmin, center_admin |
-| `POST` | `/centers/:id/course-requests/:rid/pay-online` | superadmin, center_admin |
-| `GET` | `/centers/:id/courses` | superadmin, center_admin |
-| `POST` | `/centers/:id/courses` | superadmin, center_admin |
-| `GET` | `/centers/:id/courses/catalog` | superadmin, center_admin |
-| `GET` | `/courses/:id` | superadmin, center_admin |
-| `PATCH` | `/courses/:id` | superadmin, center_admin |
-| `POST` | `/courses/:id/lessons` | superadmin, center_admin |
-| `DELETE` | `/courses/:id/lessons/:lid` | superadmin, center_admin |
-| `PATCH` | `/courses/:id/lessons/:lid` | superadmin, center_admin |
-| `POST` | `/courses/:id/materials` | superadmin, center_admin |
-| `DELETE` | `/courses/:id/materials/:matid` | superadmin, center_admin |
-| `POST` | `/courses/:id/modules` | superadmin, center_admin |
-| `DELETE` | `/courses/:id/modules/:mid` | superadmin, center_admin |
-| `PATCH` | `/courses/:id/modules/:mid` | superadmin, center_admin |
+| `GET` | `/centers/:id/course-requests` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/course-requests` | superadmin, center_admin, owner |
+| `DELETE` | `/centers/:id/course-requests/:rid` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/course-requests/:rid/pay-online` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/courses` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/courses` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/courses/:cid/permissions` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/courses/:cid/permissions` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/courses/:cid/permissions/:sid` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/courses/catalog` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/groups/:gid/course` | superadmin, center_admin, owner, admin |
+| `PUT` | `/centers/:id/groups/:gid/course` | superadmin, center_admin, owner, admin |
+| `GET` | `/courses/:id` | superadmin, center_admin, owner, admin, teacher |
+| `PATCH` | `/courses/:id` | superadmin, center_admin, owner, admin, teacher |
+| `POST` | `/courses/:id/lessons` | superadmin, center_admin, owner, admin, teacher |
+| `DELETE` | `/courses/:id/lessons/:lid` | superadmin, center_admin, owner, admin, teacher |
+| `PATCH` | `/courses/:id/lessons/:lid` | superadmin, center_admin, owner, admin, teacher |
+| `POST` | `/courses/:id/materials` | superadmin, center_admin, owner, admin, teacher |
+| `DELETE` | `/courses/:id/materials/:matid` | superadmin, center_admin, owner, admin, teacher |
+| `POST` | `/courses/:id/modules` | superadmin, center_admin, owner, admin, teacher |
+| `DELETE` | `/courses/:id/modules/:mid` | superadmin, center_admin, owner, admin, teacher |
+| `PATCH` | `/courses/:id/modules/:mid` | superadmin, center_admin, owner, admin, teacher |
 | `POST` | `/marketplace/access/:id/revoke` | superadmin |
 | `GET` | `/marketplace/courses` | superadmin |
 | `POST` | `/marketplace/courses` | superadmin |
@@ -343,6 +363,12 @@
 | `POST` | `/marketplace/courses/:id/unpublish` | superadmin |
 | `GET` | `/marketplace/requests` | superadmin |
 | `POST` | `/marketplace/requests/:id/process` | superadmin |
+| `GET` | `/me/teacher/catalog` | teacher |
+| `GET` | `/me/teacher/courses` | teacher |
+| `POST` | `/me/teacher/courses` | teacher |
+| `POST` | `/me/teacher/courses/:id/transfer` | teacher |
+| `DELETE` | `/me/teacher/groups/:id/course` | teacher |
+| `PUT` | `/me/teacher/groups/:id/course` | teacher |
 
 #### Платформа — SMS-пакеты
 
@@ -357,10 +383,10 @@
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/branches` | superadmin, center_admin |
-| `POST` | `/centers/:id/branches` | superadmin, center_admin |
-| `PUT` | `/centers/:id/branches/:bid` | superadmin, center_admin |
-| `GET` | `/geocode` | superadmin, center_admin |
+| `GET` | `/centers/:id/branches` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/branches` | superadmin, center_admin, owner |
+| `PUT` | `/centers/:id/branches/:bid` | superadmin, center_admin, owner, admin |
+| `GET` | `/geocode` | superadmin, center_admin, owner, admin |
 | `GET` | `/moderation` | superadmin |
 | `POST` | `/moderation/:id/decision` | superadmin |
 | `POST` | `/moderation/:id/requeue` | superadmin |
@@ -385,6 +411,7 @@
 |:--|:--|:--|
 | `GET` | `/audit` | superadmin |
 | `POST` | `/audit/verify` | superadmin |
+| `GET` | `/centers/:id/audit` | superadmin, center_admin, owner |
 | `GET` | `/centers/activity` | superadmin |
 
 #### Справочники
@@ -397,123 +424,128 @@
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/cabinet/centers` | superadmin, center_admin |
-| `POST` | `/centers/:id/access` | superadmin, center_admin |
-| `GET` | `/centers/:id/analytics` | superadmin, center_admin |
-| `GET` | `/centers/:id/coin-rules` | superadmin, center_admin |
-| `POST` | `/centers/:id/coin-rules` | superadmin, center_admin |
-| `PATCH` | `/centers/:id/coin-rules/:crid` | superadmin, center_admin |
-| `GET` | `/centers/:id/dashboard` | superadmin, center_admin |
-| `GET` | `/centers/:id/groups` | superadmin, center_admin |
-| `POST` | `/centers/:id/groups` | superadmin, center_admin |
-| `GET` | `/centers/:id/groups/:gid` | superadmin, center_admin |
-| `PATCH` | `/centers/:id/groups/:gid` | superadmin, center_admin |
-| `POST` | `/centers/:id/groups/:gid/students` | superadmin, center_admin |
-| `DELETE` | `/centers/:id/groups/:gid/students/:sid` | superadmin, center_admin |
-| `GET` | `/centers/:id/people` | superadmin, center_admin |
-| `GET` | `/centers/:id/profile` | superadmin, center_admin |
-| `GET` | `/centers/:id/rewards` | superadmin, center_admin |
-| `POST` | `/centers/:id/rewards` | superadmin, center_admin |
-| `PATCH` | `/centers/:id/rewards/:rid` | superadmin, center_admin |
-| `GET` | `/centers/:id/schedule` | superadmin, center_admin |
-| `GET` | `/centers/:id/staff` | superadmin, center_admin |
-| `POST` | `/centers/:id/staff` | superadmin, center_admin |
-| `DELETE` | `/centers/:id/staff/:sid` | superadmin, center_admin |
-| `POST` | `/centers/:id/students` | superadmin, center_admin |
-| `POST` | `/centers/:id/students/:sid/coin` | superadmin, center_admin |
-| `PATCH` | `/centers/:id/students/:sid/status` | superadmin, center_admin |
-| `GET` | `/centers/:id/users` | superadmin, center_admin |
+| `GET` | `/cabinet/centers` | superadmin, center_admin, owner, admin, cashier |
+| `POST` | `/centers/:id/access` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/analytics` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/coin-rules` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/coin-rules` | superadmin, center_admin, owner |
+| `PATCH` | `/centers/:id/coin-rules/:crid` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/dashboard` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/groups` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/groups` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/groups/:gid` | superadmin, center_admin, owner, admin |
+| `PATCH` | `/centers/:id/groups/:gid` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/groups/:gid/students` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/groups/:gid/students/:sid` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/people` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/profile` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/rewards` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/rewards` | superadmin, center_admin, owner |
+| `PATCH` | `/centers/:id/rewards/:rid` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/schedule` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/staff` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/staff` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/staff/:sid` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/students` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/students/:sid/coin` | superadmin, center_admin, owner |
+| `PATCH` | `/centers/:id/students/:sid/status` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/users` | superadmin, center_admin, owner, admin |
 
 #### Кабинет центра — журнал
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/groups/:gid/lessons` | superadmin, center_admin |
-| `POST` | `/centers/:id/groups/:gid/lessons` | superadmin, center_admin |
-| `GET` | `/centers/:id/groups/:gid/point-budget` | superadmin, center_admin |
-| `PUT` | `/centers/:id/groups/:gid/point-budget` | superadmin, center_admin |
-| `POST` | `/centers/:id/groups/:gid/points` | superadmin, center_admin |
-| `GET` | `/centers/:id/lessons/:lid` | superadmin, center_admin |
-| `POST` | `/centers/:id/lessons/:lid/substitute` | superadmin, center_admin |
-| `POST` | `/centers/:id/shifts/:sid/end` | superadmin, center_admin |
-| `POST` | `/centers/:id/shifts/start` | superadmin, center_admin |
-| `POST` | `/centers/:id/tests` | superadmin, center_admin |
-| `GET` | `/centers/:id/tests/:tid` | superadmin, center_admin |
-| `POST` | `/centers/:id/tests/:tid/submit` | superadmin, center_admin |
+| `GET` | `/centers/:id/grade-scale` | superadmin, center_admin, owner, admin |
+| `PUT` | `/centers/:id/grade-scale` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/groups/:gid/lessons` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/groups/:gid/lessons` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/groups/:gid/point-budget` | superadmin, center_admin, owner, admin |
+| `PUT` | `/centers/:id/groups/:gid/point-budget` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/groups/:gid/points` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/lessons/:lid` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/lessons/:lid/substitute` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/tests` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/tests/:tid` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/tests/:tid/submit` | superadmin, center_admin, owner, admin |
 
 #### Кабинет центра — касса, начисления, баллы, зарплата
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/cash/settings` | superadmin, center_admin |
-| `PUT` | `/centers/:id/cash/settings` | superadmin, center_admin |
-| `POST` | `/centers/:id/cash/shifts` | superadmin, center_admin |
-| `GET` | `/centers/:id/cash/shifts/:sid` | superadmin, center_admin |
-| `POST` | `/centers/:id/cash/shifts/:sid/close` | superadmin, center_admin |
-| `GET` | `/centers/:id/cash/shifts/current` | superadmin, center_admin |
-| `GET` | `/centers/:id/charges` | superadmin, center_admin |
-| `POST` | `/centers/:id/charges` | superadmin, center_admin |
-| `PATCH` | `/centers/:id/charges/:cid` | superadmin, center_admin |
-| `POST` | `/centers/:id/charges/generate` | superadmin, center_admin |
-| `POST` | `/centers/:id/discount-assignments/:aid/revoke` | superadmin, center_admin |
-| `GET` | `/centers/:id/discount-rules` | superadmin, center_admin |
-| `POST` | `/centers/:id/discount-rules` | superadmin, center_admin |
-| `POST` | `/centers/:id/discount-rules/:rid/archive` | superadmin, center_admin |
-| `GET` | `/centers/:id/expenses` | superadmin, center_admin |
-| `POST` | `/centers/:id/expenses` | superadmin, center_admin |
-| `POST` | `/centers/:id/expenses/:eid/reverse` | superadmin, center_admin |
-| `GET` | `/centers/:id/expenses/recurring` | superadmin, center_admin |
-| `POST` | `/centers/:id/expenses/recurring` | superadmin, center_admin |
-| `POST` | `/centers/:id/expenses/recurring/:rid/disable` | superadmin, center_admin |
-| `POST` | `/centers/:id/expenses/recurring/run` | superadmin, center_admin |
-| `GET` | `/centers/:id/payments` | superadmin, center_admin |
-| `POST` | `/centers/:id/payments` | superadmin, center_admin |
-| `POST` | `/centers/:id/payments/:pid/reconcile` | superadmin, center_admin |
-| `POST` | `/centers/:id/payments/:pid/refund` | superadmin, center_admin |
-| `POST` | `/centers/:id/points/burn` | superadmin, center_admin |
-| `POST` | `/centers/:id/points/pay` | superadmin, center_admin |
-| `GET` | `/centers/:id/reports/debtors` | superadmin, center_admin |
-| `GET` | `/centers/:id/reports/profit` | superadmin, center_admin |
-| `GET` | `/centers/:id/salary/accruals` | superadmin, center_admin |
-| `GET` | `/centers/:id/salary/entries` | superadmin, center_admin |
-| `POST` | `/centers/:id/salary/entries` | superadmin, center_admin |
-| `GET` | `/centers/:id/salary/payouts` | superadmin, center_admin |
-| `POST` | `/centers/:id/salary/payouts` | superadmin, center_admin |
-| `GET` | `/centers/:id/salary/schemes` | superadmin, center_admin |
-| `PUT` | `/centers/:id/salary/schemes` | superadmin, center_admin |
-| `GET` | `/centers/:id/students/:sid/discounts` | superadmin, center_admin |
-| `POST` | `/centers/:id/students/:sid/discounts` | superadmin, center_admin |
-| `POST` | `/centers/:id/students/:sid/family-discounts` | superadmin, center_admin |
-| `POST` | `/centers/:id/students/:sid/transfer-debt` | superadmin, center_admin |
+| `GET` | `/centers/:id/cash/settings` | superadmin, center_admin, owner, admin, cashier |
+| `PUT` | `/centers/:id/cash/settings` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/cash/shifts` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/cash/shifts/:sid` | superadmin, center_admin, owner, admin, cashier |
+| `POST` | `/centers/:id/cash/shifts/:sid/close` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/cash/shifts/current` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/charges` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/charges` | superadmin, center_admin, owner, admin |
+| `PATCH` | `/centers/:id/charges/:cid` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/charges/generate` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/discount-assignments/:aid/revoke` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/discount-rules` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/discount-rules` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/discount-rules/:rid/archive` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/expenses` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/expenses` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/expenses/:eid/reverse` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/expenses/recurring` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/expenses/recurring` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/expenses/recurring/:rid/disable` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/expenses/recurring/run` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/payments` | superadmin, center_admin, owner, admin, cashier |
+| `POST` | `/centers/:id/payments` | superadmin, center_admin, owner, admin, cashier |
+| `POST` | `/centers/:id/payments/:pid/reconcile` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/payments/:pid/refund` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/points/burn` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/points/pay` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/reports/debtors` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/reports/profit` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/salary/accruals` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/salary/entries` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/salary/entries` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/salary/payout-methods/:sid` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/salary/payouts` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/salary/payouts` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/salary/schemes` | superadmin, center_admin, owner |
+| `PUT` | `/centers/:id/salary/schemes` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/students/:sid/discounts` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/students/:sid/discounts` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/students/:sid/family-discounts` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/students/:sid/transfer-debt` | superadmin, center_admin, owner, admin |
 
 #### Кабинет центра — эквайринг
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
 | `POST` | `/acquiring/webhooks/:conn` | публичный |
-| `GET` | `/centers/:id/acquiring/connections` | superadmin, center_admin |
-| `POST` | `/centers/:id/acquiring/connections` | superadmin, center_admin |
-| `GET` | `/centers/:id/acquiring/unmatched` | superadmin, center_admin |
+| `GET` | `/centers/:id/acquiring/connections` | superadmin, center_admin, owner |
+| `POST` | `/centers/:id/acquiring/connections` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/acquiring/unmatched` | superadmin, center_admin, owner |
+| `POST` | `/me/children/:sid/charges/:cid/pay-online` | parent |
+| `GET` | `/me/children/:sid/payment-intents/:iid` | parent |
 
 #### Кабинет центра — инвентарь
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/asset-issues` | superadmin, center_admin |
-| `POST` | `/centers/:id/asset-issues/:iid/return` | superadmin, center_admin |
-| `GET` | `/centers/:id/assets` | superadmin, center_admin |
-| `POST` | `/centers/:id/assets` | superadmin, center_admin |
-| `POST` | `/centers/:id/assets/:aid/issue` | superadmin, center_admin |
+| `GET` | `/centers/:id/asset-issues` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/asset-issues/:iid/return` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/assets` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/assets` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/assets/:aid/issue` | superadmin, center_admin, owner, admin |
 
 #### Кабинет центра — файлы
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/files` | superadmin, center_admin |
-| `POST` | `/centers/:id/files` | superadmin, center_admin |
-| `DELETE` | `/centers/:id/files/:fid` | superadmin, center_admin |
-| `POST` | `/centers/:id/files/:fid/confirm` | superadmin, center_admin |
-| `GET` | `/centers/:id/files/:fid/download` | superadmin, center_admin |
+| `GET` | `/centers/:id/files` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/files` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/files/:fid` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/files/:fid/confirm` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/files/:fid/download` | superadmin, center_admin, owner, admin |
+| `POST` | `/me/files` | student |
+| `POST` | `/me/files/:fid/confirm` | student |
 
 #### Уведомления
 
@@ -526,7 +558,7 @@
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
-| `GET` | `/centers/:id/nps` | superadmin, center_admin |
+| `GET` | `/centers/:id/nps` | superadmin, center_admin, owner, admin |
 | `GET` | `/me/children/:sid/nps` | parent |
 | `POST` | `/me/children/:sid/nps` | parent |
 | `GET` | `/me/nps` | student |
@@ -554,6 +586,7 @@
 | `GET` | `/me/children/:sid/charges` | parent |
 | `GET` | `/me/children/:sid/finance` | parent |
 | `POST` | `/me/children/:sid/pay-points` | parent |
+| `GET` | `/me/children/:sid/points` | parent |
 | `GET` | `/me/children/:sid/schedule` | parent |
 
 #### Web-приложение — преподаватель
@@ -563,23 +596,167 @@
 | `GET` | `/me/teacher/groups` | teacher |
 | `GET` | `/me/teacher/groups/:id` | teacher |
 | `GET` | `/me/teacher/groups/:id/lessons` | teacher |
+| `POST` | `/me/teacher/groups/:id/lessons/start` | teacher |
 | `GET` | `/me/teacher/groups/:id/point-budget` | teacher |
 | `POST` | `/me/teacher/groups/:id/points` | teacher |
+| `GET` | `/me/teacher/groups/:id/tests` | teacher |
+| `GET` | `/me/teacher/income-certificate` | teacher |
 | `GET` | `/me/teacher/lessons/:id` | teacher |
 | `PUT` | `/me/teacher/lessons/:id/attendance` | teacher |
 | `POST` | `/me/teacher/lessons/:id/finish` | teacher |
 | `POST` | `/me/teacher/lessons/:id/start` | teacher |
+| `PUT` | `/me/teacher/lessons/:id/topic` | teacher |
+| `GET` | `/me/teacher/payout-method` | teacher |
+| `PUT` | `/me/teacher/payout-method` | teacher |
 | `GET` | `/me/teacher/salary/accruals` | teacher |
+| `GET` | `/me/teacher/salary/months` | teacher |
 | `GET` | `/me/teacher/salary/payouts` | teacher |
 | `GET` | `/me/teacher/schedule` | teacher |
 | `POST` | `/me/teacher/tests` | teacher |
 | `GET` | `/me/teacher/tests/:id` | teacher |
+| `GET` | `/me/teacher/tests/:id/results` | teacher |
 
 #### Telegram
 
 | Метод | Путь | Доступ |
 |:--|:--|:--|
 | `POST` | `/telegram/webhook` | публичный |
+
+#### achievements
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/me/achievements` | student |
+| `GET` | `/me/children/:sid/achievements` | parent |
+| `GET` | `/me/teacher/groups/:id/achievements` | teacher |
+
+#### documents
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/billing/invoices/:id/act.pdf` | superadmin |
+| `GET` | `/billing/invoices/:id/invoice.pdf` | superadmin |
+| `GET` | `/centers/:id/contract-template` | superadmin, center_admin, owner |
+| `PUT` | `/centers/:id/contract-template` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/invoices/:invId/act.pdf` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/invoices/:invId/invoice.pdf` | superadmin, center_admin, owner |
+| `GET` | `/centers/:id/payments/:pid/receipt.pdf` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/centers/:id/salary/teachers/:sid/statement.pdf` | superadmin, center_admin, owner |
+| `GET` | `/me/children/:sid/contract.pdf` | parent |
+| `GET` | `/me/children/:sid/payments/:pid/receipt.pdf` | parent |
+| `GET` | `/me/payments/:pid/receipt.pdf` | student |
+| `GET` | `/me/teacher/salary/statement.pdf` | teacher |
+
+#### feedback
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/centers/:id/ratings` | superadmin, center_admin, owner, admin |
+| `GET` | `/me/children/:sid/ratings` | parent |
+| `POST` | `/me/children/:sid/ratings` | parent |
+| `GET` | `/me/ratings` | student |
+| `POST` | `/me/ratings` | student |
+| `GET` | `/me/teacher/ratings` | teacher |
+
+#### homework
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/me/children/:sid/homeworks` | parent |
+| `GET` | `/me/homeworks` | student |
+| `POST` | `/me/homeworks/:hid/submit` | student |
+| `GET` | `/me/teacher/groups/:id/homeworks` | teacher |
+| `POST` | `/me/teacher/groups/:id/homeworks` | teacher |
+| `GET` | `/me/teacher/homeworks/:hid/files/:fid` | teacher |
+| `GET` | `/me/teacher/homeworks/:hid/submissions` | teacher |
+| `POST` | `/me/teacher/homeworks/:hid/submissions/:sid/review` | teacher |
+
+#### invites
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/centers/:id/staff/invites` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/staff/invites` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/staff/invites/:iid/revoke` | superadmin, center_admin, owner, admin |
+| `GET` | `/me/invites` | любая авторизованная роль |
+| `POST` | `/me/invites/:iid/accept` | любая авторизованная роль |
+| `POST` | `/me/invites/:iid/decline` | любая авторизованная роль |
+
+#### messaging
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/me/chats` | любая авторизованная роль |
+| `POST` | `/me/chats` | любая авторизованная роль |
+| `GET` | `/me/chats/:did/messages` | любая авторизованная роль |
+| `POST` | `/me/chats/:did/messages` | любая авторизованная роль |
+| `POST` | `/me/chats/:did/read` | любая авторизованная роль |
+| `GET` | `/me/chats/unread` | любая авторизованная роль |
+| `GET` | `/me/contacts` | любая авторизованная роль |
+
+#### profile
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `POST` | `/me/children/:sid/photo` | parent |
+| `POST` | `/me/children/:sid/photo/:fid/confirm` | parent |
+| `GET` | `/me/children/:sid/profile` | parent |
+| `PATCH` | `/me/children/:sid/profile` | parent |
+| `GET` | `/me/profile` | любая авторизованная роль |
+| `PATCH` | `/me/profile` | любая авторизованная роль |
+| `DELETE` | `/me/profile/avatar` | любая авторизованная роль |
+| `POST` | `/me/profile/avatar` | любая авторизованная роль |
+| `POST` | `/me/profile/avatar/:fid/confirm` | любая авторизованная роль |
+| `POST` | `/me/profile/password` | любая авторизованная роль |
+| `POST` | `/me/profile/phone` | любая авторизованная роль |
+| `POST` | `/me/profile/phone/confirm` | любая авторизованная роль |
+
+#### rewards
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/centers/:id/reward-orders` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/reward-orders/:oid/cancel` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/reward-orders/:oid/issue` | superadmin, center_admin, owner, admin |
+| `GET` | `/me/children/:sid/reward-orders` | parent |
+| `GET` | `/me/children/:sid/rewards` | parent |
+| `POST` | `/me/children/:sid/rewards/:rid/redeem` | parent |
+| `GET` | `/me/reward-orders` | student |
+| `GET` | `/me/rewards` | student |
+| `POST` | `/me/rewards/:rid/redeem` | student |
+
+#### schedule
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/centers/:id/rooms` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/rooms` | superadmin, center_admin, owner, admin |
+| `PATCH` | `/centers/:id/rooms/:rid` | superadmin, center_admin, owner, admin |
+| `GET` | `/centers/:id/schedule/exceptions` | superadmin, center_admin, owner, admin |
+| `POST` | `/centers/:id/schedule/exceptions` | superadmin, center_admin, owner, admin |
+| `DELETE` | `/centers/:id/schedule/exceptions/:eid` | superadmin, center_admin, owner, admin |
+
+#### stories
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/me/children/:sid/stories` | parent |
+| `GET` | `/me/stories` | student |
+| `DELETE` | `/me/stories/:sid/reaction` | student, parent |
+| `PUT` | `/me/stories/:sid/reaction` | student, parent |
+| `GET` | `/me/teacher/lessons/:id/story` | teacher |
+| `PUT` | `/me/teacher/lessons/:id/story` | teacher |
+
+#### transfers
+
+| Метод | Путь | Доступ |
+|:--|:--|:--|
+| `GET` | `/centers/:id/transfer-requests` | superadmin, center_admin, owner, admin, cashier |
+| `POST` | `/centers/:id/transfer-requests/:rid/confirm` | superadmin, center_admin, owner, admin, cashier |
+| `POST` | `/centers/:id/transfer-requests/:rid/reject` | superadmin, center_admin, owner, admin, cashier |
+| `GET` | `/me/children/:sid/transfer-requests` | parent |
+| `POST` | `/me/children/:sid/transfer-requests` | parent |
+| `POST` | `/me/children/:sid/transfer-requests/:rid/withdraw` | parent |
 
 <!-- routes:end -->
 

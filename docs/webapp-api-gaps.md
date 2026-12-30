@@ -31,29 +31,12 @@ Web-приложение преподавателя, ученика и роди�
 
 | Пробел | Что не так | Этап `backend.md` |
 |:--|:--|:--|
-| Занятие по слоту расписания | `GET /me/teacher/schedule` отдаёт слоты с `lessonId: null`, если занятие не создано администратором; начать такое занятие нельзя, автоматического создания нет | B16 |
-| Шкала оценок центра | Сервер принимает оценку 0..100 и не отдаёт шкалу центра (5- или 100-балльную, `LRN-TCH-020`) | B2 |
-| Тема занятия | Поля темы в DTO преподавателя нет (`LRN-TCH-010`: сводка «указана ли тема») | B2 |
-| Тесты | Только один верный вариант; нет списка тестов преподавателя и результатов, срока, пометки «Экзамен»; повторная сдача заменяет результат вопреки одной попытке (`BR-048`) | B4 |
-| Материалы | Только структура программы, без файлов и ссылок на просмотр | B1 |
-| История баллов ребёнка | Маршрута для родителя нет, есть только баланс `finance.coin` | B9 |
+| — | Пробелов нет | — |
 
 ### 3.2 Новое в спецификации 2.20
 
 | Функция | Требования | Этап |
 |:--|:--|:--|
-| Домашние задания: создание, сдача (текст и файл), проверка, просмотр родителем; загрузка файла учеником (`/centers/{id}/files` открыт только владельцу) | `LRN-TCH-050`, `BR-047` | B3 |
-| Курсы преподавателя, «Каталог центра», курс группы | `LRN-TCH-030`, `BR-042`, `BR-043` | B1 |
-| История урока и реакции | `LRN-TCH-060` | B5 |
-| Чат | `LRN-CHT-010`, `BR-049` | B8 |
-| Профиль: фото, имя, язык, пароль, смена телефона, фото ребёнка | `SYS-ACC-050`, `BR-050` | B7 |
-| Входящие приглашения в штат | `SYS-ACC-040`, `BR-041` | B6 |
-| Каталог наград и обмен баллов для ученика и родителя | `CTR-CIN-020`, `BR-055` | B9 |
-| Оценка занятия, курса и центра один раз | `LRN-PRN-040`, `BR-051` | B10 |
-| Достижения | `LRN-PRN-050`, `BR-052` | B11 |
-| Онлайн-оплата родителем через эквайринг центра | `CTR-FIN-060` | B12 |
-| Заявка родителя о переводе | `CTR-FIN-065`, `BR-053` | B13 |
-| Способ получения зарплаты, реквизиты маской, справка о доходе | `CTR-PAY-040`, `BR-054` | B14 |
 
 ## 4. Приложение отстаёт от сервера
 
@@ -63,6 +46,27 @@ Web-приложение преподавателя, ученика и роди�
 
 ## 5. Закрыто
 
+- Шкала оценок (`BR-057`): занятие в журнале преподавателя отдаёт `gradeScale` центра (5 или 100), оценка вне шкалы — `400 fields.grade`; у отметки и сдачи ДЗ есть `gradeScale` — шкала, по которой поставлена оценка. Старые оценки показывать в их шкале («4 из 5»).
+- Файлы сдачи ДЗ (`BR-058`): ученик загружает файл `POST /me/files {contentType, sizeBytes}` → загрузка по `uploadUrl` → `POST /me/files/{fid}/confirm`, затем `POST /me/homeworks/{hid}/submit {text, fileIds}` (до 3 файлов по 10 МБ: PNG, JPEG, PDF, Word, Excel, PowerPoint). Преподаватель открывает файл сдачи через `GET /me/teacher/homeworks/{hid}/files/{fid}` → `{url}`. У задания `acceptLate`: при `false` сдача после срока — `409`.
+- Тема занятия из программы курса (`BR-059`): `PUT /me/teacher/lessons/{id}/topic {courseItemId}` подставляет название урока программы; у занятия поле `courseItemId`. Ученик и родитель видят `topic` у начатого занятия в расписании.
+- PDF (`BR-061`): ученик — `GET /me/payments/{pid}/receipt.pdf`; родитель — `GET /me/children/{sid}/payments/{pid}/receipt.pdf`, договор `GET /me/children/{sid}/contract.pdf` (`409`, пока центр не добавил текст); преподаватель — справка о выплатах `GET /me/teacher/salary/statement.pdf?from=&to=`. Ответ — файл `application/pdf`, скачивать с токеном (`fetch` + `Blob`), а не обычной ссылкой.
+
+- Заявка на пробный урок из приложения (`LRN-CAT-010`, `BR-056`): `POST /me/trial-requests {centerId, groupId?, childName, note?}`, `GET /me/trial-requests` со статусом и датой пробного. Экран — работа приложения.
+- Исключения расписания (`CTR-SCH-010`): `GET /me/teacher/schedule` и слоты журнала и ученика учитывают каникулы (слота нет), переносы (слот в новый день, поле `movedFrom`) и замены на период (слот у преподавателя замены, у основного его нет; «Начать урок» основного — `409`). Показ метки «Перенесено с …» — работа приложения.
+- Входящие приглашения в штат (`SYS-ACC-040`, `BR-041`): `GET /me/invites`, `POST /me/invites/{iid}/accept|decline`; после принятия новая роль появляется в выборе центра и роли при следующем входе.
+- Чат (`LRN-CHT-010`, `BR-049`): `GET /me/contacts`, `GET/POST /me/chats`, `GET /me/chats/unread`, `GET/POST /me/chats/{did}/messages` (курсор `before`/`after`, отправка с `Idempotency-Key`), `POST /me/chats/{did}/read`. Новые сообщения — опросом списка или `after` (push-канала нет).
+- Профиль (`SYS-ACC-050`, `BR-050`): `GET/PATCH /me/profile`, аватар (`POST /me/profile/avatar` → загрузка по ссылке → `…/{fileId}/confirm`), смена телефона по коду (`POST /me/profile/phone`, `…/phone/confirm`), пароль сотрудника (`POST /me/profile/password`), профиль и фото ребёнка (`/me/children/{sid}/profile`, `/me/children/{sid}/photo`).
+- История урока (`LRN-TCH-060`): преподаватель — `GET/PUT /me/teacher/lessons/{id}/story` (только в окне отметок); ученик — `GET /me/stories`, родитель — `GET /me/children/{sid}/stories`; реакция — `PUT/DELETE /me/stories/{storyId}/reaction` (набор `like`, `love`, `clap`, `smile`, `wow`).
+- Зарплата преподавателя (`CTR-PAY-040`, `BR-054`): `GET/PUT /me/teacher/payout-method` (только маска), `GET /me/teacher/salary/months?from=&to=` (статусы месяцев), `GET /me/teacher/income-certificate?from=&to=` (данные справки), справка о выплатах в PDF — `GET /me/teacher/salary/statement.pdf?from=&to=`.
+- Онлайн-оплата (`CTR-FIN-060`): `POST /me/children/{sid}/charges/{cid}/pay-online` (`Idempotency-Key`) → переход по `redirectUrl` на страницу провайдера; статус — `GET /me/children/{sid}/payment-intents/{iid}`. Кнопку «Оплатить картой» показывать, только если ответ не `409` «не подключена».
+- Заявка о переводе (`CTR-FIN-065`, `BR-053`): `POST/GET /me/children/{sid}/transfer-requests` (`Idempotency-Key`, `TX_DUPLICATE` под полем номера), `POST …/{rid}/withdraw`; статусы `pending`, `confirmed`, `rejected` (с причиной), `withdrawn`.
+- Награды (`CTR-CIN-020`, `BR-055`): ученик — `GET /me/rewards`, `POST /me/rewards/{rid}/redeem` (`Idempotency-Key`), `GET /me/reward-orders`; родитель — то же под `/me/children/{sid}/…`. Ответ каталога содержит баланс баллов ребёнка.
+- Оценки (`BR-051`): `POST/GET /me/ratings` (ученик), `POST/GET /me/children/{sid}/ratings` (родитель) — объект `lesson|course|center`, один раз (`409` на повтор); `GET /me/teacher/ratings` — средние без имён. Ежемесячный опрос (`NpsCard`, `/me/nps`) больше не нужен.
+- Достижения (`LRN-PRN-050`, `BR-052`): `GET /me/achievements`, `GET /me/children/{sid}/achievements`, `GET /me/teacher/groups/{id}/achievements?period=`; рассчитываются воркером за прошлый месяц.
+- Тесты (`BR-048`): вопросы `single`, `multi`, `short`, одна попытка (`409` на повтор), срок `deadline`, пометка `isExam`; у преподавателя — список тестов группы со сводкой (`GET /me/teacher/groups/{id}/tests`) и результаты учеников (`GET /me/teacher/tests/{id}/results`). Ответ ученика по вопросу — число, массив чисел или строка.
+- Домашние задания (`LRN-TCH-050`, `BR-047`): преподаватель — `POST/GET /me/teacher/groups/{id}/homeworks`, `GET /me/teacher/homeworks/{hid}/submissions`, `POST …/submissions/{sid}/review`; ученик — `GET /me/homeworks`, `POST /me/homeworks/{hid}/submit`; родитель — `GET /me/children/{sid}/homeworks`. Файлы сдачи — см. «Файлы сдачи ДЗ» выше (`fileIds` вместо прежнего `fileId`).
+- Курсы (`LRN-TCH-030`, `BR-042`, `BR-043`): «Мои курсы» — `GET/POST /me/teacher/courses`, структура — `/courses/{id}/…` (преподаватель правит свои личные курсы), передача в центр — `POST /me/teacher/courses/{id}/transfer`, «Каталог центра» — `GET /me/teacher/catalog`, курс группы — `PUT/DELETE /me/teacher/groups/{id}/course`; у группы `courseId`, `courseTitle`. Ученик получает программу прикреплённого курса группы (`GET /me/materials`). Файлов у материалов по-прежнему нет: только структура (тип, название).
+- Занятие по слоту расписания: `POST /me/teacher/groups/{id}/lessons/start {date}` начинает урок по слоту своей группы на сегодня, создавая занятие, если центр его не создал. В `GET /me/teacher/schedule` у такого слота `lessonId: null` — кнопка «Начать урок» вызывает этот маршрут, а не `/me/teacher/lessons/{id}/start`.
 - Окно отметок `BR-046`: `PUT /me/teacher/lessons/{id}/attendance` до «Начать урок» отвечает `409 CONFLICT` «Сначала начните урок», после «Закончить урок» + 1 час — `409 CONFLICT` «Журнал занятия закрыт» (время сервера). Занятие в ответах получает `editable` и `editableUntil` (момент закрытия окна у завершённого занятия, иначе `null`): интерфейс показывает режим «только чтение» по этим полям, а не считает окно сам.
 
 ## Где смотреть в приложении
