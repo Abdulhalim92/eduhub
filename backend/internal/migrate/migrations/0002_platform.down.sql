@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS files;
+DROP TABLE IF EXISTS branch_submissions;
+DROP TABLE IF EXISTS branches;
+DROP TABLE IF EXISTS support_sessions;
+DROP TABLE IF EXISTS connect_requests;
+DROP TABLE IF EXISTS center_integrations;
+DROP TABLE IF EXISTS center_profiles;
+DROP TABLE IF EXISTS platform_settings;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS centers;
+DROP TABLE IF EXISTS managers;
+DROP TABLE IF EXISTS plans;

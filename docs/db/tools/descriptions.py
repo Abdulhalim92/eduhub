@@ -5,7 +5,7 @@ TABLES = {
  'plans': ('Тарифы платформы: цена, лимиты (сотрудники, хранилище, филиалы) и включённые модули.', 'PLT-TRF'),
  'managers': ('Менеджеры платформы, которые сопровождают центры (закрепляются за центром в centers.manager_id).', 'PLT-CTR'),
  'centers': ('Учебные центры, подключённые к платформе: тариф, баланс на платформе, подписка, использование лимитов, статус.', 'PLT-CTR, BR-034'),
- 'platform_settings': ('Настройки платформы в формате ключ–значение; допустимые ключи задаются в коде. Первый ключ — возраст самостоятельного входа ребёнка.', 'Q-037, BR-036'),
+ 'platform_settings': ('Настройки платформы в формате ключ–значение; допустимые ключи задаются в коде. Первый ключ — возраст самостоятельного входа ребёнка.', 'BR-036'),
  'center_profiles': ('Публичный профиль центра для каталога: направление, описание, год основания, логотип и баннер. Одна строка на центр.', 'CTR-*'),
  'center_integrations': ('Включение интеграций (SMS, Telegram, push, эквайринг) для отдельного центра. Нет строки — интеграция выключена; ключи шлюзов хранятся в конфиге окружения.', 'PLT-CTR-040'),
  'sms_packages': ('Каталог SMS-пакетов, которые платформа продаёт центрам.', 'PLT-SMS'),
@@ -21,7 +21,7 @@ TABLES = {
  'connect_requests': ('Заявки на подключение нового центра. Самостоятельной регистрации нет: SuperAdmin рассматривает заявку и создаёт центр.', 'PLT-CTR-070, PLT-CTR-020'),
  'students': ('Ученики центра: контакты, группа, баллы, переплата, привязка к аккаунту. Единственная таблица с включённым RLS.', 'CTR-*, LRN-PRN-010'),
  'student_guardians': ('Связь родителя или опекуна (аккаунт) с учеником. У ребёнка может быть несколько родителей, у родителя — несколько детей.', 'LRN-PRN-010/020, BR-036'),
- 'staff': ('Сотрудники центра (преподаватели и администраторы): роль, статус, даты найма и увольнения.', 'CTR-*'),
+ 'staff': ('Сотрудники центра (преподаватели, администраторы и кассиры): роль, филиал, статус, даты найма и увольнения.', 'CTR-*'),
  'courses': ('Курсы магазина методик: платформенные (owner_center_id = NULL) и собственные курсы центров. Программа (модули → уроки → материалы) хранится JSONB-документом.', 'BR-014, BR-015'),
  'course_access': ('Доступы центров к курсам магазина: источник (счёт, баланс, бонус), отзыв, версия курса на момент передачи. Один активный доступ на пару центр–курс.', 'BR-014, BR-015'),
  'course_requests': ('Заявки центров на покупку курса из магазина и решение по ним.', 'Маркетплейс'),
@@ -30,7 +30,7 @@ TABLES = {
  'groups': ('Учебные группы центра: курс, филиал, преподаватель, расписание, вместимость, цена и правила начисления баллов.', 'CTR-GRP-010, BR-028'),
  'lessons': ('Конкретные занятия группы: автоматически из расписания или внеплановые. Одно занятие на группу в день.', 'LRN-TCH'),
  'attendance': ('Отметки посещаемости и оценки ученика на занятии. Одна строка на пару занятие–ученик.', 'LRN-TCH'),
- 'teacher_shifts': ('Смены преподавателя с гео-чек-ином: начало, конец, координаты, филиал.', 'LRN-TCH-010'),
+
  'tests': ('Тесты с автопроверкой для группы или занятия; вопросы с вариантами и правильным ответом в JSONB.', 'LRN-TCH-030'),
  'test_submissions': ('Ответы ученика на тест и результат автопроверки в процентах. Одна попытка на пару тест–ученик.', 'LRN-TCH-030'),
  'files': ('Метаданные файлов центра. Содержимое лежит в объектном хранилище по storage_key, загрузка и скачивание — по предподписанным ссылкам.', 'ADR 0019'),
@@ -41,7 +41,7 @@ TABLES = {
  'payments': ('Платежи учеников в кассу центра: сумма, скидка баллами, способ оплаты, смена, возврат, сверка, привязка к начислению. Деньги центра отделены от баланса на платформе.', 'CTR-FIN, BR-022, BR-029, BR-033, BR-040'),
  'charges': ('Начисления ученику за месяц по связке ученик + группа. Долг = total − paid; просрочка — с 1-го числа следующего месяца.', 'CTR-FIN-050, BR-028/029/032'),
  'lesson_balances': ('Оплаченные, но ещё не проведённые уроки ученика в группе.', 'CTR-FIN'),
- 'topup_requests': ('Запросы центра на пополнение баланса на платформе. Пополнение проводит платформа, после чего запрос закрывается.', 'Q-018, CTR-STL-010'),
+ 'topup_requests': ('Запросы центра на пополнение баланса на платформе. Пополнение проводит платформа, после чего запрос закрывается.', 'CTR-STL-010'),
  'discount_rules': ('Правила ручных скидок, которые задаёт владелец центра: процент или фиксированная сумма, срок действия.', 'CTR-FIN-100, BR-037'),
  'discount_assignments': ('Назначение правила скидки ученику администратором, причина обязательна. Одно активное назначение правила на ученика.', 'CTR-FIN-100, BR-037'),
  'acquiring_connections': ('Подключения центра к эквайрингу: публичный токен в адресе вебхука и секрет подписи, зашифрованный AES-GCM.', 'INT-ACQ-010, NFR-SEC-040'),
@@ -55,10 +55,10 @@ TABLES = {
  'asset_issues': ('Выдача инвентаря ученику или сотруднику с отметкой возврата.', 'CTR-AST-010'),
  'salary_schemes': ('Схемы оплаты преподавателя: фикс за занятие, за присутствующего ученика или процент от выручки. Схема по умолчанию или для конкретной группы.', 'CTR-PAY'),
  'salary_accruals': ('Начисления зарплаты преподавателю за проведённое занятие. Одно начисление на занятие.', 'CTR-PAY'),
- 'salary_entries': ('Ручные записи зарплаты за период: аванс, штраф, премия с обязательной причиной.', 'CTR-PAY-030, Q-030'),
- 'salary_payouts': ('Отметки выплаты зарплаты за период (ведомость закрыта). Одна на центр, преподавателя и период.', 'CTR-PAY-030, Q-030'),
+ 'salary_entries': ('Ручные записи зарплаты за период: аванс, штраф, премия с обязательной причиной.', 'CTR-PAY-030'),
+ 'salary_payouts': ('Отметки выплаты зарплаты за период (ведомость закрыта). Одна на центр, преподавателя и период.', 'CTR-PAY-030'),
  'coin_rules': ('Автоправила начисления баллов: порог успеваемости в процентах, размер награды, охват (центр, курс, группа).', 'CTR-CIN'),
- 'coin_rule_grants': ('Факты начисления баллов по автоправилам. Обеспечивают идемпотентность ночного пересчёта: не чаще раза за период на ученика.', 'CTR-CIN-010, Q-019'),
+ 'coin_rule_grants': ('Факты начисления баллов по автоправилам. Обеспечивают идемпотентность ночного пересчёта: не чаще раза за период на ученика.', 'CTR-CIN-010'),
  'rewards': ('Каталог поощрений, которые ученик покупает за баллы.', 'CTR-RWD'),
  'point_grants': ('Бонусные баллы, которые преподаватель выдал ученику в группе (в пределах бюджета группы).', 'LRN-TCH-040'),
  'point_lots': ('Баллы ученика лотами со сроком действия. Списание по сроку (FIFO), остаток истёкшего лота сгорает. Источник истины; students.coin — кэш суммы.', 'CTR-FIN-030, BR-030'),
@@ -102,7 +102,7 @@ COLS = {
  'plans.price_diram': 'Цена тарифа за период в дирамах.', 'plans.limit_staff': 'Лимит сотрудников.',
  'plans.limit_storage_gb': 'Лимит файлового хранилища, ГБ.', 'plans.limit_branches': 'Лимит филиалов.',
  'plans.module_payroll': 'Включён модуль зарплат.', 'plans.module_inventory': 'Включён модуль инвентаря.',
- 'plans.module_crm': 'Включён модуль CRM (лиды).', 'plans.module_geo': 'Включён гео-чек-ин смен.',
+ 'plans.module_crm': 'Включён модуль CRM (лиды).',
  'plans.active': 'Тариф доступен для выбора.',
  # managers
  'managers.name': 'Имя менеджера платформы, уникально.', 'managers.active': 'Менеджер работает.',
@@ -110,7 +110,7 @@ COLS = {
  'centers.name': 'Название центра, уникально на платформе.', 'centers.city': 'Город.', 'centers.owner': 'Имя владельца центра.',
  'centers.phone': 'Контактный телефон центра.', 'centers.plan_id': 'Текущий тариф.',
  'centers.balance_diram': 'Баланс центра на платформе в дирамах; кэш, источник истины — ledger.',
- 'centers.overdraft_limit_diram': 'Лимит овердрафта; в первой версии всегда 0 (BR-005/BR-006).',
+ 'centers.overdraft_limit_diram': 'Лимит овердрафта; в первой версии всегда 0 (BR-005/BR-006).', 'centers.grade_scale': 'Шкала оценок центра: 5 или 100, по умолчанию 5; меняет владелец (BR-057).', 'centers.contract_template': 'Текст договора с родителем с полями {ребёнок}, {родитель}, {группа}, {цена}, {дата}; пусто — договор не формируется (BR-061).',
  'centers.staff_used': 'Сколько сотрудников использовано из лимита тарифа.', 'centers.storage_used_gb': 'Занятый объём хранилища, ГБ (по факту загруженных файлов).',
  'centers.branches_used': 'Сколько филиалов использовано из лимита.', 'centers.last_login_at': 'Последний вход в кабинет центра; NULL — ещё не входил.',
  'centers.lessons_7d': 'Число занятий за последние 7 дней, метрика активности (по названию).',
@@ -134,7 +134,7 @@ COLS = {
  'sms_sales.package_id': 'Проданный пакет.', 'sms_sales.sms': 'Сколько SMS начислено.', 'sms_sales.remaining': 'Остаток неизрасходованных SMS.',
  'sms_sales.price_diram': 'Цена на момент продажи.', 'sms_sales.bought_at': 'Когда куплен пакет.', 'sms_sales.status': 'paid — оплачен, bonus — подарен.',
  # branch_submissions
- 'branch_submissions.branch': 'Название филиала.', 'branch_submissions.city': 'Город.', 'branch_submissions.district': 'Район.',
+ 'branch_submissions.city': 'Город.', 'branch_submissions.district': 'Район.',
  'branch_submissions.address': 'Адрес.', 'branch_submissions.phone': 'Телефон филиала.', 'branch_submissions.gps_lat': 'Широта, указанная центром.',
  'branch_submissions.gps_lng': 'Долгота, указанная центром.', 'branch_submissions.geo_lat': 'Широта по геокодеру.', 'branch_submissions.geo_lng': 'Долгота по геокодеру.',
  'branch_submissions.desc_ru': 'Описание на русском.', 'branch_submissions.desc_tj': 'Описание на таджикском.', 'branch_submissions.desc_en': 'Описание на английском.',
@@ -191,7 +191,7 @@ COLS = {
  'nps_responses.period': 'Для monthly — первое число месяца.', 'nps_responses.stars': 'Оценка 1–5.', 'nps_responses.comment': 'Комментарий к оценке.',
  'nps_responses.alert': 'Оценка 1–3 — сигнал директору.',
  # groups
- 'groups.name': 'Название группы.', 'groups.course': 'Курс или предмет (текстом).', 'groups.branch': 'Филиал (текстом).',
+ 'groups.name': 'Название группы.', 'groups.course': 'Курс или предмет (текстом).',
  'groups.status': 'active или archived.', 'groups.days': 'Дни недели через запятую, 0–6, например "0,2,4".', 'groups.start_time': 'Время начала занятия (строкой).',
  'groups.duration_min': 'Длительность занятия, минуты.', 'groups.hw_points': 'Баллы за домашнее задание.', 'groups.visit_points': 'Баллы за посещение.',
  'groups.exam_day': 'День экзамена (по названию).', 'groups.exam_points': 'Баллы за экзамен.', 'groups.capacity': 'Вместимость группы.',
@@ -200,13 +200,13 @@ COLS = {
  'lessons.date': 'Дата занятия.', 'lessons.start_time': 'Время начала.', 'lessons.duration_min': 'Длительность, минуты.',
  'lessons.status': 'planned — запланировано, conducted — проведено.', 'lessons.ad_hoc': 'Внеплановое занятие, создано вручную.', 'lessons.conducted_at': 'Когда отмечено проведённым.',
  'attendance.status': 'Присутствовал, опоздал, отсутствовал или уважительная причина.', 'attendance.late_min': 'Опоздание, минуты.',
- 'attendance.grade': 'Оценка за занятие; NULL — без оценки.', 'attendance.tags': 'Метки преподавателя (строкой, по названию).',
- 'teacher_shifts.branch': 'Филиал.', 'teacher_shifts.started_at': 'Начало смены.', 'teacher_shifts.gps_lat': 'Широта при чек-ине.',
- 'teacher_shifts.gps_lng': 'Долгота при чек-ине.', 'teacher_shifts.ended_at': 'Конец смены; NULL — смена открыта.',
+ 'attendance.grade': 'Оценка за занятие от 0 до шкалы центра; NULL — без оценки.', 'attendance.grade_scale': 'Шкала, по которой поставлена оценка: 5 или 100; NULL — оценки нет (BR-057).', 'attendance.tags': 'Метки преподавателя (строкой, по названию).',
+
+
  'tests.title': 'Название теста.', 'tests.questions': 'Вопросы: [{text, options[], correct}].',
  'test_submissions.test_id': 'Тест.', 'test_submissions.answers': 'Ответы ученика (JSONB).', 'test_submissions.score_pct': 'Результат, %.', 'test_submissions.graded_at': 'Когда проверено.',
  # files / notifications
- 'files.kind': 'Назначение файла (по названию).', 'files.content_type': 'MIME-тип.', 'files.size_bytes': 'Размер, байт.',
+ 'files.kind': 'Назначение файла (по названию); homework — файл сдачи ДЗ учеником.', 'files.student_id': 'Ученик, загрузивший файл для сдачи ДЗ (BR-058); NULL — файл сотрудника центра.', 'files.content_type': 'MIME-тип.', 'files.size_bytes': 'Размер, байт.',
  'files.storage_key': 'Ключ объекта в хранилище, уникален.', 'files.status': 'pending — ожидает загрузки, uploaded — загружен.',
  'notifications.center_id': 'Центр-источник; NULL — уведомление платформы.', 'notifications.event_key': 'Ключ события для идемпотентности, уникален.',
  'notifications.channel': 'Канал доставки.', 'notifications.template_key': 'Шаблон сообщения.', 'notifications.lang': 'Язык сообщения.',
@@ -259,7 +259,7 @@ COLS = {
  'cash_settings.center_id': 'Центр (одна строка на центр).', 'cash_settings.coin_rate': 'Сколько баллов равны 1 сомони.',
  'cash_settings.max_discount_pct': 'Максимальная доля оплаты баллами, %.', 'cash_settings.coin_ttl_days': 'Срок жизни новых лотов баллов, дни.',
  'cash_settings.large_reversal_somoni': 'Порог крупного сторно в сомони: от этой суммы поднимается сигнал security.alert; 0 — выключено.',
- 'cash_shifts.cashier_name': 'Кассир.', 'cash_shifts.opened_at': 'Открытие смены.', 'cash_shifts.closed_at': 'Закрытие смены.', 'cash_shifts.status': 'open или closed.',
+ 'cash_shifts.cashier_name': 'Кассир.', 'cash_shifts.branch_id': 'Филиал кассира (BR-038); NULL — смена владельца на весь центр.', 'cash_shifts.opened_by': 'Аккаунт, открывший смену: одна открытая смена на кассира.', 'expenses.branch_id': 'Филиал расхода (BR-038); NULL — расход центра, виден только владельцу.', 'students.branch_id': 'Филиал ученика (BR-038): задаётся при создании администратором; NULL — виден только владельцу.', 'cash_shifts.opened_at': 'Открытие смены.', 'cash_shifts.closed_at': 'Закрытие смены.', 'cash_shifts.status': 'open или closed.',
  'expenses.category': 'Категория расхода.', 'expenses.amount_diram': 'Сумма расхода.', 'expenses.spent_on': 'Дата расхода.',
  'expenses.period': 'Для созданных из шаблона — первое число месяца.', 'expenses.recurring_id': 'Шаблон, из которого создан расход.',
  'expenses.status': 'active или reversed (сторнирован).', 'expenses.reversal_reason': 'Причина сторно.', 'expenses.reversed_at': 'Когда сторнирован.',
@@ -293,7 +293,7 @@ COLS = {
  # audit
  'audit_log.at': 'Время события.', 'audit_log.ip': 'IP-адрес.', 'audit_log.device': 'Устройство или клиент.', 'audit_log.action': 'Действие.',
  'audit_log.entity_type': 'Тип изменённого объекта.', 'audit_log.entity_id': 'id объекта.', 'audit_log.entity_name': 'Название объекта для истории.',
- 'audit_log.before': 'Состояние до изменения (JSONB).', 'audit_log.after': 'Состояние после изменения (JSONB).', 'audit_log.reason': 'Причина изменения.',
+ 'audit_log.before': 'Состояние до изменения (JSONB).', 'audit_log.after': 'Состояние после изменения (JSONB).', 'audit_log.reason': 'Причина изменения.', 'audit_log.center_id': 'Центр записи (журнал центра, BR-060); входит в хеш-цепочку; NULL — событие платформы без центра.',
  'audit_log.prev_hash': 'Хеш предыдущей строки цепочки.', 'audit_log.hash': 'sha256(prev_hash || канонический payload) — защита от подделки.',
 }
 
@@ -310,13 +310,13 @@ COLS.update({
  'branches.suspended_at': 'Когда филиал приостановлен; NULL — действует.',
  'branch_submissions.branch_id': 'Филиал, к которому относится заявка на публикацию.',
  'groups.branch_id': 'Филиал, в котором занимается группа.',
- 'teacher_shifts.branch_id': 'Филиал, в котором открыта смена.',
+
  'staff.suspended_reason': 'Причина приостановки сотрудника сверх лимита тарифа: plan_downgrade или plan_change.',
  'staff.suspended_at': 'Когда сотрудник приостановлен; NULL — не приостановлен.',
  'staff.account_id': 'Аккаунт сотрудника по телефону для входа в Web-приложение; NULL — не привязан.',
  'centers.downgraded_at': 'Когда центр автоматически переведён на тариф «Старт» при неоплате; NULL — не переводился.',
  'invoices.accept_suspension': 'При смене тарифа подтверждена приостановка сотрудников и филиалов сверх лимита.',
- 'lessons.started_at': 'Когда преподаватель нажал «Начать урок»; фактическая длительность = conducted_at − started_at.',
+ 'lessons.started_at': 'Когда преподаватель нажал «Начать урок»; фактическая длительность = conducted_at − started_at.', 'lessons.topic': 'Тема занятия: свободный текст до 200 символов или название урока программы курса; пустая — не указана; ученику и родителю видна после «Начать урок» (LRN-TCH-010, BR-059).', 'lessons.course_item_id': 'Урок программы курса группы (id в courses.content), из которого взята тема; NULL — свободный текст (BR-059).',
 })
 
 # Миграция 0059: деньги в сомони NUMERIC(14,2) (BR-027). Описание колонки *_somoni берётся из прежней *_diram,
@@ -331,3 +331,43 @@ for _c in [c for c in list(COMMON) if c.endswith('_diram')]:
     COMMON.setdefault(_c[:-len('_diram')] + '_somoni', 'Сумма в сомони с точностью до дирама.')
     COMMON[_c] = _LEGACY.format(_c[:-len('_diram')] + '_somoni')
 COLS['cash_settings.large_reversal_somoni'] = 'Порог крупного сторно в сомони с точностью до дирама: от этой суммы поднимается сигнал security.alert; 0 — выключено.'
+TABLES['support_sessions'] = ('Сессии режима поддержки: SuperAdmin входит в кабинет центра только при активной сессии (30 минут), только на чтение и без финансов центра. У каждой сессии причина входа.', 'PLT-CTR-050, BR-022')
+COLS.update({'support_sessions.user_id': 'SuperAdmin (users.id), вошедший в режим поддержки.', 'support_sessions.expires_at': 'Окончание сессии: после него кабинет центра закрыт для этого входа.'})
+TABLES['course_permissions'] = ('Разрешения преподавателям на курсы каталога центра: преподаватель видит в «Каталоге центра» и прикрепляет к своим группам только разрешённые курсы.', 'BR-043')
+COLS.update({'courses.owner_staff_id': 'Личный курс преподавателя (staff.id); NULL — курс платформы или каталога центра.', 'groups.course_id': 'Прикреплённый курс группы (BR-042); NULL — курс не прикреплён.', 'course_permissions.staff_id': 'Преподаватель центра, которому открыт курс.', 'course_permissions.granted_by': 'Кто выдал разрешение (users.id); NULL — сидер или неизвестно.'})
+TABLES['homeworks'] = ('Домашние задания группы: режим онлайн-сдачи (срок обязателен, оценка) или отметки преподавателя («Сдал/Не сдал»); режим не меняется. Копия ДЗ из курса группы помечена источником.', 'LRN-TCH-050, BR-047')
+TABLES['homework_submission_files'] = ('Файлы онлайн-сдачи ДЗ: до 3 файлов центра, загруженных самим учеником; пересдача заменяет набор.', 'LRN-TCH-050, BR-058')
+COLS.update({'homework_submission_files.submission_id': 'Сдача.', 'homework_submission_files.file_id': 'Файл центра, загруженный учеником.', 'homework_submission_files.position': 'Порядок файла в сдаче (1–3).'})
+TABLES['homework_submissions'] = ('Сдачи и проверка домашних заданий: строка появляется при первой сдаче или отметке, её отсутствие — «Не сдано». Пересдача до проверки заменяет ответ.', 'LRN-TCH-050, BR-047')
+COLS.update({'homeworks.mode': 'online — сдача в Web-приложении до срока с оценкой; teacher_mark — сдача вживую, отметка «Сдал/Не сдал».', 'homeworks.deadline': 'Срок сдачи; обязателен для онлайн-сдачи, после него сдача помечается «после срока».', 'homeworks.accept_late': 'Принимать сдачу после срока с пометкой; false — сдача после срока отклоняется (BR-058).', 'homeworks.source_course_id': 'Курс, из которого скопировано задание (BR-042); NULL — задание преподавателя.', 'homeworks.source_material_id': 'Материал программы курса, из которого скопировано задание.', 'homework_submissions.status': 'submitted, late (после срока), reviewed (оценено), marked (отметка преподавателя).', 'homework_submissions.grade': 'Оценка онлайн-сдачи от 0 до шкалы центра (BR-057).', 'homework_submissions.grade_scale': 'Шкала, по которой поставлена оценка: 5 или 100; NULL — оценки нет (BR-057).', 'homework_submissions.passed': '«Сдал» или «Не сдал» для задания с отметкой преподавателя.'})
+COLS.update({'homework_submissions.homework_id': 'Задание.', 'homework_submissions.text': 'Текст ответа ученика (онлайн-сдача).', 'homework_submissions.submitted_at': 'Время последней сдачи.', 'homework_submissions.comment': 'Комментарий преподавателя.', 'homework_submissions.reviewed_by_staff_id': 'Преподаватель, проверивший работу.', 'homework_submissions.reviewed_at': 'Время проверки или отметки.', 'homeworks.title': 'Название задания (2–200 символов).', 'homeworks.body': 'Описание задания.', 'homeworks.created_by_staff_id': 'Преподаватель, создавший задание (или прикрепивший курс при копировании).'})
+COLS.update({'tests.is_exam': 'Пометка «Экзамен»: учитывается в достижениях отдельно (BR-052).', 'tests.deadline': 'Срок сдачи теста; после него сдача отклоняется. NULL — без срока.'})
+TABLES['student_achievements'] = ('Достижения учеников по итогам месяца в группе: выдаёт только система (воркер) по журналу, тестам и ДЗ; при равенстве — всем лучшим. Уникальность делает повторный расчёт идемпотентным.', 'LRN-PRN-050, BR-052')
+COLS.update({'student_achievements.kind': 'best_grade, best_tests, best_exams, no_absences или best_homework.', 'student_achievements.period': 'Месяц ГГГГ-ММ (Asia/Dushanbe).', 'student_achievements.value': 'Результат: средний балл, процент, доля сданных вовремя ДЗ или число отметок.'})
+TABLES['ratings'] = ('Оценки проведённого занятия, курса группы и центра: один раз на объект от каждого родителя (за ребёнка) и ученика; 1–3 звезды — тревога директору.', 'LRN-PRN-040, BR-051')
+COLS.update({'ratings.author_account_id': 'Аккаунт автора (родитель или ученик со своим входом).', 'ratings.author_role': 'parent или student.', 'ratings.student_id': 'Ученик, за которого или которым поставлена оценка.', 'ratings.object_kind': 'lesson, course или center.', 'ratings.object_id': 'Занятие, курс или центр.', 'ratings.stars': 'Оценка от 1 до 5.', 'ratings.comment': 'Необязательный комментарий (до 1000 символов).'})
+TABLES['reward_orders'] = ('Заказы наград: баллы списаны лотами при оформлении (spends — из каких лотов и с каким сроком), выдача в центре или отмена с причиной и возвратом баллов лотами с исходным сроком.', 'CTR-CIN-020, BR-055')
+COLS.update({'rewards.description': 'Описание награды (до 600 символов).', 'rewards.image_file_id': 'Картинка награды (файл центра).', 'rewards.remaining': 'Остаток единиц; NULL — без ограничения.', 'reward_orders.reward_id': 'Награда.', 'reward_orders.student_id': 'Ученик, за чьи баллы оформлен заказ.', 'reward_orders.points': 'Списано баллов (цена награды на момент обмена).', 'reward_orders.status': 'pending (ожидает выдачи), issued (выдан), cancelled (отменён).', 'reward_orders.spends': 'Списанные лоты: id, количество, срок — для возврата при отмене.', 'reward_orders.ordered_by_account_id': 'Аккаунт заказчика (родитель или ученик).', 'reward_orders.ordered_by_role': 'parent или student.', 'reward_orders.issued_by': 'Кто выдал (users.id).', 'reward_orders.issued_at': 'Время выдачи.', 'reward_orders.cancel_reason': 'Причина отмены (обязательна, не короче 5 символов).', 'reward_orders.cancelled_by': 'Кто отменил (users.id).', 'reward_orders.cancelled_at': 'Время отмены.'})
+TABLES['transfer_requests'] = ('Заявки родителей о переводе: не платёж; подтверждение создаёт p2p-платёж «Принят» (payment_id), отклонение — с причиной. Номер транзакции уникален среди действующих заявок центра.', 'CTR-FIN-065, BR-053, BR-033')
+COLS.update({'transfer_requests.student_id': 'Ребёнок.', 'transfer_requests.group_id': 'Группа начисления.', 'transfer_requests.period': 'Месяц начисления (первое число).', 'transfer_requests.amount_somoni': 'Сумма перевода, сомони.', 'transfer_requests.tx_no': 'Номер транзакции перевода (уникален в центре, BR-033).', 'transfer_requests.card_last4': 'Последние 4 цифры карты или кошелька (только маска).', 'transfer_requests.transferred_on': 'Дата перевода.', 'transfer_requests.screenshot_file_id': 'Скриншот перевода (файл центра), необязательно.', 'transfer_requests.status': 'pending, confirmed, rejected или withdrawn.', 'transfer_requests.reason': 'Причина отклонения (видит родитель).', 'transfer_requests.decided_by': 'Кто подтвердил или отклонил (users.id).', 'transfer_requests.decided_at': 'Время решения.', 'transfer_requests.payment_id': 'Платёж, созданный при подтверждении.', 'transfer_requests.parent_account_id': 'Аккаунт родителя, подавшего заявку.'})
+TABLES['acquiring_intents'] = ('Намерения онлайн-оплаты начисления родителем: номер заказа у провайдера, сумма (остаток долга), статус; оплата по вебхуку создаёт платёж эквайринга с распределением на начисление.', 'CTR-FIN-060, INT-ACQ-010')
+COLS.update({'acquiring_connections.payment_url': 'Страница оплаты провайдера (https); пусто — без страницы.', 'acquiring_connections.webhook_format': 'Пути полей JSON вебхука провайдера (eventId, orderRef, amount, status, paidValue, …).', 'acquiring_intents.connection_id': 'Подключение эквайринга центра.', 'acquiring_intents.charge_id': 'Начисление месяца, которое оплачивается.', 'acquiring_intents.student_id': 'Ребёнок.', 'acquiring_intents.payer_account_id': 'Аккаунт родителя-плательщика.', 'acquiring_intents.amount_somoni': 'Сумма к оплате — остаток долга на момент создания.', 'acquiring_intents.order_ref': 'Номер заказа у провайдера (уникален).', 'acquiring_intents.status': 'created, paid, failed или expired.', 'acquiring_intents.payment_id': 'Платёж эквайринга после оплаты.', 'acquiring_intents.paid_at': 'Время оплаты.'})
+COLS.update({'acquiring_intents.expires_at': 'Срок жизни неоплаченного намерения (60 минут); после — «Истекло», поздняя оплата всё равно засчитывается.'})
+TABLES['staff_payout_methods'] = ('Способ получения зарплаты преподавателем в центре: реквизиты зашифрованы (secretbox), снаружи — маска; полностью видит только владелец.', 'CTR-PAY-040, BR-054')
+COLS.update({'staff_payout_methods.staff_id': 'Преподаватель.', 'staff_payout_methods.method': 'card, wallet, bank или cash.', 'staff_payout_methods.requisites_enc': 'Реквизиты, зашифрованные ключом сервера; NULL для наличных.', 'staff_payout_methods.requisites_mask': 'Последние 4 знака реквизитов.', 'staff_payout_methods.updated_at': 'Когда способ изменён.', 'salary_payouts.method': 'Способ выплаты: card, wallet, bank или cash.', 'salary_payouts.tx_no': 'Номер транзакции безналичной выплаты.', 'salary_payouts.receipt_note': 'Расписка о получении наличных.', 'salary_payouts.proof_file_id': 'Файл подтверждения выплаты (необязательно).'})
+TABLES['lesson_stories'] = ('История урока: текст преподавателя о занятии, одна на занятие; пишется только в окне отметок, видна ученикам группы и их родителям.', 'LRN-TCH-060, BR-046, BR-050')
+TABLES['lesson_story_reactions'] = ('Реакции на историю урока: одна на аккаунт, набор фиксирован.', 'LRN-TCH-060, Q-048')
+COLS.update({'lesson_stories.lesson_id': 'Занятие (одна история на занятие).', 'lesson_stories.group_id': 'Группа занятия: кому видна история.', 'lesson_stories.teacher_id': 'Кто опубликовал или последним правил.', 'lesson_stories.text': 'Текст, 1–2000 знаков; фото и вложений нет (BR-050).', 'lesson_stories.updated_at': 'Последняя правка в окне отметок.', 'lesson_story_reactions.story_id': 'История.', 'lesson_story_reactions.account_id': 'Ученик со своим входом или родитель.', 'lesson_story_reactions.reaction': 'like, love, clap, smile или wow.'})
+TABLES['account_files'] = ('Личные файлы аккаунта: аватар и фото ребёнка; вне квоты центра, загрузка по предподписанной ссылке.', 'SYS-ACC-050, BR-050')
+TABLES['phone_change_requests'] = ('Запрос смены телефона: хэш кода, отправленного на новый номер; отдельно от кодов входа.', 'SYS-ACC-050, BR-025')
+COLS.update({'account_files.account_id': 'Кто загрузил.', 'account_files.kind': 'avatar или child_photo.', 'account_files.student_id': 'Ребёнок (для child_photo).', 'account_files.content_type': 'image/jpeg, image/png или image/webp.', 'account_files.size_bytes': 'Размер, до 5 МБ.', 'account_files.storage_key': 'Ключ объекта в хранилище (префикс personal/).', 'account_files.status': 'pending до подтверждения загрузки, затем uploaded.', 'accounts.avatar_file_id': 'Аватар (account_files).', 'students.photo_file_id': 'Фото ребёнка от родителя; центру не отдаётся (BR-050).', 'students.profile_name': 'Имя ребёнка в профиле семьи; ФИО ведёт центр.', 'phone_change_requests.account_id': 'Аккаунт, меняющий номер.', 'phone_change_requests.new_phone': 'Новый номер (E.164).', 'phone_change_requests.code_hash': 'Хэш кода (bcrypt).', 'phone_change_requests.expires_at': 'Срок кода или окончание блокировки.', 'phone_change_requests.attempts': 'Неверных попыток.', 'phone_change_requests.requested_at': 'Когда отправлен код (частота запросов).'})
+TABLES['dialogs'] = ('Личный диалог двух аккаунтов (account_a < account_b, один на пару); доступ только участникам.', 'LRN-CHT-010, BR-049')
+TABLES['messages'] = ('Сообщение диалога: только текст; не попадает в логи, аудит и уведомления.', 'LRN-CHT-010, BR-049')
+TABLES['dialog_reads'] = ('До какого сообщения участник прочитал диалог (счётчик непрочитанных).', 'LRN-CHT-010')
+COLS.update({'dialogs.account_a': 'Участник с меньшим id.', 'dialogs.account_b': 'Участник с большим id.', 'dialogs.last_message_at': 'Время последнего сообщения (порядок списка; NULL — сообщений нет).', 'messages.dialog_id': 'Диалог.', 'messages.sender_account_id': 'Отправитель.', 'messages.text': 'Текст, 1–4000 знаков.', 'dialog_reads.dialog_id': 'Диалог.', 'dialog_reads.account_id': 'Участник.', 'dialog_reads.last_read_message_id': 'Последнее прочитанное сообщение.'})
+TABLES['staff_invites'] = ('Приглашение в штат существующего аккаунта: резервирует место по лимиту, 7 дней на ответ; сотрудник и членство создаются при принятии.', 'BR-041, SYS-ACC-040, BR-023')
+COLS.update({'staff_invites.account_id': 'Приглашённый аккаунт.', 'staff_invites.role': 'teacher, admin или cashier.', 'staff_invites.branch_id': 'Филиал (обязателен для admin и cashier, BR-038).', 'staff_invites.status': 'invited, accepted, declined, revoked или expired.', 'staff_invites.invited_by': 'Кто пригласил.', 'staff_invites.invited_at': 'Когда отправлено.', 'staff_invites.expires_at': 'Срок ответа (7 дней).', 'staff_invites.responded_at': 'Когда закрыто.', 'staff_invites.staff_id': 'Сотрудник, созданный при принятии.'})
+TABLES['rooms'] = ('Аудитория филиала: вместимость, архив; занятость проверяется по группам.', 'CTR-SCH-010, BR-024')
+TABLES['schedule_exceptions'] = ('Исключение расписания: каникулы или праздник (центр или филиал), перенос занятия группы, замена преподавателя на период.', 'CTR-SCH-010, CTR-SCH-020')
+COLS.update({'rooms.branch_id': 'Филиал аудитории.', 'rooms.name': 'Название, уникально в филиале без учёта регистра.', 'rooms.capacity': 'Вместимость (1..500).', 'rooms.status': 'active или archived.', 'groups.room_id': 'Аудитория группы (филиал группы).', 'schedule_exceptions.kind': 'holiday, move или substitute.', 'schedule_exceptions.branch_id': 'Филиал каникул (null — весь центр).', 'schedule_exceptions.group_id': 'Группа переноса или замены.', 'schedule_exceptions.date': 'Начало периода или исходный день переноса.', 'schedule_exceptions.date_to': 'Конец периода (у переноса равен date).', 'schedule_exceptions.new_date': 'Новый день переноса.', 'schedule_exceptions.new_start_time': 'Новое время начала (ЧЧ:ММ).', 'schedule_exceptions.substitute_teacher_id': 'Преподаватель замены.', 'schedule_exceptions.reason': 'Причина (до 200 символов).', 'schedule_exceptions.created_by': 'Кто создал.'})
+COLS.update({'catalog_leads.trial_date': 'Дата пробного урока.', 'catalog_leads.lost_reason': 'Причина отказа.', 'catalog_leads.account_id': 'Аккаунт родителя (заявка из Web-приложения).', 'catalog_leads.student_id': 'Ученик, созданный при зачислении.', 'catalog_leads.requests': 'Обращений, объединённых в заявку (BR-056).'})

@@ -1,8 +1,17 @@
--- Откат 0009_finance. Сначала зависимые таблицы.
+DROP TABLE IF EXISTS salary_payouts;
+DROP TABLE IF EXISTS salary_entries;
 DROP TABLE IF EXISTS salary_accruals;
 DROP TABLE IF EXISTS salary_schemes;
+DROP TABLE IF EXISTS acquiring_intents;
+DROP TABLE IF EXISTS acquiring_unmatched;
+DROP TABLE IF EXISTS acquiring_connections;
+DROP TABLE IF EXISTS transfer_requests;
+DROP TABLE IF EXISTS expenses;
+DROP TABLE IF EXISTS recurring_expenses;
+DROP TABLE IF EXISTS discount_assignments;
+DROP TABLE IF EXISTS discount_rules;
 DROP TABLE IF EXISTS lesson_balances;
 DROP TABLE IF EXISTS payments;
-DROP SEQUENCE IF EXISTS receipt_no_seq;
 DROP TABLE IF EXISTS cash_shifts;
 DROP TABLE IF EXISTS cash_settings;
+DROP TABLE IF EXISTS charges;

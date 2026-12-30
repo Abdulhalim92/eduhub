@@ -1,1 +1,0 @@
-ALTER TABLE students DROP COLUMN IF EXISTS birth_date;

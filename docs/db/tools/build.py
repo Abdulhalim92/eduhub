@@ -35,15 +35,16 @@ TMPDB = "schema_snapshot_tmp"
 
 DOMAINS = {
     "Платформа и тарифы": "centers plans platform_settings center_profiles center_integrations managers sms_packages sms_sales branch_submissions branches",
-    "Идентификация и доступ": "users accounts memberships otp_codes login_attempts access_credentials telegram_links connect_requests revoked_tokens",
-    "Люди центра": "students student_guardians staff",
-    "Каталог и маркетплейс": "courses course_access course_requests catalog_leads nps_responses",
-    "Учёба и журнал": "groups lessons attendance teacher_shifts tests test_submissions files notifications",
-    "Деньги: счета и платежи": "ledger invoices invoice_events payments charges lesson_balances topup_requests discount_rules discount_assignments acquiring_connections acquiring_unmatched idempotency_keys",
+    "Идентификация и доступ": "users accounts account_files phone_change_requests memberships otp_codes login_attempts access_credentials telegram_links connect_requests revoked_tokens",
+    "Люди центра": "students student_guardians staff staff_invites",
+    "Каталог и маркетплейс": "courses course_access course_permissions course_requests catalog_leads nps_responses ratings",
+    "Учёба и журнал": "groups rooms schedule_exceptions lessons attendance tests test_submissions homeworks homework_submissions homework_submission_files lesson_stories lesson_story_reactions files notifications",
+    "Деньги: счета и платежи": "ledger invoices invoice_events payments charges transfer_requests lesson_balances topup_requests discount_rules discount_assignments acquiring_connections acquiring_unmatched acquiring_intents idempotency_keys",
     "Касса и расходы": "cash_settings cash_shifts expenses recurring_expenses assets asset_issues",
-    "Зарплата": "salary_schemes salary_accruals salary_entries salary_payouts",
-    "Баллы и награды": "coin_rules coin_rule_grants rewards point_grants point_lots group_point_budgets",
-    "Аудит": "audit_log",
+    "Зарплата": "salary_schemes salary_accruals salary_entries salary_payouts staff_payout_methods",
+    "Баллы и награды": "coin_rules coin_rule_grants rewards reward_orders point_grants point_lots group_point_budgets student_achievements",
+    "Сообщения": "dialogs messages dialog_reads",
+    "Аудит": "audit_log support_sessions",
 }
 
 INTROSPECT = r"""

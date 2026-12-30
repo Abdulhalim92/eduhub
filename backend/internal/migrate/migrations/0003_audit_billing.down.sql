@@ -1,0 +1,16 @@
+DROP TRIGGER IF EXISTS trg_audit_log_chain ON audit_log;
+DROP TRIGGER IF EXISTS trg_audit_log_no_update ON audit_log;
+DROP TRIGGER IF EXISTS trg_ledger_no_update ON ledger;
+DROP FUNCTION IF EXISTS audit_verify();
+DROP FUNCTION IF EXISTS audit_log_chain();
+DROP FUNCTION IF EXISTS audit_payload(p_id bigint, p_at timestamp with time zone, p_actor_name text, p_actor_role text, p_ip text, p_device text, p_action text, p_entity_type text, p_entity_id text, p_entity_name text, p_before jsonb, p_after jsonb, p_reason text, p_center_id bigint);
+DROP FUNCTION IF EXISTS ledger_immutable();
+DROP FUNCTION IF EXISTS audit_log_immutable();
+DROP TABLE IF EXISTS topup_requests;
+DROP TABLE IF EXISTS sms_sales;
+DROP TABLE IF EXISTS sms_packages;
+DROP TABLE IF EXISTS ledger;
+DROP TABLE IF EXISTS invoice_events;
+DROP TABLE IF EXISTS invoices;
+DROP TABLE IF EXISTS idempotency_keys;
+DROP TABLE IF EXISTS audit_log;

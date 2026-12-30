@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS asset_issues;
+DROP TABLE IF EXISTS assets;
+DROP TABLE IF EXISTS dialog_reads;
+DROP TABLE IF EXISTS messages;
+DROP TABLE IF EXISTS dialogs;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS ratings;
+DROP TABLE IF EXISTS nps_responses;
+DROP TABLE IF EXISTS catalog_leads;
