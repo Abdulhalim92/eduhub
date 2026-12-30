@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 )
 
@@ -51,11 +52,11 @@ func (s *Service) Dashboard(ctx context.Context, centerID int64) (DashboardRespo
 	if err != nil {
 		return DashboardResponse{}, err
 	}
-	students, err := s.repo.StudentsByCenter(ctx, centerID)
+	students, err := s.repo.StudentsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return DashboardResponse{}, err
 	}
-	groups, err := s.repo.GroupsByCenter(ctx, centerID)
+	groups, err := s.repo.GroupsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return DashboardResponse{}, err
 	}
@@ -71,7 +72,7 @@ func (s *Service) Dashboard(ctx context.Context, centerID int64) (DashboardRespo
 	if err != nil {
 		return DashboardResponse{}, err
 	}
-	branchRows, err := s.repo.BranchRows(ctx, centerID)
+	branchRows, err := s.repo.BranchRows(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return DashboardResponse{}, err
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -97,12 +98,23 @@ func (r *Repository) FindFile(ctx context.Context, tx *gorm.DB, centerID, id int
 }
 
 // DeleteFile удаляет строку файла центра (чужой центр не затрагивается).
+// Файл, на который ссылается другая запись (картинка награды, сдача ДЗ, скриншот перевода,
+// подтверждение выплаты), не удаляется: внешний ключ запрещает это (23503), ответ — CONFLICT.
 func (r *Repository) DeleteFile(ctx context.Context, tx *gorm.DB, centerID, id int64) error {
 	res := tx.WithContext(ctx).Where("id = ? AND center_id = ?", id, centerID).Delete(&File{})
 	if res.Error != nil {
+		if foreignKeyViolation(res.Error) {
+			return apierr.Conflict("Файл используется и не может быть удалён")
+		}
 		return fmt.Errorf("files: delete: %w", res.Error)
 	}
 	return nil
+}
+
+// foreignKeyViolation — нарушение внешнего ключа (код PostgreSQL 23503).
+func foreignKeyViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
 }
 
 // SaveFile сохраняет изменения файла.

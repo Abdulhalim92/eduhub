@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
@@ -36,7 +37,7 @@ func (s *Service) AttachGuardian(ctx context.Context, actor audit.Actor, centerI
 	}
 	var out GuardianDTO
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		studentName, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID)
+		studentName, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), studentID)
 		if err != nil {
 			return err
 		}
@@ -73,7 +74,7 @@ func (s *Service) AttachGuardian(ctx context.Context, actor audit.Actor, centerI
 // DetachGuardian снимает связь опекуна с учеником (членство parent не трогаем). Доступ — администратор центра.
 func (s *Service) DetachGuardian(ctx context.Context, actor audit.Actor, centerID, studentID, accountID int64) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
-		studentName, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID)
+		studentName, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), studentID)
 		if err != nil {
 			return err
 		}
@@ -96,7 +97,7 @@ func (s *Service) DetachGuardian(ctx context.Context, actor audit.Actor, centerI
 
 // ListGuardians возвращает опекунов ученика (для администратора центра).
 func (s *Service) ListGuardians(ctx context.Context, centerID, studentID int64) ([]GuardianDTO, error) {
-	if _, ok, err := s.repo.StudentInCenter(ctx, s.db, centerID, studentID); err != nil {
+	if _, ok, err := s.repo.StudentInCenter(ctx, s.db, centerID, access.BranchFilter(ctx), studentID); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, apierr.NotFound("Ученик не найден в этом центре")

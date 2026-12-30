@@ -28,10 +28,10 @@ func (h *Handler) RegisterProtected(r gin.IRouter) {
 	r.GET("/me", h.me)
 
 	// Привязка опекунов к ученику — администратор своего центра или SuperAdmin.
-	admin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.GET("/centers/:id/students/:sid/guardians", admin, h.listGuardians)
-	r.POST("/centers/:id/students/:sid/guardians", admin, h.attachGuardian)
-	r.DELETE("/centers/:id/students/:sid/guardians/:aid", admin, h.detachGuardian)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	r.GET("/centers/:id/students/:sid/guardians", ownerAdmin, h.listGuardians)
+	r.POST("/centers/:id/students/:sid/guardians", ownerAdmin, h.attachGuardian)
+	r.DELETE("/centers/:id/students/:sid/guardians/:aid", ownerAdmin, h.detachGuardian)
 }
 
 // RegisterSelect подключает выбор членства: маршрут под SelectMiddleware (только токен выбора).
@@ -154,15 +154,13 @@ func guardianParams(c *gin.Context) (centerID, studentID int64, ok bool) {
 		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
 		return 0, 0, false
 	}
-	p, authed := auth.Principal(c)
+	_, authed := auth.Principal(c)
 	if !authed {
 		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется авторизация"))
 		return 0, 0, false
 	}
-	allowed := p.Role == auth.RoleSuperAdmin ||
-		(p.Role == auth.RoleCenterAdmin && p.TenantID != nil && *p.TenantID == id)
-	if !allowed {
-		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Нет доступа к этому центру"))
+	if err := auth.AuthorizeCenter(c, id); err != nil {
+		httpx.Fail(c, err)
 		return 0, 0, false
 	}
 	sid, err := strconv.ParseInt(c.Param("sid"), 10, 64)

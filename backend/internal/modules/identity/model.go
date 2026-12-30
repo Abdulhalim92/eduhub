@@ -72,3 +72,17 @@ const (
 	RoleStudent = "student"
 	RoleParent  = "parent"
 )
+
+// PhoneChange — строка phone_change_requests: код подтверждения на новый номер (SYS-ACC-050).
+// Хранится отдельно от кодов входа: код смены номера не даёт войти.
+type PhoneChange struct {
+	AccountID   int64     `gorm:"column:account_id;primaryKey"`
+	NewPhone    string    `gorm:"column:new_phone"`
+	CodeHash    string    `gorm:"column:code_hash"`
+	ExpiresAt   time.Time `gorm:"column:expires_at"`
+	Attempts    int       `gorm:"column:attempts"`
+	RequestedAt time.Time `gorm:"column:requested_at"`
+}
+
+// TableName задаёт имя таблицы.
+func (PhoneChange) TableName() string { return "phone_change_requests" }

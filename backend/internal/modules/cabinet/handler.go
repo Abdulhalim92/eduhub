@@ -19,138 +19,140 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // Register подключает маршруты (администратор своего центра или SuperAdmin в режиме поддержки).
 func (h *Handler) Register(r gin.IRouter) {
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.GET("/cabinet/centers", both, h.profileCenters)
-	r.GET("/centers/:id/profile", both, h.profile)
-	r.GET("/centers/:id/people", both, h.people)
-	r.GET("/centers/:id/dashboard", both, h.dashboard)
-	r.GET("/centers/:id/schedule", both, h.schedule)
+	ownerOnly := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	allStaff := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin, auth.RoleCashier)
+	r.GET("/cabinet/centers", allStaff, h.profileCenters)
+	r.GET("/centers/:id/profile", allStaff, h.profile)
+	r.GET("/centers/:id/people", ownerAdmin, h.people)
+	r.GET("/centers/:id/dashboard", ownerAdmin, h.dashboard)
+	r.GET("/centers/:id/schedule", ownerAdmin, h.schedule)
 
-	r.GET("/centers/:id/staff", both, h.staffList)
-	r.POST("/centers/:id/staff", both, h.staffAdd)
-	r.DELETE("/centers/:id/staff/:sid", both, h.staffRemove)
+	r.GET("/centers/:id/staff", ownerAdmin, h.staffList)
+	r.POST("/centers/:id/staff", ownerAdmin, h.staffAdd)
+	r.DELETE("/centers/:id/staff/:sid", ownerAdmin, h.staffRemove)
 
-	r.GET("/centers/:id/users", both, h.usersList)
-	r.POST("/centers/:id/students", both, h.studentAdd)
-	r.PATCH("/centers/:id/students/:sid/status", both, h.studentStatus)
+	r.GET("/centers/:id/users", ownerAdmin, h.usersList)
+	r.POST("/centers/:id/students", ownerAdmin, h.studentAdd)
+	r.PATCH("/centers/:id/students/:sid/status", ownerAdmin, h.studentStatus)
 
-	r.GET("/centers/:id/groups", both, h.groupsList)
-	r.GET("/centers/:id/groups/:gid", both, h.groupGet)
-	r.POST("/centers/:id/groups", both, h.groupCreate)
-	r.PATCH("/centers/:id/groups/:gid", both, h.groupUpdate)
-	r.POST("/centers/:id/groups/:gid/students", both, h.groupAddStudent)
-	r.DELETE("/centers/:id/groups/:gid/students/:sid", both, h.groupRemoveStudent)
+	r.GET("/centers/:id/groups", ownerAdmin, h.groupsList)
+	r.GET("/centers/:id/groups/:gid", ownerAdmin, h.groupGet)
+	r.POST("/centers/:id/groups", ownerAdmin, h.groupCreate)
+	r.PATCH("/centers/:id/groups/:gid", ownerAdmin, h.groupUpdate)
+	r.POST("/centers/:id/groups/:gid/students", ownerAdmin, h.groupAddStudent)
+	r.DELETE("/centers/:id/groups/:gid/students/:sid", ownerAdmin, h.groupRemoveStudent)
 
-	r.POST("/centers/:id/access", both, h.accessReset)
+	r.POST("/centers/:id/access", ownerAdmin, h.accessReset)
 
-	r.GET("/centers/:id/rewards", both, h.rewardsList)
-	r.POST("/centers/:id/rewards", both, h.rewardCreate)
-	r.PATCH("/centers/:id/rewards/:rid", both, h.rewardUpdate)
+	r.GET("/centers/:id/rewards", ownerAdmin, h.rewardsList)
+	r.POST("/centers/:id/rewards", ownerOnly, h.rewardCreate)
+	r.PATCH("/centers/:id/rewards/:rid", ownerOnly, h.rewardUpdate)
 
-	r.GET("/centers/:id/coin-rules", both, h.coinRulesList)
-	r.POST("/centers/:id/coin-rules", both, h.coinRuleCreate)
-	r.PATCH("/centers/:id/coin-rules/:crid", both, h.coinRuleUpdate)
+	r.GET("/centers/:id/coin-rules", ownerAdmin, h.coinRulesList)
+	r.POST("/centers/:id/coin-rules", ownerOnly, h.coinRuleCreate)
+	r.PATCH("/centers/:id/coin-rules/:crid", ownerOnly, h.coinRuleUpdate)
 
-	r.GET("/centers/:id/analytics", both, h.analytics)
-	r.POST("/centers/:id/students/:sid/coin", both, h.grantCoin)
+	r.GET("/centers/:id/analytics", ownerOnly, h.analytics)
+	r.POST("/centers/:id/students/:sid/coin", ownerOnly, h.grantCoin)
 }
 
 func (h *Handler) rewardsList(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	p := httpx.ParsePage(c)
 	res, err := h.svc.RewardsList(c.Request.Context(), id, c.Query("status"), optIntQuery(c, "priceFrom"), optIntQuery(c, "priceTo"), p.Page, p.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) rewardCreate(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req RewardRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateReward(c.Request.Context(), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) rewardUpdate(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	rid, ok := idParam(c, "rid")
+	rid, ok := httpx.IDParam(c, "rid")
 	if !ok {
 		return
 	}
 	var req RewardRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.UpdateReward(c.Request.Context(), id, rid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) coinRulesList(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	p := httpx.ParsePage(c)
 	res, err := h.svc.CoinRulesList(c.Request.Context(), id, c.Query("scope"), p.Page, p.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) coinRuleCreate(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req CoinRuleRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateCoinRule(c.Request.Context(), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) coinRuleUpdate(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	crid, ok := idParam(c, "crid")
+	crid, ok := httpx.IDParam(c, "crid")
 	if !ok {
 		return
 	}
 	var req CoinRuleRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.UpdateCoinRule(c.Request.Context(), id, crid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) analytics(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	p := httpx.ParsePage(c)
 	res, err := h.svc.Analytics(c.Request.Context(), id, optInt(c, "groupId"), optIntQuery(c, "coinFrom"), optIntQuery(c, "coinTo"), c.Query("q"), p.Page, p.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) grantCoin(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	sid, ok := idParam(c, "sid")
+	sid, ok := httpx.IDParam(c, "sid")
 	if !ok {
 		return
 	}
@@ -158,11 +160,11 @@ func (h *Handler) grantCoin(c *gin.Context) {
 		Amount int    `json:"amount"`
 		Reason string `json:"reason"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.GrantCoin(c.Request.Context(), auth.ActorFrom(c), id, sid, req.Amount, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) profileCenters(c *gin.Context) {
@@ -174,116 +176,116 @@ func (h *Handler) profileCenters(c *gin.Context) {
 	// SuperAdmin видит все центры (режим поддержки), сотрудник центра — только свой (BR-022).
 	all := p.Role == auth.RoleSuperAdmin
 	res, err := h.svc.ProfileCenters(c.Request.Context(), all, p.TenantID)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) profile(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.Profile(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) people(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.People(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) dashboard(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.Dashboard(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) schedule(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.Schedule(c.Request.Context(), id, c.Query("branch"), optInt(c, "teacherId"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) staffList(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	p := httpx.ParsePage(c)
 	res, err := h.svc.StaffList(c.Request.Context(), id, c.Query("role"), c.Query("q"), p.Page, p.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) staffAdd(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req AddStaffRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AddStaff(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) staffRemove(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	sid, ok := idParam(c, "sid")
+	sid, ok := httpx.IDParam(c, "sid")
 	if !ok {
 		return
 	}
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.RemoveStaff(c.Request.Context(), auth.ActorFrom(c), id, sid, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) usersList(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	p := httpx.ParsePage(c)
 	res, err := h.svc.UsersList(c.Request.Context(), id, c.Query("branch"), c.Query("q"), p.Page, p.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) studentAdd(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req AddStudentRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AddStudent(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) studentStatus(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	sid, ok := idParam(c, "sid")
+	sid, ok := httpx.IDParam(c, "sid")
 	if !ok {
 		return
 	}
@@ -291,135 +293,113 @@ func (h *Handler) studentStatus(c *gin.Context) {
 		Status string `json:"status"`
 		Reason string `json:"reason"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.SetStudentStatus(c.Request.Context(), auth.ActorFrom(c), id, sid, req.Status, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupsList(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	p := httpx.ParsePage(c)
 	res, err := h.svc.GroupsList(c.Request.Context(), id, c.Query("course"), c.Query("branch"), optInt(c, "teacherId"), c.Query("status"), p.Page, p.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupGet(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	gid, ok := idParam(c, "gid")
+	gid, ok := httpx.IDParam(c, "gid")
 	if !ok {
 		return
 	}
 	res, err := h.svc.GroupGet(c.Request.Context(), id, gid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupCreate(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var in GroupInput
-	if !bindJSON(c, &in) {
+	if !httpx.BindJSON(c, &in) {
 		return
 	}
 	res, err := h.svc.GroupCreate(c.Request.Context(), id, in)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupUpdate(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	gid, ok := idParam(c, "gid")
+	gid, ok := httpx.IDParam(c, "gid")
 	if !ok {
 		return
 	}
 	var in GroupInput
-	if !bindJSON(c, &in) {
+	if !httpx.BindJSON(c, &in) {
 		return
 	}
 	res, err := h.svc.GroupUpdate(c.Request.Context(), id, gid, in)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupAddStudent(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	gid, ok := idParam(c, "gid")
+	gid, ok := httpx.IDParam(c, "gid")
 	if !ok {
 		return
 	}
 	var req struct {
 		StudentID int64 `json:"studentId"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AddStudentToGroup(c.Request.Context(), id, gid, req.StudentID)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupRemoveStudent(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
-	gid, ok := idParam(c, "gid")
+	gid, ok := httpx.IDParam(c, "gid")
 	if !ok {
 		return
 	}
-	sid, ok := idParam(c, "sid")
+	sid, ok := httpx.IDParam(c, "sid")
 	if !ok {
 		return
 	}
 	res, err := h.svc.RemoveStudentFromGroup(c.Request.Context(), id, gid, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) accessReset(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req AccessResetRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AccessReset(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
-}
-
-// centerCtx читает id центра и проверяет доступ (свой центр или SuperAdmin). При ошибке сам пишет ответ.
-func centerCtx(c *gin.Context) (int64, bool) {
-	id, ok := idParam(c, "id")
-	if !ok {
-		return 0, false
-	}
-	if err := auth.AuthorizeCenter(c, id); err != nil {
-		httpx.Fail(c, err)
-		return 0, false
-	}
-	return id, true
-}
-
-func idParam(c *gin.Context, name string) (int64, bool) {
-	v, err := strconv.ParseInt(c.Param(name), 10, 64)
-	if err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
-		return 0, false
-	}
-	return v, true
+	httpx.Reply(c, res, err)
 }
 
 func optInt(c *gin.Context, name string) *int64 {
@@ -444,20 +424,4 @@ func optIntQuery(c *gin.Context, name string) *int {
 		return nil
 	}
 	return &v
-}
-
-func bindJSON(c *gin.Context, dst any) bool {
-	if err := httpx.ShouldBindJSON(c, dst); err != nil {
-		httpx.Fail(c, httpx.BindError(err))
-		return false
-	}
-	return true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

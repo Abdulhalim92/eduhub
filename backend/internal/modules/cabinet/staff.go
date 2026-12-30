@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -43,15 +45,15 @@ func (s *Service) StaffList(ctx context.Context, centerID int64, role, q string,
 	if err != nil {
 		return StaffListResponse{}, err
 	}
-	list, total, err := s.repo.StaffList(ctx, centerID, role, strings.TrimSpace(q), (page-1)*pageSize, pageSize)
+	list, total, err := s.repo.StaffList(ctx, centerID, access.BranchFilter(ctx), role, strings.TrimSpace(q), (page-1)*pageSize, pageSize)
 	if err != nil {
 		return StaffListResponse{}, err
 	}
-	all, err := s.repo.ActiveStaff(ctx, centerID)
+	all, err := s.repo.ActiveStaff(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return StaffListResponse{}, err
 	}
-	counts := map[string]int{RoleTeacher: 0, RoleAdmin: 0}
+	counts := map[string]int{RoleTeacher: 0, RoleAdmin: 0, RoleCashier: 0}
 	for _, st := range all {
 		counts[st.Role]++
 	}
@@ -100,7 +102,13 @@ type StaffResult struct {
 // AddStaff добавляет сотрудника в пределах лимита тарифа (CTR-STF-010, BR-023/025).
 func (s *Service) AddStaff(ctx context.Context, actor audit.Actor, centerID int64, req AddStaffRequest) (StaffResult, error) {
 	var out StaffResult
+	if sc, ok := access.From(ctx); ok && sc.Role == auth.RoleAdmin && req.Role != RoleTeacher {
+		return out, apierr.New(apierr.CodeForbidden, "Администратор может назначать только преподавателей")
+	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := s.repo.LockCenter(ctx, tx, centerID); err != nil {
+			return err
+		}
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
 			return err
@@ -137,7 +145,12 @@ func (s *Service) AddStaff(ctx context.Context, actor audit.Actor, centerID int6
 		} else if taken {
 			return apierr.Field("Этот логин уже занят, придумайте другой", "login", "Логин занят")
 		}
-		if center.StaffUsed >= center.LimitStaff {
+		// Приглашённые занимают место наравне с активными (BR-041).
+		pending, err := s.repo.PendingInvites(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if center.StaffUsed+pending >= center.LimitStaff {
 			return apierr.Conflict("Лимит сотрудников тарифа «" + center.PlanName + "» исчерпан (" + strconv.Itoa(center.LimitStaff) + "). Смените тариф или уволите кого-то из текущих")
 		}
 
@@ -173,9 +186,12 @@ func (s *Service) RemoveStaff(ctx context.Context, actor audit.Actor, centerID, 
 		if err != nil {
 			return err
 		}
-		st, err := s.repo.FindStaff(ctx, tx, centerID, staffID)
+		st, err := s.repo.FindStaff(ctx, tx, centerID, access.BranchFilter(ctx), staffID)
 		if err != nil {
 			return err
+		}
+		if sc, ok := access.From(ctx); ok && sc.Role == auth.RoleAdmin && st.Role != RoleTeacher {
+			return apierr.New(apierr.CodeForbidden, "Администратор может увольнять только преподавателей")
 		}
 		if len([]rune(reason)) < 5 {
 			return apierr.Field("Укажите причину (минимум 5 символов)", "reason", "Минимум 5 символов")

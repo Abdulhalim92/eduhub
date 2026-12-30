@@ -38,7 +38,7 @@ func seedLead(t *testing.T, db *gorm.DB, center int64, name, phone string) int64
 // TestCTR_CRM_010_Enroll — зачисление создаёт ученика и родителя; пробный урок — нет; модуль выключен → FORBIDDEN.
 func TestCTR_CRM_010_Enroll(t *testing.T) {
 	db, _ := freshDB(t)
-	_, center, _, _, _ := journalGroup(t, db)
+	_, center, gid, _, _ := journalGroup(t, db)
 	svc := newCatalog(db)
 	ctx := context.Background()
 	setCRMModule(t, db, center, true)
@@ -47,7 +47,7 @@ func TestCTR_CRM_010_Enroll(t *testing.T) {
 	leadID := seedLead(t, db, center, "Ребёнок Тестов", phone)
 
 	// Пробный урок: аккаунтов и учеников не создаёт.
-	if _, err := svc.Transition(ctx, actor(), center, leadID, "trial"); err != nil {
+	if _, err := svc.Transition(ctx, actor(), center, leadID, "trial", catalog.LeadActionInput{GroupID: &gid, TrialDate: trialDate()}); err != nil {
 		t.Fatalf("trial: %v", err)
 	}
 	if countRows(t, db, "SELECT count(*) FROM accounts WHERE phone = ?", phone) != 0 {
@@ -58,7 +58,10 @@ func TestCTR_CRM_010_Enroll(t *testing.T) {
 	}
 
 	// Зачисление: создаёт ученика и родителя (аккаунт + членство parent + guardian).
-	if _, err := svc.Transition(ctx, actor(), center, leadID, "enroll"); err != nil {
+	if _, err := svc.Transition(ctx, actor(), center, leadID, "came", catalog.LeadActionInput{}); err != nil {
+		t.Fatalf("came: %v", err)
+	}
+	if _, err := svc.Transition(ctx, actor(), center, leadID, "enroll", catalog.LeadActionInput{}); err != nil {
 		t.Fatalf("enroll: %v", err)
 	}
 	if countRows(t, db, "SELECT count(*) FROM students WHERE center_id = ? AND name = ?", center, "Ребёнок Тестов") != 1 {
@@ -84,7 +87,8 @@ func TestCTR_CRM_010_EnrollModuleOff(t *testing.T) {
 	setCRMModule(t, db, center, false)
 
 	leadID := seedLead(t, db, center, "Ребёнок", "+992900000002")
-	if _, err := svc.Transition(ctx, actor(), center, leadID, "enroll"); asAPIError(t, err).Code != apierr.CodeForbidden {
+	db.Exec(`UPDATE catalog_leads SET status = 'came' WHERE id = ?`, leadID)
+	if _, err := svc.Transition(ctx, actor(), center, leadID, "enroll", catalog.LeadActionInput{}); asAPIError(t, err).Code != apierr.CodeForbidden {
 		t.Fatalf("зачисление при выключенном модуле должно давать FORBIDDEN, got %v", err)
 	}
 }

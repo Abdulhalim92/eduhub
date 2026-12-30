@@ -5,14 +5,17 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/internal/config"
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/middleware"
+	"github.com/line/eduhub-backend/internal/modules/achievements"
 	"github.com/line/eduhub-backend/internal/modules/acquiring"
 	"github.com/line/eduhub-backend/internal/modules/auditlog"
 	"github.com/line/eduhub-backend/internal/modules/billing"
@@ -21,13 +24,18 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/catalog"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/internal/modules/dictionaries"
+	"github.com/line/eduhub-backend/internal/modules/documents"
+	"github.com/line/eduhub-backend/internal/modules/feedback"
 	"github.com/line/eduhub-backend/internal/modules/files"
 	"github.com/line/eduhub-backend/internal/modules/finance"
+	"github.com/line/eduhub-backend/internal/modules/homework"
 	"github.com/line/eduhub-backend/internal/modules/identity"
 	"github.com/line/eduhub-backend/internal/modules/integrations"
 	"github.com/line/eduhub-backend/internal/modules/inventory"
+	"github.com/line/eduhub-backend/internal/modules/invites"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
+	"github.com/line/eduhub-backend/internal/modules/messaging"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
 	"github.com/line/eduhub-backend/internal/modules/modnotify"
 	"github.com/line/eduhub-backend/internal/modules/notify"
@@ -35,13 +43,18 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/overview"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/internal/modules/plans"
+	"github.com/line/eduhub-backend/internal/modules/profile"
 	"github.com/line/eduhub-backend/internal/modules/reminders"
+	"github.com/line/eduhub-backend/internal/modules/rewards"
+	"github.com/line/eduhub-backend/internal/modules/schedule"
 	"github.com/line/eduhub-backend/internal/modules/settings"
 	"github.com/line/eduhub-backend/internal/modules/signup"
 	"github.com/line/eduhub-backend/internal/modules/sms"
+	"github.com/line/eduhub-backend/internal/modules/stories"
 	"github.com/line/eduhub-backend/internal/modules/student"
 	"github.com/line/eduhub-backend/internal/modules/teacher"
 	"github.com/line/eduhub-backend/internal/modules/telegram"
+	"github.com/line/eduhub-backend/internal/modules/transfers"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/filestore"
 	"github.com/line/eduhub-backend/pkg/httpx"
@@ -81,6 +94,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 		smsSender = identity.NewGatewaySender(smsgw.New(cfg.Integrations.SMSGatewayURL, cfg.Integrations.SMSGatewayLogin, cfg.Integrations.SMSGatewayPassword))
 	}
 	identitySvc := identity.NewService(identity.NewRepository(db), tokens, smsSender, rec)
+	guardians := identity.NewRepository(db) // проверка опеки для модулей кабинета родителя
 	identityH := identity.NewHandler(identitySvc)
 	identityH.RegisterPublic(public)                                          // /auth/otp/*
 	identityH.RegisterSelect(public.Group("", auth.SelectMiddleware(tokens))) // /auth/membership: только токен выбора
@@ -111,8 +125,12 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 		return centers.CenterWritable(status, sub), nil
 	}
 	api.Use(middleware.CenterWritable(centerWritable))
-	// Владелец истёкшего/заблокированного центра видит только раздел «Баланс и счета» (Q-034, BR-034).
+	// Владелец истёкшего/заблокированного центра видит только раздел «Баланс и счета» (BR-034).
 	api.Use(middleware.CenterOwnerSettlementOnly(centerWritable))
+	// Область данных по филиалу сотрудника (BR-038): admin/cashier видят только свой филиал.
+	api.Use(access.CenterScope(db))
+	// Режим поддержки (PLT-CTR-050, BR-022): SuperAdmin в кабинете центра — по сессии, только чтение, без финансов.
+	api.Use(access.SupportGate(db, func() time.Time { return time.Now().UTC() }))
 
 	identityH.RegisterProtected(api) // /auth/membership, /me
 	catalogH.RegisterProtected(api)  // управление заявками центра
@@ -153,6 +171,23 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	marketplaceSvc := marketplace.NewService(marketplace.NewRepository(db), billingSvc, rec)
 	billingSvc.SetCourseGranter(marketplaceSvc)
 	marketplace.NewHandler(marketplaceSvc).Register(api)
+	// Домашние задания (LRN-TCH-050, BR-047); копирование ДЗ курса в группу при прикреплении (BR-042).
+	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание. S3-совместимое при заданном
+	// S3_ENDPOINT, иначе стаб-бэкенд (dev/тест). Ошибка инициализации S3 — откат на стаб, сервер стартует.
+	var storage filestore.Storage = filestore.StubStorage{}
+	if cfg.Integrations.S3Endpoint != "" {
+		if s3, err := filestore.NewS3Storage(cfg.Integrations.S3Endpoint, cfg.Integrations.S3Bucket, cfg.Integrations.S3AccessKey, cfg.Integrations.S3SecretKey, cfg.Integrations.S3UseSSL); err != nil {
+			slog.Error("s3 storage init failed, falling back to stub", "error", err)
+		} else {
+			storage = s3
+		}
+	}
+	filesSvc := files.NewService(files.NewRepository(db), storage, rec)
+	homeworkSvc := homework.NewService(homework.NewRepository(db), guardians, filesSvc)
+	marketplaceSvc.SetHomeworkCopier(homeworkSvc)
+	homework.NewHandler(homeworkSvc).Register(api)
+	// Достижения учеников по итогам месяца (LRN-PRN-050, BR-052); расчёт — плановая задача воркера.
+	achievements.NewHandler(achievements.NewService(achievements.NewRepository(db), guardians)).Register(api)
 
 	// SMS-пакеты: каталог, начисление (с баланса/вручную/бонус), история продаж.
 	sms.NewHandler(sms.NewService(sms.NewRepository(db), rec, idem)).Register(api)
@@ -178,12 +213,20 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	journalSvc := journal.NewService(journal.NewRepository(db), rec)
 	journalSvc.SetIdempotency(idem)
 	journal.NewHandler(journalSvc).Register(api)
+	// Аудитории и исключения расписания (CTR-SCH-010): каникулы, переносы, замены на период.
+	schedule.NewHandler(schedule.NewService(schedule.NewRepository(db), journalSvc, rec)).Register(api)
 
 	// Касса центра и зарплаты (изолированы от платформы, BR-022). Хук списывает оплаченные уроки
 	// и начисляет зарплату при «Проведён» занятия — внедряется в журнал.
 	cashierRepo := cashier.NewRepository(db)
 	cashierSvc := cashier.NewService(cashierRepo, rec, idem)
+	// Ключ secretbox для реквизитов выплат зарплаты (BR-054, NFR-SEC-040) — тот же мастер-ключ, что у эквайринга.
+	cashierSvc.SetSecretKey(cfg.AcquiringKey)
 	cashier.NewHandler(cashierSvc).Register(api)
+	// Заказы наград каталога центра (CTR-CIN-020, BR-055): баллы — лотами кассы, идемпотентный обмен.
+	rewards.NewHandler(rewards.NewService(rewards.NewRepository(db), guardians, cashierSvc, rec, idem)).Register(api)
+	// Заявки родителей о переводе (CTR-FIN-065, BR-053): подтверждение создаёт p2p-платёж кассы.
+	transfers.NewHandler(transfers.NewService(transfers.NewRepository(db), guardians, cashierSvc, rec, idem)).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
 	// Баллы лотами (CTR-FIN-030): начисление из журнала и кабинета создаёт лот через cashier.
 	journalSvc.SetPointsGranter(cashierSvc)
@@ -191,23 +234,17 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Эквайринг центра (INT-ACQ-010): публичный вебхук + управление подключениями. Платёж из вебхука
 	// создаётся через cashier от системного актора.
-	acqH := acquiring.NewHandler(acquiring.NewService(acquiring.NewRepository(db), cashierSvc, idem, rec, cfg.AcquiringKey))
+	acqH := acquiring.NewHandler(acquiring.NewService(acquiring.NewRepository(db), guardians, cashierSvc, idem, rec, cfg.AcquiringKey))
 	// Вебхук — на отдельном лимите с запасом под всплески ретраев провайдера (свой счётчик, не общий с
 	// /auth и /catalog). Многоэкземплярный лимит — через Redis (ADR 0023), пока память процесса.
 	acqH.RegisterPublic(r.Group("", middleware.RateLimit(300)))
 	acqH.RegisterProtected(api)
 
-	// Файловое хранилище (ADR 0019): предподписанная загрузка/скачивание. S3-совместимое при заданном
-	// S3_ENDPOINT, иначе стаб-бэкенд (dev/тест). Ошибка инициализации S3 — откат на стаб, сервер стартует.
-	var storage filestore.Storage = filestore.StubStorage{}
-	if cfg.Integrations.S3Endpoint != "" {
-		if s3, err := filestore.NewS3Storage(cfg.Integrations.S3Endpoint, cfg.Integrations.S3Bucket, cfg.Integrations.S3AccessKey, cfg.Integrations.S3SecretKey, cfg.Integrations.S3UseSSL); err != nil {
-			slog.Error("s3 storage init failed, falling back to stub", "error", err)
-		} else {
-			storage = s3
-		}
-	}
-	files.NewHandler(files.NewService(files.NewRepository(db), storage, rec)).Register(api)
+	files.NewHandler(filesSvc).Register(api)
+	// Нефискальные PDF-документы (BR-061): квитанции, счета и акты, справки о выплатах, договор с родителем.
+	documents.NewHandler(documents.NewService(documents.NewRepository(db), guardians, rec)).Register(api)
+	// Профиль пользователя (SYS-ACC-050): личные файлы вне квоты центра, смена телефона по коду, пароль сотрудника.
+	profile.NewHandler(profile.NewService(profile.NewRepository(db), storage), identitySvc, authSvc).Register(api)
 
 	// Ядро уведомлений (INT-NTF-010): событие → сообщение на языке получателя. Каналы включаются
 	// пер-центровым тумблером (integrations). SMS-канал активен при настроенном шлюзе; Telegram/Push
@@ -227,8 +264,14 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	notifySvc := notify.NewService(notify.NewRepository(db), notifyChannels, rec)
 	notifySvc.SetGate(integrationsSvc.IsEnabled)
 	notify.NewHandler(notifySvc).Register(api)
+	// Оценки занятия, курса и центра (LRN-PRN-040, BR-051); тревога директору — через notify.
+	feedback.NewHandler(feedback.NewService(feedback.NewRepository(db), guardians, notifySvc)).Register(api)
+	// Приглашения в штат (BR-041, SYS-ACC-040): резерв места по лимиту, права — после принятия.
+	invites.NewHandler(invites.NewService(invites.NewRepository(db), rec)).Register(api)
+	// Личные сообщения (LRN-CHT-010, BR-049): только участники диалога, текст не логируется.
+	messaging.NewHandler(messaging.NewService(messaging.NewRepository(db), storage, notifySvc, idem)).Register(api)
 
-	// Напоминания об оплате (PLT-BIL-060, Q-012): доставка владельцу через notify по включённому каналу,
+	// Напоминания об оплате (PLT-BIL-060): доставка владельцу через notify по включённому каналу,
 	// аккаунт резолвится по телефону центра. Планировщик дергает billing.RemindOverdue (cmd/worker).
 	billingSvc.SetReminderSender(reminders.NewNotifySender(notifySvc, identity.NewRepository(db).AccountIDByDigits, []string{"telegram", "sms"}))
 
@@ -245,6 +288,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Кабинет преподавателя (LRN-TCH-010/020, role=teacher): /me/teacher/* поверх журнала.
 	teacher.NewHandler(journalSvc, cashierSvc).Register(api)
+	// История урока (LRN-TCH-060): преподаватель пишет в окне отметок, группа и родители читают и реагируют.
+	stories.NewHandler(stories.NewService(stories.NewRepository(db), journalSvc)).Register(api)
 
 	// Кабинет родителя (LRN-PRN-020, role=parent): дети и их финансы/расписание — данные ребёнка из student.
 	parent.NewHandler(parent.NewService(parent.NewRepository(db), studentSvc)).Register(api)

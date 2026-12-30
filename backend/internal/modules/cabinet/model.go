@@ -1,16 +1,18 @@
 package cabinet
 
 import (
-	"github.com/line/eduhub-backend/pkg/money"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/line/eduhub-backend/pkg/money"
 )
 
 // Роли сотрудников и их подписи (CTR-STF). Роль «менеджер» центра не используется (ТЗ v2.5).
 const (
 	RoleTeacher = "teacher"
 	RoleAdmin   = "admin"
+	RoleCashier = "cashier"
 
 	StaffActive    = "active"
 	StaffDismissed = "dismissed"
@@ -23,7 +25,7 @@ const (
 	GroupArchived = "archived"
 )
 
-var staffRoleLabels = map[string]string{RoleTeacher: "Преподаватель", RoleAdmin: "Администратор"}
+var staffRoleLabels = map[string]string{RoleTeacher: "Преподаватель", RoleAdmin: "Администратор", RoleCashier: "Кассир"}
 
 // weekDays — подписи дней недели (индексы 0–6 = Пн..Вс).
 var weekDays = []string{"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"}
@@ -53,14 +55,18 @@ var coinScopes = map[string]string{"academy": "Вся академия", "course
 
 // Reward — поощрение за coin (CTR-RWD).
 type Reward struct {
-	ID        int64     `gorm:"column:id;primaryKey"`
-	CenterID  int64     `gorm:"column:center_id"`
-	Name      string    `gorm:"column:name"`
-	Category  string    `gorm:"column:category"`
-	Price     int       `gorm:"column:price"`
-	Status    string    `gorm:"column:status"`
-	CreatedAt time.Time `gorm:"column:created_at"`
-	UpdatedAt time.Time `gorm:"column:updated_at"`
+	ID       int64  `gorm:"column:id;primaryKey"`
+	CenterID int64  `gorm:"column:center_id"`
+	Name     string `gorm:"column:name"`
+	Category string `gorm:"column:category"`
+	Price    int    `gorm:"column:price"`
+	Status   string `gorm:"column:status"`
+	// Каталог наград (CTR-CIN-020): описание, картинка (файл центра), остаток (nil — без ограничения).
+	Description string    `gorm:"column:description"`
+	ImageFileID *int64    `gorm:"column:image_file_id"`
+	Remaining   *int      `gorm:"column:remaining"`
+	CreatedAt   time.Time `gorm:"column:created_at"`
+	UpdatedAt   time.Time `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -124,9 +130,11 @@ type Group struct {
 	CenterID    int64        `gorm:"column:center_id"`
 	Name        string       `gorm:"column:name"`
 	Course      string       `gorm:"column:course"`
-	Branch      string       `gorm:"column:branch"`
+	CourseID    *int64       `gorm:"column:course_id;->"` // курс группы (BR-042); меняется только прикреплением курса
+	Branch      string       `gorm:"column:branch;->"`    // название филиала: читается из branches по branch_id (groupCols)
 	BranchID    *int64       `gorm:"column:branch_id"`
 	TeacherID   *int64       `gorm:"column:teacher_id"`
+	RoomID      *int64       `gorm:"column:room_id"` // аудитория (CTR-SCH-010), null — не задана
 	Status      string       `gorm:"column:status"`
 	Days        string       `gorm:"column:days"` // "0,2,4"
 	StartTime   string       `gorm:"column:start_time"`
@@ -160,6 +168,7 @@ type Student struct {
 	BirthDate *time.Time `gorm:"column:birth_date"`
 	JoinedAt  time.Time  `gorm:"column:joined_at"`
 	Coin      int        `gorm:"column:coin"`
+	BranchID  *int64     `gorm:"column:branch_id"`
 	CreatedAt time.Time  `gorm:"column:created_at"`
 	UpdatedAt time.Time  `gorm:"column:updated_at"`
 }
@@ -188,4 +197,11 @@ func daysToCSV(days []int) string {
 		parts = append(parts, strconv.Itoa(d))
 	}
 	return strings.Join(parts, ",")
+}
+
+// roomBrief — аудитория для проверки группы.
+type roomBrief struct {
+	BranchID int64  `gorm:"column:branch_id"`
+	Status   string `gorm:"column:status"`
+	Name     string `gorm:"column:name"`
 }

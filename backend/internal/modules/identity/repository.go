@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -151,7 +152,7 @@ func (r *Repository) StaffByDigits(ctx context.Context, tx *gorm.DB, digits stri
 	var out []StaffMember
 	err := tx.WithContext(ctx).Table("staff").
 		Select("id, center_id, name, role").
-		Where("status = 'active' AND role IN ('teacher', 'admin') AND regexp_replace(phone, '\\D', '', 'g') = ?", digits).
+		Where("status = 'active' AND role IN ('teacher', 'admin', 'cashier') AND regexp_replace(phone, '\\D', '', 'g') = ?", digits).
 		Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("identity: staff by digits: %w", err)
@@ -175,7 +176,7 @@ func (r *Repository) StaffSuspendedByPhone(ctx context.Context, tx *gorm.DB, cen
 }
 
 // ChildSelfLoginAge возвращает порог возраста самостоятельного входа ребёнка из настроек платформы
-// (BR-036, Q-037). При отсутствии/некорректности настройки — значение по умолчанию 8 (как в settings).
+// (BR-036). При отсутствии/некорректности настройки — значение по умолчанию 8 (как в settings).
 func (r *Repository) ChildSelfLoginAge(ctx context.Context, tx *gorm.DB) int {
 	const def = 8
 	var row struct {
@@ -259,9 +260,9 @@ func (r *Repository) Memberships(ctx context.Context, tx *gorm.DB, accountID int
 }
 
 // StudentInCenter проверяет, что ученик принадлежит центру, и возвращает его имя.
-func (r *Repository) StudentInCenter(ctx context.Context, tx *gorm.DB, centerID, studentID int64) (string, bool, error) {
+func (r *Repository) StudentInCenter(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, studentID int64) (string, bool, error) {
 	var name string
-	res := tx.WithContext(ctx).Table("students").Select("name").
+	res := access.StudentsIn(tx.WithContext(ctx).Table("students"), branchID, "").Select("name").
 		Where("id = ? AND center_id = ?", studentID, centerID).Scan(&name)
 	if res.Error != nil {
 		return "", false, fmt.Errorf("identity: student in center: %w", res.Error)
@@ -322,6 +323,18 @@ func (r *Repository) GuardiansOfStudent(ctx context.Context, centerID, studentID
 	return out, nil
 }
 
+// ChildCenter — центр ребёнка при активной опеке аккаунта; found=false — опеки нет. Общая проверка
+// «родитель видит своего ребёнка» для модулей кабинета родителя.
+func (r *Repository) ChildCenter(ctx context.Context, accountID, studentID int64) (int64, bool, error) {
+	var tenant int64
+	res := r.db.WithContext(ctx).Table("student_guardians").Select("tenant_id").
+		Where("account_id = ? AND student_id = ? AND status = 'active'", accountID, studentID).Limit(1).Scan(&tenant)
+	if res.Error != nil {
+		return 0, false, fmt.Errorf("identity: child center: %w", res.Error)
+	}
+	return tenant, res.RowsAffected > 0, nil
+}
+
 // Membership возвращает конкретное активное членство (nil — нет).
 func (r *Repository) Membership(ctx context.Context, tx *gorm.DB, accountID, tenantID int64, role string) (*MembershipRow, error) {
 	var out MembershipRow
@@ -337,4 +350,99 @@ func (r *Repository) Membership(ctx context.Context, tx *gorm.DB, accountID, ten
 		return nil, nil
 	}
 	return &out, nil
+}
+
+// PhoneUsedByOther — номер принадлежит другому аккаунту.
+func (r *Repository) PhoneUsedByOther(ctx context.Context, tx *gorm.DB, accountID int64, phone string) (bool, error) {
+	var n int64
+	if err := tx.WithContext(ctx).Table("accounts").Where("phone = ? AND id <> ?", phone, accountID).Count(&n).Error; err != nil {
+		return false, fmt.Errorf("identity: phone taken: %w", err)
+	}
+	return n > 0, nil
+}
+
+// AccountPhone — текущий номер аккаунта.
+func (r *Repository) AccountPhone(ctx context.Context, accountID int64) (string, error) {
+	var phone string
+	if err := r.db.WithContext(ctx).Table("accounts").Select("phone").Where("id = ?", accountID).Scan(&phone).Error; err != nil {
+		return "", fmt.Errorf("identity: account phone: %w", err)
+	}
+	return phone, nil
+}
+
+// PhoneChangeForUpdate — запрос смены номера аккаунта под блокировкой; nil — нет.
+func (r *Repository) PhoneChangeForUpdate(ctx context.Context, tx *gorm.DB, accountID int64) (*PhoneChange, error) {
+	var pc PhoneChange
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("account_id = ?", accountID).Take(&pc).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("identity: phone request: %w", err)
+	}
+	return &pc, nil
+}
+
+// PhoneChange — запрос смены номера аккаунта; nil — нет.
+func (r *Repository) PhoneChange(ctx context.Context, accountID int64) (*PhoneChange, error) {
+	var pc PhoneChange
+	err := r.db.WithContext(ctx).Where("account_id = ?", accountID).Take(&pc).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("identity: phone request: %w", err)
+	}
+	return &pc, nil
+}
+
+// RecentPhoneChangeTo — код на этот номер недавно (после since) запрашивал другой аккаунт.
+func (r *Repository) RecentPhoneChangeTo(ctx context.Context, tx *gorm.DB, phone string, accountID int64, since time.Time) (bool, error) {
+	var n int64
+	if err := tx.WithContext(ctx).Table("phone_change_requests").Where("new_phone = ? AND account_id <> ? AND requested_at > ?", phone, accountID,
+		since).Count(&n).Error; err != nil {
+		return false, fmt.Errorf("identity: phone recent: %w", err)
+	}
+	return n > 0, nil
+}
+
+// SavePhoneChange сохраняет запрос смены номера (один на аккаунт).
+func (r *Repository) SavePhoneChange(ctx context.Context, tx *gorm.DB, pc *PhoneChange) error {
+	if err := tx.WithContext(ctx).Save(pc).Error; err != nil {
+		return fmt.Errorf("identity: save phone request: %w", err)
+	}
+	return nil
+}
+
+// UpdatePhoneChange меняет поля запроса смены номера (попытки, срок).
+func (r *Repository) UpdatePhoneChange(ctx context.Context, accountID int64, upd map[string]any) error {
+	if err := r.db.WithContext(ctx).Table("phone_change_requests").Where("account_id = ?", accountID).Updates(upd).Error; err != nil {
+		return fmt.Errorf("identity: phone attempts: %w", err)
+	}
+	return nil
+}
+
+// LockAccountPhone блокирует аккаунт и возвращает текущий номер.
+func (r *Repository) LockAccountPhone(ctx context.Context, tx *gorm.DB, accountID int64) (string, error) {
+	var phone string
+	if err := tx.WithContext(ctx).Raw(`SELECT phone FROM accounts WHERE id = ? FOR UPDATE`, accountID).Scan(&phone).Error; err != nil {
+		return "", fmt.Errorf("identity: lock account: %w", err)
+	}
+	return phone, nil
+}
+
+// SetAccountPhone меняет номер аккаунта; занятый номер — ошибка уникальности (23505).
+func (r *Repository) SetAccountPhone(ctx context.Context, tx *gorm.DB, accountID int64, phone string) error {
+	if err := tx.WithContext(ctx).Exec(`UPDATE accounts SET phone = ?, updated_at = now() WHERE id = ?`, phone, accountID).Error; err != nil {
+		return fmt.Errorf("identity: update phone: %w", err)
+	}
+	return nil
+}
+
+// DeletePhoneChange удаляет запрос смены номера.
+func (r *Repository) DeletePhoneChange(ctx context.Context, tx *gorm.DB, accountID int64) error {
+	if err := tx.WithContext(ctx).Exec(`DELETE FROM phone_change_requests WHERE account_id = ?`, accountID).Error; err != nil {
+		return fmt.Errorf("identity: delete phone request: %w", err)
+	}
+	return nil
 }

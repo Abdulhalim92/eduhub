@@ -33,7 +33,7 @@ func seedCenter(t *testing.T, db *gorm.DB, c *centers.Center) int64 {
 func pendingSubmission(t *testing.T, db *gorm.DB, centerID int64) {
 	t.Helper()
 	mustExec(t, db, &moderation.Submission{
-		CenterID: centerID, Branch: "Филиал", City: "Душанбе", Address: "ул. Рудаки 1",
+		CenterID: centerID, City: "Душанбе", Address: "ул. Рудаки 1",
 		GPSLat: 38.5, GPSLng: 68.7, GeoLat: 38.5, GeoLng: 68.7, Status: moderation.StatusPending,
 	})
 }

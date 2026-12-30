@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -123,9 +124,10 @@ type BranchFilter struct {
 // PublishedBranches возвращает опубликованные филиалы активных центров с учётом фильтров (BR-017).
 func (r *Repository) PublishedBranches(ctx context.Context, f BranchFilter) ([]BranchRow, error) {
 	q := r.db.WithContext(ctx).Table("branch_submissions AS b").
-		Select(`b.center_id, c.name AS center, b.branch, b.city, b.district, b.address, b.phone,
+		Select(`b.center_id, c.name AS center, COALESCE(br.name, '') AS branch, b.city, b.district, b.address, b.phone,
 			b.geo_lat AS lat, b.geo_lng AS lng, b.desc_ru, b.desc_tj, COALESCE(p.direction, '') AS direction`).
 		Joins("JOIN centers c ON c.id = b.center_id AND c.status = 'active'").
+		Joins("LEFT JOIN branches br ON br.id = b.branch_id").
 		Joins("LEFT JOIN center_profiles p ON p.center_id = b.center_id").
 		Where("b.status = 'published'")
 	if f.City != "" {
@@ -136,10 +138,10 @@ func (r *Repository) PublishedBranches(ctx context.Context, f BranchFilter) ([]B
 	}
 	if f.Query != "" {
 		like := "%" + f.Query + "%"
-		q = q.Where("c.name ILIKE ? OR b.branch ILIKE ? OR b.address ILIKE ?", like, like, like)
+		q = q.Where("c.name ILIKE ? OR br.name ILIKE ? OR b.address ILIKE ?", like, like, like)
 	}
 	var out []BranchRow
-	if err := q.Order("c.name, b.branch").Scan(&out).Error; err != nil {
+	if err := q.Order("c.name, br.name").Scan(&out).Error; err != nil {
 		return nil, fmt.Errorf("catalog: branches: %w", err)
 	}
 	return out, nil
@@ -226,9 +228,9 @@ func (r *Repository) CreateLead(ctx context.Context, tx *gorm.DB, l *Lead) error
 }
 
 // FindLead возвращает заявку центра или NOT_FOUND.
-func (r *Repository) FindLead(ctx context.Context, tx *gorm.DB, tenantID, id int64) (*Lead, error) {
+func (r *Repository) FindLead(ctx context.Context, tx *gorm.DB, tenantID int64, branchID *int64, id int64) (*Lead, error) {
 	var l Lead
-	err := tx.WithContext(ctx).First(&l, "id = ? AND tenant_id = ?", id, tenantID).Error
+	err := access.LeadsIn(tx.WithContext(ctx), branchID, "group_id").First(&l, "id = ? AND tenant_id = ?", id, tenantID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Заявка не найдена")
 	}
@@ -247,8 +249,8 @@ func (r *Repository) SaveLead(ctx context.Context, tx *gorm.DB, l *Lead) error {
 }
 
 // Leads возвращает заявки центра (опционально по статусу), новые сверху.
-func (r *Repository) Leads(ctx context.Context, tenantID int64, status string) ([]Lead, error) {
-	q := r.db.WithContext(ctx).Where("tenant_id = ?", tenantID)
+func (r *Repository) Leads(ctx context.Context, tenantID int64, branchID *int64, status string) ([]Lead, error) {
+	q := access.LeadsIn(r.db.WithContext(ctx), branchID, "group_id").Where("tenant_id = ?", tenantID)
 	if status != "" {
 		q = q.Where("status = ?", status)
 	}
@@ -257,4 +259,77 @@ func (r *Repository) Leads(ctx context.Context, tenantID int64, status string) (
 		return nil, fmt.Errorf("catalog: leads: %w", err)
 	}
 	return out, nil
+}
+
+// ActiveGroupInScope — активная группа центра в области роли (администратор — свой филиал).
+func (r *Repository) ActiveGroupInScope(ctx context.Context, tx *gorm.DB, tenantID int64, branchID *int64, groupID int64) (bool, error) {
+	var n int64
+	q := access.GroupsIn(tx.WithContext(ctx).Table("groups"), branchID, "branch_id").Where("id = ? AND center_id = ? AND status = 'active'", groupID, tenantID)
+	if err := q.Count(&n).Error; err != nil {
+		return false, fmt.Errorf("catalog: lead group: %w", err)
+	}
+	return n > 0, nil
+}
+
+// LockLeadKey — транзакционная блокировка по ключу дубля заявки (BR-056).
+func (r *Repository) LockLeadKey(ctx context.Context, tx *gorm.DB, key string) error {
+	if err := tx.WithContext(ctx).Exec(`SELECT pg_advisory_xact_lock(hashtext(?))`, key).Error; err != nil {
+		return fmt.Errorf("catalog: lead lock: %w", err)
+	}
+	return nil
+}
+
+// OpenDuplicate — открытая заявка центра с тем же телефоном и именем ребёнка (nameLower — в нижнем регистре);
+// found=false — нет.
+func (r *Repository) OpenDuplicate(ctx context.Context, tx *gorm.DB, tenantID int64, phone, nameLower string) (Lead, bool, error) {
+	var l Lead
+	res := tx.WithContext(ctx).Where(`tenant_id = ? AND phone = ? AND lower(regexp_replace(btrim(name), '\s+', ' ', 'g')) = ?
+		AND status NOT IN ('enrolled', 'lost')`, tenantID, phone, nameLower).Order("id").Limit(1).Find(&l)
+	if res.Error != nil {
+		return l, false, fmt.Errorf("catalog: find duplicate: %w", res.Error)
+	}
+	return l, res.RowsAffected > 0, nil
+}
+
+// AccountContact — телефон и имя аккаунта.
+func (r *Repository) AccountContact(ctx context.Context, tx *gorm.DB, accountID int64) (accountContact, error) {
+	var acc accountContact
+	if err := tx.WithContext(ctx).Raw(`SELECT phone, display_name FROM accounts WHERE id = ?`, accountID).Scan(&acc).Error; err != nil {
+		return acc, fmt.Errorf("catalog: account: %w", err)
+	}
+	return acc, nil
+}
+
+// requests — до 50 заявок по фиксированному условию модуля, новые сверху. Условие собирается только в этом
+// файле: снаружи SQL не передаётся.
+func (r *Repository) requests(ctx context.Context, cond string, args ...any) ([]myRequestRow, error) {
+	var rows []myRequestRow
+	if err := r.db.WithContext(ctx).Raw(`SELECT l.id, l.tenant_id, c.name AS center_name, l.group_id, COALESCE(g.name, '') AS group_name,
+		l.name, l.status, l.trial_date, l.created_at FROM catalog_leads l JOIN centers c ON c.id = l.tenant_id
+		LEFT JOIN groups g ON g.id = l.group_id WHERE `+cond+` ORDER BY l.created_at DESC, l.id DESC LIMIT 50`, args...).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("catalog: my requests: %w", err)
+	}
+	return rows, nil
+}
+
+// MyRequest — заявка по id для ответа заявителю; nil — нет.
+func (r *Repository) MyRequest(ctx context.Context, leadID int64) (*myRequestRow, error) {
+	rows, err := r.requests(ctx, "l.id = ?", leadID)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0], nil
+}
+
+// MyRequests — заявки родителя: оставленные из приложения и с телефоном его аккаунта.
+func (r *Repository) MyRequests(ctx context.Context, accountID int64) ([]myRequestRow, error) {
+	return r.requests(ctx, "(l.account_id = ? OR l.phone = (SELECT phone FROM accounts WHERE id = ?))", accountID, accountID)
+}
+
+// LockLead блокирует заявку центра.
+func (r *Repository) LockLead(ctx context.Context, tx *gorm.DB, tenantID, leadID int64) error {
+	if err := tx.WithContext(ctx).Exec(`SELECT 1 FROM catalog_leads WHERE id = ? AND tenant_id = ? FOR UPDATE`, leadID, tenantID).Error; err != nil {
+		return fmt.Errorf("catalog: lock lead: %w", err)
+	}
+	return nil
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"gorm.io/gorm"
 )
 
@@ -80,8 +81,11 @@ type ResponseRow struct {
 	CreatedAt time.Time  `gorm:"column:created_at"`
 }
 
-func (r *Repository) listQuery(ctx context.Context, centerID int64, kind string, period *time.Time, alertOnly bool) *gorm.DB {
+func (r *Repository) listQuery(ctx context.Context, centerID int64, branchID *int64, kind string, period *time.Time, alertOnly bool) *gorm.DB {
 	q := r.db.WithContext(ctx).Table("nps_responses AS n").Where("n.tenant_id = ?", centerID)
+	if branchID != nil { // отзыв виден через ученика филиала (BR-038)
+		q = q.Where("n.student_id IN (?)", access.StudentsIn(r.db.WithContext(ctx).Table("students").Select("id"), branchID, ""))
+	}
 	if kind != "" {
 		q = q.Where("n.kind = ?", kind)
 	}
@@ -95,13 +99,13 @@ func (r *Repository) listQuery(ctx context.Context, centerID int64, kind string,
 }
 
 // List возвращает страницу оценок центра (новые сверху) и общее число по фильтрам.
-func (r *Repository) List(ctx context.Context, centerID int64, kind string, period *time.Time, alertOnly bool, limit, offset int) ([]ResponseRow, int64, error) {
+func (r *Repository) List(ctx context.Context, centerID int64, branchID *int64, kind string, period *time.Time, alertOnly bool, limit, offset int) ([]ResponseRow, int64, error) {
 	var total int64
-	if err := r.listQuery(ctx, centerID, kind, period, alertOnly).Count(&total).Error; err != nil {
+	if err := r.listQuery(ctx, centerID, branchID, kind, period, alertOnly).Count(&total).Error; err != nil {
 		return nil, 0, fmt.Errorf("nps: list count: %w", err)
 	}
 	var out []ResponseRow
-	err := r.listQuery(ctx, centerID, kind, period, alertOnly).
+	err := r.listQuery(ctx, centerID, branchID, kind, period, alertOnly).
 		Select(`n.id, n.student_id, COALESCE(st.name, '') AS student,
 			n.kind, n.period, n.stars, n.comment, n.alert, n.created_at`).
 		Joins("LEFT JOIN students st ON st.id = n.student_id").
@@ -119,9 +123,9 @@ type StarCount struct {
 }
 
 // StarCounts группирует оценки центра по числу звёзд (фильтры kind/period, без alertOnly).
-func (r *Repository) StarCounts(ctx context.Context, centerID int64, kind string, period *time.Time) ([]StarCount, error) {
+func (r *Repository) StarCounts(ctx context.Context, centerID int64, branchID *int64, kind string, period *time.Time) ([]StarCount, error) {
 	var out []StarCount
-	err := r.listQuery(ctx, centerID, kind, period, false).
+	err := r.listQuery(ctx, centerID, branchID, kind, period, false).
 		Select("n.stars AS stars, COUNT(*) AS n").Group("n.stars").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("nps: star counts: %w", err)

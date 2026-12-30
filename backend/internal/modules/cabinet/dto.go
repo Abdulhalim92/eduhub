@@ -2,9 +2,10 @@ package cabinet
 
 import (
 	"fmt"
-	"github.com/line/eduhub-backend/pkg/money"
 	"strings"
 	"time"
+
+	"github.com/line/eduhub-backend/pkg/money"
 )
 
 // StaffDTO — сотрудник для ответа.
@@ -64,9 +65,11 @@ type GroupDTO struct {
 	ID           int64        `json:"id"`
 	Name         string       `json:"name"`
 	Course       string       `json:"course"`
+	CourseID     *int64       `json:"courseId"` // прикреплённый курс группы (BR-042), null — не прикреплён
 	Branch       string       `json:"branch"`
 	TeacherID    *int64       `json:"teacherId"`
 	Teacher      string       `json:"teacher"`
+	RoomID       *int64       `json:"roomId"`
 	Status       string       `json:"status"`
 	StatusLabel  string       `json:"statusLabel"`
 	Days         []int        `json:"days"`
@@ -98,7 +101,7 @@ func groupDTO(g Group, members int, teacher string) GroupDTO {
 		status = "В архиве"
 	}
 	return GroupDTO{
-		ID: g.ID, Name: g.Name, Course: g.Course, Branch: g.Branch, TeacherID: g.TeacherID, Teacher: teacher,
+		ID: g.ID, Name: g.Name, Course: g.Course, CourseID: g.CourseID, Branch: g.Branch, TeacherID: g.TeacherID, Teacher: teacher, RoomID: g.RoomID,
 		Status: g.Status, StatusLabel: status, Days: days, StartTime: g.StartTime, DurationMin: g.DurationMin,
 		EndTime: addMinutes(g.StartTime, g.DurationMin), Schedule: strings.Join(labels, ", "),
 		HWPoints: g.HWPoints, VisitPoints: g.VisitPoints, ExamDay: g.ExamDay, ExamDayLabel: dayLabel(g.ExamDay),

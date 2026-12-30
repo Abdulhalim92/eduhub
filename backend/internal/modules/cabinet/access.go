@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -40,7 +41,7 @@ func (s *Service) AccessReset(ctx context.Context, actor audit.Actor, centerID i
 		}
 		var name string
 		if req.Kind == "staff" {
-			st, err := s.repo.FindStaff(ctx, tx, centerID, req.ID)
+			st, err := s.repo.FindStaff(ctx, tx, centerID, access.BranchFilter(ctx), req.ID)
 			if err != nil {
 				return err
 			}
@@ -49,7 +50,7 @@ func (s *Service) AccessReset(ctx context.Context, actor audit.Actor, centerID i
 			}
 			name = st.Name
 		} else {
-			st, err := s.repo.FindStudent(ctx, tx, centerID, req.ID)
+			st, err := s.repo.FindStudent(ctx, tx, centerID, access.BranchFilter(ctx), req.ID)
 			if err != nil {
 				return err
 			}

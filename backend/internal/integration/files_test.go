@@ -165,3 +165,43 @@ func TestADR0019_CrossCenterIsolation(t *testing.T) {
 		t.Fatal("файл другого центра должен быть недоступен (NOT_FOUND)")
 	}
 }
+
+// TestADR0019_DeleteFileInUseConflict — файл, на который ссылается другая запись (картинка награды),
+// не удаляется: CONFLICT (409) вместо ошибки сервера, строка файла, квота и аудит не меняются.
+func TestADR0019_DeleteFileInUseConflict(t *testing.T) {
+	db, _ := freshDB(t)
+	seedProPlan(t, db)
+	center := makeCenter(t, db, "pro", 0, 0, 0)
+	svc := newFiles(db)
+	ctx := context.Background()
+
+	id := seedUploadedFile(t, db, center, "key-reward", 1<<30)
+	if err := db.Exec("UPDATE centers SET storage_used_gb = 1 WHERE id = ?", center).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec(`INSERT INTO rewards (center_id, name, category, price, status, image_file_id)
+		VALUES (?, 'Значок', 'badge', 10, 'active', ?)`, center, id).Error; err != nil {
+		t.Fatal(err)
+	}
+	var auditBefore int64
+	if err := db.Raw("SELECT count(*) FROM audit_log").Scan(&auditBefore).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := svc.Delete(ctx, actor(), center, id); asAPIError(t, err).Code != apierr.CodeConflict {
+		t.Fatalf("удаление используемого файла должно давать CONFLICT, получено %v", err)
+	}
+	if _, err := svc.DownloadURL(ctx, center, id); err != nil {
+		t.Fatalf("используемый файл не должен удаляться: %v", err)
+	}
+	if gb := storageUsedGB(t, db, center); gb != 1 {
+		t.Fatalf("квота не должна меняться, storage_used_gb = %d", gb)
+	}
+	var auditAfter int64
+	if err := db.Raw("SELECT count(*) FROM audit_log").Scan(&auditAfter).Error; err != nil {
+		t.Fatal(err)
+	}
+	if auditAfter != auditBefore {
+		t.Fatalf("при отказе аудит не пишется: было %d, стало %d", auditBefore, auditAfter)
+	}
+}

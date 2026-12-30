@@ -3,15 +3,16 @@ package cabinet
 import (
 	"context"
 	"fmt"
-	"github.com/line/eduhub-backend/pkg/money"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 )
 
@@ -19,10 +20,12 @@ var timeRe = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 
 // GroupInput — тело создания/правки группы.
 type GroupInput struct {
-	Name        string       `json:"name"`
-	Course      string       `json:"course"`
-	Branch      string       `json:"branch"`
-	TeacherID   int64        `json:"teacherId"`
+	Name      string `json:"name"`
+	Course    string `json:"course"`
+	Branch    string `json:"branch"`
+	TeacherID int64  `json:"teacherId"`
+	// RoomID — аудитория филиала группы (CTR-SCH-010): null при изменении — оставить прежнюю, 0 — снять.
+	RoomID      *int64       `json:"roomId"`
 	Schedule    string       `json:"schedule"`
 	StartTime   string       `json:"startTime"`
 	DurationMin int          `json:"durationMin"`
@@ -66,7 +69,7 @@ type GroupResponse struct {
 }
 
 func (s *Service) groupOptions(ctx context.Context, centerID int64) (GroupOptions, error) {
-	groups, err := s.repo.GroupsByCenter(ctx, centerID)
+	groups, err := s.repo.GroupsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return GroupOptions{}, err
 	}
@@ -79,7 +82,7 @@ func (s *Service) groupOptions(ctx context.Context, centerID int64) (GroupOption
 		courses = append(courses, c)
 	}
 	sort.Strings(courses)
-	branches, err := s.repo.Branches(ctx, centerID)
+	branches, err := s.repo.Branches(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return GroupOptions{}, err
 	}
@@ -100,7 +103,7 @@ func (s *Service) GroupsList(ctx context.Context, centerID int64, course, branch
 	if err != nil {
 		return GroupsListResponse{}, err
 	}
-	list, total, err := s.repo.GroupsList(ctx, centerID, course, branch, teacherID, status, (page-1)*pageSize, pageSize)
+	list, total, err := s.repo.GroupsList(ctx, centerID, access.BranchFilter(ctx), course, branch, teacherID, status, (page-1)*pageSize, pageSize)
 	if err != nil {
 		return GroupsListResponse{}, err
 	}
@@ -129,7 +132,7 @@ func (s *Service) GroupGet(ctx context.Context, centerID, groupID int64) (GroupR
 	if err != nil {
 		return GroupResponse{}, err
 	}
-	g, err := s.repo.FindGroup(ctx, s.db, centerID, groupID)
+	g, err := s.repo.FindGroup(ctx, s.db, centerID, access.BranchFilter(ctx), groupID)
 	if err != nil {
 		return GroupResponse{}, err
 	}
@@ -137,7 +140,7 @@ func (s *Service) GroupGet(ctx context.Context, centerID, groupID int64) (GroupR
 	if err != nil {
 		return GroupResponse{}, err
 	}
-	members, err := s.repo.StudentsInGroup(ctx, centerID, groupID)
+	members, err := s.repo.StudentsInGroup(ctx, centerID, access.BranchFilter(ctx), groupID)
 	if err != nil {
 		return GroupResponse{}, err
 	}
@@ -145,7 +148,7 @@ func (s *Service) GroupGet(ctx context.Context, centerID, groupID int64) (GroupR
 	for _, st := range members {
 		studentDTOs = append(studentDTOs, studentDTO(st, g, false))
 	}
-	avail, err := s.repo.AvailableStudents(ctx, centerID, groupID)
+	avail, err := s.repo.AvailableStudents(ctx, centerID, access.BranchFilter(ctx), groupID)
 	if err != nil {
 		return GroupResponse{}, err
 	}
@@ -238,7 +241,31 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 	if err != nil {
 		return err
 	}
-	target.Name, target.Course, target.Branch = name, course, strings.TrimSpace(in.Branch)
+	if sc, ok := access.From(ctx); ok && !sc.AllowsBranch(branchID) {
+		return apierr.Field("Нет доступа к этому филиалу", "branch", "Выберите свой филиал")
+	}
+	roomID := target.RoomID
+	if in.RoomID != nil {
+		roomID = in.RoomID
+		if *in.RoomID == 0 {
+			roomID = nil
+		}
+	}
+	if roomID != nil {
+		msg, err := s.roomProblem(ctx, tx, centerID, *roomID, branchID, excludeID, status, days, in.StartTime, in.DurationMin)
+		if err != nil {
+			return err
+		}
+		if msg != "" {
+			return apierr.Validation("Проверьте данные группы", map[string]string{"roomId": msg})
+		}
+	}
+	target.RoomID = roomID
+	branchName, err := branches.Name(ctx, tx, branchID)
+	if err != nil {
+		return err
+	}
+	target.Name, target.Course, target.Branch = name, course, branchName
 	target.BranchID = branchID
 	tid := in.TeacherID
 	target.TeacherID = &tid
@@ -266,6 +293,38 @@ func (s *Service) teacherClash(ctx context.Context, tx *gorm.DB, centerID, teach
 		gb := ga + g.DurationMin
 		if a < gb && ga < b {
 			return fmt.Sprintf("Преподаватель занят: «%s» в это время (%s–%s)", g.Name, g.StartTime, addMinutes(g.StartTime, g.DurationMin)), nil
+		}
+	}
+	return "", nil
+}
+
+// roomProblem проверяет аудиторию группы: аудитория центра, филиал группы, не в архиве; у активной группы —
+// без пересечения по времени с другими активными группами в этой аудитории (CTR-SCH-010, BR-024).
+func (s *Service) roomProblem(ctx context.Context, tx *gorm.DB, centerID, roomID int64, branchID *int64, excludeID int64,
+	status string, days []int, startTime string, durationMin int) (string, error) {
+	room, found, err := s.repo.Room(ctx, tx, centerID, roomID)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case !found:
+		return "Аудитория не найдена", nil
+	case branchID == nil || *branchID != room.BranchID:
+		return "Аудитория из другого филиала", nil
+	case room.Status != "active":
+		return "Аудитория в архиве", nil
+	case status != GroupActive:
+		return "", nil
+	}
+	groups, err := s.repo.ActiveRoomGroups(ctx, tx, centerID, roomID, excludeID)
+	if err != nil {
+		return "", err
+	}
+	a, b := toMinutes(startTime), toMinutes(startTime)+durationMin
+	for _, g := range groups {
+		ga := toMinutes(g.StartTime)
+		if dayOverlap(days, g.DayList()) && a < ga+g.DurationMin && ga < b {
+			return fmt.Sprintf("Аудитория «%s» занята: «%s» в это время (%s–%s)", room.Name, g.Name, g.StartTime, addMinutes(g.StartTime, g.DurationMin)), nil
 		}
 	}
 	return "", nil
@@ -326,7 +385,7 @@ func (s *Service) GroupUpdate(ctx context.Context, centerID, groupID int64, in G
 		if err != nil {
 			return err
 		}
-		g, err := s.repo.FindGroup(ctx, tx, centerID, groupID)
+		g, err := s.repo.FindGroup(ctx, tx, centerID, access.BranchFilter(ctx), groupID)
 		if err != nil {
 			return err
 		}
@@ -364,11 +423,11 @@ func (s *Service) AddStudentToGroup(ctx context.Context, centerID, groupID, stud
 		if err != nil {
 			return err
 		}
-		g, err := s.repo.FindGroup(ctx, tx, centerID, groupID)
+		g, err := s.repo.FindGroup(ctx, tx, centerID, access.BranchFilter(ctx), groupID)
 		if err != nil {
 			return err
 		}
-		st, err := s.repo.FindStudent(ctx, tx, centerID, studentID)
+		st, err := s.repo.FindStudent(ctx, tx, centerID, access.BranchFilter(ctx), studentID)
 		if err != nil {
 			return err
 		}
@@ -409,11 +468,11 @@ func (s *Service) RemoveStudentFromGroup(ctx context.Context, centerID, groupID,
 		if err != nil {
 			return err
 		}
-		g, err := s.repo.FindGroup(ctx, tx, centerID, groupID)
+		g, err := s.repo.FindGroup(ctx, tx, centerID, access.BranchFilter(ctx), groupID)
 		if err != nil {
 			return err
 		}
-		st, err := s.repo.FindStudent(ctx, tx, centerID, studentID)
+		st, err := s.repo.FindStudent(ctx, tx, centerID, access.BranchFilter(ctx), studentID)
 		if err != nil {
 			return err
 		}

@@ -28,7 +28,7 @@ func (h *Handler) list(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.List(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) set(c *gin.Context) {
@@ -42,7 +42,7 @@ func (h *Handler) set(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Set(c.Request.Context(), auth.ActorFrom(c), id, c.Param("kind"), req.Enabled)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func centerID(c *gin.Context) (int64, bool) {
@@ -52,12 +52,4 @@ func centerID(c *gin.Context) (int64, bool) {
 		return 0, false
 	}
 	return id, true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

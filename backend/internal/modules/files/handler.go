@@ -17,16 +17,58 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // Register подключает маршруты (владелец центра или SuperAdmin в режиме поддержки).
 func (h *Handler) Register(r gin.IRouter) {
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.POST("/centers/:id/files", both, h.request)
-	r.POST("/centers/:id/files/:fid/confirm", both, h.confirm)
-	r.GET("/centers/:id/files/:fid/download", both, h.download)
-	r.GET("/centers/:id/files", both, h.list)
-	r.DELETE("/centers/:id/files/:fid", both, h.delete)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	r.POST("/centers/:id/files", ownerAdmin, h.request)
+	r.POST("/centers/:id/files/:fid/confirm", ownerAdmin, h.confirm)
+	r.GET("/centers/:id/files/:fid/download", ownerAdmin, h.download)
+	r.GET("/centers/:id/files", ownerAdmin, h.list)
+	r.DELETE("/centers/:id/files/:fid", ownerAdmin, h.delete)
+
+	// Файлы сдачи ДЗ учеником (BR-047).
+	student := auth.RequireRole(auth.RoleStudent)
+	r.POST("/me/files", student, h.requestOwn)
+	r.POST("/me/files/:fid/confirm", student, h.confirmOwn)
+}
+
+// studentCtx — ученик и его центр из токена.
+func studentCtx(c *gin.Context) (studentID, centerID int64, ok bool) {
+	p, authed := auth.Principal(c)
+	if !authed || p.StudentID == nil || p.TenantID == nil {
+		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Доступ только для ученика"))
+		return 0, 0, false
+	}
+	return *p.StudentID, *p.TenantID, true
+}
+
+func (h *Handler) requestOwn(c *gin.Context) {
+	sid, cid, ok := studentCtx(c)
+	if !ok {
+		return
+	}
+	var req UploadRequest
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.RequestStudentUpload(c.Request.Context(), auth.ActorFrom(c), cid, sid, req)
+	httpx.Reply(c, res, err)
+}
+
+func (h *Handler) confirmOwn(c *gin.Context) {
+	sid, cid, ok := studentCtx(c)
+	if !ok {
+		return
+	}
+	fid, ok := httpx.IDParam(c, "fid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ConfirmStudentUpload(c.Request.Context(), auth.ActorFrom(c), cid, sid, fid)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) request(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -36,7 +78,7 @@ func (h *Handler) request(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.RequestUpload(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) confirm(c *gin.Context) {
@@ -45,7 +87,7 @@ func (h *Handler) confirm(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ConfirmUpload(c.Request.Context(), auth.ActorFrom(c), id, fid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) download(c *gin.Context) {
@@ -54,7 +96,7 @@ func (h *Handler) download(c *gin.Context) {
 		return
 	}
 	url, err := h.svc.DownloadURL(c.Request.Context(), id, fid)
-	reply(c, gin.H{"url": url}, err)
+	httpx.Reply(c, gin.H{"url": url}, err)
 }
 
 func (h *Handler) delete(c *gin.Context) {
@@ -63,33 +105,20 @@ func (h *Handler) delete(c *gin.Context) {
 		return
 	}
 	err := h.svc.Delete(c.Request.Context(), auth.ActorFrom(c), id, fid)
-	reply(c, gin.H{"deleted": true}, err)
+	httpx.Reply(c, gin.H{"deleted": true}, err)
 }
 
 func (h *Handler) list(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.List(c.Request.Context(), id)
-	reply(c, res, err)
-}
-
-func centerCtx(c *gin.Context) (int64, bool) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
-		return 0, false
-	}
-	if err := auth.AuthorizeCenter(c, id); err != nil {
-		httpx.Fail(c, err)
-		return 0, false
-	}
-	return id, true
+	httpx.Reply(c, res, err)
 }
 
 func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return 0, 0, false
 	}
@@ -99,12 +128,4 @@ func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
 		return 0, 0, false
 	}
 	return id, v, true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

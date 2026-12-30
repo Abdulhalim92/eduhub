@@ -18,6 +18,8 @@ type File struct {
 	StorageKey  string    `gorm:"column:storage_key"`
 	Status      string    `gorm:"column:status"`
 	CreatedAt   time.Time `gorm:"column:created_at"`
+	// StudentID — ученик, загрузивший файл для сдачи ДЗ (BR-047); nil — файл загрузил сотрудник центра.
+	StudentID *int64 `gorm:"column:student_id"`
 }
 
 // TableName задаёт имя таблицы для GORM.

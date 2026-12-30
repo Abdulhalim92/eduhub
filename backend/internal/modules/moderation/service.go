@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -183,7 +184,7 @@ func (s *Service) CenterBranches(ctx context.Context, centerID int64) (BranchesR
 	if err != nil {
 		return BranchesResponse{}, err
 	}
-	subs, err := s.repo.ByCenter(ctx, centerID)
+	subs, err := s.repo.ByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return BranchesResponse{}, err
 	}
@@ -229,6 +230,9 @@ func (s *Service) Submit(ctx context.Context, actor audit.Actor, centerID int64,
 		if sub.BranchID, err = branches.EnsureID(ctx, tx, centerID, sub.Branch); err != nil {
 			return err
 		}
+		if sub.Branch, err = branches.Name(ctx, tx, sub.BranchID); err != nil {
+			return err
+		}
 		if err := s.repo.Create(ctx, tx, sub); err != nil {
 			return err
 		}
@@ -255,6 +259,9 @@ func (s *Service) Resubmit(ctx context.Context, actor audit.Actor, centerID, id 
 		if sub.CenterID != centerID {
 			return apierr.NotFound("Заявка не найдена")
 		}
+		if sc, ok := access.From(ctx); ok && !sc.AllowsBranch(sub.BranchID) {
+			return apierr.NotFound("Заявка не найдена")
+		}
 		if sub.Status != StatusReturned {
 			return apierr.Conflict("Исправлять можно только заявку, возвращённую на доработку")
 		}
@@ -270,6 +277,12 @@ func (s *Service) Resubmit(ctx context.Context, actor audit.Actor, centerID, id 
 		applyInput(s.geo, sub, in)
 		if sub.BranchID, err = branches.EnsureID(ctx, tx, centerID, sub.Branch); err != nil {
 			return err
+		}
+		if sub.Branch, err = branches.Name(ctx, tx, sub.BranchID); err != nil {
+			return err
+		}
+		if sc, ok := access.From(ctx); ok && !sc.AllowsBranch(sub.BranchID) {
+			return apierr.Field("Нет доступа к этому филиалу", "branch", "Выберите свой филиал")
 		}
 		sub.Status = StatusPending
 		sub.Reason = ""

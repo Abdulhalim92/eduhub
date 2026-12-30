@@ -44,7 +44,6 @@ type Modules struct {
 	Payroll   bool `json:"payroll"`
 	Inventory bool `json:"inventory"`
 	CRM       bool `json:"crm"`
-	Geo       bool `json:"geo"`
 }
 
 // PlanOption — краткая карточка активного тарифа для форм.
@@ -91,7 +90,6 @@ func (s *Service) Get(ctx context.Context) (Response, error) {
 		ModulePayroll   bool         `gorm:"column:module_payroll"`
 		ModuleInventory bool         `gorm:"column:module_inventory"`
 		ModuleCRM       bool         `gorm:"column:module_crm"`
-		ModuleGeo       bool         `gorm:"column:module_geo"`
 	}
 	if err := s.db.WithContext(ctx).Table("plans").
 		Where("active").Order("price_somoni ASC").Scan(&plans).Error; err != nil {
@@ -104,7 +102,7 @@ func (s *Service) Get(ctx context.Context) (Response, error) {
 			Name:    p.Name,
 			Price:   p.PriceDiram,
 			Limits:  Limits{Staff: p.LimitStaff, StorageGB: p.LimitStorageGB, Branches: p.LimitBranches},
-			Modules: Modules{Payroll: p.ModulePayroll, Inventory: p.ModuleInventory, CRM: p.ModuleCRM, Geo: p.ModuleGeo},
+			Modules: Modules{Payroll: p.ModulePayroll, Inventory: p.ModuleInventory, CRM: p.ModuleCRM},
 		})
 	}
 

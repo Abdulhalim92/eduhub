@@ -18,11 +18,13 @@ import (
 	"github.com/line/eduhub-backend/internal/database"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/migrate"
+	"github.com/line/eduhub-backend/internal/modules/achievements"
 	"github.com/line/eduhub-backend/internal/modules/billing"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/internal/modules/identity"
 	"github.com/line/eduhub-backend/internal/modules/integrations"
+	"github.com/line/eduhub-backend/internal/modules/invites"
 	"github.com/line/eduhub-backend/internal/modules/notify"
 	"github.com/line/eduhub-backend/internal/modules/planlimits"
 	"github.com/line/eduhub-backend/internal/modules/reminders"
@@ -71,7 +73,7 @@ func run() error {
 	cashierSvc := cashier.NewService(cashier.NewRepository(db), rec, idempotency.New(db))
 	billingSvc := billing.NewService(billing.NewRepository(db), rec, idempotency.New(db))
 
-	// Доставка напоминаний об оплате (PLT-BIL-060, Q-012): notify с каналами по конфигу и тумблером
+	// Доставка напоминаний об оплате (PLT-BIL-060): notify с каналами по конфигу и тумблером
 	// интеграций; аккаунт владельца резолвится по телефону центра. Без настроенных провайдеров работает
 	// только лог-канал — напоминание остаётся в истории счёта.
 	idRepo := identity.NewRepository(db)
@@ -104,6 +106,8 @@ func run() error {
 		scheduler.PlanDowngradeJob(perCenterLimit, centersRepo.AllCenterIDs, billingSvc, nowUTC),
 		scheduler.InvoiceReminderJob(perCenterLimit, centersRepo.AllCenterIDs, billingSvc, nowUTC),
 		scheduler.RevokedTokensCleanupJob(authSvc, nowUTC),
+		scheduler.AchievementsJob(perCenterLimit, centersRepo.AllCenterIDs, achievements.NewService(achievements.NewRepository(db), identity.NewRepository(db)), nowUTC),
+		scheduler.StaffInvitesExpiryJob(invites.NewService(invites.NewRepository(db), rec), nowUTC),
 	}
 
 	s := scheduler.New(db, cfg.WorkerInterval, schedulerLockKey, jobs)

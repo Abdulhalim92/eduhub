@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"errors"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"testing"
 	"time"
 
@@ -288,8 +289,12 @@ func TestGPSMismatchFlag(t *testing.T) {
 	ctx := context.Background()
 	center := makeCenter(t, db, "pro", 0, 0, 1)
 	// Точка центра далеко от геокодера (> 150 м).
+	far, err := branches.EnsureID(ctx, db, center, "Филиал Далеко")
+	if err != nil {
+		t.Fatal(err)
+	}
 	mustExec(t, db, &moderation.Submission{
-		CenterID: center, Branch: "Филиал Далеко", City: "Душанбе", District: "Сино", Address: "ул. Далёкая, 9", Phone: "+992",
+		CenterID: center, BranchID: far, City: "Душанбе", District: "Сино", Address: "ул. Далёкая, 9", Phone: "+992",
 		GPSLat: 38.5000, GPSLng: 68.7000, GeoLat: 38.6000, GeoLng: 68.9000, DescRU: "Описание достаточно длинное для проверки.", Status: moderation.StatusPending, SubmittedAt: time.Now(),
 	})
 	list, err := svc.List(ctx, moderation.StatusPending)

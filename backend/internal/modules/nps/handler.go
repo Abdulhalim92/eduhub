@@ -1,8 +1,6 @@
 package nps
 
 import (
-	"strconv"
-
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -23,7 +21,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/me/children/:sid/nps", auth.RequireRole(auth.RoleParent), h.statusChild)
 	r.POST("/me/nps", auth.RequireRole(auth.RoleStudent), h.submitSelf)
 	r.POST("/me/children/:sid/nps", auth.RequireRole(auth.RoleParent), h.submitChild)
-	r.GET("/centers/:id/nps", auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin), h.list)
+	r.GET("/centers/:id/nps", auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin), h.list)
 }
 
 func (h *Handler) submitSelf(c *gin.Context) {
@@ -33,11 +31,11 @@ func (h *Handler) submitSelf(c *gin.Context) {
 		return
 	}
 	var req SubmitRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.SubmitSelf(c.Request.Context(), *p.StudentID, *p.TenantID, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) statusSelf(c *gin.Context) {
@@ -47,7 +45,7 @@ func (h *Handler) statusSelf(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Status(c.Request.Context(), *p.StudentID, *p.TenantID)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) statusChild(c *gin.Context) {
@@ -56,12 +54,12 @@ func (h *Handler) statusChild(c *gin.Context) {
 		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Доступ только для родителя"))
 		return
 	}
-	sid, ok := idParam(c, "sid")
+	sid, ok := httpx.IDParam(c, "sid")
 	if !ok {
 		return
 	}
 	res, err := h.svc.ChildStatus(c.Request.Context(), *p.AccountID, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) submitChild(c *gin.Context) {
@@ -70,16 +68,16 @@ func (h *Handler) submitChild(c *gin.Context) {
 		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Доступ только для родителя"))
 		return
 	}
-	sid, ok := idParam(c, "sid")
+	sid, ok := httpx.IDParam(c, "sid")
 	if !ok {
 		return
 	}
 	var req SubmitRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.SubmitChild(c.Request.Context(), *p.AccountID, sid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) list(c *gin.Context) {
@@ -90,12 +88,12 @@ func (h *Handler) list(c *gin.Context) {
 	pg := httpx.ParsePage(c)
 	res, err := h.svc.List(c.Request.Context(), centerID, c.Query("kind"), c.Query("period"),
 		c.Query("alertOnly") == "true", pg.Page, pg.PageSize)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // centerAccess разрешает доступ администратору своего центра или SuperAdmin (режим поддержки).
 func centerAccess(c *gin.Context) (int64, bool) {
-	id, ok := idParam(c, "id")
+	id, ok := httpx.IDParam(c, "id")
 	if !ok {
 		return 0, false
 	}
@@ -104,29 +102,4 @@ func centerAccess(c *gin.Context) (int64, bool) {
 		return 0, false
 	}
 	return id, true
-}
-
-func idParam(c *gin.Context, name string) (int64, bool) {
-	id, err := strconv.ParseInt(c.Param(name), 10, 64)
-	if err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
-		return 0, false
-	}
-	return id, true
-}
-
-func bindJSON(c *gin.Context, dst any) bool {
-	if err := httpx.ShouldBindJSON(c, dst); err != nil {
-		httpx.Fail(c, httpx.BindError(err))
-		return false
-	}
-	return true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

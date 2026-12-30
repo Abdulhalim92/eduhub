@@ -26,9 +26,71 @@ func (h *Handler) RegisterPublic(r gin.IRoutes) {
 
 // RegisterProtected подключает управление заявками для центра (center_admin/superadmin).
 func (h *Handler) RegisterProtected(r gin.IRouter) {
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.GET("/centers/:id/leads", both, h.leads)
-	r.POST("/centers/:id/leads/:lid/:action", both, h.transition)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	r.GET("/centers/:id/leads", ownerAdmin, h.leads)
+	r.POST("/centers/:id/leads", ownerAdmin, h.createManual)
+	r.POST("/centers/:id/leads/:lid/:action", ownerAdmin, h.transition)
+	// Заявка родителя из Web-приложения и её статус (LRN-CAT-010); любой вход по номеру телефона.
+	r.GET("/me/trial-requests", h.myRequests)
+	r.POST("/me/trial-requests", h.createAppRequest)
+}
+
+func accountOf(c *gin.Context) (int64, bool) {
+	p, has := auth.Principal(c)
+	if !has || p.AccountID == nil {
+		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Заявки доступны при входе по номеру телефона"))
+		return 0, false
+	}
+	return *p.AccountID, true
+}
+
+func (h *Handler) myRequests(c *gin.Context) {
+	acc, ok := accountOf(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.MyRequests(c.Request.Context(), acc)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, gin.H{"items": res})
+}
+
+func (h *Handler) createAppRequest(c *gin.Context) {
+	acc, ok := accountOf(c)
+	if !ok {
+		return
+	}
+	var req AppRequestInput
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.CreateAppRequest(c.Request.Context(), acc, req)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
+}
+
+func (h *Handler) createManual(c *gin.Context) {
+	id, ok := auth.CenterParam(c)
+	if !ok {
+		return
+	}
+	var req ManualLeadInput
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.CreateManualLead(c.Request.Context(), auth.ActorFrom(c), id, req)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, res)
 }
 
 func (h *Handler) branches(c *gin.Context) {
@@ -70,7 +132,7 @@ func (h *Handler) createLead(c *gin.Context) {
 }
 
 func (h *Handler) leads(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -83,7 +145,7 @@ func (h *Handler) leads(c *gin.Context) {
 }
 
 func (h *Handler) transition(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -92,26 +154,20 @@ func (h *Handler) transition(c *gin.Context) {
 		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
 		return
 	}
-	res, err := h.svc.Transition(c.Request.Context(), auth.ActorFrom(c), id, lid, c.Param("action"))
+	// Тело необязательно: группа и дата для «trial», причина для «decline».
+	var in LeadActionInput
+	if c.Request.ContentLength != 0 {
+		if err := httpx.ShouldBindJSON(c, &in); err != nil {
+			httpx.Fail(c, httpx.BindError(err))
+			return
+		}
+	}
+	res, err := h.svc.Transition(c.Request.Context(), auth.ActorFrom(c), id, lid, c.Param("action"), in)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
 	httpx.OK(c, res)
-}
-
-// centerCtx читает id центра и проверяет доступ (свой центр или SuperAdmin).
-func centerCtx(c *gin.Context) (int64, bool) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
-		return 0, false
-	}
-	if err := auth.AuthorizeCenter(c, id); err != nil {
-		httpx.Fail(c, err)
-		return 0, false
-	}
-	return id, true
 }
 
 func parseFloat(s string) *float64 {

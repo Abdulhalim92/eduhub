@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -190,11 +191,11 @@ func (s *Service) Analytics(ctx context.Context, centerID int64, groupID *int64,
 	if err != nil {
 		return AnalyticsResponse{}, err
 	}
-	all, err := s.repo.StudentsByCenter(ctx, centerID)
+	all, err := s.repo.StudentsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return AnalyticsResponse{}, err
 	}
-	groups, err := s.repo.GroupsByCenter(ctx, centerID)
+	groups, err := s.repo.GroupsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return AnalyticsResponse{}, err
 	}
@@ -274,7 +275,7 @@ func (s *Service) GrantCoin(ctx context.Context, actor audit.Actor, centerID, st
 		if err != nil {
 			return err
 		}
-		st, err := s.repo.FindStudent(ctx, tx, centerID, studentID)
+		st, err := s.repo.FindStudent(ctx, tx, centerID, access.BranchFilter(ctx), studentID)
 		if err != nil {
 			return err
 		}
@@ -309,7 +310,7 @@ func (s *Service) GrantCoin(ctx context.Context, actor audit.Actor, centerID, st
 		}
 		var grp *Group
 		if st.GroupID != nil {
-			if g, err := s.repo.FindGroup(ctx, tx, centerID, *st.GroupID); err == nil {
+			if g, err := s.repo.FindGroup(ctx, tx, centerID, access.BranchFilter(ctx), *st.GroupID); err == nil {
 				grp = g
 			}
 		}

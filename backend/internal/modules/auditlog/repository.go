@@ -23,6 +23,11 @@ type Filter struct {
 	Action     string
 	EntityType string
 	Since      *time.Time
+	// Журнал центра (BR-060): CenterID > 0 сужает до записей центра; Actor — подстрока имени
+	// исполнителя; Until — верхняя граница периода (не включительно).
+	CenterID int64
+	Actor    string
+	Until    *time.Time
 }
 
 // Row — строка журнала из БД.
@@ -58,6 +63,15 @@ func (r *Repository) filtered(ctx context.Context, f Filter) *gorm.DB {
 	}
 	if f.Since != nil {
 		tx = tx.Where("at >= ?", *f.Since)
+	}
+	if f.Until != nil {
+		tx = tx.Where("at < ?", *f.Until)
+	}
+	if f.CenterID > 0 {
+		tx = tx.Where("center_id = ?", f.CenterID)
+	}
+	if f.Actor != "" {
+		tx = tx.Where("actor_name ILIKE ?", "%"+f.Actor+"%")
 	}
 	return tx
 }
@@ -110,6 +124,17 @@ func (r *Repository) DistinctActions(ctx context.Context) ([]string, error) {
 	err := r.db.WithContext(ctx).Table("audit_log").Distinct("action").Order("action").Pluck("action", &actions).Error
 	if err != nil {
 		return nil, fmt.Errorf("auditlog: actions: %w", err)
+	}
+	return actions, nil
+}
+
+// CenterActions — уникальные действия журнала центра по алфавиту (выпадающий фильтр).
+func (r *Repository) CenterActions(ctx context.Context, centerID int64) ([]string, error) {
+	var actions []string
+	err := r.db.WithContext(ctx).Table("audit_log").Where("center_id = ?", centerID).
+		Distinct("action").Order("action").Pluck("action", &actions).Error
+	if err != nil {
+		return nil, fmt.Errorf("auditlog: center actions: %w", err)
 	}
 	return actions, nil
 }

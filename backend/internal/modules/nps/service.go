@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
@@ -152,7 +153,7 @@ func (s *Service) List(ctx context.Context, centerID int64, kind, period string,
 		return ListResponse{}, err
 	}
 
-	rows, total, err := s.repo.List(ctx, centerID, kind, periodDate, alertOnly, pageSize, (page-1)*pageSize)
+	rows, total, err := s.repo.List(ctx, centerID, access.BranchFilter(ctx), kind, periodDate, alertOnly, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return ListResponse{}, err
 	}
@@ -169,7 +170,7 @@ func (s *Service) List(ctx context.Context, centerID int64, kind, period string,
 }
 
 func (s *Service) summary(ctx context.Context, centerID int64, kind string, period *time.Time) (SummaryDTO, error) {
-	counts, err := s.repo.StarCounts(ctx, centerID, kind, period)
+	counts, err := s.repo.StarCounts(ctx, centerID, access.BranchFilter(ctx), kind, period)
 	if err != nil {
 		return SummaryDTO{}, err
 	}

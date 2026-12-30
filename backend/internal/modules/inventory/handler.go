@@ -17,34 +17,34 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // Register подключает маршруты (владелец центра или SuperAdmin в режиме поддержки).
 func (h *Handler) Register(r gin.IRouter) {
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.POST("/centers/:id/assets", both, h.createAsset)
-	r.GET("/centers/:id/assets", both, h.listAssets)
-	r.POST("/centers/:id/assets/:aid/issue", both, h.issue)
-	r.POST("/centers/:id/asset-issues/:iid/return", both, h.returnIssue)
-	r.GET("/centers/:id/asset-issues", both, h.outstanding)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	r.POST("/centers/:id/assets", ownerAdmin, h.createAsset)
+	r.GET("/centers/:id/assets", ownerAdmin, h.listAssets)
+	r.POST("/centers/:id/assets/:aid/issue", ownerAdmin, h.issue)
+	r.POST("/centers/:id/asset-issues/:iid/return", ownerAdmin, h.returnIssue)
+	r.GET("/centers/:id/asset-issues", ownerAdmin, h.outstanding)
 }
 
 func (h *Handler) createAsset(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req CreateAssetRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateAsset(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listAssets(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.ListAssets(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) issue(c *gin.Context) {
@@ -53,11 +53,11 @@ func (h *Handler) issue(c *gin.Context) {
 		return
 	}
 	var req IssueRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.Issue(c.Request.Context(), auth.ActorFrom(c), id, aid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) returnIssue(c *gin.Context) {
@@ -66,33 +66,20 @@ func (h *Handler) returnIssue(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Return(c.Request.Context(), auth.ActorFrom(c), id, iid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) outstanding(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.Outstanding(c.Request.Context(), id)
-	reply(c, res, err)
-}
-
-func centerCtx(c *gin.Context) (int64, bool) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
-		return 0, false
-	}
-	if err := auth.AuthorizeCenter(c, id); err != nil {
-		httpx.Fail(c, err)
-		return 0, false
-	}
-	return id, true
+	httpx.Reply(c, res, err)
 }
 
 func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return 0, 0, false
 	}
@@ -102,20 +89,4 @@ func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
 		return 0, 0, false
 	}
 	return id, v, true
-}
-
-func bindJSON(c *gin.Context, dst any) bool {
-	if err := httpx.ShouldBindJSON(c, dst); err != nil {
-		httpx.Fail(c, httpx.BindError(err))
-		return false
-	}
-	return true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

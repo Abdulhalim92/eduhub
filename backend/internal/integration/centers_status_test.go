@@ -66,7 +66,10 @@ func TestEnterSupport(t *testing.T) {
 	svc := newCenters(db)
 
 	// Вход с причиной — ok, срок в будущем, аудит support.entered (критерий PLT-CTR-050 №1).
-	res, err := svc.EnterSupport(ctx, actor(), id, "Диагностика расписания по обращению")
+	ensureSuperUser(t, db, 1)
+	super := actor()
+	super.UID = 1
+	res, err := svc.EnterSupport(ctx, super, id, "Диагностика расписания по обращению")
 	if err != nil || !res.OK || !res.ExpiresAt.After(time.Now()) {
 		t.Fatalf("вход в поддержку: %+v / %v", res, err)
 	}

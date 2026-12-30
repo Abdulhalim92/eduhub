@@ -15,7 +15,7 @@ const (
 type Submission struct {
 	ID          int64      `gorm:"column:id;primaryKey"`
 	CenterID    int64      `gorm:"column:center_id"`
-	Branch      string     `gorm:"column:branch"`
+	Branch      string     `gorm:"column:branch;->"` // название филиала: читается из branches по branch_id (submissionCols)
 	BranchID    *int64     `gorm:"column:branch_id"`
 	City        string     `gorm:"column:city"`
 	District    string     `gorm:"column:district"`

@@ -8,11 +8,10 @@ import (
 )
 
 // TestEnrollSeparateNamesAndDedup — зачисление с раздельными ФИО ученика и родителя и дедупликацией
-// аккаунта родителя по телефону (Q-036, CTR-CRM-010).
+// аккаунта родителя по телефону (CTR-CRM-010).
 func TestEnrollSeparateNamesAndDedup(t *testing.T) {
 	db, _ := freshDB(t)
-	seedProPlan(t, db)
-	center := makeCenter(t, db, "pro", 0, 0, 0)
+	_, center, gid, _, _ := journalGroup(t, db)
 	publishBranch(t, db, center, "Центральный", "Душанбе", "Сино", 38.56, 68.79, "Математика")
 	svc := newCatalog(db)
 	setCRMModule(t, db, center, true)
@@ -26,7 +25,8 @@ func TestEnrollSeparateNamesAndDedup(t *testing.T) {
 	if err != nil || l1.ParentName != "Фарход родитель" {
 		t.Fatalf("заявка с раздельными ФИО: %+v / %v", l1, err)
 	}
-	if _, err := svc.Transition(ctx, actor(), center, l1.ID, "enroll"); err != nil {
+	leadToCame(t, svc, center, l1.ID, gid)
+	if _, err := svc.Transition(ctx, actor(), center, l1.ID, "enroll", catalog.LeadActionInput{}); err != nil {
 		t.Fatalf("зачисление: %v", err)
 	}
 
@@ -49,7 +49,8 @@ func TestEnrollSeparateNamesAndDedup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("вторая заявка: %v", err)
 	}
-	if _, err := svc.Transition(ctx, actor(), center, l2.ID, "enroll"); err != nil {
+	leadToCame(t, svc, center, l2.ID, gid)
+	if _, err := svc.Transition(ctx, actor(), center, l2.ID, "enroll", catalog.LeadActionInput{}); err != nil {
 		t.Fatalf("второе зачисление: %v", err)
 	}
 	db.Raw("SELECT count(*) FROM accounts WHERE phone = ?", normPhone).Scan(&accCount)

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
@@ -51,6 +53,25 @@ func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*Center
 	return &c, nil
 }
 
+// LockCenter блокирует строку центра (FOR UPDATE): проверка лимита сотрудников сериализуется с приглашениями в
+// штат и применением лимитов тарифа.
+func (r *Repository) LockCenter(ctx context.Context, tx *gorm.DB, centerID int64) error {
+	if err := tx.WithContext(ctx).Exec("SELECT 1 FROM centers WHERE id = ? FOR UPDATE", centerID).Error; err != nil {
+		return fmt.Errorf("cabinet: lock center: %w", err)
+	}
+	return nil
+}
+
+// PendingInvites — ожидающие непросроченные приглашения в штат: занимают место по лимиту (BR-041).
+func (r *Repository) PendingInvites(ctx context.Context, tx *gorm.DB, centerID int64) (int, error) {
+	var n int64
+	if err := tx.WithContext(ctx).Table("staff_invites").Where("center_id = ? AND status = 'invited' AND expires_at > now()", centerID).
+		Count(&n).Error; err != nil {
+		return 0, fmt.Errorf("cabinet: pending invites: %w", err)
+	}
+	return int(n), nil
+}
+
 // IncStaffUsed изменяет кэш использованных сотрудников (в транзакции).
 func (r *Repository) IncStaffUsed(ctx context.Context, tx *gorm.DB, centerID int64, delta int) error {
 	err := tx.WithContext(ctx).Exec(
@@ -62,10 +83,10 @@ func (r *Repository) IncStaffUsed(ctx context.Context, tx *gorm.DB, centerID int
 }
 
 // Branches возвращает филиалы центра (из заявок модерации) либо «Главный филиал».
-func (r *Repository) Branches(ctx context.Context, centerID int64) ([]string, error) {
+func (r *Repository) Branches(ctx context.Context, centerID int64, branchID *int64) ([]string, error) {
 	var names []string
-	err := r.db.WithContext(ctx).Table("branch_submissions").
-		Distinct("branch").Where("center_id = ?", centerID).Order("branch").Pluck("branch", &names).Error
+	err := access.GroupsIn(r.db.WithContext(ctx).Table("branch_submissions AS s").Joins("JOIN branches b ON b.id = s.branch_id"), branchID, "s.branch_id").
+		Distinct("b.name").Where("s.center_id = ?", centerID).Order("b.name").Pluck("b.name", &names).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: branches: %w", err)
 	}
@@ -83,10 +104,11 @@ type BranchRow struct {
 }
 
 // BranchRows возвращает заявки филиалов центра (название, адрес, статус) для дашборда.
-func (r *Repository) BranchRows(ctx context.Context, centerID int64) ([]BranchRow, error) {
+func (r *Repository) BranchRows(ctx context.Context, centerID int64, branchID *int64) ([]BranchRow, error) {
 	var out []BranchRow
-	err := r.db.WithContext(ctx).Table("branch_submissions").
-		Select("branch, address, status").Where("center_id = ?", centerID).Order("id").Scan(&out).Error
+	err := access.GroupsIn(r.db.WithContext(ctx).Table("branch_submissions AS s"), branchID, "s.branch_id").
+		Select("COALESCE(b.name, '') AS branch, s.address, s.status").Joins("LEFT JOIN branches b ON b.id = s.branch_id").
+		Where("s.center_id = ?", centerID).Order("s.id").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: branch rows: %w", err)
 	}
@@ -204,8 +226,8 @@ func (r *Repository) ProfileCenters(ctx context.Context, all bool, tenantID *int
 // --- сотрудники ---
 
 // StaffList возвращает активных сотрудников центра по фильтрам и общее число.
-func (r *Repository) StaffList(ctx context.Context, centerID int64, role, q string, offset, limit int) ([]Staff, int, error) {
-	base := r.db.WithContext(ctx).Model(&Staff{}).Where("center_id = ? AND status IN ?", centerID, []string{StaffActive, StaffSuspended})
+func (r *Repository) StaffList(ctx context.Context, centerID int64, branchID *int64, role, q string, offset, limit int) ([]Staff, int, error) {
+	base := access.StaffIn(r.db.WithContext(ctx).Model(&Staff{}).Where("center_id = ? AND status IN ?", centerID, []string{StaffActive, StaffSuspended}), branchID, "")
 	if role != "" {
 		base = base.Where("role = ?", role)
 	}
@@ -225,9 +247,9 @@ func (r *Repository) StaffList(ctx context.Context, centerID int64, role, q stri
 }
 
 // ActiveStaff возвращает всех активных сотрудников центра (для users-списка и счётчиков ролей).
-func (r *Repository) ActiveStaff(ctx context.Context, centerID int64) ([]Staff, error) {
+func (r *Repository) ActiveStaff(ctx context.Context, centerID int64, branchID *int64) ([]Staff, error) {
 	var out []Staff
-	err := r.db.WithContext(ctx).Where("center_id = ? AND status = ?", centerID, StaffActive).Order("name").Find(&out).Error
+	err := access.StaffIn(r.db.WithContext(ctx).Where("center_id = ? AND status = ?", centerID, StaffActive), branchID, "").Order("name").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: active staff: %w", err)
 	}
@@ -245,9 +267,9 @@ func (r *Repository) Teachers(ctx context.Context, centerID int64) ([]Staff, err
 }
 
 // FindStaff возвращает активного сотрудника центра или NOT_FOUND.
-func (r *Repository) FindStaff(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Staff, error) {
+func (r *Repository) FindStaff(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Staff, error) {
 	var s Staff
-	err := tx.WithContext(ctx).First(&s, "id = ? AND center_id = ? AND status IN ?", id, centerID, []string{StaffActive, StaffSuspended}).Error
+	err := access.StaffIn(tx.WithContext(ctx), branchID, "").First(&s, "id = ? AND center_id = ? AND status IN ?", id, centerID, []string{StaffActive, StaffSuspended}).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Сотрудник не найден")
 	}
@@ -290,9 +312,9 @@ func (r *Repository) SaveStaff(ctx context.Context, tx *gorm.DB, s *Staff) error
 // --- ученики ---
 
 // StudentsByCenter возвращает учеников центра.
-func (r *Repository) StudentsByCenter(ctx context.Context, centerID int64) ([]Student, error) {
+func (r *Repository) StudentsByCenter(ctx context.Context, centerID int64, branchID *int64) ([]Student, error) {
 	var out []Student
-	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("name").Find(&out).Error
+	err := access.StudentsIn(r.db.WithContext(ctx).Where("center_id = ?", centerID), branchID, "").Order("name").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: students: %w", err)
 	}
@@ -300,9 +322,9 @@ func (r *Repository) StudentsByCenter(ctx context.Context, centerID int64) ([]St
 }
 
 // StudentsInGroup возвращает учеников группы.
-func (r *Repository) StudentsInGroup(ctx context.Context, centerID, groupID int64) ([]Student, error) {
+func (r *Repository) StudentsInGroup(ctx context.Context, centerID int64, branchID *int64, groupID int64) ([]Student, error) {
 	var out []Student
-	err := r.db.WithContext(ctx).Where("center_id = ? AND group_id = ?", centerID, groupID).Order("name").Find(&out).Error
+	err := access.StudentsIn(r.db.WithContext(ctx).Where("center_id = ? AND group_id = ?", centerID, groupID), branchID, "").Order("name").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: students in group: %w", err)
 	}
@@ -310,10 +332,10 @@ func (r *Repository) StudentsInGroup(ctx context.Context, centerID, groupID int6
 }
 
 // AvailableStudents возвращает активных учеников центра не из группы g (до 150).
-func (r *Repository) AvailableStudents(ctx context.Context, centerID, groupID int64) ([]Student, error) {
+func (r *Repository) AvailableStudents(ctx context.Context, centerID int64, branchID *int64, groupID int64) ([]Student, error) {
 	var out []Student
-	err := r.db.WithContext(ctx).
-		Where("center_id = ? AND status = ? AND (group_id IS NULL OR group_id <> ?)", centerID, StudentActive, groupID).
+	err := access.StudentsIn(r.db.WithContext(ctx).
+		Where("center_id = ? AND status = ? AND (group_id IS NULL OR group_id <> ?)", centerID, StudentActive, groupID), branchID, "").
 		Order("name").Limit(150).Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cabinet: available students: %w", err)
@@ -322,9 +344,9 @@ func (r *Repository) AvailableStudents(ctx context.Context, centerID, groupID in
 }
 
 // FindStudent возвращает ученика центра или NOT_FOUND.
-func (r *Repository) FindStudent(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Student, error) {
+func (r *Repository) FindStudent(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Student, error) {
 	var s Student
-	err := tx.WithContext(ctx).First(&s, "id = ? AND center_id = ?", id, centerID).Error
+	err := access.StudentsIn(tx.WithContext(ctx), branchID, "").First(&s, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Ученик не найден")
 	}
@@ -525,14 +547,20 @@ func (r *Repository) PointTotals(ctx context.Context, centerID int64) (granted, 
 
 // --- группы ---
 
+// groupCols — столбцы группы с названием филиала из branches (поле Group.Branch только для чтения).
+var groupCols = "groups.*, " + branches.NameSQL("groups") + " AS branch"
+
+// byBranchName — условие «группа в филиале с этим названием» в пределах центра.
+const byBranchName = "branch_id IN (SELECT id FROM branches WHERE center_id = ? AND name = ?)"
+
 // GroupsList возвращает группы центра по фильтрам и общее число.
-func (r *Repository) GroupsList(ctx context.Context, centerID int64, course, branch string, teacherID *int64, status string, offset, limit int) ([]Group, int, error) {
-	base := r.db.WithContext(ctx).Model(&Group{}).Where("center_id = ?", centerID)
+func (r *Repository) GroupsList(ctx context.Context, centerID int64, branchID *int64, course, branch string, teacherID *int64, status string, offset, limit int) ([]Group, int, error) {
+	base := access.GroupsIn(r.db.WithContext(ctx).Model(&Group{}).Where("center_id = ?", centerID), branchID, "branch_id")
 	if course != "" {
 		base = base.Where("course = ?", course)
 	}
 	if branch != "" {
-		base = base.Where("branch = ?", branch)
+		base = base.Where(byBranchName, centerID, branch)
 	}
 	if teacherID != nil {
 		base = base.Where("teacher_id = ?", *teacherID)
@@ -545,41 +573,42 @@ func (r *Repository) GroupsList(ctx context.Context, centerID int64, course, bra
 		return nil, 0, fmt.Errorf("cabinet: groups count: %w", err)
 	}
 	var out []Group
-	if err := base.Order("id").Offset(offset).Limit(limit).Find(&out).Error; err != nil {
+	if err := base.Select(groupCols).Order("id").Offset(offset).Limit(limit).Find(&out).Error; err != nil {
 		return nil, 0, fmt.Errorf("cabinet: groups list: %w", err)
 	}
 	return out, int(total), nil
 }
 
 // ActiveGroups возвращает активные группы центра (для расписания), с опциональными фильтрами.
-func (r *Repository) ActiveGroups(ctx context.Context, centerID int64, branch string, teacherID *int64) ([]Group, error) {
-	base := r.db.WithContext(ctx).Where("center_id = ? AND status = ?", centerID, GroupActive)
+func (r *Repository) ActiveGroups(ctx context.Context, centerID int64, branchID *int64, branch string, teacherID *int64) ([]Group, error) {
+	base := access.GroupsIn(r.db.WithContext(ctx).Where("center_id = ? AND status = ?", centerID, GroupActive), branchID, "branch_id")
 	if branch != "" {
-		base = base.Where("branch = ?", branch)
+		base = base.Where(byBranchName, centerID, branch)
 	}
 	if teacherID != nil {
 		base = base.Where("teacher_id = ?", *teacherID)
 	}
 	var out []Group
-	if err := base.Order("start_time").Find(&out).Error; err != nil {
+	if err := base.Select(groupCols).Order("start_time").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("cabinet: active groups: %w", err)
 	}
 	return out, nil
 }
 
 // GroupsByCenter возвращает все группы центра (для опций/курсов).
-func (r *Repository) GroupsByCenter(ctx context.Context, centerID int64) ([]Group, error) {
+func (r *Repository) GroupsByCenter(ctx context.Context, centerID int64, branchID *int64) ([]Group, error) {
 	var out []Group
-	if err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id").Find(&out).Error; err != nil {
+	if err := access.GroupsIn(r.db.WithContext(ctx).Where("center_id = ?", centerID), branchID, "branch_id").Select(groupCols).Order("id").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("cabinet: groups by center: %w", err)
 	}
 	return out, nil
 }
 
 // FindGroup возвращает группу центра или NOT_FOUND.
-func (r *Repository) FindGroup(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Group, error) {
+func (r *Repository) FindGroup(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Group, error) {
 	var g Group
-	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&g, "id = ? AND center_id = ?", id, centerID).Error
+	err := access.GroupsIn(tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: "groups"}}), branchID, "branch_id").
+		Select(groupCols).First(&g, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Группа не найдена")
 	}
@@ -592,7 +621,7 @@ func (r *Repository) FindGroup(ctx context.Context, tx *gorm.DB, centerID, id in
 // TeacherActiveGroups возвращает активные группы преподавателя (для проверки пересечения, BR-024).
 func (r *Repository) TeacherActiveGroups(ctx context.Context, tx *gorm.DB, centerID, teacherID, excludeID int64) ([]Group, error) {
 	var out []Group
-	err := tx.WithContext(ctx).
+	err := tx.WithContext(ctx).Select(groupCols).
 		Where("center_id = ? AND status = ? AND teacher_id = ? AND id <> ?", centerID, GroupActive, teacherID, excludeID).
 		Find(&out).Error
 	if err != nil {
@@ -626,4 +655,24 @@ func (r *Repository) SaveGroup(ctx context.Context, tx *gorm.DB, g *Group) error
 		return fmt.Errorf("cabinet: save group: %w", err)
 	}
 	return nil
+}
+
+// Room — аудитория центра для проверки группы; found=false — нет.
+func (r *Repository) Room(ctx context.Context, tx *gorm.DB, centerID, roomID int64) (roomBrief, bool, error) {
+	var room roomBrief
+	res := tx.WithContext(ctx).Raw(`SELECT branch_id, status, name FROM rooms WHERE id = ? AND center_id = ?`, roomID, centerID).Scan(&room)
+	if res.Error != nil {
+		return room, false, fmt.Errorf("cabinet: room: %w", res.Error)
+	}
+	return room, res.RowsAffected > 0, nil
+}
+
+// ActiveRoomGroups — активные группы центра в аудитории, кроме excludeID.
+func (r *Repository) ActiveRoomGroups(ctx context.Context, tx *gorm.DB, centerID, roomID, excludeID int64) ([]Group, error) {
+	var groups []Group
+	if err := tx.WithContext(ctx).Select(groupCols).Where("center_id = ? AND status = ? AND room_id = ? AND id <> ?", centerID, GroupActive, roomID, excludeID).
+		Find(&groups).Error; err != nil {
+		return nil, fmt.Errorf("cabinet: room groups: %w", err)
+	}
+	return groups, nil
 }

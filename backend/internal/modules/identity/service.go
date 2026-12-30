@@ -286,7 +286,7 @@ func (s *Service) autoLinkStudents(ctx context.Context, tx *gorm.DB, accountID i
 	minAge := s.repo.ChildSelfLoginAge(ctx, tx)
 	now := time.Now().UTC()
 	for _, st := range students {
-		// Возрастной гейт самостоятельного входа ребёнка (Q-037, BR-036): младше порога — без
+		// Возрастной гейт самостоятельного входа ребёнка (BR-036): младше порога — без
 		// самостоятельного членства student; доступ к ребёнку обеспечивает родитель по связи опеки.
 		if st.BirthDate != nil && ageYears(*st.BirthDate, now) < minAge {
 			continue
@@ -362,7 +362,7 @@ func (s *Service) buildSession(ctx context.Context, tx *gorm.DB, account *Accoun
 			return nil, err
 		}
 		staffID = &st.ID
-	case "admin":
+	case auth.RoleAdmin, auth.RoleCashier:
 		suspended, err := s.repo.StaffSuspendedByPhone(ctx, tx, m.TenantID, digitsOnly(account.Phone), m.Role)
 		if err != nil {
 			return nil, err

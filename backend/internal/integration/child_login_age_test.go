@@ -8,7 +8,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/identity"
 )
 
-// TestChildSelfLoginAgeGate — возрастной гейт самостоятельного входа ребёнка (Q-037, BR-036): при
+// TestChildSelfLoginAgeGate — возрастной гейт самостоятельного входа ребёнка (BR-036): при
 // OTP-входе ребёнку младше child_self_login_age (по умолчанию 8) членство student не создаётся; ребёнку
 // не младше порога — сессия ученика выдаётся.
 func TestChildSelfLoginAgeGate(t *testing.T) {

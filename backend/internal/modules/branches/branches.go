@@ -53,3 +53,23 @@ func find(db *gorm.DB, centerID int64, name string) (int64, bool, error) {
 	}
 	return ids[0], true, nil
 }
+
+// Name возвращает название филиала по id; nil или неизвестный id — пустая строка.
+func Name(ctx context.Context, tx *gorm.DB, id *int64) (string, error) {
+	if id == nil {
+		return "", nil
+	}
+	var names []string
+	if err := tx.WithContext(ctx).Raw("SELECT name FROM branches WHERE id = ?", *id).Scan(&names).Error; err != nil {
+		return "", fmt.Errorf("branches: name: %w", err)
+	}
+	if len(names) == 0 {
+		return "", nil
+	}
+	return names[0], nil
+}
+
+// NameSQL — выражение названия филиала по столбцу branch_id таблицы alias (для SELECT ... AS branch).
+func NameSQL(alias string) string {
+	return "COALESCE((SELECT bn.name FROM branches bn WHERE bn.id = " + alias + ".branch_id), '')"
+}

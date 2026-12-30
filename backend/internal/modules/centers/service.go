@@ -3,6 +3,7 @@ package centers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -576,7 +577,7 @@ func (s *Service) SetManager(ctx context.Context, actor audit.Actor, id int64, m
 }
 
 // RemindCenters отмечает напоминанием выбранные центры (POST /centers/remind): о продлении/истечении
-// подписки. Фактическая доставка — по расписанию (Q-012); здесь ставится флаг reminded и пишется аудит.
+// подписки. Фактическая доставка — по расписанию; здесь ставится флаг reminded и пишется аудит.
 func (s *Service) RemindCenters(ctx context.Context, actor audit.Actor, ids []int64) (RemindResult, error) {
 	var res RemindResult
 	err := s.repo.DB().Transaction(func(tx *gorm.DB) error {
@@ -651,9 +652,13 @@ func (s *Service) SetStatus(ctx context.Context, actor audit.Actor, id int64, st
 	return s.byID(ctx, id)
 }
 
+// SupportSessionTTL — срок сессии режима поддержки (PLT-CTR-050, по умолчанию 30 минут).
+const SupportSessionTTL = 30 * time.Minute
+
 // EnterSupport фиксирует вход SuperAdmin в режим поддержки центра (PLT-CTR-050). Причина обязательна
 // (критерий 4), заблокированный центр недоступен (BR-012). Запись идёт в журнал аудита (support.entered).
-// Сессионный токен и enforcement режима «только чтение» — отложено (Q-NNN).
+// Создаёт сессию поддержки на 30 минут (support_sessions): по ней access.SupportGate пускает SuperAdmin
+// в кабинет центра только на чтение и без финансов (BR-022). Сессия и запись аудита — в одной транзакции.
 func (s *Service) EnterSupport(ctx context.Context, actor audit.Actor, id int64, reason string) (SupportSession, error) {
 	reason = strings.TrimSpace(reason)
 	if len([]rune(reason)) < 5 {
@@ -666,17 +671,26 @@ func (s *Service) EnterSupport(ctx context.Context, actor audit.Actor, id int64,
 	if c.Status != "active" {
 		return SupportSession{}, apierr.Conflict("Центр заблокирован: вход в режим поддержки недоступен")
 	}
-	if err := s.audit.Log(ctx, s.repo.DB(), audit.Event{
-		Actor:      actor,
-		Action:     "support.entered",
-		EntityType: "center",
-		EntityID:   itoa(c.ID),
-		EntityName: c.Name,
-		Reason:     reason,
-	}); err != nil {
+	now := time.Now().UTC()
+	expires := now.Add(SupportSessionTTL)
+	err = s.repo.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`INSERT INTO support_sessions (user_id, center_id, reason, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
+			actor.UID, c.ID, reason, now, expires).Error; err != nil {
+			return fmt.Errorf("centers: сессия поддержки: %w", err)
+		}
+		return s.audit.Log(ctx, tx, audit.Event{
+			Actor:      actor,
+			Action:     "support.entered",
+			EntityType: "center",
+			EntityID:   itoa(c.ID),
+			EntityName: c.Name,
+			Reason:     reason,
+		})
+	})
+	if err != nil {
 		return SupportSession{}, err
 	}
-	return SupportSession{OK: true, CenterID: c.ID, Center: c.Name, ExpiresAt: time.Now().UTC().Add(30 * time.Minute)}, nil
+	return SupportSession{OK: true, CenterID: c.ID, Center: c.Name, ExpiresAt: expires}, nil
 }
 
 func statusLabel(status string) string {

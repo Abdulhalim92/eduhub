@@ -24,16 +24,17 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/moderation/:id/decision", admin, h.decide)
 	r.POST("/moderation/:id/requeue", admin, h.requeue)
 
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.GET("/geocode", both, h.geocode)
-	r.GET("/centers/:id/branches", both, h.branches)
-	r.POST("/centers/:id/branches", both, h.submit)
-	r.PUT("/centers/:id/branches/:bid", both, h.resubmit)
+	ownerOnly := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	r.GET("/geocode", ownerAdmin, h.geocode)
+	r.GET("/centers/:id/branches", ownerAdmin, h.branches)
+	r.POST("/centers/:id/branches", ownerOnly, h.submit)
+	r.PUT("/centers/:id/branches/:bid", ownerAdmin, h.resubmit)
 }
 
 func (h *Handler) list(c *gin.Context) {
 	res, err := h.svc.List(c.Request.Context(), c.Query("status"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) decide(c *gin.Context) {
@@ -43,11 +44,11 @@ func (h *Handler) decide(c *gin.Context) {
 		return
 	}
 	var in DecideInput
-	if !bindJSON(c, &in) {
+	if !httpx.BindJSON(c, &in) {
 		return
 	}
 	res, err := h.svc.Decide(c.Request.Context(), auth.ActorFrom(c), id, in)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) requeue(c *gin.Context) {
@@ -57,12 +58,12 @@ func (h *Handler) requeue(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Requeue(c.Request.Context(), auth.ActorFrom(c), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) geocode(c *gin.Context) {
 	res, err := h.svc.Geocode(c.Query("city"), c.Query("address"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) branches(c *gin.Context) {
@@ -72,7 +73,7 @@ func (h *Handler) branches(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.CenterBranches(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) submit(c *gin.Context) {
@@ -82,11 +83,11 @@ func (h *Handler) submit(c *gin.Context) {
 		return
 	}
 	var in BranchInput
-	if !bindJSON(c, &in) {
+	if !httpx.BindJSON(c, &in) {
 		return
 	}
 	res, err := h.svc.Submit(c.Request.Context(), auth.ActorFrom(c), id, in)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) resubmit(c *gin.Context) {
@@ -101,11 +102,11 @@ func (h *Handler) resubmit(c *gin.Context) {
 		return
 	}
 	var in BranchInput
-	if !bindJSON(c, &in) {
+	if !httpx.BindJSON(c, &in) {
 		return
 	}
 	res, err := h.svc.Resubmit(c.Request.Context(), auth.ActorFrom(c), id, bid, in)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // centerCtx читает id центра и проверяет доступ (свой центр или SuperAdmin в режиме поддержки).
@@ -126,20 +127,4 @@ func int64Param(c *gin.Context, name string) (int64, error) {
 		return 0, apierr.New(apierr.CodeValidation, "Некорректный идентификатор")
 	}
 	return v, nil
-}
-
-func bindJSON(c *gin.Context, dst any) bool {
-	if err := httpx.ShouldBindJSON(c, dst); err != nil {
-		httpx.Fail(c, httpx.BindError(err))
-		return false
-	}
-	return true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

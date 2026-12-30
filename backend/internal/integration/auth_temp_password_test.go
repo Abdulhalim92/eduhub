@@ -9,7 +9,7 @@ import (
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
-// TestTempPasswordExpiry — временный пароль действует 24 часа (Q-023, SYS-ACC-010, BR-025): истёкший
+// TestTempPasswordExpiry — временный пароль действует 24 часа (SYS-ACC-010, BR-025): истёкший
 // недействителен (ни вход, ни смена), действующий — пускает с требованием сменить; срок не задан
 // (легаси) — вход не блокируется.
 func TestTempPasswordExpiry(t *testing.T) {

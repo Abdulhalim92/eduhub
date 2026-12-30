@@ -59,3 +59,22 @@ type ListQuery struct {
 	Page       int
 	PageSize   int
 }
+
+// CenterQuery — параметры GET /centers/{id}/audit (журнал центра, BR-060).
+type CenterQuery struct {
+	Action   string // точное действие или префикс; "" | "all" — без фильтра
+	Actor    string // подстрока имени исполнителя
+	From     string // YYYY-MM-DD, включительно (Душанбе)
+	To       string // YYYY-MM-DD, включительно (Душанбе)
+	Page     int
+	PageSize int
+}
+
+// CenterListResponse — страница журнала центра и действия для фильтра.
+type CenterListResponse struct {
+	Items    []EntryDTO `json:"items"`
+	Total    int64      `json:"total"`
+	Page     int        `json:"page"`
+	PageSize int        `json:"pageSize"`
+	Actions  []string   `json:"actions"`
+}

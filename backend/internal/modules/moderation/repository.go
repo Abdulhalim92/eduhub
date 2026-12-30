@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/line/eduhub-backend/internal/access"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -21,6 +23,9 @@ func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
 // DB возвращает соединение для транзакций.
 func (r *Repository) DB() *gorm.DB { return r.db }
 
+// submissionCols — столбцы заявки с названием филиала из branches (поле Submission.Branch только для чтения).
+var submissionCols = "branch_submissions.*, " + branches.NameSQL("branch_submissions") + " AS branch"
+
 // List возвращает заявки по статусу: pending | processed | "" (все), новые сверху.
 func (r *Repository) List(ctx context.Context, status string) ([]Submission, error) {
 	q := r.db.WithContext(ctx)
@@ -31,7 +36,7 @@ func (r *Repository) List(ctx context.Context, status string) ([]Submission, err
 		q = q.Where("status <> ?", StatusPending)
 	}
 	var out []Submission
-	if err := q.Order("id DESC").Find(&out).Error; err != nil {
+	if err := q.Select(submissionCols).Order("id DESC").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("moderation: list: %w", err)
 	}
 	return out, nil
@@ -52,7 +57,8 @@ func (r *Repository) Counts(ctx context.Context) (pending, processed int, err er
 // FindForUpdate блокирует строку заявки в транзакции.
 func (r *Repository) FindForUpdate(ctx context.Context, tx *gorm.DB, id int64) (*Submission, error) {
 	var s Submission
-	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).First(&s, "id = ?", id).Error
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: "branch_submissions"}}).
+		Select(submissionCols).First(&s, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Заявка не найдена")
 	}
@@ -79,9 +85,9 @@ func (r *Repository) Save(ctx context.Context, tx *gorm.DB, s *Submission) error
 }
 
 // ByCenter возвращает заявки центра (новые сверху).
-func (r *Repository) ByCenter(ctx context.Context, centerID int64) ([]Submission, error) {
+func (r *Repository) ByCenter(ctx context.Context, centerID int64, branchID *int64) ([]Submission, error) {
 	var out []Submission
-	if err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error; err != nil {
+	if err := access.GroupsIn(r.db.WithContext(ctx), branchID, "branch_id").Select(submissionCols).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error; err != nil {
 		return nil, fmt.Errorf("moderation: by center: %w", err)
 	}
 	return out, nil

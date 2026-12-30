@@ -22,6 +22,21 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/audit/verify", auth.RequireRole(auth.RoleSuperAdmin), h.verify)
 	// Лента активности по центрам (GET /centers/activity) — журнал аудита, сужённый до событий центров.
 	r.GET("/centers/activity", auth.RequireRole(auth.RoleSuperAdmin), h.centersActivity)
+	// Журнал своего центра (BR-060): владелец и веб-админ центра; чужой центр закрывает гейт центра.
+	r.GET("/centers/:id/audit", auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner), h.centerAudit)
+}
+
+func (h *Handler) centerAudit(c *gin.Context) {
+	id, ok := auth.CenterParam(c)
+	if !ok {
+		return
+	}
+	pg := httpx.ParsePage(c)
+	res, err := h.svc.CenterList(c.Request.Context(), id, CenterQuery{
+		Action: c.Query("action"), Actor: c.Query("actor"), From: c.Query("from"), To: c.Query("to"),
+		Page: pg.Page, PageSize: pg.PageSize,
+	})
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) centersActivity(c *gin.Context) {

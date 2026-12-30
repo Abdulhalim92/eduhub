@@ -6,6 +6,7 @@ package integration_test
 import (
 	"context"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -51,11 +52,11 @@ func mustExec(t *testing.T, db *gorm.DB, v any) {
 }
 
 func seedStartPlan(t *testing.T, db *gorm.DB) {
-	mustExec(t, db, &plans.Plan{ID: "start", Name: "Старт", PriceDiram: money.FromSomoni(0), LimitStaff: 5, LimitStorageGB: 2, LimitBranches: 2, ModuleGeo: true, Active: true})
+	mustExec(t, db, &plans.Plan{ID: "start", Name: "Старт", PriceDiram: money.FromSomoni(0), LimitStaff: 5, LimitStorageGB: 2, LimitBranches: 2, Active: true})
 }
 
 func seedProPlan(t *testing.T, db *gorm.DB) {
-	mustExec(t, db, &plans.Plan{ID: "pro", Name: "Про", PriceDiram: money.FromSomoni(900), LimitStaff: 50, LimitStorageGB: 50, LimitBranches: 10, ModulePayroll: true, ModuleInventory: true, ModuleGeo: true, Active: true})
+	mustExec(t, db, &plans.Plan{ID: "pro", Name: "Про", PriceDiram: money.FromSomoni(900), LimitStaff: 50, LimitStorageGB: 50, LimitBranches: 10, ModulePayroll: true, ModuleInventory: true, Active: true})
 }
 
 func seedBasicPlan(t *testing.T, db *gorm.DB) {
@@ -142,6 +143,19 @@ func newPlans(db *gorm.DB) *plans.Service {
 
 func actor() audit.Actor { return audit.Actor{Name: "Админ", Role: "SuperAdmin"} }
 
+// ensureSuperUser создаёт веб-учётку SuperAdmin с этим id: сессия поддержки ссылается на users (support_sessions.user_id).
+func ensureSuperUser(t *testing.T, db *gorm.DB, uid int64) {
+	t.Helper()
+	if err := db.Exec(`INSERT INTO users (id, login, password_hash, role, name) VALUES (?, ?, 'x', 'superadmin', 'Root')
+		ON CONFLICT (id) DO NOTHING`, uid, "root"+strconv.FormatInt(uid, 10)).Error; err != nil {
+		t.Fatalf("superadmin: %v", err)
+	}
+	// Явный id не двигает identity: сдвигаем, чтобы следующие учётки не получили тот же id.
+	if err := db.Exec(`SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT max(id) FROM users))`).Error; err != nil {
+		t.Fatalf("superadmin seq: %v", err)
+	}
+}
+
 func TestPlanCreateAppearsInList(t *testing.T) {
 	db, _ := freshDB(t)
 	seedStartPlan(t, db)
@@ -153,7 +167,7 @@ func TestPlanCreateAppearsInList(t *testing.T) {
 		Name:    "Стандарт",
 		Price:   &price,
 		Limits:  &plans.Limits{Staff: 20, StorageGB: 20, Branches: 5},
-		Modules: &plans.Modules{Geo: true},
+		Modules: &plans.Modules{CRM: true},
 	})
 	if err != nil {
 		t.Fatalf("создание тарифа: %v", err)
