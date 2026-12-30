@@ -16,6 +16,7 @@ import (
 // месяца баллами (этап 4.4) по (ученик, центр).
 type ChildData interface {
 	Finance(ctx context.Context, studentID, tenantID int64) (student.FinanceResponse, error)
+	Points(ctx context.Context, studentID, tenantID int64) (student.PointsResponse, error)
 	ScheduleFor(ctx context.Context, studentID, tenantID int64, from, to string) (student.ScheduleResponse, error)
 	ChargesFor(ctx context.Context, studentID, tenantID int64) ([]cashier.ChargeDTO, error)
 	PayWithPoints(ctx context.Context, actor audit.Actor, studentID, tenantID int64, req student.PayPointsRequest, idemKey string) (cashier.PaymentDTO, error)
@@ -57,6 +58,16 @@ func (s *Service) ChildFinance(ctx context.Context, accountID, studentID int64) 
 		return student.FinanceResponse{}, err
 	}
 	return s.child.Finance(ctx, studentID, tenantID)
+}
+
+// ChildPoints возвращает баланс и историю баллов ребёнка (после проверки связи опеки) —
+// те же данные, что ученик видит в /me/points.
+func (s *Service) ChildPoints(ctx context.Context, accountID, studentID int64) (student.PointsResponse, error) {
+	tenantID, err := s.authorizeChild(ctx, accountID, studentID)
+	if err != nil {
+		return student.PointsResponse{}, err
+	}
+	return s.child.Points(ctx, studentID, tenantID)
 }
 
 // ChildSchedule возвращает расписание ребёнка (после проверки связи опеки).

@@ -22,12 +22,12 @@ type PointsBurner interface {
 	BurnExpiredPoints(ctx context.Context, actor audit.Actor, centerID int64) (int, error)
 }
 
-// PointHistoryPurger удаляет потреблённые лоты баллов старше срока хранения (cashier, BR-030, Q-029).
+// PointHistoryPurger удаляет потреблённые лоты баллов старше срока хранения (cashier, BR-030).
 type PointHistoryPurger interface {
 	PurgePointHistory(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error)
 }
 
-// AutoCoinRuleRunner исполняет автоправила начисления баллов (cashier, CTR-CIN-010, Q-019).
+// AutoCoinRuleRunner исполняет автоправила начисления баллов (cashier, CTR-CIN-010).
 type AutoCoinRuleRunner interface {
 	RunAutoCoinRules(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error)
 }
@@ -37,14 +37,19 @@ type SubscriptionRecomputer interface {
 	RecomputeSubscriptionState(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (string, bool, error)
 }
 
-// ScheduledDowngradeApplier применяет запланированное понижение тарифа по истечении периода (billing, Q-003).
+// ScheduledDowngradeApplier применяет запланированное понижение тарифа по истечении периода (billing).
 type ScheduledDowngradeApplier interface {
 	ApplyScheduledDowngrade(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (bool, error)
 }
 
-// OverdueReminder шлёт напоминания по просроченным счетам центра (billing, PLT-BIL-060, Q-012).
+// OverdueReminder шлёт напоминания по просроченным счетам центра (billing, PLT-BIL-060).
 type OverdueReminder interface {
 	RemindOverdue(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error)
+}
+
+// AchievementsComputer считает достижения центра за прошлый месяц (achievements, BR-052).
+type AchievementsComputer interface {
+	ComputeMonthlyAchievements(ctx context.Context, centerID int64, now time.Time) (int, error)
 }
 
 // systemActor — автор плановых действий: система без учётной записи (UID 0).
@@ -91,7 +96,7 @@ func BurnPointsJob(limit int, enumerate EnumerateFunc, burner PointsBurner) Job 
 	})
 }
 
-// PointsHistoryCleanupJob — задача очистки истории баллов (BR-030, Q-029): удаляет потреблённые лоты
+// PointsHistoryCleanupJob — задача очистки истории баллов (BR-030): удаляет потреблённые лоты
 // старше 24 месяцев. Идемпотентна (нечего удалять — ничего не делает).
 func PointsHistoryCleanupJob(limit int, enumerate EnumerateFunc, purger PointHistoryPurger, now func() time.Time) Job {
 	return PerCenterJob("points.history_cleanup", limit, enumerate, func(ctx context.Context, id int64) error {
@@ -100,7 +105,7 @@ func PointsHistoryCleanupJob(limit int, enumerate EnumerateFunc, purger PointHis
 	})
 }
 
-// AutoCoinRulesJob — задача ночного исполнения автоправил баллов (CTR-CIN-010, Q-019). Идемпотентна
+// AutoCoinRulesJob — задача ночного исполнения автоправил баллов (CTR-CIN-010). Идемпотентна
 // (награда за период выдаётся один раз).
 func AutoCoinRulesJob(limit int, enumerate EnumerateFunc, runner AutoCoinRuleRunner, now func() time.Time) Job {
 	return PerCenterJob("points.auto_rules", limit, enumerate, func(ctx context.Context, id int64) error {
@@ -118,7 +123,7 @@ func SubscriptionJob(limit int, enumerate EnumerateFunc, rec SubscriptionRecompu
 	})
 }
 
-// InvoiceReminderJob — задача напоминаний по просроченным счетам (PLT-BIL-060, Q-012). Идемпотентна
+// InvoiceReminderJob — задача напоминаний по просроченным счетам (PLT-BIL-060). Идемпотентна
 // (не чаще раза в сутки на счёт).
 func InvoiceReminderJob(limit int, enumerate EnumerateFunc, r OverdueReminder, now func() time.Time) Job {
 	return PerCenterJob("billing.reminders", limit, enumerate, func(ctx context.Context, id int64) error {
@@ -127,7 +132,7 @@ func InvoiceReminderJob(limit int, enumerate EnumerateFunc, r OverdueReminder, n
 	})
 }
 
-// PlanDowngradeJob — задача применения запланированных понижений тарифа (Q-003, PLT-TRF-020).
+// PlanDowngradeJob — задача применения запланированных понижений тарифа (PLT-TRF-020).
 // Идемпотентна: без расписания или до истечения оплаченного периода ничего не делает.
 func PlanDowngradeJob(limit int, enumerate EnumerateFunc, applier ScheduledDowngradeApplier, now func() time.Time) Job {
 	return PerCenterJob("plan.downgrade", limit, enumerate, func(ctx context.Context, id int64) error {
@@ -145,6 +150,29 @@ type RevokedTokenPurger interface {
 func RevokedTokensCleanupJob(purger RevokedTokenPurger, now func() time.Time) Job {
 	return Job{Name: "auth.revoked_tokens_cleanup", Run: func(ctx context.Context) error {
 		_, err := purger.PurgeExpiredRevoked(ctx, now())
+		return err
+	}}
+}
+
+// AchievementsJob — достижения учеников за прошлый месяц (LRN-PRN-050, BR-052). Идемпотентна: на каждом
+// прогоне пересчитывает прошлый месяц, уже выданное не дублируется и не отзывается.
+func AchievementsJob(limit int, enumerate EnumerateFunc, c AchievementsComputer, now func() time.Time) Job {
+	return PerCenterJob("achievements.monthly", limit, enumerate, func(ctx context.Context, id int64) error {
+		_, err := c.ComputeMonthlyAchievements(ctx, id, now())
+		return err
+	})
+}
+
+// InviteExpirer переводит просроченные приглашения в штат в «Истекло» (invites).
+type InviteExpirer interface {
+	ExpireDue(ctx context.Context, now time.Time) (int64, error)
+}
+
+// StaffInvitesExpiryJob — приглашения без ответа 7 дней истекают, место по лимиту освобождается (BR-041).
+// Идемпотентна.
+func StaffInvitesExpiryJob(e InviteExpirer, now func() time.Time) Job {
+	return Job{Name: "staff.invites_expiry", Run: func(ctx context.Context) error {
+		_, err := e.ExpireDue(ctx, now())
 		return err
 	}}
 }

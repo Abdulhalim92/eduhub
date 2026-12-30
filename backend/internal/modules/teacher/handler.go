@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
+	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/journal"
@@ -24,6 +25,10 @@ type Handler struct {
 type SalaryReader interface {
 	TeacherSalary(ctx context.Context, centerID, teacherID int64, period string) (cashier.TeacherSalaryDTO, error)
 	TeacherPayouts(ctx context.Context, centerID, teacherID int64) ([]cashier.SalaryPayoutDTO, error)
+	SetPayoutMethod(ctx context.Context, actor audit.Actor, centerID, staffID int64, req cashier.PayoutMethodRequest) (cashier.PayoutMethodDTO, error)
+	MyPayoutMethod(ctx context.Context, centerID, staffID int64) (cashier.PayoutMethodDTO, error)
+	TeacherSalaryMonths(ctx context.Context, centerID, staffID int64, from, to string) ([]cashier.SalaryMonthDTO, error)
+	IncomeCertificate(ctx context.Context, centerID, staffID int64, from, to string) (cashier.IncomeCertificateDTO, error)
 }
 
 // NewHandler создаёт обработчик кабинета преподавателя.
@@ -39,15 +44,23 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.GET("/me/teacher/groups/:id", t, h.group)
 	r.GET("/me/teacher/groups/:id/lessons", t, h.groupLessons)
 	r.GET("/me/teacher/lessons/:id", t, h.lesson)
+	r.POST("/me/teacher/groups/:id/lessons/start", t, h.startSlot)
 	r.POST("/me/teacher/lessons/:id/start", t, h.start)
 	r.POST("/me/teacher/lessons/:id/finish", t, h.finish)
 	r.PUT("/me/teacher/lessons/:id/attendance", t, h.attendance)
+	r.PUT("/me/teacher/lessons/:id/topic", t, h.topic)
 	r.GET("/me/teacher/groups/:id/point-budget", t, h.pointBudget)
 	r.POST("/me/teacher/groups/:id/points", t, h.grantPoints)
 	r.POST("/me/teacher/tests", t, h.createTest)
 	r.GET("/me/teacher/tests/:id", t, h.getTest)
+	r.GET("/me/teacher/groups/:id/tests", t, h.groupTests)
+	r.GET("/me/teacher/tests/:id/results", t, h.testResults)
 	r.GET("/me/teacher/salary/accruals", t, h.salaryAccruals)
 	r.GET("/me/teacher/salary/payouts", t, h.salaryPayouts)
+	r.GET("/me/teacher/salary/months", t, h.salaryMonths)
+	r.GET("/me/teacher/income-certificate", t, h.incomeCertificate)
+	r.GET("/me/teacher/payout-method", t, h.payoutMethod)
+	r.PUT("/me/teacher/payout-method", t, h.setPayoutMethod)
 }
 
 func (h *Handler) salaryAccruals(c *gin.Context) {
@@ -56,7 +69,52 @@ func (h *Handler) salaryAccruals(c *gin.Context) {
 		return
 	}
 	res, err := h.salary.TeacherSalary(c.Request.Context(), cid, sid, c.Query("period"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
+}
+
+// salaryMonths — статусы месяцев зарплаты за период ?from=&to= (CTR-PAY-040).
+func (h *Handler) salaryMonths(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.salary.TeacherSalaryMonths(c.Request.Context(), cid, sid, c.Query("from"), c.Query("to"))
+	httpx.Reply(c, gin.H{"items": res}, err)
+}
+
+// incomeCertificate — справка о доходе за период ?from=&to= (данные справки; справка о выплатах в PDF — documents, BR-061).
+func (h *Handler) incomeCertificate(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.salary.IncomeCertificate(c.Request.Context(), cid, sid, c.Query("from"), c.Query("to"))
+	httpx.Reply(c, res, err)
+}
+
+// payoutMethod — свой способ получения зарплаты (маска реквизитов, BR-054).
+func (h *Handler) payoutMethod(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.salary.MyPayoutMethod(c.Request.Context(), cid, sid)
+	httpx.Reply(c, res, err)
+}
+
+// setPayoutMethod — указать способ получения и реквизиты.
+func (h *Handler) setPayoutMethod(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	var req cashier.PayoutMethodRequest
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.salary.SetPayoutMethod(c.Request.Context(), auth.ActorFrom(c), cid, sid, req)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) salaryPayouts(c *gin.Context) {
@@ -65,7 +123,7 @@ func (h *Handler) salaryPayouts(c *gin.Context) {
 		return
 	}
 	res, err := h.salary.TeacherPayouts(c.Request.Context(), cid, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // selfCtx извлекает центр и сотрудника из токена; без StaffID/TenantID — FORBIDDEN.
@@ -87,21 +145,13 @@ func idParam(c *gin.Context) (int64, bool) {
 	return v, true
 }
 
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
-}
-
 func (h *Handler) schedule(c *gin.Context) {
 	cid, sid, ok := selfCtx(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.TeacherSchedule(c.Request.Context(), cid, sid, c.Query("from"), c.Query("to"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groups(c *gin.Context) {
@@ -110,7 +160,7 @@ func (h *Handler) groups(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherGroups(c.Request.Context(), cid, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) group(c *gin.Context) {
@@ -123,7 +173,7 @@ func (h *Handler) group(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherGroup(c.Request.Context(), cid, sid, id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) groupLessons(c *gin.Context) {
@@ -136,7 +186,7 @@ func (h *Handler) groupLessons(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherGroupLessons(c.Request.Context(), cid, sid, id, c.Query("from"), c.Query("to"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) lesson(c *gin.Context) {
@@ -149,7 +199,60 @@ func (h *Handler) lesson(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherLesson(c.Request.Context(), cid, sid, id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
+}
+
+// startSlotRequest — тело POST /me/teacher/groups/:id/lessons/start.
+type startSlotRequest struct {
+	Date string `json:"date"` // обязательность и формат проверяет сервис (ответ с fields.date)
+}
+
+// startSlot — «Начать урок» по слоту расписания своей группы на сегодня (LRN-TCH-010): занятие создаётся,
+// если центр его не создал, и сразу начинается.
+func (h *Handler) startSlot(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var req startSlotRequest
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.StartSlot(c.Request.Context(), cid, sid, id, req.Date)
+	httpx.Reply(c, res, err)
+}
+
+// groupTests — тесты своей группы со сводкой сдач (BR-048).
+func (h *Handler) groupTests(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.TeacherGroupTests(c.Request.Context(), cid, sid, id)
+	httpx.Reply(c, gin.H{"items": res}, err)
+}
+
+// testResults — результаты учеников группы по тесту.
+func (h *Handler) testResults(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.TeacherTestResults(c.Request.Context(), cid, sid, id)
+	httpx.Reply(c, gin.H{"items": res}, err)
 }
 
 func (h *Handler) start(c *gin.Context) {
@@ -162,7 +265,7 @@ func (h *Handler) start(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.StartLesson(c.Request.Context(), cid, sid, id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) finish(c *gin.Context) {
@@ -175,7 +278,7 @@ func (h *Handler) finish(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.FinishLesson(c.Request.Context(), auth.ActorFrom(c), cid, sid, id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) attendance(c *gin.Context) {
@@ -195,7 +298,26 @@ func (h *Handler) attendance(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherSetAttendance(c.Request.Context(), cid, sid, id, req.Entries)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
+}
+
+// topic — тема своего занятия (LRN-TCH-010, BR-059).
+func (h *Handler) topic(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var req journal.TopicRequest
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.TeacherSetTopic(c.Request.Context(), cid, sid, id, req)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) pointBudget(c *gin.Context) {
@@ -208,7 +330,7 @@ func (h *Handler) pointBudget(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherPointBudget(c.Request.Context(), cid, sid, id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) grantPoints(c *gin.Context) {
@@ -226,7 +348,7 @@ func (h *Handler) grantPoints(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherGrantPoints(c.Request.Context(), auth.ActorFrom(c), cid, sid, id, req, c.GetHeader("Idempotency-Key"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) createTest(c *gin.Context) {
@@ -240,7 +362,7 @@ func (h *Handler) createTest(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherCreateTest(c.Request.Context(), cid, sid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) getTest(c *gin.Context) {
@@ -253,5 +375,5 @@ func (h *Handler) getTest(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherGetTest(c.Request.Context(), cid, sid, id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }

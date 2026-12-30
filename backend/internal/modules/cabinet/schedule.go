@@ -7,6 +7,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 )
@@ -140,7 +141,7 @@ func (s *Service) Schedule(ctx context.Context, centerID int64, branch string, t
 	if err != nil {
 		return ScheduleResponse{}, err
 	}
-	groups, err := s.repo.ActiveGroups(ctx, centerID, branch, teacherID)
+	groups, err := s.repo.ActiveGroups(ctx, centerID, access.BranchFilter(ctx), branch, teacherID)
 	if err != nil {
 		return ScheduleResponse{}, err
 	}
@@ -174,7 +175,7 @@ func (s *Service) Schedule(ctx context.Context, centerID int64, branch string, t
 	if err != nil {
 		return ScheduleResponse{}, err
 	}
-	branches, err := s.repo.Branches(ctx, centerID)
+	branches, err := s.repo.Branches(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return ScheduleResponse{}, err
 	}

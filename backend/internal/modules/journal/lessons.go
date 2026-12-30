@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
@@ -11,7 +12,7 @@ import (
 
 // LessonsRange возвращает занятия группы в диапазоне: слоты расписания + сохранённые занятия (гибрид).
 func (s *Service) LessonsRange(ctx context.Context, centerID, groupID int64, fromStr, toStr string) (LessonsRangeResponse, error) {
-	group, err := s.repo.Group(ctx, s.db, centerID, groupID)
+	group, err := s.repo.Group(ctx, s.db, centerID, access.BranchFilter(ctx), groupID)
 	if err != nil {
 		return LessonsRangeResponse{}, err
 	}
@@ -27,27 +28,24 @@ func (s *Service) LessonsRange(ctx context.Context, centerID, groupID int64, fro
 	for _, l := range stored {
 		byDate[l.Date.Format(dateLayout)] = l
 	}
-	days := parseDays(group.Days)
-
+	planned, err := s.GroupSlots(ctx, s.db, *group, from, to)
+	if err != nil {
+		return LessonsRangeResponse{}, err
+	}
 	slots := []LessonSlot{}
 	seen := map[string]bool{}
-	// Слоты по расписанию группы в пределах периода действия.
-	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-		if group.StartsAt != nil && d.Before(dayOf(*group.StartsAt)) {
-			continue
-		}
-		if group.EndsAt != nil && d.After(dayOf(*group.EndsAt)) {
-			continue
-		}
-		if !containsInt(days, weekdayIndex(int(d.Weekday()))) {
-			continue
-		}
-		key := d.Format(dateLayout)
+	// Слоты по расписанию группы в пределах периода действия с учётом каникул и переносов (CTR-SCH-010).
+	for _, p := range planned {
+		key := p.Date.Format(dateLayout)
 		seen[key] = true
-		slot := LessonSlot{Date: key, Weekday: weekdayIndex(int(d.Weekday())), StartTime: group.StartTime, Status: LessonPlanned}
+		slot := LessonSlot{Date: key, Weekday: weekdayIndex(int(p.Date.Weekday())), StartTime: p.StartTime, Status: LessonPlanned}
+		if p.MovedFrom != nil {
+			mf := p.MovedFrom.Format(dateLayout)
+			slot.MovedFrom = &mf
+		}
 		if l, ok := byDate[key]; ok {
 			id := l.ID
-			slot.LessonID, slot.Status, slot.AdHoc, slot.Stored = &id, l.Status, l.AdHoc, true
+			slot.LessonID, slot.Status, slot.AdHoc, slot.Stored, slot.StartTime = &id, l.Status, l.AdHoc, true, l.StartTime
 		}
 		slots = append(slots, slot)
 	}
@@ -82,7 +80,7 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 		if err := writable(center, "открывать занятия"); err != nil {
 			return err
 		}
-		group, err := s.repo.Group(ctx, tx, centerID, groupID)
+		group, err := s.repo.Group(ctx, tx, centerID, access.BranchFilter(ctx), groupID)
 		if err != nil {
 			return err
 		}
@@ -91,7 +89,17 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 			return apierr.Field("Укажите дату занятия", "date", "Формат ГГГГ-ММ-ДД")
 		}
 		date = dayOf(date)
-		onSchedule := containsInt(parseDays(group.Days), weekdayIndex(int(date.Weekday())))
+		slot, st, err := s.SlotFor(ctx, tx, *group, date)
+		if err != nil {
+			return err
+		}
+		if st.Holiday {
+			return apierr.Conflict("В этот день каникулы или праздник: занятий нет")
+		}
+		if st.MovedTo != nil {
+			return apierr.Field("Занятие этого дня перенесено на "+st.MovedTo.Format("02.01.2006"), "date", "Занятие перенесено")
+		}
+		onSchedule := slot != nil
 		if !onSchedule && !req.AdHoc {
 			return apierr.Field("Эта дата не по расписанию группы — отметьте внеплановое занятие", "date", "Вне расписания (нужен adHoc)")
 		}
@@ -102,7 +110,10 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 			out = lessonToDTO(*existing, s.now())
 			return nil
 		}
-		teacher := group.TeacherID
+		teacher, start := group.TeacherID, group.StartTime
+		if slot != nil {
+			teacher, start = slot.TeacherID, slot.StartTime
+		}
 		if req.TeacherID != nil {
 			if ok, err := s.repo.TeacherExists(ctx, tx, centerID, *req.TeacherID); err != nil {
 				return err
@@ -112,7 +123,7 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 			teacher = req.TeacherID
 		}
 		l := &Lesson{
-			CenterID: centerID, GroupID: groupID, TeacherID: teacher, Date: date, StartTime: group.StartTime,
+			CenterID: centerID, GroupID: groupID, TeacherID: teacher, Date: date, StartTime: start,
 			DurationMin: group.DurationMin, Status: LessonPlanned, AdHoc: !onSchedule,
 		}
 		if err := s.repo.CreateLesson(ctx, tx, l); err != nil {
@@ -126,7 +137,11 @@ func (s *Service) OpenLesson(ctx context.Context, centerID, groupID int64, req O
 
 // GetLesson возвращает занятие с ростером и отметками.
 func (s *Service) GetLesson(ctx context.Context, centerID, lessonID int64) (LessonDetail, error) {
-	l, err := s.repo.FindLesson(ctx, s.db, centerID, lessonID)
+	l, err := s.repo.FindLesson(ctx, s.db, centerID, access.BranchFilter(ctx), lessonID)
+	if err != nil {
+		return LessonDetail{}, err
+	}
+	center, err := s.repo.Center(ctx, s.db, centerID)
 	if err != nil {
 		return LessonDetail{}, err
 	}
@@ -146,11 +161,11 @@ func (s *Service) GetLesson(ctx context.Context, centerID, lessonID int64) (Less
 	for _, r := range roster {
 		dto := AttendanceDTO{StudentID: r.ID, Name: r.Name, Status: AttAbsent}
 		if m, ok := byStudent[r.ID]; ok {
-			dto.Status, dto.LateMin, dto.Grade, dto.Tags = m.Status, m.LateMin, m.Grade, m.Tags
+			dto.Status, dto.LateMin, dto.Grade, dto.GradeScale, dto.Tags = m.Status, m.LateMin, m.Grade, m.GradeScale, m.Tags
 		}
 		students = append(students, dto)
 	}
-	return LessonDetail{Lesson: lessonToDTO(*l, s.now()), Students: students}, nil
+	return LessonDetail{Lesson: lessonToDTO(*l, s.now()), Students: students, GradeScale: center.GradeScale}, nil
 }
 
 // conductLocked переводит найденное занятие в «Проведён» внутри транзакции (идемпотентно).

@@ -5,6 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
+	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
 )
@@ -37,7 +38,7 @@ func (h *Handler) charges(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ChargesFor(c.Request.Context(), sid, tid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) payPoints(c *gin.Context) {
@@ -51,7 +52,7 @@ func (h *Handler) payPoints(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), sid, tid, req, c.GetHeader("Idempotency-Key"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // selfCtx извлекает ученика и центр из токена (role=student).
@@ -70,7 +71,7 @@ func (h *Handler) schedule(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ScheduleFor(c.Request.Context(), sid, tid, c.Query("from"), c.Query("to"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) materials(c *gin.Context) {
@@ -79,7 +80,7 @@ func (h *Handler) materials(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Materials(c.Request.Context(), sid, tid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) tests(c *gin.Context) {
@@ -88,7 +89,7 @@ func (h *Handler) tests(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Tests(c.Request.Context(), sid, tid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) testDetail(c *gin.Context) {
@@ -102,7 +103,7 @@ func (h *Handler) testDetail(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TestDetail(c.Request.Context(), sid, tid, testID)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) submitTest(c *gin.Context) {
@@ -116,14 +117,14 @@ func (h *Handler) submitTest(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Answers []int `json:"answers"`
+		Answers []journal.Answer `json:"answers"` // число, массив чисел, строка или null по каждому вопросу
 	}
 	if err := httpx.ShouldBindJSON(c, &req); err != nil {
 		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
 	res, err := h.svc.SubmitTest(c.Request.Context(), sid, tid, testID, req.Answers)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) points(c *gin.Context) {
@@ -132,7 +133,7 @@ func (h *Handler) points(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Points(c.Request.Context(), sid, tid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) finance(c *gin.Context) {
@@ -141,13 +142,5 @@ func (h *Handler) finance(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Finance(c.Request.Context(), sid, tid)
-	reply(c, res, err)
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
+	httpx.Reply(c, res, err)
 }

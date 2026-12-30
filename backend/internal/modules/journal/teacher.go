@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"sort"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -25,6 +27,7 @@ type TeacherScheduleItem struct {
 	LessonID    *int64     `json:"lessonId"`
 	AdHoc       bool       `json:"adHoc"`
 	StartedAt   *time.Time `json:"startedAt"`
+	MovedFrom   *string    `json:"movedFrom"`
 }
 
 // TeacherStudentDTO — ученик в составе группы преподавателя (без телефонов родителей и долгов, LRN-TCH-040).
@@ -39,6 +42,8 @@ type TeacherGroupDTO struct {
 	ID          int64               `json:"id"`
 	Name        string              `json:"name"`
 	Course      string              `json:"course"`
+	CourseID    *int64              `json:"courseId"`    // прикреплённый курс группы (BR-042)
+	CourseTitle string              `json:"courseTitle"` // название прикреплённого курса или ""
 	Branch      string              `json:"branch"`
 	Status      string              `json:"status"`
 	Days        []int               `json:"days"`
@@ -52,6 +57,8 @@ type teacherGroupRow struct {
 	ID          int64  `gorm:"column:id"`
 	Name        string `gorm:"column:name"`
 	Course      string `gorm:"column:course"`
+	CourseID    *int64 `gorm:"column:course_id"`
+	CourseTitle string `gorm:"column:course_title"`
 	Branch      string `gorm:"column:branch"`
 	Status      string `gorm:"column:status"`
 	Days        string `gorm:"column:days"`
@@ -65,11 +72,11 @@ func (r teacherGroupRow) dto() TeacherGroupDTO {
 	if days == nil {
 		days = []int{}
 	}
-	return TeacherGroupDTO{ID: r.ID, Name: r.Name, Course: r.Course, Branch: r.Branch, Status: r.Status, Days: days,
+	return TeacherGroupDTO{ID: r.ID, Name: r.Name, Course: r.Course, CourseID: r.CourseID, CourseTitle: r.CourseTitle, Branch: r.Branch, Status: r.Status, Days: days,
 		StartTime: r.StartTime, DurationMin: r.DurationMin, Members: r.Members}
 }
 
-const teacherGroupSelect = "g.id, g.name, g.course, g.branch, g.status, g.days, g.start_time, g.duration_min, " +
+var teacherGroupSelect = "g.id, g.name, g.course, g.course_id, COALESCE((SELECT c.title FROM courses c WHERE c.id = g.course_id), '') AS course_title, " + branches.NameSQL("g") + " AS branch, g.status, g.days, g.start_time, g.duration_min, " +
 	"(SELECT count(*) FROM students s WHERE s.group_id = g.id) AS members"
 
 // AuthorizeTeacherGroup проверяет, что группа принадлежит преподавателю (groups.teacher_id) в его центре.
@@ -77,7 +84,7 @@ const teacherGroupSelect = "g.id, g.name, g.course, g.branch, g.status, g.days, 
 func (s *Service) AuthorizeTeacherGroup(ctx context.Context, tx *gorm.DB, centerID, staffID, groupID int64) (*GroupRow, error) {
 	var g GroupRow
 	res := tx.WithContext(ctx).Table("groups").
-		Select("id, center_id, name, status, teacher_id, days, start_time, duration_min, starts_at, ends_at").
+		Select(groupRowCols).
 		Where("id = ? AND center_id = ? AND teacher_id = ?", groupID, centerID, staffID).Scan(&g)
 	if res.Error != nil {
 		return nil, fmt.Errorf("journal: authorize teacher group: %w", res.Error)
@@ -166,10 +173,12 @@ func (s *Service) TeacherSchedule(ctx context.Context, centerID, staffID int64, 
 	if err != nil {
 		return nil, err
 	}
+	// Группы преподавателя и группы, где он замещает в диапазоне (CTR-SCH-010).
 	var groups []GroupRow
-	err = s.db.WithContext(ctx).Table("groups").
-		Select("id, center_id, name, status, teacher_id, days, start_time, duration_min, starts_at, ends_at").
-		Where("center_id = ? AND teacher_id = ? AND status = 'active'", centerID, staffID).Scan(&groups).Error
+	err = s.db.WithContext(ctx).Table("groups").Select(groupRowCols).
+		Where(`center_id = ? AND status = 'active' AND (teacher_id = ? OR id IN (SELECT group_id FROM schedule_exceptions
+			WHERE kind = 'substitute' AND substitute_teacher_id = ? AND date <= ? AND date_to >= ?))`, centerID, staffID, staffID, to, from).
+		Scan(&groups).Error
 	if err != nil {
 		return nil, fmt.Errorf("journal: teacher schedule groups: %w", err)
 	}
@@ -181,8 +190,8 @@ func (s *Service) TeacherSchedule(ctx context.Context, centerID, staffID int64, 
 	err = s.db.WithContext(ctx).Table("lessons").
 		Select("lessons.*, g.name AS group_name").
 		Joins("JOIN groups g ON g.id = lessons.group_id AND g.center_id = lessons.center_id").
-		Where("lessons.center_id = ? AND lessons.date >= ? AND lessons.date <= ? AND (g.teacher_id = ? OR lessons.teacher_id = ?)",
-			centerID, from, to, staffID, staffID).Order("lessons.date, lessons.start_time, lessons.id").Scan(&stored).Error
+		Where("lessons.center_id = ? AND lessons.date >= ? AND lessons.date <= ? AND COALESCE(lessons.teacher_id, g.teacher_id) = ?",
+			centerID, from, to, staffID).Order("lessons.date, lessons.start_time, lessons.id").Scan(&stored).Error
 	if err != nil {
 		return nil, fmt.Errorf("journal: teacher schedule lessons: %w", err)
 	}
@@ -195,24 +204,23 @@ func (s *Service) TeacherSchedule(ctx context.Context, centerID, staffID int64, 
 		items = append(items, TeacherScheduleItem{GroupID: l.GroupID, GroupName: l.GroupName, Date: date, Weekday: weekdayIndex(int(l.Date.Weekday())),
 			StartTime: l.StartTime, DurationMin: l.DurationMin, Status: l.Status, LessonID: &id, AdHoc: l.AdHoc, StartedAt: l.StartedAt})
 	}
+	exRows, err := s.repo.ScheduleExceptions(ctx, s.db, centerID, from, to)
+	if err != nil {
+		return nil, err
+	}
 	for _, g := range groups {
-		days := parseDays(g.Days)
-		for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
-			if g.StartsAt != nil && d.Before(dayOf(*g.StartsAt)) {
+		for _, p := range exceptionsFor(exRows, g).slots(g, from, to) {
+			date := p.Date.Format(dateLayout)
+			if p.TeacherID == nil || *p.TeacherID != staffID || have[fmt.Sprintf("%d|%s", g.ID, date)] {
 				continue
 			}
-			if g.EndsAt != nil && d.After(dayOf(*g.EndsAt)) {
-				continue
+			it := TeacherScheduleItem{GroupID: g.ID, GroupName: g.Name, Date: date, Weekday: weekdayIndex(int(p.Date.Weekday())),
+				StartTime: p.StartTime, DurationMin: p.DurationMin, Status: LessonPlanned}
+			if p.MovedFrom != nil {
+				mf := p.MovedFrom.Format(dateLayout)
+				it.MovedFrom = &mf
 			}
-			if !containsInt(days, weekdayIndex(int(d.Weekday()))) {
-				continue
-			}
-			date := d.Format(dateLayout)
-			if have[fmt.Sprintf("%d|%s", g.ID, date)] {
-				continue
-			}
-			items = append(items, TeacherScheduleItem{GroupID: g.ID, GroupName: g.Name, Date: date, Weekday: weekdayIndex(int(d.Weekday())),
-				StartTime: g.StartTime, DurationMin: g.DurationMin, Status: LessonPlanned})
+			items = append(items, it)
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool {
@@ -258,7 +266,93 @@ func (s *Service) StartLesson(ctx context.Context, centerID, staffID, lessonID i
 	return out, err
 }
 
-// FinishLesson завершает начатое занятие (статус «Проведён», зарплата — через хук). Без «Начать урок» — 409 (Q-042).
+// StartSlot — «Начать урок» по слоту расписания своей группы на сегодня (LRN-TCH-010). Если центр
+// не создал занятие на эту дату, оно создаётся по расписанию группы и сразу начинается; если создал —
+// начинается существующее. Повтор и параллельные нажатия дают одно занятие (блокировка группы и
+// UNIQUE(group_id, date)); время начала не меняется. Дата — только сегодняшняя по Asia/Dushanbe и
+// только день расписания группы в её периоде.
+func (s *Service) StartSlot(ctx context.Context, centerID, staffID, groupID int64, dateStr string) (LessonDTO, error) {
+	date, derr := time.Parse(dateLayout, dateStr)
+	if derr != nil {
+		return LessonDTO{}, apierr.Field("Укажите дату занятия", "date", "Формат ГГГГ-ММ-ДД")
+	}
+	date = dayOf(date)
+	now := s.now()
+	if !date.Equal(dayOf(now.In(clock.Dushanbe()))) {
+		return LessonDTO{}, apierr.Field("Начать можно только сегодняшнее занятие", "date", "Только сегодня")
+	}
+	var out LessonDTO
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		center, err := s.repo.Center(ctx, tx, centerID)
+		if err != nil {
+			return err
+		}
+		if err := writable(center, "начинать занятия"); err != nil {
+			return err
+		}
+		if err := tx.WithContext(ctx).Exec("SELECT 1 FROM groups WHERE id = ? AND center_id = ? FOR UPDATE", groupID, centerID).Error; err != nil {
+			return fmt.Errorf("journal: lock group: %w", err)
+		}
+		var g GroupRow
+		res := tx.WithContext(ctx).Table("groups").Select(groupRowCols).Where("id = ? AND center_id = ?", groupID, centerID).Scan(&g)
+		if res.Error != nil {
+			return fmt.Errorf("journal: group: %w", res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return apierr.NotFound("Группа не найдена")
+		}
+		l, err := s.repo.LessonByGroupDate(ctx, tx, groupID, date)
+		if err != nil {
+			return err
+		}
+		slot, st, err := s.SlotFor(ctx, tx, g, date)
+		if err != nil {
+			return err
+		}
+		own := g.TeacherID != nil && *g.TeacherID == staffID
+		mine := func(t *int64) bool { return t != nil && *t == staffID }
+		// Доступ: группа преподавателя или замена на эту дату (CTR-SCH-020); чужая группа неотличима от несуществующей.
+		substitute := slot != nil && mine(slot.TeacherID)
+		assigned := l != nil && mine(l.TeacherID)
+		if !own && !substitute && !assigned {
+			return apierr.NotFound("Группа не найдена")
+		}
+		if l == nil {
+			switch {
+			case st.Holiday:
+				return apierr.Conflict("В этот день каникулы или праздник: занятий нет")
+			case st.MovedTo != nil:
+				return apierr.Field("Занятие перенесено на "+st.MovedTo.Format("02.01.2006"), "date", "Занятие перенесено")
+			case slot == nil || g.Status != "active":
+				return apierr.Field("Эта дата не по расписанию группы", "date", "Вне расписания")
+			case !mine(slot.TeacherID):
+				return apierr.Conflict("На эту дату назначена замена: занятие ведёт другой преподаватель")
+			}
+			l = &Lesson{CenterID: centerID, GroupID: groupID, TeacherID: slot.TeacherID, Date: date, StartTime: slot.StartTime,
+				DurationMin: g.DurationMin, Status: LessonPlanned}
+			if err := s.repo.CreateLesson(ctx, tx, l); err != nil {
+				return err
+			}
+		} else if l.TeacherID != nil && !mine(l.TeacherID) {
+			return apierr.Conflict("Занятие ведёт другой преподаватель")
+		}
+		if l.Status == LessonConducted {
+			return apierr.Conflict("Занятие уже проведено")
+		}
+		if l.StartedAt == nil {
+			started := now
+			l.StartedAt = &started
+			if err := s.repo.SaveLesson(ctx, tx, l); err != nil {
+				return err
+			}
+		}
+		out = lessonToDTO(*l, now)
+		return nil
+	})
+	return out, err
+}
+
+// FinishLesson завершает начатое занятие (статус «Проведён», зарплата — через хук). Без «Начать урок» — 409.
 func (s *Service) FinishLesson(ctx context.Context, actor audit.Actor, centerID, staffID, lessonID int64) (LessonDTO, error) {
 	var out LessonDTO
 	err := s.db.Transaction(func(tx *gorm.DB) error {

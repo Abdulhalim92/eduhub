@@ -1,13 +1,13 @@
 package marketplace
 
 import (
-	"github.com/line/eduhub-backend/pkg/money"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/line/eduhub-backend/internal/auth"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/httpx"
+	"github.com/line/eduhub-backend/pkg/money"
 )
 
 // Handler обслуживает маршруты маркетплейса, страницы курса и кабинетные курсы.
@@ -34,32 +34,39 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.POST("/marketplace/requests/:id/process", admin, h.requestProcess)
 
 	// Страница и программа курса — SuperAdmin (платформенные) или администратор центра (свои).
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.GET("/courses/:id", both, h.getCourse)
-	r.PATCH("/courses/:id", both, h.updateCourse)
-	r.POST("/courses/:id/modules", both, h.addModule)
-	r.PATCH("/courses/:id/modules/:mid", both, h.renameModule)
-	r.DELETE("/courses/:id/modules/:mid", both, h.removeModule)
-	r.POST("/courses/:id/lessons", both, h.addLesson)
-	r.PATCH("/courses/:id/lessons/:lid", both, h.renameLesson)
-	r.DELETE("/courses/:id/lessons/:lid", both, h.removeLesson)
-	r.POST("/courses/:id/materials", both, h.addMaterial)
-	r.DELETE("/courses/:id/materials/:matid", both, h.removeMaterial)
+	ownerOnly := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	// Страница и программа курса: преподаватель правит свои личные курсы и читает разрешённые (BR-043).
+	courseEditors := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin, auth.RoleTeacher)
+	h.registerTeacherCourses(r)
+	r.GET("/courses/:id", courseEditors, h.getCourse)
+	r.PATCH("/courses/:id", courseEditors, h.updateCourse)
+	r.POST("/courses/:id/modules", courseEditors, h.addModule)
+	r.PATCH("/courses/:id/modules/:mid", courseEditors, h.renameModule)
+	r.DELETE("/courses/:id/modules/:mid", courseEditors, h.removeModule)
+	r.POST("/courses/:id/lessons", courseEditors, h.addLesson)
+	r.PATCH("/courses/:id/lessons/:lid", courseEditors, h.renameLesson)
+	r.DELETE("/courses/:id/lessons/:lid", courseEditors, h.removeLesson)
+	r.POST("/courses/:id/materials", courseEditors, h.addMaterial)
+	r.DELETE("/courses/:id/materials/:matid", courseEditors, h.removeMaterial)
 
 	// Кабинет центра — администратор своего центра или SuperAdmin (режим поддержки).
-	r.GET("/centers/:id/courses", both, h.centerCourses)
-	r.GET("/centers/:id/courses/catalog", both, h.catalog)
-	r.POST("/centers/:id/courses", both, h.createOwn)
-	r.GET("/centers/:id/course-requests", both, h.centerRequests)
-	r.POST("/centers/:id/course-requests", both, h.createRequest)
-	r.DELETE("/centers/:id/course-requests/:rid", both, h.cancelRequest)
-	r.POST("/centers/:id/course-requests/:rid/pay-online", both, h.payRequestOnline)
+	r.GET("/centers/:id/courses", ownerAdmin, h.centerCourses)
+	r.GET("/centers/:id/courses/catalog", ownerAdmin, h.catalog)
+	r.POST("/centers/:id/courses", ownerAdmin, h.createOwn)
+	r.GET("/centers/:id/course-requests", ownerAdmin, h.centerRequests)
+	r.POST("/centers/:id/course-requests", ownerOnly, h.createRequest)
+	r.DELETE("/centers/:id/course-requests/:rid", ownerOnly, h.cancelRequest)
+	r.POST("/centers/:id/course-requests/:rid/pay-online", ownerOnly, h.payRequestOnline)
 }
 
 func caller(c *gin.Context) Caller {
 	p, _ := auth.Principal(c)
 	if p != nil && p.Role == auth.RoleSuperAdmin {
 		return Caller{SuperAdmin: true}
+	}
+	if p != nil && p.Role == auth.RoleTeacher {
+		return Caller{CenterID: p.TenantID, StaffID: p.StaffID}
 	}
 	if p != nil {
 		return Caller{CenterID: p.TenantID}
@@ -92,7 +99,7 @@ func bind(c *gin.Context, dst any) bool {
 
 func (h *Handler) list(c *gin.Context) {
 	res, err := h.svc.List(c.Request.Context(), c.Query("q"), c.Query("direction"), c.Query("status"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) create(c *gin.Context) {
@@ -105,7 +112,7 @@ func (h *Handler) create(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Create(c.Request.Context(), auth.ActorFrom(c), req.Title, req.Direction, req.Price)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) setPrice(c *gin.Context) {
@@ -122,7 +129,7 @@ func (h *Handler) setPrice(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.SetPrice(c.Request.Context(), auth.ActorFrom(c), id, req.Price, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) publish(c *gin.Context) {
@@ -132,7 +139,7 @@ func (h *Handler) publish(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Publish(c.Request.Context(), auth.ActorFrom(c), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) unpublish(c *gin.Context) {
@@ -148,7 +155,7 @@ func (h *Handler) unpublish(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Unpublish(c.Request.Context(), auth.ActorFrom(c), id, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) sell(c *gin.Context) {
@@ -166,7 +173,7 @@ func (h *Handler) sell(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Sell(c.Request.Context(), auth.ActorFrom(c), req.CenterID, id, req.Mode, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) buyers(c *gin.Context) {
@@ -176,7 +183,7 @@ func (h *Handler) buyers(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Buyers(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) revoke(c *gin.Context) {
@@ -192,7 +199,7 @@ func (h *Handler) revoke(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Revoke(c.Request.Context(), auth.ActorFrom(c), id, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) requestsList(c *gin.Context) {
@@ -201,7 +208,7 @@ func (h *Handler) requestsList(c *gin.Context) {
 		courseID, _ = strconv.ParseInt(v, 10, 64)
 	}
 	res, err := h.svc.RequestsList(c.Request.Context(), c.Query("status"), courseID)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) requestProcess(c *gin.Context) {
@@ -218,7 +225,7 @@ func (h *Handler) requestProcess(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Process(c.Request.Context(), auth.ActorFrom(c), id, req.Action, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // --- страница и программа курса ---
@@ -230,7 +237,7 @@ func (h *Handler) getCourse(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.GetCourse(c.Request.Context(), id, caller(c))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) updateCourse(c *gin.Context) {
@@ -248,7 +255,7 @@ func (h *Handler) updateCourse(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.UpdateCourse(c.Request.Context(), auth.ActorFrom(c), id, caller(c), req.Title, req.Direction, req.Description)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) addModule(c *gin.Context) {
@@ -264,7 +271,7 @@ func (h *Handler) addModule(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.AddModule(c.Request.Context(), auth.ActorFrom(c), id, caller(c), req.Title)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) renameModule(c *gin.Context) {
@@ -280,7 +287,7 @@ func (h *Handler) renameModule(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.RenameModule(c.Request.Context(), auth.ActorFrom(c), id, mid, caller(c), req.Title)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) removeModule(c *gin.Context) {
@@ -290,7 +297,7 @@ func (h *Handler) removeModule(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.RemoveModule(c.Request.Context(), auth.ActorFrom(c), id, mid, caller(c))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) addLesson(c *gin.Context) {
@@ -307,7 +314,7 @@ func (h *Handler) addLesson(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.AddLesson(c.Request.Context(), auth.ActorFrom(c), id, req.ModuleID, caller(c), req.Title)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) renameLesson(c *gin.Context) {
@@ -323,7 +330,7 @@ func (h *Handler) renameLesson(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.RenameLesson(c.Request.Context(), auth.ActorFrom(c), id, lid, caller(c), req.Title)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) removeLesson(c *gin.Context) {
@@ -333,7 +340,7 @@ func (h *Handler) removeLesson(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.RemoveLesson(c.Request.Context(), auth.ActorFrom(c), id, lid, caller(c))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) addMaterial(c *gin.Context) {
@@ -352,7 +359,7 @@ func (h *Handler) addMaterial(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.AddMaterial(c.Request.Context(), auth.ActorFrom(c), id, req.LessonID, caller(c), req.Type, req.Name, req.Questions)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) removeMaterial(c *gin.Context) {
@@ -362,7 +369,7 @@ func (h *Handler) removeMaterial(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.RemoveMaterial(c.Request.Context(), auth.ActorFrom(c), id, matid, caller(c))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // --- кабинет центра ---
@@ -374,7 +381,7 @@ func (h *Handler) centerCourses(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.CenterCourses(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) catalog(c *gin.Context) {
@@ -384,7 +391,7 @@ func (h *Handler) catalog(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Catalog(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) createOwn(c *gin.Context) {
@@ -402,7 +409,7 @@ func (h *Handler) createOwn(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.CreateOwn(c.Request.Context(), id, req.Title, req.Direction, req.Description)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) centerRequests(c *gin.Context) {
@@ -412,7 +419,7 @@ func (h *Handler) centerRequests(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.CenterRequests(c.Request.Context(), id)
-	reply(c, gin.H{"items": res}, err)
+	httpx.Reply(c, gin.H{"items": res}, err)
 }
 
 func (h *Handler) createRequest(c *gin.Context) {
@@ -429,7 +436,7 @@ func (h *Handler) createRequest(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.CreateRequest(c.Request.Context(), auth.ActorFrom(c), id, req.CourseID, req.Note)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) cancelRequest(c *gin.Context) {
@@ -460,7 +467,7 @@ func (h *Handler) payRequestOnline(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.PayRequestOnline(c.Request.Context(), id, rid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // centerCtx читает id центра из пути и проверяет доступ (свой центр или SuperAdmin).
@@ -485,12 +492,4 @@ func twoIDs(c *gin.Context, a, b string) (int64, int64, error) {
 		return 0, 0, err
 	}
 	return x, y, nil
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

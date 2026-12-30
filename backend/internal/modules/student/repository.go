@@ -5,11 +5,14 @@ package student
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/line/eduhub-backend/pkg/money"
+	"github.com/line/eduhub-backend/internal/modules/branches"
 	"time"
 
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 )
 
@@ -45,6 +48,8 @@ type GroupInfo struct {
 	ID          int64  `gorm:"column:id"`
 	Name        string `gorm:"column:name"`
 	Course      string `gorm:"column:course"`
+	CourseID    *int64 `gorm:"column:course_id"` // прикреплённый курс группы (BR-042)
+	CourseTitle string `gorm:"column:course_title"`
 	Branch      string `gorm:"column:branch"`
 	Days        string `gorm:"column:days"`
 	StartTime   string `gorm:"column:start_time"`
@@ -56,8 +61,9 @@ type GroupInfo struct {
 func (r *Repository) Group(ctx context.Context, groupID int64) (*GroupInfo, bool, error) {
 	var g GroupInfo
 	res := r.db.WithContext(ctx).Table("groups AS g").
-		Select("g.id, g.name, g.course, g.branch, g.days, g.start_time, g.duration_min, COALESCE(st.name, '') AS teacher").
+		Select("g.id, g.name, g.course, g.course_id, COALESCE(c.title, '') AS course_title, "+branches.NameSQL("g")+" AS branch, g.days, g.start_time, g.duration_min, COALESCE(st.name, '') AS teacher").
 		Joins("LEFT JOIN staff st ON st.id = g.teacher_id").
+		Joins("LEFT JOIN courses c ON c.id = g.course_id").
 		Where("g.id = ?", groupID).Scan(&g)
 	if res.Error != nil {
 		return nil, false, fmt.Errorf("student: group: %w", res.Error)
@@ -67,14 +73,40 @@ func (r *Repository) Group(ctx context.Context, groupID int64) (*GroupInfo, bool
 
 // CourseContent возвращает программу курса группы (по названию; свой курс центра или платформенный).
 func (r *Repository) CourseContent(ctx context.Context, tenantID int64, courseTitle string) (json.RawMessage, bool, error) {
-	var content json.RawMessage
-	res := r.db.WithContext(ctx).Table("courses").Select("content").
-		Where("lower(title) = lower(?) AND (owner_center_id = ? OR owner_center_id IS NULL)", courseTitle, tenantID).
-		Order("owner_center_id NULLS LAST").Limit(1).Scan(&content)
-	if res.Error != nil {
-		return nil, false, fmt.Errorf("student: course content: %w", res.Error)
+	q := r.db.WithContext(ctx).Table("courses").Select("content").
+		Where("lower(title) = lower(?) AND owner_staff_id IS NULL AND (owner_center_id = ? OR owner_center_id IS NULL)", courseTitle, tenantID).
+		Order("owner_center_id NULLS LAST").Limit(1)
+	content, found, err := scanContent(q)
+	if err != nil {
+		return nil, false, fmt.Errorf("student: course content: %w", err)
 	}
-	return content, res.RowsAffected > 0, nil
+	return content, found, nil
+}
+
+// CourseContentByID возвращает программу прикреплённого курса группы: курс центра ученика (свой, переданный
+// или личный курс преподавателя центра) либо платформенный курс с активным доступом центра.
+func (r *Repository) CourseContentByID(ctx context.Context, tenantID, courseID int64) (json.RawMessage, bool, error) {
+	q := r.db.WithContext(ctx).Table("courses").Select("content").
+		Where("id = ? AND (owner_center_id = ? OR (owner_center_id IS NULL AND id IN (SELECT course_id FROM course_access WHERE center_id = ? AND status = 'active')))",
+			courseID, tenantID, tenantID).Limit(1)
+	content, found, err := scanContent(q)
+	if err != nil {
+		return nil, false, fmt.Errorf("student: course content by id: %w", err)
+	}
+	return content, found, nil
+}
+
+// scanContent читает одну колонку jsonb content. Scan GORM в json.RawMessage ([]byte) разбирает срез как набор
+// строк и падает на первой же строке, поэтому значение читается через Row().Scan в []byte.
+func scanContent(q *gorm.DB) (json.RawMessage, bool, error) {
+	var raw []byte
+	if err := q.Row().Scan(&raw); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	return json.RawMessage(raw), true, nil
 }
 
 // TestRow — тест в списке ученика со счётчиком вопросов и результатом ученика (если сдавал).
@@ -220,6 +252,27 @@ func (r *Repository) AttendanceStatuses(ctx context.Context, studentID int64, le
 	}
 	for _, row := range rows {
 		out[row.LessonID] = row.Status
+	}
+	return out, nil
+}
+
+// StartedLessonTopics — темы начатых занятий (started_at задан, тема не пустая), BR-059.
+func (r *Repository) StartedLessonTopics(ctx context.Context, lessonIDs []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(lessonIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ID    int64  `gorm:"column:id"`
+		Topic string `gorm:"column:topic"`
+	}
+	err := r.db.WithContext(ctx).Table("lessons").Select("id, topic").
+		Where("id IN ? AND started_at IS NOT NULL AND topic <> ''", lessonIDs).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("student: lesson topics: %w", err)
+	}
+	for _, row := range rows {
+		out[row.ID] = row.Topic
 	}
 	return out, nil
 }

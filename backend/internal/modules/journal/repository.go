@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -24,15 +27,16 @@ func (r *Repository) DB() *gorm.DB { return r.db }
 
 // CenterInfo — срез центра (статус, название) для проверок и аудита.
 type CenterInfo struct {
-	ID     int64  `gorm:"column:id"`
-	Name   string `gorm:"column:name"`
-	Status string `gorm:"column:status"`
+	ID         int64  `gorm:"column:id"`
+	Name       string `gorm:"column:name"`
+	Status     string `gorm:"column:status"`
+	GradeScale int    `gorm:"column:grade_scale"` // шкала оценок центра: 5 или 100 (BR-057)
 }
 
 // Center читает срез центра или NOT_FOUND.
 func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*CenterInfo, error) {
 	var c CenterInfo
-	res := tx.WithContext(ctx).Table("centers").Select("id, name, status").Where("id = ?", id).Scan(&c)
+	res := tx.WithContext(ctx).Table("centers").Select("id, name, status, grade_scale").Where("id = ?", id).Scan(&c)
 	if res.Error != nil {
 		return nil, fmt.Errorf("journal: center: %w", res.Error)
 	}
@@ -54,13 +58,17 @@ type GroupRow struct {
 	DurationMin int        `gorm:"column:duration_min"`
 	StartsAt    *time.Time `gorm:"column:starts_at"`
 	EndsAt      *time.Time `gorm:"column:ends_at"`
+	BranchID    *int64     `gorm:"column:branch_id"`
+	RoomID      *int64     `gorm:"column:room_id"`
 }
 
+const groupRowCols = "id, center_id, name, status, teacher_id, days, start_time, duration_min, starts_at, ends_at, branch_id, room_id"
+
 // Group читает срез группы центра или NOT_FOUND.
-func (r *Repository) Group(ctx context.Context, tx *gorm.DB, centerID, groupID int64) (*GroupRow, error) {
+func (r *Repository) Group(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, groupID int64) (*GroupRow, error) {
 	var g GroupRow
-	res := tx.WithContext(ctx).Table("groups").
-		Select("id, center_id, name, status, teacher_id, days, start_time, duration_min, starts_at, ends_at").
+	res := access.GroupsIn(tx.WithContext(ctx).Table("groups"), branchID, "branch_id").
+		Select(groupRowCols).
 		Where("id = ? AND center_id = ?", groupID, centerID).Scan(&g)
 	if res.Error != nil {
 		return nil, fmt.Errorf("journal: group: %w", res.Error)
@@ -126,23 +134,6 @@ func (r *Repository) TeacherExists(ctx context.Context, tx *gorm.DB, centerID, t
 	return n > 0, nil
 }
 
-// BranchCoords возвращает координаты филиала центра (из заявок модерации); ok=false — координат нет.
-func (r *Repository) BranchCoords(ctx context.Context, centerID int64, branch string) (lat, lng float64, ok bool, err error) {
-	var row struct {
-		Lat float64 `gorm:"column:gps_lat"`
-		Lng float64 `gorm:"column:gps_lng"`
-	}
-	res := r.db.WithContext(ctx).Table("branch_submissions").Select("gps_lat, gps_lng").
-		Where("center_id = ? AND branch = ?", centerID, branch).Order("id DESC").Limit(1).Scan(&row)
-	if res.Error != nil {
-		return 0, 0, false, fmt.Errorf("journal: branch coords: %w", res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return 0, 0, false, nil
-	}
-	return row.Lat, row.Lng, true, nil
-}
-
 // AddStudentCoin атомарно начисляет coin ученику и возвращает новый остаток.
 func (r *Repository) AddStudentCoin(ctx context.Context, tx *gorm.DB, studentID, amount int64) (int, error) {
 	var coin int
@@ -157,9 +148,9 @@ func (r *Repository) AddStudentCoin(ctx context.Context, tx *gorm.DB, studentID,
 // --- занятия ---
 
 // FindLesson возвращает занятие центра или NOT_FOUND.
-func (r *Repository) FindLesson(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Lesson, error) {
+func (r *Repository) FindLesson(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Lesson, error) {
 	var l Lesson
-	err := tx.WithContext(ctx).First(&l, "id = ? AND center_id = ?", id, centerID).Error
+	err := access.GroupRowsIn(tx.WithContext(ctx), branchID, "group_id").First(&l, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Занятие не найдено")
 	}
@@ -249,41 +240,10 @@ func (r *Repository) PresentStudentIDs(ctx context.Context, tx *gorm.DB, lessonI
 func (r *Repository) UpsertAttendance(ctx context.Context, tx *gorm.DB, a *Attendance) error {
 	err := tx.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "lesson_id"}, {Name: "student_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"status", "late_min", "grade", "tags", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"status", "late_min", "grade", "grade_scale", "tags", "updated_at"}),
 	}).Create(a).Error
 	if err != nil {
 		return fmt.Errorf("journal: upsert attendance: %w", err)
-	}
-	return nil
-}
-
-// --- смены ---
-
-// CreateShift вставляет смену.
-func (r *Repository) CreateShift(ctx context.Context, tx *gorm.DB, s *TeacherShift) error {
-	if err := tx.WithContext(ctx).Create(s).Error; err != nil {
-		return fmt.Errorf("journal: create shift: %w", err)
-	}
-	return nil
-}
-
-// FindShift возвращает смену центра или NOT_FOUND.
-func (r *Repository) FindShift(ctx context.Context, tx *gorm.DB, centerID, id int64) (*TeacherShift, error) {
-	var s TeacherShift
-	err := tx.WithContext(ctx).First(&s, "id = ? AND center_id = ?", id, centerID).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, apierr.NotFound("Смена не найдена")
-	}
-	if err != nil {
-		return nil, fmt.Errorf("journal: find shift: %w", err)
-	}
-	return &s, nil
-}
-
-// SaveShift сохраняет изменения смены.
-func (r *Repository) SaveShift(ctx context.Context, tx *gorm.DB, s *TeacherShift) error {
-	if err := tx.WithContext(ctx).Save(s).Error; err != nil {
-		return fmt.Errorf("journal: save shift: %w", err)
 	}
 	return nil
 }
@@ -360,14 +320,73 @@ func (r *Repository) FindTest(ctx context.Context, tx *gorm.DB, centerID, id int
 	return &t, nil
 }
 
-// UpsertSubmission вставляет/обновляет сдачу теста (пересдача).
-func (r *Repository) UpsertSubmission(ctx context.Context, tx *gorm.DB, s *TestSubmission) error {
-	err := tx.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "test_id"}, {Name: "student_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"answers", "score_pct", "graded_at"}),
-	}).Create(s).Error
-	if err != nil {
-		return fmt.Errorf("journal: upsert submission: %w", err)
+// SubmissionExists — сдавал ли ученик тест.
+func (r *Repository) SubmissionExists(ctx context.Context, tx *gorm.DB, testID, studentID int64) (bool, error) {
+	var n int64
+	if err := tx.WithContext(ctx).Model(&TestSubmission{}).Where("test_id = ? AND student_id = ?", testID, studentID).Count(&n).Error; err != nil {
+		return false, fmt.Errorf("journal: submission exists: %w", err)
+	}
+	return n > 0, nil
+}
+
+// CreateSubmission записывает единственную сдачу теста (BR-048); параллельная вторая сдача упирается в
+// UNIQUE(test_id, student_id) и возвращает 409.
+func (r *Repository) CreateSubmission(ctx context.Context, tx *gorm.DB, s *TestSubmission) error {
+	res := tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(s)
+	if res.Error != nil {
+		return fmt.Errorf("journal: create submission: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return apierr.Conflict("Тест уже сдан: у ученика одна попытка")
 	}
 	return nil
+}
+
+// ScheduleExceptions — исключения расписания центра, затрагивающие диапазон дат (переносы — и по новому дню).
+func (r *Repository) ScheduleExceptions(ctx context.Context, tx *gorm.DB, centerID int64, from, to time.Time) ([]ExceptionRow, error) {
+	var rows []ExceptionRow
+	err := tx.WithContext(ctx).Raw(`SELECT id, kind, branch_id, group_id, date, date_to, new_date, new_start_time, substitute_teacher_id
+		FROM schedule_exceptions WHERE center_id = ? AND ((date <= ? AND date_to >= ?) OR (kind = 'move' AND new_date BETWEEN ? AND ?))
+		ORDER BY id`, centerID, to, from, from, to).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("journal: schedule exceptions: %w", err)
+	}
+	return rows, nil
+}
+
+// ActiveGroups — активные группы центра, кроме excludeGroup (0 — все).
+func (r *Repository) ActiveGroups(ctx context.Context, tx *gorm.DB, centerID, excludeGroup int64) ([]GroupRow, error) {
+	var groups []GroupRow
+	if err := tx.WithContext(ctx).Table("groups").Select(groupRowCols).
+		Where("center_id = ? AND status = 'active' AND id <> ?", centerID, excludeGroup).Scan(&groups).Error; err != nil {
+		return nil, fmt.Errorf("journal: center groups: %w", err)
+	}
+	return groups, nil
+}
+
+// SetGradeScale меняет шкалу оценок центра (BR-057).
+func (r *Repository) SetGradeScale(ctx context.Context, tx *gorm.DB, centerID int64, scale int) error {
+	if err := tx.WithContext(ctx).Exec("UPDATE centers SET grade_scale = ?, updated_at = now() WHERE id = ?", scale, centerID).Error; err != nil {
+		return fmt.Errorf("journal: set grade scale: %w", err)
+	}
+	return nil
+}
+
+// CourseItemTitle — название урока программы курса группы по id пункта (courses.content: модули → уроки).
+func (r *Repository) CourseItemTitle(ctx context.Context, tx *gorm.DB, groupID, itemID int64) (string, bool, error) {
+	var titles []string
+	err := tx.WithContext(ctx).Raw(`SELECT l->>'title'
+		FROM groups g
+		JOIN courses c ON c.id = g.course_id,
+		     jsonb_array_elements(c.content->'modules') m,
+		     jsonb_array_elements(m->'lessons') l
+		WHERE g.id = ? AND l->>'id' = ?
+		LIMIT 1`, groupID, strconv.FormatInt(itemID, 10)).Scan(&titles).Error
+	if err != nil {
+		return "", false, fmt.Errorf("journal: course item: %w", err)
+	}
+	if len(titles) == 0 {
+		return "", false, nil
+	}
+	return strings.TrimSpace(titles[0]), true, nil
 }

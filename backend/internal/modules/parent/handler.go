@@ -23,6 +23,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	p := auth.RequireRole(auth.RoleParent)
 	r.GET("/me/children", p, h.children)
 	r.GET("/me/children/:sid/finance", p, h.childFinance)
+	r.GET("/me/children/:sid/points", p, h.childPoints)
 	r.GET("/me/children/:sid/schedule", p, h.childSchedule)
 	r.GET("/me/children/:sid/charges", p, h.childCharges)
 	r.POST("/me/children/:sid/pay-points", p, h.payChildPoints)
@@ -38,7 +39,7 @@ func (h *Handler) childCharges(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ChildCharges(c.Request.Context(), acc, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) payChildPoints(c *gin.Context) {
@@ -56,7 +57,7 @@ func (h *Handler) payChildPoints(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.PayChildWithPoints(c.Request.Context(), auth.ActorFrom(c), acc, sid, req, c.GetHeader("Idempotency-Key"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 // accountCtx извлекает аккаунт родителя из токена.
@@ -84,7 +85,7 @@ func (h *Handler) children(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Children(c.Request.Context(), acc)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) childFinance(c *gin.Context) {
@@ -97,7 +98,20 @@ func (h *Handler) childFinance(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ChildFinance(c.Request.Context(), acc, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
+}
+
+func (h *Handler) childPoints(c *gin.Context) {
+	acc, ok := accountCtx(c)
+	if !ok {
+		return
+	}
+	sid, ok := childID(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.ChildPoints(c.Request.Context(), acc, sid)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) childSchedule(c *gin.Context) {
@@ -110,13 +124,5 @@ func (h *Handler) childSchedule(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ChildSchedule(c.Request.Context(), acc, sid, c.Query("from"), c.Query("to"))
-	reply(c, res, err)
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
+	httpx.Reply(c, res, err)
 }

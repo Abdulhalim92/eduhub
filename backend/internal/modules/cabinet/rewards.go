@@ -17,14 +17,18 @@ type RewardDTO struct {
 	Price       int    `json:"price"`
 	Status      string `json:"status"`
 	StatusLabel string `json:"statusLabel"`
+	Description string `json:"description"`
+	ImageFileID *int64 `json:"imageFileId"`
+	Remaining   *int   `json:"remaining"` // null — без ограничения
 }
 
 func rewardToDTO(r Reward) RewardDTO {
-	label := "Активен"
+	label := "Активна"
 	if r.Status == RewardArchived {
-		label = "В архиве"
+		label = "Скрыта" // CTR-CIN-020: скрытая награда не видна ученику и родителю
 	}
-	return RewardDTO{ID: r.ID, Name: r.Name, Category: r.Category, Price: r.Price, Status: r.Status, StatusLabel: label}
+	return RewardDTO{ID: r.ID, Name: r.Name, Category: r.Category, Price: r.Price, Status: r.Status, StatusLabel: label,
+		Description: r.Description, ImageFileID: r.ImageFileID, Remaining: r.Remaining}
 }
 
 // RewardsListResponse — ответ cabinet.rewards.list.
@@ -56,10 +60,52 @@ func (s *Service) RewardsList(ctx context.Context, centerID int64, status string
 
 // RewardRequest — тело создания/правки поощрения (поля опциональны при правке).
 type RewardRequest struct {
-	Name     *string `json:"name"`
-	Category *string `json:"category"`
-	Price    *int    `json:"price"`
-	Status   *string `json:"status"`
+	Name        *string `json:"name"`
+	Category    *string `json:"category"`
+	Price       *int    `json:"price"`
+	Status      *string `json:"status"`
+	Description *string `json:"description"`
+	ImageFileID *int64  `json:"imageFileId"`
+	Remaining   *int    `json:"remaining"` // остаток единиц; вместе с unlimited=true не передаётся
+	Unlimited   *bool   `json:"unlimited"` // true — без ограничения остатка
+}
+
+// applyCatalogFields применяет описание, картинку и остаток из запроса (CTR-CIN-020).
+func (s *Service) applyCatalogFields(ctx context.Context, tx *gorm.DB, centerID int64, rw *Reward, req RewardRequest) error {
+	fields := map[string]string{}
+	if req.Description != nil {
+		d := strings.TrimSpace(*req.Description)
+		if len([]rune(d)) > 600 {
+			fields["description"] = "Описание — не длиннее 600 символов"
+		}
+		rw.Description = d
+	}
+	if req.Unlimited != nil && *req.Unlimited {
+		if req.Remaining != nil {
+			fields["remaining"] = "Остаток не указывается для награды без ограничения"
+		}
+		rw.Remaining = nil
+	} else if req.Remaining != nil {
+		if *req.Remaining < 0 || *req.Remaining > 100000 {
+			fields["remaining"] = "Остаток — от 0 до 100 000"
+		}
+		v := *req.Remaining
+		rw.Remaining = &v
+	}
+	if req.ImageFileID != nil {
+		var n int64
+		if err := tx.WithContext(ctx).Table("files").Where("id = ? AND center_id = ? AND status = 'uploaded'", *req.ImageFileID, centerID).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			fields["imageFileId"] = "Файл не найден в центре"
+		}
+		rw.ImageFileID = req.ImageFileID
+	}
+	if len(fields) > 0 {
+		return apierr.Validation("Проверьте данные поощрения", fields)
+	}
+	return nil
 }
 
 // validateReward проверяет итоговые поля награды (rewardFields).
@@ -104,6 +150,9 @@ func (s *Service) CreateReward(ctx context.Context, centerID int64, req RewardRe
 			return verr
 		}
 		rw := &Reward{CenterID: centerID, Name: strings.TrimSpace(name), Category: category, Price: price, Status: RewardActive}
+		if err := s.applyCatalogFields(ctx, tx, centerID, rw, req); err != nil {
+			return err
+		}
 		if err := s.repo.CreateReward(ctx, tx, rw); err != nil {
 			return err
 		}
@@ -119,6 +168,10 @@ func (s *Service) UpdateReward(ctx context.Context, centerID, rewardID int64, re
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
+			return err
+		}
+		// Блокировка строки: параллельный обмен баллов уменьшает остаток, полное сохранение не должно его затереть.
+		if err := tx.WithContext(ctx).Exec("SELECT 1 FROM rewards WHERE id = ? AND center_id = ? FOR UPDATE", rewardID, centerID).Error; err != nil {
 			return err
 		}
 		rw, err := s.repo.FindReward(ctx, tx, centerID, rewardID)
@@ -148,6 +201,9 @@ func (s *Service) UpdateReward(ctx context.Context, centerID, rewardID int64, re
 			return verr
 		}
 		rw.Name, rw.Category, rw.Price, rw.Status = strings.TrimSpace(name), category, price, status
+		if err := s.applyCatalogFields(ctx, tx, centerID, rw, req); err != nil {
+			return err
+		}
 		if err := s.repo.SaveReward(ctx, tx, rw); err != nil {
 			return err
 		}

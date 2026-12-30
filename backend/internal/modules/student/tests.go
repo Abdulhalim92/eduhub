@@ -41,6 +41,7 @@ func (s *Service) TestDetail(ctx context.Context, studentID, tenantID, testID in
 	}
 	// Санитизация: убираем индекс правильного ответа — ученику он не виден.
 	var raw []struct {
+		Type    string   `json:"type"`
 		Text    string   `json:"text"`
 		Options []string `json:"options"`
 	}
@@ -49,13 +50,21 @@ func (s *Service) TestDetail(ctx context.Context, studentID, tenantID, testID in
 	}
 	questions := make([]QuestionView, 0, len(raw))
 	for _, q := range raw {
-		questions = append(questions, QuestionView{Text: q.Text, Options: q.Options})
+		typ := q.Type
+		if typ == "" {
+			typ = journal.QuestionSingle
+		}
+		opts := q.Options
+		if opts == nil {
+			opts = []string{}
+		}
+		questions = append(questions, QuestionView{Type: typ, Text: q.Text, Options: opts})
 	}
 	return TestDetailResponse{ID: row.ID, Title: row.Title, Questions: questions, ScorePct: row.ScorePct, SubmittedAt: row.SubmittedAt}, nil
 }
 
 // SubmitTest сдаёт тест от имени ученика (studentId из токена) — грейд через journal.SubmitTest.
-func (s *Service) SubmitTest(ctx context.Context, studentID, tenantID, testID int64, answers []int) (journal.SubmitResult, error) {
+func (s *Service) SubmitTest(ctx context.Context, studentID, tenantID, testID int64, answers []journal.Answer) (journal.SubmitResult, error) {
 	st, err := s.ctxStudent(ctx, studentID, tenantID)
 	if err != nil {
 		return journal.SubmitResult{}, err

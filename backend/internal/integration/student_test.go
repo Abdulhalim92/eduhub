@@ -68,7 +68,7 @@ func TestStudentTestsHideCorrectAndSubmit(t *testing.T) {
 		t.Fatalf("детали теста: %+v / %v", detail, err)
 	}
 	// Сдача через journal.SubmitTest: один верный из двух → 50%.
-	sub, err := svc.SubmitTest(ctx, students[0], center, tst.ID, []int{1, 1})
+	sub, err := svc.SubmitTest(ctx, students[0], center, tst.ID, journal.SingleAnswers(1, 1))
 	if err != nil || sub.ScorePct != 50 {
 		t.Fatalf("ожидалось 50%%: %+v / %v", sub, err)
 	}

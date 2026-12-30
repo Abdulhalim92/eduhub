@@ -116,10 +116,19 @@ func (s *Service) ScheduleFor(ctx context.Context, studentID, tenantID int64, fr
 	if err != nil {
 		return ScheduleResponse{}, err
 	}
+	topics, err := s.repo.StartedLessonTopics(ctx, ids)
+	if err != nil {
+		return ScheduleResponse{}, err
+	}
 	today := time.Now().In(clock.Dushanbe()).Format("2006-01-02")
 	resp.Lessons = LessonsRange{GroupID: lessons.GroupID, From: lessons.From, To: lessons.To, Slots: make([]ScheduleSlot, 0, len(lessons.Slots))}
 	for _, sl := range lessons.Slots {
 		item := ScheduleSlot{LessonSlot: sl}
+		if sl.LessonID != nil {
+			if t, ok := topics[*sl.LessonID]; ok {
+				item.Topic = &t
+			}
+		}
 		if sl.LessonID != nil && sl.Date <= today {
 			if status, ok := marks[*sl.LessonID]; ok {
 				item.Attendance = &status
@@ -146,6 +155,17 @@ func (s *Service) Materials(ctx context.Context, studentID, tenantID int64) (Mat
 	if !ok {
 		return MaterialsResponse{Program: emptyProgram()}, nil
 	}
+	if g.CourseID != nil { // прикреплённый курс группы (BR-042)
+		content, found, err := s.repo.CourseContentByID(ctx, tenantID, *g.CourseID)
+		if err != nil {
+			return MaterialsResponse{}, err
+		}
+		if found {
+			return MaterialsResponse{Course: g.CourseTitle, Program: content}, nil
+		}
+		return MaterialsResponse{Course: g.CourseTitle, Program: emptyProgram()}, nil
+	}
+	// Группа без прикреплённого курса: прежнее сопоставление по названию (до выбора курса).
 	content, found, err := s.repo.CourseContent(ctx, tenantID, g.Course)
 	if err != nil {
 		return MaterialsResponse{}, err

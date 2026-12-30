@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
@@ -97,7 +98,7 @@ func (r *Repository) PublishedPlatform(ctx context.Context) ([]Course, error) {
 // OwnCourses возвращает собственные курсы центра.
 func (r *Repository) OwnCourses(ctx context.Context, centerID int64) ([]Course, error) {
 	var out []Course
-	err := r.db.WithContext(ctx).Where("owner_center_id = ?", centerID).Order("id").Find(&out).Error
+	err := r.db.WithContext(ctx).Where("owner_center_id = ? AND owner_staff_id IS NULL", centerID).Order("id").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("marketplace: own courses: %w", err)
 	}
@@ -119,7 +120,7 @@ func (r *Repository) PlatformTitleExists(ctx context.Context, title string, excl
 func (r *Repository) CenterTitleExists(ctx context.Context, centerID int64, title string, excludeID int64) (bool, error) {
 	var n int64
 	err := r.db.WithContext(ctx).Model(&Course{}).
-		Where("owner_center_id = ? AND lower(title) = lower(?) AND id <> ?", centerID, title, excludeID).Count(&n).Error
+		Where("owner_center_id = ? AND owner_staff_id IS NULL AND lower(title) = lower(?) AND id <> ?", centerID, title, excludeID).Count(&n).Error
 	if err != nil {
 		return false, fmt.Errorf("marketplace: center title: %w", err)
 	}
@@ -347,4 +348,121 @@ func (r *Repository) CenterName(ctx context.Context, id int64) (string, string, 
 		return "", "", fmt.Errorf("marketplace: center name: %w", err)
 	}
 	return row.Name, row.City, nil
+}
+
+// TeacherTitleExists проверяет уникальность названия среди личных курсов преподавателя.
+func (r *Repository) TeacherTitleExists(ctx context.Context, staffID int64, title string, excludeID int64) (bool, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&Course{}).
+		Where("owner_staff_id = ? AND lower(title) = lower(?) AND id <> ?", staffID, title, excludeID).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("marketplace: teacher title: %w", err)
+	}
+	return n > 0, nil
+}
+
+// TeacherCourses возвращает личные курсы преподавателя в центре.
+func (r *Repository) TeacherCourses(ctx context.Context, centerID, staffID int64) ([]Course, error) {
+	var out []Course
+	err := r.db.WithContext(ctx).Where("owner_center_id = ? AND owner_staff_id = ?", centerID, staffID).Order("id").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("marketplace: teacher courses: %w", err)
+	}
+	return out, nil
+}
+
+// PermittedCourses возвращает курсы каталога центра, на которые преподавателю дано разрешение (BR-043).
+func (r *Repository) PermittedCourses(ctx context.Context, centerID, staffID int64) ([]Course, error) {
+	var out []Course
+	err := r.db.WithContext(ctx).
+		Where("owner_center_id = ? AND owner_staff_id IS NULL AND id IN (SELECT course_id FROM course_permissions WHERE center_id = ? AND staff_id = ?)",
+			centerID, centerID, staffID).Order("id").Find(&out).Error
+	if err != nil {
+		return nil, fmt.Errorf("marketplace: permitted courses: %w", err)
+	}
+	return out, nil
+}
+
+// HasPermission — есть ли у преподавателя разрешение на курс центра.
+func (r *Repository) HasPermission(ctx context.Context, tx *gorm.DB, centerID, courseID, staffID int64) (bool, error) {
+	var n int64
+	err := tx.WithContext(ctx).Table("course_permissions").
+		Where("center_id = ? AND course_id = ? AND staff_id = ?", centerID, courseID, staffID).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("marketplace: has permission: %w", err)
+	}
+	return n > 0, nil
+}
+
+// PermittedStaff возвращает преподавателей с разрешением на курс центра.
+func (r *Repository) PermittedStaff(ctx context.Context, centerID, courseID int64) ([]int64, error) {
+	out := []int64{}
+	err := r.db.WithContext(ctx).Table("course_permissions").
+		Where("center_id = ? AND course_id = ?", centerID, courseID).Order("staff_id").Pluck("staff_id", &out).Error
+	if err != nil {
+		return nil, fmt.Errorf("marketplace: permitted staff: %w", err)
+	}
+	return out, nil
+}
+
+// ActiveTeacherExists — активный преподаватель центра.
+func (r *Repository) ActiveTeacherExists(ctx context.Context, tx *gorm.DB, centerID, staffID int64) (bool, error) {
+	var n int64
+	err := tx.WithContext(ctx).Table("staff").
+		Where("id = ? AND center_id = ? AND role = 'teacher' AND status = 'active'", staffID, centerID).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("marketplace: teacher in center: %w", err)
+	}
+	return n > 0, nil
+}
+
+// GrantPermission открывает преподавателю курс центра; false — разрешение уже было.
+func (r *Repository) GrantPermission(ctx context.Context, tx *gorm.DB, centerID, courseID, staffID, grantedBy int64) (bool, error) {
+	res := tx.WithContext(ctx).Exec(`INSERT INTO course_permissions (center_id, course_id, staff_id, granted_by)
+			VALUES (?, ?, ?, ?) ON CONFLICT (center_id, course_id, staff_id) DO NOTHING`, centerID, courseID, staffID, grantedBy)
+	if res.Error != nil {
+		return false, fmt.Errorf("marketplace: grant permission: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// RevokePermission отзывает разрешение; false — разрешения не было.
+func (r *Repository) RevokePermission(ctx context.Context, tx *gorm.DB, centerID, courseID, staffID int64) (bool, error) {
+	res := tx.WithContext(ctx).Exec(`DELETE FROM course_permissions WHERE center_id = ? AND course_id = ? AND staff_id = ?`,
+		centerID, courseID, staffID)
+	if res.Error != nil {
+		return false, fmt.Errorf("marketplace: revoke permission: %w", res.Error)
+	}
+	return res.RowsAffected > 0, nil
+}
+
+// LockGroupForCourse — группа центра под блокировкой в области роли (администратор — свой филиал, BR-038);
+// staffID не nil — только группа этого преподавателя. nil — нет.
+func (r *Repository) LockGroupForCourse(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, groupID int64, staffID *int64) (*groupRow, error) {
+	q := access.GroupsIn(tx.WithContext(ctx).Table("groups"), branchID, "branch_id").
+		Select("id, name, teacher_id, course_id").Where("id = ? AND center_id = ?", groupID, centerID)
+	if staffID != nil {
+		q = q.Where("teacher_id = ?", *staffID)
+	}
+	// Блокировка до чтения course_id: параллельные прикрепления к одной группе выполняются по очереди.
+	if err := tx.WithContext(ctx).Exec("SELECT 1 FROM groups WHERE id = ? AND center_id = ? FOR UPDATE", groupID, centerID).Error; err != nil {
+		return nil, fmt.Errorf("marketplace: lock group: %w", err)
+	}
+	var g groupRow
+	res := q.Scan(&g)
+	if res.Error != nil {
+		return nil, fmt.Errorf("marketplace: group for course: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return nil, nil
+	}
+	return &g, nil
+}
+
+// SetGroupCourse прикрепляет курс к группе (nil — открепляет).
+func (r *Repository) SetGroupCourse(ctx context.Context, tx *gorm.DB, groupID int64, courseID *int64) error {
+	if err := tx.WithContext(ctx).Exec("UPDATE groups SET course_id = ? WHERE id = ?", courseID, groupID).Error; err != nil {
+		return fmt.Errorf("marketplace: set group course: %w", err)
+	}
+	return nil
 }

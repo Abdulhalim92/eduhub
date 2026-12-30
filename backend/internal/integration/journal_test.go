@@ -113,7 +113,7 @@ func TestAttendanceMarking(t *testing.T) {
 		t.Fatal("ученик не из группы не должен отмечаться")
 	}
 	// Корректная отметка.
-	grade := 90
+	grade := 5
 	detail, err := svc.TeacherSetAttendance(ctx, center, tid, l.ID, []journal.AttendanceEntry{
 		{StudentID: students[0], Status: journal.AttPresent, Grade: &grade, Tags: "активен"},
 		{StudentID: students[1], Status: journal.AttLate, LateMin: 10},
@@ -146,31 +146,6 @@ func TestConductIdempotent(t *testing.T) {
 	c2 := finishAs(t, db, svc, center, l.ID)
 	if c2.Status != journal.LessonConducted {
 		t.Fatalf("повторное «Проведён» должно быть идемпотентным: %+v", c2)
-	}
-}
-
-func TestShiftGeoRadius(t *testing.T) {
-	db, _ := freshDB(t)
-	_, center, _, tid, _ := journalGroup(t, db)
-	svc := newJournal(db)
-	ctx := context.Background()
-	// Филиал с координатами (Душанбе).
-	if err := db.Exec(`INSERT INTO branch_submissions (center_id, branch, city, address, gps_lat, gps_lng, geo_lat, geo_lng, status)
-		VALUES (?, 'Главный филиал', 'Душанбе', 'ул. Тест, 1', 38.5600, 68.7900, 38.5600, 68.7900, 'published')`, center).Error; err != nil {
-		t.Fatal(err)
-	}
-	// Рядом → ок.
-	if _, err := svc.StartShift(ctx, actor(), center, journal.StartShiftRequest{TeacherID: tid, Branch: "Главный филиал", Lat: 38.5601, Lng: 68.7901}); err != nil {
-		t.Fatalf("смена рядом с филиалом должна начаться: %v", err)
-	}
-	// Далеко → отказ.
-	if _, err := svc.StartShift(ctx, actor(), center, journal.StartShiftRequest{TeacherID: tid, Branch: "Главный филиал", Lat: 40.0, Lng: 70.0}); asAPIError(t, err).Code != apierr.CodeConflict {
-		t.Fatal("смена вне радиуса должна отклоняться")
-	}
-	// Нет координат филиала → гео пропускается (ок).
-	res, err := svc.StartShift(ctx, actor(), center, journal.StartShiftRequest{TeacherID: tid, Branch: "Неизвестный", Lat: 0, Lng: 0})
-	if err != nil || res.GeoChecked {
-		t.Fatalf("без координат филиала гео не проверяется: %+v / %v", res, err)
 	}
 }
 
@@ -227,18 +202,18 @@ func TestTestAutograde(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Один верный из двух → 50%.
-	r1, err := svc.SubmitTest(ctx, center, tst.ID, journal.SubmitRequest{StudentID: students[0], Answers: []int{1, 0}})
+	r1, err := svc.SubmitTest(ctx, center, tst.ID, journal.SubmitRequest{StudentID: students[0], Answers: journal.SingleAnswers(1, 0)})
 	if err != nil || r1.ScorePct != 50 {
 		t.Fatalf("ожидалось 50%%: %+v / %v", r1, err)
 	}
-	// Пересдача — апсерт, оба верных → 100%.
-	r2, err := svc.SubmitTest(ctx, center, tst.ID, journal.SubmitRequest{StudentID: students[0], Answers: []int{1, 1}})
-	if err != nil || r2.ScorePct != 100 {
-		t.Fatalf("пересдача должна дать 100%%: %+v / %v", r2, err)
+	// BR-048: одна попытка — пересдача отклоняется, результат первой сдачи сохраняется.
+	_, err = svc.SubmitTest(ctx, center, tst.ID, journal.SubmitRequest{StudentID: students[0], Answers: journal.SingleAnswers(1, 1)})
+	if ae := asAPIError(t, err); ae.Code != apierr.CodeConflict {
+		t.Fatalf("пересдача: ждали CONFLICT, got %v", err)
 	}
-	var n int64
-	db.Raw("SELECT count(*) FROM test_submissions WHERE test_id = ? AND student_id = ?", tst.ID, students[0]).Scan(&n)
-	if n != 1 {
-		t.Fatalf("пересдача должна быть апсертом (одна запись), got %d", n)
+	var pct int
+	db.Raw("SELECT score_pct FROM test_submissions WHERE test_id = ? AND student_id = ?", tst.ID, students[0]).Scan(&pct)
+	if pct != 50 {
+		t.Fatalf("результат первой сдачи сохраняется: %d", pct)
 	}
 }

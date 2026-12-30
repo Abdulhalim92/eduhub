@@ -10,19 +10,49 @@ import (
 	"gorm.io/gorm"
 )
 
-// Caller — кто обращается к курсу: SuperAdmin (платформа) или администратор центра (его тенант).
+// Caller — кто обращается к курсу: SuperAdmin (платформа), администратор центра (его тенант) или
+// преподаватель (тенант и StaffID).
 type Caller struct {
 	CenterID   *int64
+	StaffID    *int64
 	SuperAdmin bool
 }
 
+// owns — курс каталога центра вызывающего (без личных курсов преподавателей); преподаватель курсы центра не «владеет».
 func (c Caller) owns(course *Course) bool {
-	return c.CenterID != nil && course.OwnerCenterID != nil && *course.OwnerCenterID == *c.CenterID
+	return c.StaffID == nil && c.CenterID != nil && course.IsCenterCourse(*c.CenterID)
 }
 
-// authorizeCourse повторяет courseFor из api.js: платформа правит платформенные курсы, центр — свои;
-// чтение купленного курса доступно центру с активным доступом (BR-016).
+// ownsPersonal — личный курс этого преподавателя в его центре.
+func (c Caller) ownsPersonal(course *Course) bool {
+	return c.StaffID != nil && c.CenterID != nil && course.OwnerStaffID != nil && *course.OwnerStaffID == *c.StaffID &&
+		course.OwnerCenterID != nil && *course.OwnerCenterID == *c.CenterID
+}
+
+// authorizeCourse — кто читает и правит курс:
+//   - платформа правит платформенные курсы;
+//   - центр правит курсы своего каталога, читает купленные (BR-016) и личные курсы своих преподавателей
+//     (для курса группы), но не правит их;
+//   - преподаватель правит только свои личные курсы, читает курсы каталога центра с разрешением (BR-043).
 func (s *Service) authorizeCourse(ctx context.Context, tx *gorm.DB, course *Course, caller Caller, write bool) error {
+	if caller.StaffID != nil {
+		if caller.ownsPersonal(course) {
+			return nil
+		}
+		if write {
+			return apierr.New(apierr.CodeForbidden, "Преподаватель правит только свои курсы в «Моих курсах»")
+		}
+		if caller.CenterID != nil && course.IsCenterCourse(*caller.CenterID) {
+			ok, err := s.repo.HasPermission(ctx, tx, *caller.CenterID, course.ID, *caller.StaffID)
+			if err != nil {
+				return err
+			}
+			if ok {
+				return nil
+			}
+		}
+		return apierr.New(apierr.CodeForbidden, "Курс недоступен: нет разрешения центра")
+	}
 	if caller.CenterID != nil {
 		own := caller.owns(course)
 		if write {
@@ -33,6 +63,9 @@ func (s *Service) authorizeCourse(ctx context.Context, tx *gorm.DB, course *Cour
 		}
 		if own {
 			return nil
+		}
+		if course.IsPersonal() && course.OwnerCenterID != nil && *course.OwnerCenterID == *caller.CenterID {
+			return nil // личный курс преподавателя центра — только просмотр
 		}
 		a, err := s.repo.ActiveAccessTx(ctx, tx, *caller.CenterID, course.ID)
 		if err != nil {
@@ -59,6 +92,10 @@ func (s *Service) pageDTO(ctx context.Context, course *Course, caller Caller) (C
 	switch {
 	case caller.CenterID == nil:
 		page.Kind, page.CanEdit = "platform", true
+	case course.IsPersonal():
+		page.Kind, page.CanEdit = "personal", caller.ownsPersonal(course)
+	case caller.StaffID != nil:
+		page.Kind, page.CanEdit = "center", false
 	case caller.owns(course):
 		page.Kind, page.CanEdit = "own", true
 	default:
@@ -103,9 +140,12 @@ func (s *Service) UpdateCourse(ctx context.Context, actor audit.Actor, id int64,
 			fields["title"] = "Название — от 3 до 80 символов"
 		} else {
 			var exists bool
-			if course.IsPlatform() {
+			switch {
+			case course.IsPlatform():
 				exists, err = s.repo.PlatformTitleExists(ctx, title, course.ID)
-			} else {
+			case course.IsPersonal():
+				exists, err = s.repo.TeacherTitleExists(ctx, *course.OwnerStaffID, title, course.ID)
+			default:
 				exists, err = s.repo.CenterTitleExists(ctx, *course.OwnerCenterID, title, course.ID)
 			}
 			if err != nil {

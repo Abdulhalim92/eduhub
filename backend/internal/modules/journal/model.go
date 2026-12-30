@@ -28,8 +28,11 @@ type Lesson struct {
 	AdHoc       bool       `gorm:"column:ad_hoc"`
 	StartedAt   *time.Time `gorm:"column:started_at"`
 	ConductedAt *time.Time `gorm:"column:conducted_at"`
-	CreatedAt   time.Time  `gorm:"column:created_at"`
-	UpdatedAt   time.Time  `gorm:"column:updated_at"`
+	Topic       string     `gorm:"column:topic"` // тема занятия от преподавателя (LRN-TCH-010, BR-059), "" — не указана
+	// CourseItemID — урок программы курса группы, из которого взята тема (id в courses.content); nil — свободный текст.
+	CourseItemID *int64    `gorm:"column:course_item_id"`
+	CreatedAt    time.Time `gorm:"column:created_at"`
+	UpdatedAt    time.Time `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -37,35 +40,21 @@ func (Lesson) TableName() string { return "lessons" }
 
 // Attendance — отметка ученика на занятии.
 type Attendance struct {
-	ID        int64     `gorm:"column:id;primaryKey"`
-	LessonID  int64     `gorm:"column:lesson_id"`
-	StudentID int64     `gorm:"column:student_id"`
-	Status    string    `gorm:"column:status"`
-	LateMin   int       `gorm:"column:late_min"`
-	Grade     *int      `gorm:"column:grade"`
-	Tags      string    `gorm:"column:tags"`
-	CreatedAt time.Time `gorm:"column:created_at"`
-	UpdatedAt time.Time `gorm:"column:updated_at"`
+	ID        int64  `gorm:"column:id;primaryKey"`
+	LessonID  int64  `gorm:"column:lesson_id"`
+	StudentID int64  `gorm:"column:student_id"`
+	Status    string `gorm:"column:status"`
+	LateMin   int    `gorm:"column:late_min"`
+	Grade     *int   `gorm:"column:grade"`
+	// GradeScale — шкала, по которой поставлена оценка (5 или 100, BR-057); nil — оценки нет.
+	GradeScale *int      `gorm:"column:grade_scale"`
+	Tags       string    `gorm:"column:tags"`
+	CreatedAt  time.Time `gorm:"column:created_at"`
+	UpdatedAt  time.Time `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
 func (Attendance) TableName() string { return "attendance" }
-
-// TeacherShift — смена преподавателя с гео-чек-ином (LRN-TCH-010).
-type TeacherShift struct {
-	ID        int64      `gorm:"column:id;primaryKey"`
-	CenterID  int64      `gorm:"column:center_id"`
-	TeacherID int64      `gorm:"column:teacher_id"`
-	Branch    string     `gorm:"column:branch"`
-	BranchID  *int64     `gorm:"column:branch_id"`
-	StartedAt time.Time  `gorm:"column:started_at"`
-	GPSLat    float64    `gorm:"column:gps_lat"`
-	GPSLng    float64    `gorm:"column:gps_lng"`
-	EndedAt   *time.Time `gorm:"column:ended_at"`
-}
-
-// TableName задаёт имя таблицы для GORM.
-func (TeacherShift) TableName() string { return "teacher_shifts" }
 
 // GroupPointBudget — бюджет бонусных баллов на группу (LRN-TCH-040).
 type GroupPointBudget struct {
@@ -94,11 +83,15 @@ type PointGrant struct {
 // TableName задаёт имя таблицы для GORM.
 func (PointGrant) TableName() string { return "point_grants" }
 
-// Question — вопрос теста с вариантами и индексом правильного ответа.
+// Question — вопрос теста с автопроверкой (BR-048): single — один верный вариант (Correct), multi — несколько
+// (CorrectMulti), short — короткий ответ с точным совпадением (Answers).
 type Question struct {
-	Text    string   `json:"text"`
-	Options []string `json:"options"`
-	Correct int      `json:"correct"`
+	Type         string   `json:"type,omitempty"`
+	Text         string   `json:"text"`
+	Options      []string `json:"options,omitempty"`
+	Correct      int      `json:"correct"`
+	CorrectMulti []int    `json:"correctMulti,omitempty"`
+	Answers      []string `json:"answers,omitempty"`
 }
 
 // Test — тест с автопроверкой (LRN-TCH-030).
@@ -109,6 +102,8 @@ type Test struct {
 	LessonID  *int64     `gorm:"column:lesson_id"`
 	Title     string     `gorm:"column:title"`
 	Questions []Question `gorm:"column:questions;type:jsonb;serializer:json"`
+	IsExam    bool       `gorm:"column:is_exam"`  // «Экзамен» — отдельно в достижениях (BR-052)
+	Deadline  *time.Time `gorm:"column:deadline"` // срок сдачи; nil — без срока
 	CreatedAt time.Time  `gorm:"column:created_at"`
 }
 
@@ -120,7 +115,7 @@ type TestSubmission struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	TestID    int64     `gorm:"column:test_id"`
 	StudentID int64     `gorm:"column:student_id"`
-	Answers   []int     `gorm:"column:answers;type:jsonb;serializer:json"`
+	Answers   []Answer  `gorm:"column:answers;type:jsonb;serializer:json"`
 	ScorePct  int       `gorm:"column:score_pct"`
 	GradedAt  time.Time `gorm:"column:graded_at"`
 }

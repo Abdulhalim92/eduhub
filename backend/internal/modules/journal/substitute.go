@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
@@ -22,7 +23,7 @@ func (s *Service) Substitute(ctx context.Context, actor audit.Actor, centerID, l
 		if err := writable(center, "менять преподавателя занятия"); err != nil {
 			return err
 		}
-		l, err := s.repo.FindLesson(ctx, tx, centerID, lessonID)
+		l, err := s.repo.FindLesson(ctx, tx, centerID, access.BranchFilter(ctx), lessonID)
 		if err != nil {
 			return err
 		}

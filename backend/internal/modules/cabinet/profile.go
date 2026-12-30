@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/modules/centers"
 	"github.com/line/eduhub-backend/pkg/money"
 )
@@ -57,11 +58,11 @@ func (s *Service) Profile(ctx context.Context, centerID int64) (ProfileResponse,
 	if err != nil {
 		return ProfileResponse{}, err
 	}
-	students, err := s.repo.StudentsByCenter(ctx, centerID)
+	students, err := s.repo.StudentsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return ProfileResponse{}, err
 	}
-	staff, err := s.repo.ActiveStaff(ctx, centerID)
+	staff, err := s.repo.ActiveStaff(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return ProfileResponse{}, err
 	}

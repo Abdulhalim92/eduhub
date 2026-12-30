@@ -22,6 +22,10 @@ type LessonDTO struct {
 	// только для завершённого занятия (иначе null).
 	Editable      bool       `json:"editable"`
 	EditableUntil *time.Time `json:"editableUntil"`
+	// Topic — тема занятия (LRN-TCH-010, BR-059); "" — не указана.
+	Topic string `json:"topic"`
+	// CourseItemID — урок программы курса группы, из которого взята тема; null — свободный текст.
+	CourseItemID *int64 `json:"courseItemId"`
 }
 
 func lessonToDTO(l Lesson, now time.Time) LessonDTO {
@@ -37,6 +41,7 @@ func lessonToDTO(l Lesson, now time.Time) LessonDTO {
 	return LessonDTO{Editable: editable, EditableUntil: until, StartedAt: l.StartedAt, ActualDurationMin: actual,
 		ID: l.ID, GroupID: l.GroupID, TeacherID: l.TeacherID, Date: l.Date.Format(dateLayout),
 		StartTime: l.StartTime, DurationMin: l.DurationMin, Status: l.Status, AdHoc: l.AdHoc, ConductedAt: l.ConductedAt,
+		Topic: l.Topic, CourseItemID: l.CourseItemID,
 	}
 }
 
@@ -49,6 +54,8 @@ type LessonSlot struct {
 	LessonID  *int64 `json:"lessonId"` // null — слот ещё не открыт
 	AdHoc     bool   `json:"adHoc"`
 	Stored    bool   `json:"stored"`
+	// MovedFrom — исходный день перенесённого занятия (CTR-SCH-010), null — по расписанию.
+	MovedFrom *string `json:"movedFrom"`
 }
 
 // AttendanceDTO — отметка ученика на занятии.
@@ -58,13 +65,17 @@ type AttendanceDTO struct {
 	Status    string `json:"status"`
 	LateMin   int    `json:"lateMin"`
 	Grade     *int   `json:"grade"`
-	Tags      string `json:"tags"`
+	// GradeScale — шкала, по которой поставлена оценка (BR-057); null — оценки нет.
+	GradeScale *int   `json:"gradeScale"`
+	Tags       string `json:"tags"`
 }
 
 // LessonDetail — занятие с ростером и отметками.
 type LessonDetail struct {
 	Lesson   LessonDTO       `json:"lesson"`
 	Students []AttendanceDTO `json:"students"`
+	// GradeScale — текущая шкала оценок центра (5 или 100, BR-057): по ней ставятся новые оценки.
+	GradeScale int `json:"gradeScale"`
 }
 
 // LessonsRangeResponse — ответ списка занятий группы в диапазоне дат.

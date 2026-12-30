@@ -38,6 +38,8 @@ type LessonsRange struct {
 type ScheduleSlot struct {
 	journal.LessonSlot
 	Attendance *string `json:"attendance"`
+	// Topic — тема занятия; видна только после «Начать урок» (BR-059), иначе null.
+	Topic *string `json:"topic"`
 }
 
 // MaterialsResponse — программа курса группы (дерево модулей/уроков/материалов, без скачивания).
@@ -57,6 +59,7 @@ type TestListItem struct {
 
 // QuestionView — вопрос без правильного ответа (ученику его не показываем).
 type QuestionView struct {
+	Type    string   `json:"type"` // single | multi | short (BR-048)
 	Text    string   `json:"text"`
 	Options []string `json:"options"`
 }

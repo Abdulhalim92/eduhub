@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/credentials"
 	"github.com/line/eduhub-backend/internal/modules/centers"
@@ -37,11 +38,11 @@ func (s *Service) UsersList(ctx context.Context, centerID int64, branch, q strin
 	if err != nil {
 		return UsersListResponse{}, err
 	}
-	students, err := s.repo.StudentsByCenter(ctx, centerID)
+	students, err := s.repo.StudentsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return UsersListResponse{}, err
 	}
-	groups, err := s.repo.GroupsByCenter(ctx, centerID)
+	groups, err := s.repo.GroupsByCenter(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return UsersListResponse{}, err
 	}
@@ -167,7 +168,7 @@ func (s *Service) AddStudent(ctx context.Context, actor audit.Actor, centerID in
 		}
 		var group *Group
 		if req.GroupID != nil {
-			g, err := s.repo.FindGroup(ctx, tx, centerID, *req.GroupID)
+			g, err := s.repo.FindGroup(ctx, tx, centerID, access.BranchFilter(ctx), *req.GroupID)
 			if err != nil {
 				fields["groupId"] = "Выберите действующую группу"
 			} else if g.Status != GroupActive {
@@ -203,6 +204,9 @@ func (s *Service) AddStudent(ctx context.Context, actor audit.Actor, centerID in
 		}
 
 		st := &Student{CenterID: centerID, Name: name, Phone: "+" + phone, Status: StudentActive, GroupID: req.GroupID, BirthDate: birth, JoinedAt: time.Now().UTC()}
+		if sc, ok := access.From(ctx); ok && sc.Restricted() {
+			st.BranchID = sc.BranchID // ученик, созданный администратором, принадлежит его филиалу (BR-038)
+		}
 		if err := s.repo.CreateStudent(ctx, tx, st); err != nil {
 			return err
 		}
@@ -231,7 +235,7 @@ func (s *Service) SetStudentStatus(ctx context.Context, actor audit.Actor, cente
 		if err != nil {
 			return err
 		}
-		st, err := s.repo.FindStudent(ctx, tx, centerID, studentID)
+		st, err := s.repo.FindStudent(ctx, tx, centerID, access.BranchFilter(ctx), studentID)
 		if err != nil {
 			return err
 		}
@@ -266,7 +270,7 @@ func (s *Service) SetStudentStatus(ctx context.Context, actor audit.Actor, cente
 		}
 		var group *Group
 		if st.GroupID != nil {
-			if g, err := s.repo.FindGroup(ctx, tx, centerID, *st.GroupID); err == nil {
+			if g, err := s.repo.FindGroup(ctx, tx, centerID, access.BranchFilter(ctx), *st.GroupID); err == nil {
 				group = g
 			}
 		}

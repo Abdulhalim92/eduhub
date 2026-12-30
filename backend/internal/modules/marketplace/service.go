@@ -24,6 +24,8 @@ type Service struct {
 	repo    *Repository
 	billing *billing.Service
 	audit   *audit.Recorder
+	// homework копирует ДЗ курса в группу при прикреплении (BR-042); nil — не подключено.
+	homework HomeworkCopier
 }
 
 // NewService создаёт сервис маркетплейса.

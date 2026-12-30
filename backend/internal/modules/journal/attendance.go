@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -31,7 +32,7 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 		if teacherID != nil {
 			lesson, err = s.AuthorizeTeacherLesson(ctx, tx, centerID, *teacherID, lessonID, true)
 		} else {
-			lesson, err = s.repo.FindLesson(ctx, tx, centerID, lessonID)
+			lesson, err = s.repo.FindLesson(ctx, tx, centerID, access.BranchFilter(ctx), lessonID)
 		}
 		if err != nil {
 			return err
@@ -49,8 +50,8 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 			if e.Status == AttLate && e.LateMin < 1 {
 				return apierr.Field("Для статуса «Опоздал» укажите минуты", "lateMin", "От 1 минуты")
 			}
-			if g := e.Grade; g != nil && (*g < 0 || *g > 100) {
-				return apierr.Field("Оценка — от 0 до 100", "grade", "0..100")
+			if err := checkGrade(e.Grade, center.GradeScale); err != nil {
+				return err
 			}
 			ok, err := s.repo.StudentInGroup(ctx, tx, centerID, lesson.GroupID, e.StudentID)
 			if err != nil {
@@ -64,6 +65,10 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 				lateMin = e.LateMin
 			}
 			att := &Attendance{LessonID: lessonID, StudentID: e.StudentID, Status: e.Status, LateMin: lateMin, Grade: e.Grade, Tags: strings.TrimSpace(e.Tags)}
+			if e.Grade != nil {
+				scale := center.GradeScale
+				att.GradeScale = &scale
+			}
 			if err := s.repo.UpsertAttendance(ctx, tx, att); err != nil {
 				return err
 			}

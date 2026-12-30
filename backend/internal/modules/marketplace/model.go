@@ -26,7 +26,12 @@ const (
 )
 
 // Типы материалов урока.
-var materialTypes = map[string]bool{"plan": true, "video": true, "pdf": true, "slides": true, "test": true}
+// materialTypes — типы материалов урока (LRN-TCH-030): конспект, видео, документ PDF, презентация, тест,
+// домашнее задание, практика, аудио, ссылка.
+var materialTypes = map[string]bool{
+	"plan": true, "video": true, "pdf": true, "slides": true, "test": true,
+	"homework": true, "practice": true, "audio": true, "link": true,
+}
 
 // Material — единица контента урока (файл имитируется: тип, имя, размер).
 type Material struct {
@@ -65,6 +70,7 @@ type Course struct {
 	Status        string       `gorm:"column:status"`
 	PriceDiram    money.Somoni `gorm:"column:price_somoni"`
 	OwnerCenterID *int64       `gorm:"column:owner_center_id"`
+	OwnerStaffID  *int64       `gorm:"column:owner_staff_id"` // личный курс преподавателя (LRN-TCH-030)
 	Lessons       int          `gorm:"column:lessons"`
 	Tests         int          `gorm:"column:tests"`
 	BuyersOther   int          `gorm:"column:buyers_other"`
@@ -79,6 +85,14 @@ func (Course) TableName() string { return "courses" }
 
 // IsPlatform сообщает, что это курс платформы (а не собственный курс центра).
 func (c Course) IsPlatform() bool { return c.OwnerCenterID == nil }
+
+// IsPersonal сообщает, что это личный курс преподавателя.
+func (c Course) IsPersonal() bool { return c.OwnerStaffID != nil }
+
+// IsCenterCourse сообщает, что это курс каталога центра (собственный или переданный преподавателем).
+func (c Course) IsCenterCourse(centerID int64) bool {
+	return c.OwnerCenterID != nil && *c.OwnerCenterID == centerID && c.OwnerStaffID == nil
+}
 
 // Access — доступ центра к курсу (передача методики). Версия фиксируется при выдаче (BR-015).
 type Access struct {
@@ -114,3 +128,11 @@ type Request struct {
 
 // TableName задаёт имя таблицы для GORM.
 func (Request) TableName() string { return "course_requests" }
+
+// groupRow — группа для прикрепления курса.
+type groupRow struct {
+	ID        int64  `gorm:"column:id"`
+	Name      string `gorm:"column:name"`
+	TeacherID *int64 `gorm:"column:teacher_id"`
+	CourseID  *int64 `gorm:"column:course_id"`
+}

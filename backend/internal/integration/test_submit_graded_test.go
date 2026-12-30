@@ -32,7 +32,7 @@ func TestSubmitTestSetsGradedAt(t *testing.T) {
 	}
 
 	before := time.Now().UTC().Add(-2 * time.Second)
-	if _, err := jsvc.SubmitTest(ctx, center, test.ID, journal.SubmitRequest{StudentID: students[0], Answers: []int{1}}); err != nil {
+	if _, err := jsvc.SubmitTest(ctx, center, test.ID, journal.SubmitRequest{StudentID: students[0], Answers: journal.SingleAnswers(1)}); err != nil {
 		t.Fatal(err)
 	}
 	first := gradedAt()
@@ -40,12 +40,12 @@ func TestSubmitTestSetsGradedAt(t *testing.T) {
 		t.Fatalf("graded_at новой сдачи вне окна now: %v", first)
 	}
 
-	time.Sleep(20 * time.Millisecond)
-	if _, err := jsvc.SubmitTest(ctx, center, test.ID, journal.SubmitRequest{StudentID: students[0], Answers: []int{1}}); err != nil {
-		t.Fatal(err)
+	// BR-048: одна попытка — повторная сдача отклоняется, время проверки не меняется.
+	if _, err := jsvc.SubmitTest(ctx, center, test.ID, journal.SubmitRequest{StudentID: students[0], Answers: journal.SingleAnswers(1)}); err == nil {
+		t.Fatal("повторная сдача должна быть отклонена")
 	}
-	if second := gradedAt(); second.Before(first) {
-		t.Fatalf("graded_at пересдачи %v раньше прежнего %v", second, first)
+	if second := gradedAt(); !second.Equal(first) {
+		t.Fatalf("graded_at не меняется: %v → %v", first, second)
 	}
 
 	n, err := cash.RunAutoCoinRules(ctx, actor(), center, time.Now().UTC())

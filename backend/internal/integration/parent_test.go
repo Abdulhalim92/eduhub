@@ -6,6 +6,7 @@ import (
 
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/identity"
+	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/parent"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
@@ -61,5 +62,54 @@ func TestParentCabinet(t *testing.T) {
 	other := addStudent(t, newCabinet(db), center, 50)
 	if _, err := par.ChildFinance(ctx, accID, other); asAPIError(t, err).Code != apierr.CodeNotFound {
 		t.Fatal("родитель не должен видеть чужого ребёнка")
+	}
+}
+
+// TestParentChildPoints — история баллов ребёнка для родителя: баланс и начисления те же,
+// что у ученика в /me/points; к чужому ребёнку — NOT_FOUND.
+func TestParentChildPoints(t *testing.T) {
+	db, _ := freshDB(t)
+	_, center, gid, _, students := journalGroup(t, db)
+	childID := students[0]
+	ctx := context.Background()
+
+	idSvc, _ := newIdentity(db)
+	g, err := idSvc.AttachGuardian(ctx, actor(), center, childID, identity.AttachGuardianInput{Phone: "+992 90 777 00 02", Relation: "Отец"})
+	if err != nil {
+		t.Fatalf("привязка опекуна: %v", err)
+	}
+	jsvc := newJournal(db)
+	if _, err := jsvc.SetBudget(ctx, center, gid, journal.BudgetRequest{Period: "week", Amount: 500}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jsvc.GrantPoints(ctx, actor(), center, gid, journal.GrantPointsRequest{StudentID: childID, Amount: 30, Reason: "за активность"}, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	par := newParent(db)
+	pts, err := par.ChildPoints(ctx, g.AccountID, childID)
+	if err != nil {
+		t.Fatalf("баллы ребёнка: %v", err)
+	}
+	own, err := newStudent(db).Points(ctx, childID, center)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pts.Balance != own.Balance || len(pts.Achievements) != len(own.Achievements) {
+		t.Fatalf("родитель должен видеть то же, что ученик: %+v / %+v", pts, own)
+	}
+	var found bool
+	for _, a := range pts.Achievements {
+		if a.Kind == "grant" && a.Amount == 30 && a.Reason == "за активность" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("в истории нет начисления: %+v", pts.Achievements)
+	}
+
+	other := addStudent(t, newCabinet(db), center, 50)
+	if _, err := par.ChildPoints(ctx, g.AccountID, other); asAPIError(t, err).Code != apierr.CodeNotFound {
+		t.Fatal("родитель не должен видеть баллы чужого ребёнка")
 	}
 }
