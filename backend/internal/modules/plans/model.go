@@ -17,7 +17,6 @@ type Plan struct {
 	ModulePayroll   bool         `gorm:"column:module_payroll"`
 	ModuleInventory bool         `gorm:"column:module_inventory"`
 	ModuleCRM       bool         `gorm:"column:module_crm"`
-	ModuleGeo       bool         `gorm:"column:module_geo"`
 	Active          bool         `gorm:"column:active"`
 	CreatedAt       time.Time    `gorm:"column:created_at"`
 	UpdatedAt       time.Time    `gorm:"column:updated_at"`

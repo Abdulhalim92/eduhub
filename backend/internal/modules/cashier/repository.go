@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
@@ -47,11 +48,11 @@ func (r *Repository) Center(ctx context.Context, tx *gorm.DB, id int64) (*Center
 }
 
 // StudentInCenter сообщает статус ученика центра (ok=false — нет).
-func (r *Repository) StudentInCenter(ctx context.Context, tx *gorm.DB, centerID, studentID int64) (status string, ok bool, err error) {
+func (r *Repository) StudentInCenter(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, studentID int64) (status string, ok bool, err error) {
 	var row struct {
 		Status string `gorm:"column:status"`
 	}
-	res := tx.WithContext(ctx).Table("students").Select("status").Where("id = ? AND center_id = ?", studentID, centerID).Scan(&row)
+	res := access.StudentsIn(tx.WithContext(ctx).Table("students"), branchID, "").Select("status").Where("id = ? AND center_id = ?", studentID, centerID).Scan(&row)
 	if res.Error != nil {
 		return "", false, fmt.Errorf("cashier: student: %w", res.Error)
 	}
@@ -59,9 +60,9 @@ func (r *Repository) StudentInCenter(ctx context.Context, tx *gorm.DB, centerID,
 }
 
 // GroupInCenter сообщает, что группа принадлежит центру.
-func (r *Repository) GroupInCenter(ctx context.Context, tx *gorm.DB, centerID, groupID int64) (bool, error) {
+func (r *Repository) GroupInCenter(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, groupID int64) (bool, error) {
 	var n int64
-	err := tx.WithContext(ctx).Table("groups").Where("id = ? AND center_id = ?", groupID, centerID).Count(&n).Error
+	err := access.GroupsIn(tx.WithContext(ctx).Table("groups"), branchID, "branch_id").Where("id = ? AND center_id = ?", groupID, centerID).Count(&n).Error
 	if err != nil {
 		return false, fmt.Errorf("cashier: group: %w", err)
 	}
@@ -162,7 +163,7 @@ func (r *Repository) SaveLot(ctx context.Context, tx *gorm.DB, l *PointLot) erro
 }
 
 // PointsPaidForCharge возвращает сумму (деньгами) уже оплаченную баллами по начислению — для контроля
-// доли оплаты баллами (CTR-FIN-030, Q-029: не более 50% стоимости месяца).
+// доли оплаты баллами (CTR-FIN-030: не более 50% стоимости месяца).
 func (r *Repository) PointsPaidForCharge(ctx context.Context, tx *gorm.DB, chargeID int64) (money.Somoni, error) {
 	var sum money.Somoni
 	err := tx.WithContext(ctx).Model(&Payment{}).
@@ -175,7 +176,7 @@ func (r *Repository) PointsPaidForCharge(ctx context.Context, tx *gorm.DB, charg
 }
 
 // DeleteConsumedLotsBefore удаляет полностью потреблённые лоты (remaining = 0) с датой начисления раньше
-// before — очистка истории баллов (BR-030, Q-029: хранение 24 месяца). Активные лоты (remaining > 0)
+// before — очистка истории баллов (BR-030: хранение 24 месяца). Активные лоты (remaining > 0)
 // не трогаются, поэтому кэш баллов не рассинхронизируется. Возвращает число удалённых лотов.
 func (r *Repository) DeleteConsumedLotsBefore(ctx context.Context, tx *gorm.DB, centerID int64, before time.Time) (int64, error) {
 	res := tx.WithContext(ctx).
@@ -225,9 +226,9 @@ func (r *Repository) CreateShift(ctx context.Context, tx *gorm.DB, s *CashShift)
 }
 
 // FindShift возвращает смену центра или NOT_FOUND.
-func (r *Repository) FindShift(ctx context.Context, tx *gorm.DB, centerID, id int64) (*CashShift, error) {
+func (r *Repository) FindShift(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*CashShift, error) {
 	var s CashShift
-	err := tx.WithContext(ctx).First(&s, "id = ? AND center_id = ?", id, centerID).Error
+	err := access.GroupsIn(tx.WithContext(ctx), branchID, "branch_id").First(&s, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Смена не найдена")
 	}
@@ -246,9 +247,16 @@ func (r *Repository) SaveShift(ctx context.Context, tx *gorm.DB, s *CashShift) e
 }
 
 // OpenShift возвращает открытую смену центра (nil — нет открытой).
-func (r *Repository) OpenShift(ctx context.Context, tx *gorm.DB, centerID int64) (*CashShift, error) {
+func (r *Repository) OpenShift(ctx context.Context, tx *gorm.DB, centerID int64, owner ShiftOwner) (*CashShift, error) {
 	var s CashShift
-	err := tx.WithContext(ctx).Where("center_id = ? AND status = ?", centerID, ShiftOpen).Order("id DESC").First(&s).Error
+	q := tx.WithContext(ctx).Where("center_id = ? AND status = ?", centerID, ShiftOpen)
+	if owner.Restricted {
+		// одна открытая смена на кассира, привязанная к его филиалу (BR-038)
+		q = access.GroupsIn(q, owner.BranchID, "branch_id").Where("opened_by = ?", owner.AccountID)
+	} else {
+		q = q.Where("branch_id IS NULL")
+	}
+	err := q.Order("id DESC").First(&s).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -293,9 +301,9 @@ func (r *Repository) P2PTxExists(ctx context.Context, tx *gorm.DB, centerID int6
 }
 
 // FindPayment возвращает чек центра или NOT_FOUND.
-func (r *Repository) FindPayment(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Payment, error) {
+func (r *Repository) FindPayment(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Payment, error) {
 	var p Payment
-	err := tx.WithContext(ctx).First(&p, "id = ? AND center_id = ?", id, centerID).Error
+	err := visibleStudentRows(tx.WithContext(ctx), branchID, "student_id").First(&p, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Чек не найден")
 	}
@@ -314,9 +322,9 @@ func (r *Repository) SavePayment(ctx context.Context, tx *gorm.DB, p *Payment) e
 }
 
 // Payments возвращает чеки центра (новые сверху).
-func (r *Repository) Payments(ctx context.Context, centerID int64) ([]Payment, error) {
+func (r *Repository) Payments(ctx context.Context, centerID int64, branchID *int64) ([]Payment, error) {
 	var out []Payment
-	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	err := visibleStudentRows(r.db.WithContext(ctx), branchID, "student_id").Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cashier: payments: %w", err)
 	}
@@ -434,9 +442,9 @@ func (r *Repository) MaterializeExpense(ctx context.Context, tx *gorm.DB, e *Exp
 }
 
 // FindExpense возвращает расход центра или NOT_FOUND.
-func (r *Repository) FindExpense(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Expense, error) {
+func (r *Repository) FindExpense(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Expense, error) {
 	var e Expense
-	err := tx.WithContext(ctx).First(&e, "id = ? AND center_id = ?", id, centerID).Error
+	err := access.GroupsIn(tx.WithContext(ctx), branchID, "branch_id").First(&e, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Расход не найден")
 	}
@@ -455,9 +463,9 @@ func (r *Repository) SaveExpense(ctx context.Context, tx *gorm.DB, e *Expense) e
 }
 
 // Expenses возвращает расходы центра (новые сверху).
-func (r *Repository) Expenses(ctx context.Context, centerID int64) ([]Expense, error) {
+func (r *Repository) Expenses(ctx context.Context, centerID int64, branchID *int64) ([]Expense, error) {
 	var out []Expense
-	err := r.db.WithContext(ctx).Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
+	err := access.GroupsIn(r.db.WithContext(ctx), branchID, "branch_id").Where("center_id = ?", centerID).Order("id DESC").Find(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cashier: expenses: %w", err)
 	}
@@ -523,13 +531,14 @@ type StudentGroupPrice struct {
 }
 
 // ActiveStudentsWithGroup возвращает активных учеников центра с активной группой и заданной ценой (>0).
-func (r *Repository) ActiveStudentsWithGroup(ctx context.Context, tx *gorm.DB, centerID int64) ([]StudentGroupPrice, error) {
+func (r *Repository) ActiveStudentsWithGroup(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64) ([]StudentGroupPrice, error) {
 	var out []StudentGroupPrice
 	err := tx.WithContext(ctx).Raw(`
 		SELECT s.id AS student_id, s.group_id AS group_id, g.price_somoni AS price_somoni
 		FROM students s JOIN groups g ON g.id = s.group_id
 		WHERE s.center_id = ? AND s.status = 'active' AND g.status = 'active' AND g.price_somoni > 0
-		ORDER BY s.id`, centerID).Scan(&out).Error
+		AND (?::bigint IS NULL OR g.branch_id = ?::bigint)
+		ORDER BY s.id`, centerID, branchID, branchID).Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("cashier: active students with group: %w", err)
 	}
@@ -559,9 +568,9 @@ func (r *Repository) CreateCharge(ctx context.Context, tx *gorm.DB, c *Charge) e
 }
 
 // FindCharge возвращает начисление центра или NOT_FOUND.
-func (r *Repository) FindCharge(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Charge, error) {
+func (r *Repository) FindCharge(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Charge, error) {
 	var c Charge
-	err := tx.WithContext(ctx).First(&c, "id = ? AND center_id = ?", id, centerID).Error
+	err := visibleStudentRows(tx.WithContext(ctx), branchID, "student_id").First(&c, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Начисление не найдено")
 	}
@@ -595,9 +604,9 @@ func (r *Repository) FindChargeForUpdate(ctx context.Context, tx *gorm.DB, cente
 }
 
 // LockChargeByID блокирует (FOR UPDATE) начисление центра по id (для сторно платежа).
-func (r *Repository) LockChargeByID(ctx context.Context, tx *gorm.DB, centerID, id int64) (*Charge, error) {
+func (r *Repository) LockChargeByID(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*Charge, error) {
 	var c Charge
-	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+	err := visibleStudentRows(tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}), branchID, "student_id").
 		First(&c, "id = ? AND center_id = ?", id, centerID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apierr.NotFound("Начисление не найдено")
@@ -658,8 +667,8 @@ func (r *Repository) GroupNames(ctx context.Context, centerID int64) (map[int64]
 }
 
 // Charges возвращает начисления центра с опциональными фильтрами по ученику и месяцу (новые сверху).
-func (r *Repository) Charges(ctx context.Context, centerID, studentID int64, period *time.Time) ([]Charge, error) {
-	q := r.db.WithContext(ctx).Where("center_id = ?", centerID)
+func (r *Repository) Charges(ctx context.Context, centerID int64, branchID *int64, studentID int64, period *time.Time) ([]Charge, error) {
+	q := visibleStudentRows(r.db.WithContext(ctx), branchID, "student_id").Where("center_id = ?", centerID)
 	if studentID != 0 {
 		q = q.Where("student_id = ?", studentID)
 	}
@@ -786,17 +795,6 @@ func (r *Repository) EntriesForMonth(ctx context.Context, centerID int64, month 
 	return out, nil
 }
 
-// PayoutExists сообщает, отмечена ли уже выплата преподавателю за период.
-func (r *Repository) PayoutExists(ctx context.Context, tx *gorm.DB, centerID, teacherID int64, period time.Time) (bool, error) {
-	var n int64
-	err := tx.WithContext(ctx).Model(&SalaryPayout{}).
-		Where("center_id = ? AND teacher_id = ? AND period = ?", centerID, teacherID, period).Count(&n).Error
-	if err != nil {
-		return false, fmt.Errorf("cashier: payout exists: %w", err)
-	}
-	return n > 0, nil
-}
-
 // CreatePayout вставляет отметку выплаты.
 func (r *Repository) CreatePayout(ctx context.Context, tx *gorm.DB, p *SalaryPayout) error {
 	if err := tx.WithContext(ctx).Create(p).Error; err != nil {
@@ -826,4 +824,81 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// visibleStudentRows ограничивает выборку строками учеников, видимых области доступа (BR-038):
+// col — колонка student_id, branchID — область роли (nil — без ограничения).
+func visibleStudentRows(q *gorm.DB, branchID *int64, col string) *gorm.DB {
+	if branchID == nil {
+		return q
+	}
+	ids := access.StudentsIn(q.Session(&gorm.Session{NewDB: true}).Table("students").Select("id"), branchID, "")
+	return q.Where(col+" IN (?)", ids)
+}
+
+// PayoutMethod — способ получения зарплаты сотрудника в центре; nil — не указан.
+func (r *Repository) PayoutMethod(ctx context.Context, tx *gorm.DB, centerID, staffID int64) (*PayoutMethod, error) {
+	var m PayoutMethod
+	err := tx.WithContext(ctx).Where("center_id = ? AND staff_id = ?", centerID, staffID).Take(&m).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("cashier: payout method: %w", err)
+	}
+	return &m, nil
+}
+
+// SavePayoutMethod сохраняет способ получения зарплаты (один на сотрудника в центре).
+func (r *Repository) SavePayoutMethod(ctx context.Context, tx *gorm.DB, m *PayoutMethod) error {
+	if err := tx.WithContext(ctx).Save(m).Error; err != nil {
+		return fmt.Errorf("cashier: payout method: %w", err)
+	}
+	return nil
+}
+
+// PaidTotal — сумма выплат преподавателю за месяц.
+func (r *Repository) PaidTotal(ctx context.Context, tx *gorm.DB, centerID, teacherID int64, month time.Time) (money.Somoni, error) {
+	var total money.Somoni
+	if err := tx.WithContext(ctx).Table("salary_payouts").Select("COALESCE(sum(amount_somoni), 0)").
+		Where("center_id = ? AND teacher_id = ? AND period = ?", centerID, teacherID, month).Scan(&total).Error; err != nil {
+		return 0, fmt.Errorf("cashier: paid total: %w", err)
+	}
+	return total, nil
+}
+
+// LockStaff блокирует строку сотрудника: выплаты одному преподавателю сериализуются.
+func (r *Repository) LockStaff(ctx context.Context, tx *gorm.DB, staffID int64) error {
+	if err := tx.WithContext(ctx).Exec("SELECT 1 FROM staff WHERE id = ? FOR UPDATE", staffID).Error; err != nil {
+		return fmt.Errorf("cashier: lock staff: %w", err)
+	}
+	return nil
+}
+
+// UploadedFileExists — загруженный файл центра существует.
+func (r *Repository) UploadedFileExists(ctx context.Context, tx *gorm.DB, centerID, fileID int64) (bool, error) {
+	var n int64
+	if err := tx.WithContext(ctx).Table("files").Where("id = ? AND center_id = ? AND status = 'uploaded'", fileID, centerID).Count(&n).Error; err != nil {
+		return false, fmt.Errorf("cashier: proof file: %w", err)
+	}
+	return n > 0, nil
+}
+
+// LastPayout — последняя выплата преподавателю за месяц (пустая — выплат нет).
+func (r *Repository) LastPayout(ctx context.Context, centerID, teacherID int64, month time.Time) (lastPayout, error) {
+	var last lastPayout
+	if err := r.db.WithContext(ctx).Table("salary_payouts").Select("method, paid_at").
+		Where("center_id = ? AND teacher_id = ? AND period = ?", centerID, teacherID, month).Order("paid_at DESC, id DESC").Limit(1).Scan(&last).Error; err != nil {
+		return last, fmt.Errorf("cashier: last payout: %w", err)
+	}
+	return last, nil
+}
+
+// StaffName — имя сотрудника центра.
+func (r *Repository) StaffName(ctx context.Context, centerID, staffID int64) (string, error) {
+	var name string
+	if err := r.db.WithContext(ctx).Table("staff").Select("name").Where("id = ? AND center_id = ?", staffID, centerID).Scan(&name).Error; err != nil {
+		return "", fmt.Errorf("cashier: teacher name: %w", err)
+	}
+	return name, nil
 }

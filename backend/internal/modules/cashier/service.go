@@ -4,12 +4,12 @@
 package cashier
 
 import (
-	"github.com/line/eduhub-backend/pkg/money"
 	"strconv"
 
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/pkg/apierr"
+	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 )
 
@@ -19,7 +19,12 @@ type Service struct {
 	repo  *Repository
 	audit *audit.Recorder
 	idem  *idempotency.Store
+	// secretKey — ключ secretbox для реквизитов выплат (NFR-SEC-040, ADR 0016); задаётся при сборке сервера.
+	secretKey []byte
 }
+
+// SetSecretKey подключает ключ шифрования реквизитов выплат зарплаты (BR-054).
+func (s *Service) SetSecretKey(key []byte) { s.secretKey = key }
 
 // NewService создаёт сервис кассы.
 func NewService(repo *Repository, rec *audit.Recorder, idem *idempotency.Store) *Service {

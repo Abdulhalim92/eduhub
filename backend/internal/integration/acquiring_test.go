@@ -12,6 +12,7 @@ import (
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/internal/modules/acquiring"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
+	"github.com/line/eduhub-backend/internal/modules/identity"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -20,7 +21,7 @@ var acqKey = []byte("test-acquiring-master-key-32bytes!!")[:32]
 
 func newAcquiring(db *gorm.DB) *acquiring.Service {
 	cash := cashier.NewService(cashier.NewRepository(db), audit.New(), idempotency.New(db))
-	return acquiring.NewService(acquiring.NewRepository(db), cash, idempotency.New(db), audit.New(), acqKey)
+	return acquiring.NewService(acquiring.NewRepository(db), identity.NewRepository(db), cash, idempotency.New(db), audit.New(), acqKey)
 }
 
 func sign(secret, body string) string {

@@ -89,7 +89,7 @@ func write(ctx context.Context, tx *gorm.DB, centerID int64, newBalance money.So
 }
 
 // Charge списывает сумму с баланса в пределах доступного остатка (BR-005). Овердрафт в первой
-// версии отключён (спека 2.9, Q-002): уход баланса в минус запрещён, лимит не учитывается.
+// версии отключён (спека 2.9): уход баланса в минус запрещён, лимит не учитывается.
 // Вызывается внутри транзакции; возвращает остаток после списания.
 func Charge(ctx context.Context, tx *gorm.DB, centerID int64, amount money.Somoni, m Meta) (money.Somoni, error) {
 	if amount <= 0 {

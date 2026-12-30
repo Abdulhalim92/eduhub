@@ -258,16 +258,73 @@ func salaryEntryToDTO(e *SalaryEntry) SalaryEntryDTO {
 
 // SalaryPayoutDTO — отметка выплаты зарплаты преподавателю за период.
 type SalaryPayoutDTO struct {
-	ID        int64        `json:"id"`
-	TeacherID int64        `json:"teacherId"`
-	Period    string       `json:"period"` // YYYY-MM
-	Amount    money.Somoni `json:"amount"`
-	PaidAt    time.Time    `json:"paidAt"`
+	ID          int64        `json:"id"`
+	TeacherID   int64        `json:"teacherId"`
+	Period      string       `json:"period"` // YYYY-MM
+	Amount      money.Somoni `json:"amount"`
+	PaidAt      time.Time    `json:"paidAt"`
+	Method      string       `json:"method"`
+	TxNo        string       `json:"txNo"`
+	ReceiptNote string       `json:"receiptNote"`
+	ProofFileID *int64       `json:"proofFileId"`
 }
 
 func salaryPayoutToDTO(p *SalaryPayout) SalaryPayoutDTO {
 	return SalaryPayoutDTO{
 		ID: p.ID, TeacherID: p.TeacherID, Period: p.Period.Format("2006-01"),
-		Amount: p.AmountDiram, PaidAt: p.PaidAt,
+		Amount: p.AmountDiram, PaidAt: p.PaidAt, Method: p.Method, TxNo: p.TxNo, ReceiptNote: p.ReceiptNote, ProofFileID: p.ProofFileID,
 	}
+}
+
+// PayoutMethodRequest — способ получения и реквизиты (для наличных реквизиты не нужны).
+type PayoutMethodRequest struct {
+	Method     string `json:"method"`
+	Requisites string `json:"requisites"`
+}
+
+// PayoutMethodDTO — способ получения с маской реквизитов (полный номер не отдаётся, BR-054).
+type PayoutMethodDTO struct {
+	Method    string     `json:"method"` // пусто — способ не указан
+	Mask      string     `json:"mask"`
+	UpdatedAt *time.Time `json:"updatedAt"`
+}
+
+// PayoutRequisitesDTO — полные реквизиты для владельца центра при выплате.
+type PayoutRequisitesDTO struct {
+	Method     string `json:"method"`
+	Requisites string `json:"requisites"`
+	Mask       string `json:"mask"`
+}
+
+// PayoutRequest — отметка выплаты за месяц: сумма (nil — весь остаток), способ и подтверждение.
+type PayoutRequest struct {
+	TeacherID   int64         `json:"teacherId"`
+	Period      string        `json:"period"` // ГГГГ-ММ
+	Amount      *money.Somoni `json:"amount"`
+	Method      string        `json:"method"`
+	TxNo        string        `json:"txNo"`        // обязателен для безналичной выплаты
+	ReceiptNote string        `json:"receiptNote"` // обязателен для наличных (номер или описание расписки)
+	ProofFileID *int64        `json:"proofFileId"` // необязательный файл подтверждения
+}
+
+// SalaryMonthDTO — месяц зарплаты преподавателя: начислено, выплачено, статус, последний способ и дата.
+type SalaryMonthDTO struct {
+	Period     string       `json:"period"`
+	Net        money.Somoni `json:"net"`
+	Paid       money.Somoni `json:"paid"`
+	Status     string       `json:"status"`
+	Method     string       `json:"method"`
+	LastPaidAt *time.Time   `json:"lastPaidAt"`
+}
+
+// IncomeCertificateDTO — справка о доходе за период (данные; справка о выплатах в PDF — documents, BR-061).
+type IncomeCertificateDTO struct {
+	CenterName   string           `json:"centerName"`
+	TeacherName  string           `json:"teacherName"`
+	From         string           `json:"from"`
+	To           string           `json:"to"`
+	Months       []SalaryMonthDTO `json:"months"`
+	TotalAccrued money.Somoni     `json:"totalAccrued"`
+	TotalPaid    money.Somoni     `json:"totalPaid"`
+	IssuedAt     time.Time        `json:"issuedAt"`
 }

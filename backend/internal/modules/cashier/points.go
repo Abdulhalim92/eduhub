@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -120,10 +121,9 @@ func (s *Service) BurnExpiredPoints(ctx context.Context, actor audit.Actor, cent
 	return burned, err
 }
 
-const pointHistoryRetentionMonths = 24 // срок хранения истории баллов, месяцев (BR-030, Q-029)
+const pointHistoryRetentionMonths = 24 // срок хранения истории баллов, месяцев (BR-030)
 
-// PurgePointHistory удаляет потреблённые лоты баллов (remaining = 0) старше 24 месяцев (BR-030,
-// Q-029). Активные лоты (remaining > 0) не трогаются, кэш баллов не меняется. Идемпотентно.
+// PurgePointHistory удаляет потреблённые лоты баллов (remaining = 0) старше 24 месяцев (BR-030). Активные лоты (remaining > 0) не трогаются, кэш баллов не меняется. Идемпотентно.
 // Вызывается планировщиком (cmd/worker).
 func (s *Service) PurgePointHistory(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error) {
 	before := now.AddDate(0, -pointHistoryRetentionMonths, 0)
@@ -173,7 +173,7 @@ func (s *Service) PayWithPoints(ctx context.Context, actor audit.Actor, centerID
 		if err := writable(center, "оплачивать баллами"); err != nil {
 			return PaymentDTO{}, err
 		}
-		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, req.StudentID); err != nil {
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), req.StudentID); err != nil {
 			return PaymentDTO{}, err
 		} else if !ok {
 			return PaymentDTO{}, apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
@@ -270,4 +270,70 @@ func maxPointsFor(balancePoints, coinRate int, total, paid, alreadyByPoints mone
 		pts = byMoney
 	}
 	return int(pts) / coinRate * coinRate
+}
+
+// LotSpend — сколько баллов списано из лота и его срок (для возврата лотом с исходным сроком, BR-055).
+type LotSpend struct {
+	LotID     int64      `json:"lotId"`
+	Amount    int        `json:"amount"`
+	ExpiresAt *time.Time `json:"expiresAt"`
+}
+
+// SpendPointsTracked списывает баллы по лотам в порядке срока (как оплата баллами) и возвращает, из каких
+// лотов списано. Выполняется в транзакции вызывающего; лоты блокируются FOR UPDATE. Мало баллов —
+// POINTS_INSUFFICIENT, ничего не списывается (откат транзакции).
+func (s *Service) SpendPointsTracked(ctx context.Context, tx *gorm.DB, centerID, studentID int64, amount int) ([]LotSpend, error) {
+	if amount <= 0 {
+		return []LotSpend{}, nil
+	}
+	lots, err := s.repo.ActiveLotsForUpdate(ctx, tx, centerID, studentID, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	spends := []LotSpend{}
+	left := amount
+	for i := range lots {
+		if left == 0 {
+			break
+		}
+		take := lots[i].Remaining
+		if take > left {
+			take = left
+		}
+		lots[i].Remaining -= take
+		if err := s.repo.SaveLot(ctx, tx, &lots[i]); err != nil {
+			return nil, err
+		}
+		spends = append(spends, LotSpend{LotID: lots[i].ID, Amount: take, ExpiresAt: lots[i].ExpiresAt})
+		left -= take
+	}
+	if left > 0 {
+		return nil, apierr.New(apierr.CodePointsInsufficient, "Недостаточно баллов у ученика")
+	}
+	if err := s.repo.AddCoinCache(ctx, tx, studentID, -amount); err != nil {
+		return nil, err
+	}
+	return spends, nil
+}
+
+// RestorePointSpends возвращает списанные баллы отдельными лотами с исходными сроками (BR-055).
+// Истёкший к моменту возврата лот сгорит при ближайшем гашении.
+func (s *Service) RestorePointSpends(ctx context.Context, tx *gorm.DB, centerID, studentID int64, spends []LotSpend, note string) error {
+	now := time.Now().UTC()
+	total := 0
+	for _, sp := range spends {
+		if sp.Amount <= 0 {
+			continue
+		}
+		lot := &PointLot{CenterID: centerID, StudentID: studentID, Amount: sp.Amount, Remaining: sp.Amount,
+			GrantedAt: now, ExpiresAt: sp.ExpiresAt, Source: "refund", Note: note, CreatedAt: now}
+		if err := s.repo.CreateLot(ctx, tx, lot); err != nil {
+			return err
+		}
+		total += sp.Amount
+	}
+	if total == 0 {
+		return nil
+	}
+	return s.repo.AddCoinCache(ctx, tx, studentID, total)
 }

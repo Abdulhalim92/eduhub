@@ -1,6 +1,8 @@
 package acquiring
 
 import (
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/line/eduhub-backend/pkg/money"
@@ -40,4 +42,38 @@ func unmatchedToDTO(u *Unmatched) UnmatchedDTO {
 type WebhookResult struct {
 	Matched   bool  `json:"matched"`
 	PaymentID int64 `json:"paymentId,omitempty"`
+}
+
+// ConnectionConfig — настройка подключения: страница оплаты и формат вебхука провайдера.
+type ConnectionConfig struct {
+	PaymentURL    string            `json:"paymentUrl"`
+	WebhookFormat map[string]string `json:"webhookFormat"`
+}
+
+// IntentDTO — намерение оплаты в ответах.
+type IntentDTO struct {
+	ID          int64        `json:"id"`
+	ChargeID    int64        `json:"chargeId"`
+	Amount      money.Somoni `json:"amount"`
+	OrderRef    string       `json:"orderRef"`
+	Status      string       `json:"status"`
+	RedirectURL string       `json:"redirectUrl"` // страница оплаты провайдера; пусто — провайдер без страницы (разработка)
+	PaymentID   *int64       `json:"paymentId"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	PaidAt      *time.Time   `json:"paidAt"`
+	ExpiresAt   *time.Time   `json:"expiresAt"`
+}
+
+func intentToDTO(in Intent, paymentURL string) IntentDTO {
+	redirect := ""
+	if paymentURL != "" {
+		q := url.Values{"order": {in.OrderRef}, "amount": {in.Amount.String()}}
+		sep := "?"
+		if strings.Contains(paymentURL, "?") {
+			sep = "&"
+		}
+		redirect = paymentURL + sep + q.Encode()
+	}
+	return IntentDTO{ID: in.ID, ChargeID: in.ChargeID, Amount: in.Amount, OrderRef: in.OrderRef, Status: in.Status,
+		RedirectURL: redirect, PaymentID: in.PaymentID, CreatedAt: in.CreatedAt, PaidAt: in.PaidAt, ExpiresAt: in.ExpiresAt}
 }

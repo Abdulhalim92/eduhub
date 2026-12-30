@@ -35,11 +35,11 @@ func (h *Handler) Register(r gin.IRouter) {
 
 	// Кабинет центра: «Баланс и счета» (CTR-STL-010). Владелец своего центра или SuperAdmin в режиме
 	// поддержки; принадлежность счёта центру проверяется в сервисе.
-	owner := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
-	r.GET("/centers/:id/settlement", owner, h.settlement)
-	r.POST("/centers/:id/invoices/:invId/pay-online", owner, h.ownerPayOnline)
-	r.POST("/centers/:id/invoices/:invId/pay-from-balance", owner, h.ownerPayFromBalance)
-	r.POST("/centers/:id/topup-request", owner, h.topUpRequest)
+	ownerOnly := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner)
+	r.GET("/centers/:id/settlement", ownerOnly, h.settlement)
+	r.POST("/centers/:id/invoices/:invId/pay-online", ownerOnly, h.ownerPayOnline)
+	r.POST("/centers/:id/invoices/:invId/pay-from-balance", ownerOnly, h.ownerPayFromBalance)
+	r.POST("/centers/:id/topup-request", ownerOnly, h.topUpRequest)
 
 	// Запросы пополнения баланса — обработка платформой (SuperAdmin).
 	r.GET("/billing/topup-requests", admin, h.topUpRequestsList)

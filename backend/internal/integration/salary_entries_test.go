@@ -39,7 +39,7 @@ func TestSalaryEntriesAndPayout(t *testing.T) {
 	}
 
 	// Итог к выплате: 0 начислено + 100 − 30 − 20 = 50.
-	pay, err := svc.MarkSalaryPayout(ctx, actor(), center, cashier.PayoutRequest{TeacherID: tid, Period: period})
+	pay, err := svc.MarkSalaryPayout(ctx, actor(), center, cashier.PayoutRequest{TeacherID: tid, Period: period, Method: cashier.PayoutCash, ReceiptNote: "Расписка"}, "")
 	if err != nil {
 		t.Fatalf("выплата: %v", err)
 	}
@@ -47,8 +47,8 @@ func TestSalaryEntriesAndPayout(t *testing.T) {
 		t.Fatalf("итог выплаты = %v, ожидалось 50", pay.Amount)
 	}
 
-	// Повтор за тот же период — конфликт (крит.2: ведомость закрыта).
-	if _, err := svc.MarkSalaryPayout(ctx, actor(), center, cashier.PayoutRequest{TeacherID: tid, Period: period}); asAPIError(t, err).Code != apierr.CodeConflict {
+	// Повтор за полностью выплаченный период — конфликт (сумма выплат не больше итога).
+	if _, err := svc.MarkSalaryPayout(ctx, actor(), center, cashier.PayoutRequest{TeacherID: tid, Period: period, Method: cashier.PayoutCash, ReceiptNote: "Расписка"}, ""); asAPIError(t, err).Code != apierr.CodeConflict {
 		t.Fatal("повторная выплата за период должна отклоняться")
 	}
 

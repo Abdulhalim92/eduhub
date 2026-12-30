@@ -277,8 +277,8 @@ func TestRequestPlanChangeInvoiceThenPayChangesPlan(t *testing.T) {
 	}
 }
 
-// TestScheduledDowngrade — понижение тарифа вступает в силу в конце оплаченного периода (Q-003,
-// PLT-TRF-020): запрос помечает запланированный тариф без счёта; планировщик применяет его по истечении.
+// TestScheduledDowngrade — понижение тарифа вступает в силу в конце оплаченного периода
+// (PLT-TRF-020): запрос помечает запланированный тариф без счёта; планировщик применяет его по истечении.
 func TestScheduledDowngrade(t *testing.T) {
 	db, _ := freshDB(t)
 	seedStartPlan(t, db)
@@ -408,7 +408,7 @@ func TestRequestPlanChangeDeferNeedsConfirm(t *testing.T) {
 }
 
 // TestDeferredPlanChangeAutoBlock — по истечении 7-дневной отсрочки неоплаченный счёт ведёт к
-// авто-блокировке по BR-034 (Q-004, PLT-TRF-030): отсрочка = grace, затем read_only -> suspended;
+// авто-блокировке по BR-034 (PLT-TRF-030): отсрочка = grace, затем read_only -> suspended;
 // оплата отсрочённого счёта продлевает подписку и возвращает доступ.
 func TestDeferredPlanChangeAutoBlock(t *testing.T) {
 	db, _ := freshDB(t)
@@ -459,7 +459,7 @@ func TestDeferredPlanChangeAutoBlock(t *testing.T) {
 }
 
 // TestBR003_OverdueRenewalStopsSubscriptionNoPenalty — неоплата продления ведёт к остановке подписки
-// по BR-003/BR-034 без начисления пеней (Q-005): истёкший период -> read_only -> suspended; никаких
+// по BR-003/BR-034 без начисления пеней: истёкший период -> read_only -> suspended; никаких
 // проводок/штрафов не создаётся; оплата продления возвращает полный доступ.
 func TestBR003_OverdueRenewalStopsSubscriptionNoPenalty(t *testing.T) {
 	db, _ := freshDB(t)
@@ -501,7 +501,7 @@ func TestBR003_OverdueRenewalStopsSubscriptionNoPenalty(t *testing.T) {
 	}
 }
 
-// TestOwnerSettlementPayFromBalanceAndTopUp — кабинет центра (CTR-STL-010, Q-018): центр оплачивает
+// TestOwnerSettlementPayFromBalanceAndTopUp — кабинет центра (CTR-STL-010): центр оплачивает
 // свой счёт с баланса, не может трогать чужой; создаёт запрос пополнения; платформа видит и закрывает.
 func TestOwnerSettlementPayFromBalanceAndTopUp(t *testing.T) {
 	db, _ := freshDB(t)
@@ -521,7 +521,7 @@ func TestOwnerSettlementPayFromBalanceAndTopUp(t *testing.T) {
 		t.Fatal("счёт другого центра должен быть недоступен для оплаты")
 	}
 
-	// Свой центр оплачивает счёт списанием с баланса (Q-018).
+	// Свой центр оплачивает счёт списанием с баланса.
 	dto, err := bill.OwnerPayFromBalance(ctx, actor(), id, inv.ID, "x2")
 	if err != nil {
 		t.Fatalf("оплата с баланса: %v", err)
@@ -585,7 +585,7 @@ func TestRequestPlanChangeDoesNotFit(t *testing.T) {
 
 // --- овердрафт ---
 
-// TestSetOverdraftDisabled — в первой версии овердрафт отключён (Q-002, PLT-BAL-050):
+// TestSetOverdraftDisabled — в первой версии овердрафт отключён (PLT-BAL-050):
 // изменение лимита недоступно, лимит остаётся 0.
 func TestSetOverdraftDisabled(t *testing.T) {
 	db, _ := freshDB(t)
@@ -596,7 +596,7 @@ func TestSetOverdraftDisabled(t *testing.T) {
 
 	up := money.FromSomoni(500)
 	if _, err := fin.SetOverdraft(ctx, actor(), id, finance.SetOverdraftRequest{Limit: &up, Reason: "повышение по договорённости"}); asAPIError(t, err).Code != apierr.CodeConflict {
-		t.Fatalf("изменение лимита овердрафта должно отклоняться (Q-002)")
+		t.Fatalf("изменение лимита овердрафта должно отклоняться")
 	}
 	var lim money.Somoni
 	if err := db.Raw("SELECT overdraft_limit_somoni FROM centers WHERE id = ?", id).Scan(&lim).Error; err != nil {
@@ -607,7 +607,7 @@ func TestSetOverdraftDisabled(t *testing.T) {
 	}
 }
 
-// TestReverseTopUp — сторно ошибочного пополнения (Q-033, PLT-BAL-030, BR-010):
+// TestReverseTopUp — сторно ошибочного пополнения (PLT-BAL-030, BR-010):
 // причина обязательна, исходная проводка сохраняется, повтор запрещён.
 func TestReverseTopUp(t *testing.T) {
 	db, _ := freshDB(t)

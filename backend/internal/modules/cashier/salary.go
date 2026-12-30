@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -47,7 +48,7 @@ func (s *Service) UpsertScheme(ctx context.Context, actor audit.Actor, centerID 
 			return apierr.Field("Преподаватель не найден в этом центре", "teacherId", "Неизвестный преподаватель")
 		}
 		if req.GroupID != nil {
-			if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, *req.GroupID); err != nil {
+			if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, access.BranchFilter(ctx), *req.GroupID); err != nil {
 				return err
 			} else if !ok {
 				return apierr.Field("Группа не найдена в этом центре", "groupId", "Неизвестная группа")
@@ -202,64 +203,6 @@ func (s *Service) ListSalaryEntries(ctx context.Context, centerID, teacherID int
 		out = append(out, salaryEntryToDTO(&entries[i]))
 	}
 	return out, nil
-}
-
-// PayoutRequest — тело отметки выплаты зарплаты за период.
-type PayoutRequest struct {
-	TeacherID int64  `json:"teacherId"`
-	Period    string `json:"period"` // YYYY-MM
-}
-
-// MarkSalaryPayout отмечает выплату зарплаты преподавателю за период (CTR-PAY-030, крит.2): итог =
-// начислено по схемам + премии − авансы − штрафы за месяц. Этот итог входит в зарплатные расходы центра
-// (их считает отчёт о прибыли по начислению и ручным записям, CTR-FIN-080) — отдельного расхода выплата
-// не создаёт, двойного счёта нет. Идемпотентна: повтор за тот же период отклоняется.
-func (s *Service) MarkSalaryPayout(ctx context.Context, actor audit.Actor, centerID int64, req PayoutRequest) (SalaryPayoutDTO, error) {
-	month, err := parsePeriod(req.Period)
-	if err != nil {
-		return SalaryPayoutDTO{}, err
-	}
-	var out SalaryPayoutDTO
-	err = s.db.Transaction(func(tx *gorm.DB) error {
-		center, err := s.repo.Center(ctx, tx, centerID)
-		if err != nil {
-			return err
-		}
-		if ok, err := s.repo.TeacherExists(ctx, tx, centerID, req.TeacherID); err != nil {
-			return err
-		} else if !ok {
-			return apierr.Field("Преподаватель не найден в этом центре", "teacherId", "Неизвестный преподаватель")
-		}
-		if exists, err := s.repo.PayoutExists(ctx, tx, centerID, req.TeacherID, month); err != nil {
-			return err
-		} else if exists {
-			return apierr.Conflict("Выплата за этот период уже отмечена")
-		}
-		net, err := s.salaryNet(ctx, centerID, req.TeacherID, month)
-		if err != nil {
-			return err
-		}
-		if net <= 0 {
-			return apierr.Field("К выплате нет суммы: итог за период не больше нуля", "period", "Нет суммы к выплате")
-		}
-		p := &SalaryPayout{
-			CenterID: centerID, TeacherID: req.TeacherID, Period: month, AmountDiram: net,
-			PaidBy: actor.Name, PaidAt: time.Now().UTC(),
-		}
-		if err := s.repo.CreatePayout(ctx, tx, p); err != nil {
-			return err
-		}
-		if err := s.audit.Log(ctx, tx, audit.Event{
-			Actor: actor, Action: "salary.paid_out", EntityType: "center", EntityID: itoa(centerID), EntityName: center.Name,
-			After:  map[string]any{"teacher": req.TeacherID, "period": req.Period, "amount": net},
-			Reason: "Выплата зарплаты за " + req.Period,
-		}); err != nil {
-			return err
-		}
-		out = salaryPayoutToDTO(p)
-		return nil
-	})
-	return out, err
 }
 
 // ListSalaryPayouts возвращает отметки выплат центра (фильтры: преподаватель, месяц ГГГГ-ММ).

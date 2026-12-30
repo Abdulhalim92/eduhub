@@ -37,6 +37,14 @@ var templates = map[string]map[string]string{
 		"ru": "Филиал «{{branch}}» возвращён на доработку: {{reason}}.",
 		"tg": "Филиали «{{branch}}» барои ислоҳ баргардонда шуд: {{reason}}.",
 	},
+	"chat.message": {
+		"ru": "Новое сообщение от {{from}}",
+		"tg": "Паёми нав аз {{from}}",
+	},
+	"rating.low": {
+		"ru": "Низкая оценка ({{stars}} из 5): {{object}}. {{comment}}",
+		"tg": "Баҳои паст ({{stars}} аз 5): {{object}}. {{comment}}",
+	},
 	"moderation.rejected": {
 		"ru": "Филиал «{{branch}}» отклонён: {{reason}}.",
 		"tg": "Филиали «{{branch}}» рад карда шуд: {{reason}}.",

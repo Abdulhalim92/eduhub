@@ -21,73 +21,76 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // Register подключает маршруты (администратор своего центра или SuperAdmin в режиме поддержки).
 func (h *Handler) Register(r gin.IRouter) {
-	both := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin)
+	ownerOnly := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner)
+	ownerAdmin := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin)
+	allStaff := auth.RequireRole(auth.RoleSuperAdmin, auth.RoleCenterAdmin, auth.RoleOwner, auth.RoleAdmin, auth.RoleCashier)
 
-	r.GET("/centers/:id/cash/settings", both, h.getSettings)
-	r.PUT("/centers/:id/cash/settings", both, h.updateSettings)
+	r.GET("/centers/:id/cash/settings", allStaff, h.getSettings)
+	r.PUT("/centers/:id/cash/settings", ownerOnly, h.updateSettings)
 
-	r.POST("/centers/:id/cash/shifts", both, h.openShift)
-	r.GET("/centers/:id/cash/shifts/current", both, h.currentShift)
-	r.POST("/centers/:id/cash/shifts/:sid/close", both, h.closeShift)
-	r.GET("/centers/:id/cash/shifts/:sid", both, h.getShift)
+	r.POST("/centers/:id/cash/shifts", allStaff, h.openShift)
+	r.GET("/centers/:id/cash/shifts/current", allStaff, h.currentShift)
+	r.POST("/centers/:id/cash/shifts/:sid/close", allStaff, h.closeShift)
+	r.GET("/centers/:id/cash/shifts/:sid", allStaff, h.getShift)
 
-	r.POST("/centers/:id/payments", both, h.charge)
-	r.GET("/centers/:id/payments", both, h.listPayments)
-	r.POST("/centers/:id/payments/:pid/refund", both, h.refund)
-	r.POST("/centers/:id/payments/:pid/reconcile", both, h.reconcile)
+	r.POST("/centers/:id/payments", allStaff, h.charge)
+	r.GET("/centers/:id/payments", allStaff, h.listPayments)
+	r.POST("/centers/:id/payments/:pid/refund", ownerAdmin, h.refund)
+	r.POST("/centers/:id/payments/:pid/reconcile", ownerAdmin, h.reconcile)
 
-	r.GET("/centers/:id/salary/schemes", both, h.listSchemes)
-	r.PUT("/centers/:id/salary/schemes", both, h.upsertScheme)
-	r.GET("/centers/:id/salary/accruals", both, h.listAccruals)
-	r.POST("/centers/:id/salary/entries", both, h.createSalaryEntry)
-	r.GET("/centers/:id/salary/entries", both, h.listSalaryEntries)
-	r.POST("/centers/:id/salary/payouts", both, h.markSalaryPayout)
-	r.GET("/centers/:id/salary/payouts", both, h.listSalaryPayouts)
+	r.GET("/centers/:id/salary/schemes", ownerOnly, h.listSchemes)
+	r.PUT("/centers/:id/salary/schemes", ownerOnly, h.upsertScheme)
+	r.GET("/centers/:id/salary/accruals", ownerOnly, h.listAccruals)
+	r.POST("/centers/:id/salary/entries", ownerOnly, h.createSalaryEntry)
+	r.GET("/centers/:id/salary/entries", ownerOnly, h.listSalaryEntries)
+	r.POST("/centers/:id/salary/payouts", ownerOnly, h.markSalaryPayout)
+	r.GET("/centers/:id/salary/payouts", ownerOnly, h.listSalaryPayouts)
+	r.GET("/centers/:id/salary/payout-methods/:sid", ownerOnly, h.payoutRequisites)
 
-	r.POST("/centers/:id/expenses", both, h.addExpense)
-	r.GET("/centers/:id/expenses", both, h.listExpenses)
-	r.POST("/centers/:id/expenses/:eid/reverse", both, h.reverseExpense)
-	r.GET("/centers/:id/expenses/recurring", both, h.listRecurring)
-	r.POST("/centers/:id/expenses/recurring", both, h.createRecurring)
-	r.POST("/centers/:id/expenses/recurring/:rid/disable", both, h.disableRecurring)
-	r.POST("/centers/:id/expenses/recurring/run", both, h.runRecurring)
+	r.POST("/centers/:id/expenses", ownerAdmin, h.addExpense)
+	r.GET("/centers/:id/expenses", ownerAdmin, h.listExpenses)
+	r.POST("/centers/:id/expenses/:eid/reverse", ownerAdmin, h.reverseExpense)
+	r.GET("/centers/:id/expenses/recurring", ownerOnly, h.listRecurring)
+	r.POST("/centers/:id/expenses/recurring", ownerOnly, h.createRecurring)
+	r.POST("/centers/:id/expenses/recurring/:rid/disable", ownerOnly, h.disableRecurring)
+	r.POST("/centers/:id/expenses/recurring/run", ownerOnly, h.runRecurring)
 
-	r.GET("/centers/:id/reports/profit", both, h.profitReport)
-	r.GET("/centers/:id/reports/debtors", both, h.debtors)
+	r.GET("/centers/:id/reports/profit", ownerOnly, h.profitReport)
+	r.GET("/centers/:id/reports/debtors", allStaff, h.debtors)
 
-	r.POST("/centers/:id/charges", both, h.createCharge)
-	r.GET("/centers/:id/charges", both, h.listCharges)
-	r.PATCH("/centers/:id/charges/:cid", both, h.correctCharge)
-	r.POST("/centers/:id/charges/generate", both, h.generateCharges)
-	r.POST("/centers/:id/students/:sid/transfer-debt", both, h.transferDebt)
-	r.POST("/centers/:id/points/pay", both, h.payWithPoints)
-	r.POST("/centers/:id/points/burn", both, h.burnPoints)
+	r.POST("/centers/:id/charges", ownerAdmin, h.createCharge)
+	r.GET("/centers/:id/charges", ownerAdmin, h.listCharges)
+	r.PATCH("/centers/:id/charges/:cid", ownerAdmin, h.correctCharge)
+	r.POST("/centers/:id/charges/generate", ownerAdmin, h.generateCharges)
+	r.POST("/centers/:id/students/:sid/transfer-debt", ownerAdmin, h.transferDebt)
+	r.POST("/centers/:id/points/pay", allStaff, h.payWithPoints)
+	r.POST("/centers/:id/points/burn", ownerOnly, h.burnPoints)
 
 	// Ручные скидки центра (CTR-FIN-100, BR-037): правила и назначения ученикам.
-	r.GET("/centers/:id/discount-rules", both, h.listRules)
-	r.POST("/centers/:id/discount-rules", both, h.createRule)
-	r.POST("/centers/:id/discount-rules/:rid/archive", both, h.archiveRule)
-	r.GET("/centers/:id/students/:sid/discounts", both, h.listStudentDiscounts)
-	r.POST("/centers/:id/students/:sid/discounts", both, h.assignDiscount)
-	r.POST("/centers/:id/students/:sid/family-discounts", both, h.assignFamilyDiscount)
-	r.POST("/centers/:id/discount-assignments/:aid/revoke", both, h.revokeDiscount)
+	r.GET("/centers/:id/discount-rules", ownerAdmin, h.listRules)
+	r.POST("/centers/:id/discount-rules", ownerOnly, h.createRule)
+	r.POST("/centers/:id/discount-rules/:rid/archive", ownerOnly, h.archiveRule)
+	r.GET("/centers/:id/students/:sid/discounts", ownerAdmin, h.listStudentDiscounts)
+	r.POST("/centers/:id/students/:sid/discounts", ownerAdmin, h.assignDiscount)
+	r.POST("/centers/:id/students/:sid/family-discounts", ownerAdmin, h.assignFamilyDiscount)
+	r.POST("/centers/:id/discount-assignments/:aid/revoke", ownerAdmin, h.revokeDiscount)
 }
 
 func (h *Handler) createSalaryEntry(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req CreateSalaryEntryRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateSalaryEntry(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listSalaryEntries(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -96,24 +99,39 @@ func (h *Handler) listSalaryEntries(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ListSalaryEntries(c.Request.Context(), id, teacherID, c.Query("period"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) markSalaryPayout(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req PayoutRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
-	res, err := h.svc.MarkSalaryPayout(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	res, err := h.svc.MarkSalaryPayout(c.Request.Context(), auth.ActorFrom(c), id, req, c.GetHeader("Idempotency-Key"))
+	httpx.Reply(c, res, err)
+}
+
+// payoutRequisites — полные реквизиты преподавателя для выплаты; только владелец центра (BR-054).
+func (h *Handler) payoutRequisites(c *gin.Context) {
+	id, ok := auth.CenterParam(c)
+	if !ok {
+		return
+	}
+	sid, err := strconv.ParseInt(c.Param("sid"), 10, 64)
+	if err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
+		return
+	}
+	res, err := h.svc.OwnerPayoutRequisites(c.Request.Context(), auth.ActorFrom(c), id, sid)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listSalaryPayouts(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -122,29 +140,29 @@ func (h *Handler) listSalaryPayouts(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ListSalaryPayouts(c.Request.Context(), id, teacherID, c.Query("period"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listRules(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.ListRules(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) createRule(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req CreateRuleRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateRule(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) archiveRule(c *gin.Context) {
@@ -153,7 +171,7 @@ func (h *Handler) archiveRule(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ArchiveRule(c.Request.Context(), auth.ActorFrom(c), id, rid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listStudentDiscounts(c *gin.Context) {
@@ -162,7 +180,7 @@ func (h *Handler) listStudentDiscounts(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ListStudentDiscounts(c.Request.Context(), id, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) assignDiscount(c *gin.Context) {
@@ -171,11 +189,11 @@ func (h *Handler) assignDiscount(c *gin.Context) {
 		return
 	}
 	var req AssignRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AssignDiscount(c.Request.Context(), auth.ActorFrom(c), id, sid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) assignFamilyDiscount(c *gin.Context) {
@@ -184,11 +202,11 @@ func (h *Handler) assignFamilyDiscount(c *gin.Context) {
 		return
 	}
 	var req AssignRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AssignFamilyDiscount(c.Request.Context(), auth.ActorFrom(c), id, sid, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) revokeDiscount(c *gin.Context) {
@@ -206,38 +224,38 @@ func (h *Handler) revokeDiscount(c *gin.Context) {
 func idemKey(c *gin.Context) string { return c.GetHeader("Idempotency-Key") }
 
 func (h *Handler) getSettings(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.GetSettings(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) updateSettings(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req UpdateSettingsRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.UpdateSettings(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) openShift(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req OpenShiftRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.OpenShift(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) closeShift(c *gin.Context) {
@@ -253,7 +271,7 @@ func (h *Handler) closeShift(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.CloseShift(c.Request.Context(), auth.ActorFrom(c), id, sid, req.CountedCash)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) getShift(c *gin.Context) {
@@ -262,38 +280,38 @@ func (h *Handler) getShift(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.GetShift(c.Request.Context(), id, sid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) currentShift(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.CurrentShift(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) charge(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req ChargeRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.Charge(c.Request.Context(), auth.ActorFrom(c), id, req, idemKey(c))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listPayments(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.ListPayments(c.Request.Context(), id, c.Query("status"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) refund(c *gin.Context) {
@@ -304,11 +322,11 @@ func (h *Handler) refund(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.Refund(c.Request.Context(), auth.ActorFrom(c), id, pid, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) reconcile(c *gin.Context) {
@@ -324,29 +342,29 @@ func (h *Handler) reconcile(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.Reconcile(c.Request.Context(), auth.ActorFrom(c), id, pid, req.SelfConfirm)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) addExpense(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req AddExpenseRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.AddExpense(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listExpenses(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.ListExpenses(c.Request.Context(), id, c.Query("period"), c.Query("status"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) reverseExpense(c *gin.Context) {
@@ -357,33 +375,33 @@ func (h *Handler) reverseExpense(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.ReverseExpense(c.Request.Context(), auth.ActorFrom(c), id, eid, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listRecurring(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.ListRecurring(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) createRecurring(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req CreateRecurringRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateRecurring(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) disableRecurring(c *gin.Context) {
@@ -392,39 +410,39 @@ func (h *Handler) disableRecurring(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.DisableRecurring(c.Request.Context(), auth.ActorFrom(c), id, rid)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) runRecurring(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req struct {
 		Period string `json:"period"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	created, err := h.svc.MaterializeRecurring(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
-	reply(c, gin.H{"created": created}, err)
+	httpx.Reply(c, gin.H{"created": created}, err)
 }
 
 func (h *Handler) createCharge(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req CreateChargeRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CreateCharge(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listCharges(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -433,7 +451,7 @@ func (h *Handler) listCharges(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ListCharges(c.Request.Context(), id, studentID, c.Query("period"))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) correctCharge(c *gin.Context) {
@@ -445,48 +463,48 @@ func (h *Handler) correctCharge(c *gin.Context) {
 		Amount money.Somoni `json:"amount"`
 		Reason string       `json:"reason"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.CorrectCharge(c.Request.Context(), auth.ActorFrom(c), id, cid, req.Amount, req.Reason)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) generateCharges(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req struct {
 		Period string `json:"period"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	created, err := h.svc.GenerateMonthlyCharges(c.Request.Context(), auth.ActorFrom(c), id, req.Period)
-	reply(c, gin.H{"created": created}, err)
+	httpx.Reply(c, gin.H{"created": created}, err)
 }
 
 func (h *Handler) payWithPoints(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req PayPointsRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.PayWithPoints(c.Request.Context(), auth.ActorFrom(c), id, req, idemKey(c))
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) burnPoints(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	burned, err := h.svc.BurnExpiredPoints(c.Request.Context(), auth.ActorFrom(c), id)
-	reply(c, gin.H{"burned": burned}, err)
+	httpx.Reply(c, gin.H{"burned": burned}, err)
 }
 
 func (h *Handler) transferDebt(c *gin.Context) {
@@ -498,24 +516,24 @@ func (h *Handler) transferDebt(c *gin.Context) {
 		FromGroupID int64 `json:"fromGroupId"`
 		ToGroupID   int64 `json:"toGroupId"`
 	}
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	n, err := h.svc.TransferDebt(c.Request.Context(), auth.ActorFrom(c), id, sid, req.FromGroupID, req.ToGroupID)
-	reply(c, gin.H{"transferred": n}, err)
+	httpx.Reply(c, gin.H{"transferred": n}, err)
 }
 
 func (h *Handler) debtors(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	res, err := h.svc.DebtorsSummary(c.Request.Context(), id)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) profitReport(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -524,11 +542,11 @@ func (h *Handler) profitReport(c *gin.Context) {
 		period = time.Now().UTC().Format("2006-01")
 	}
 	res, err := h.svc.ProfitReport(c.Request.Context(), id, period)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listSchemes(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -537,24 +555,24 @@ func (h *Handler) listSchemes(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ListSchemes(c.Request.Context(), id, teacherID)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) upsertScheme(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
 	var req UpsertSchemeRequest
-	if !bindJSON(c, &req) {
+	if !httpx.BindJSON(c, &req) {
 		return
 	}
 	res, err := h.svc.UpsertScheme(c.Request.Context(), auth.ActorFrom(c), id, req)
-	reply(c, res, err)
+	httpx.Reply(c, res, err)
 }
 
 func (h *Handler) listAccruals(c *gin.Context) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return
 	}
@@ -563,28 +581,15 @@ func (h *Handler) listAccruals(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.ListAccruals(c.Request.Context(), id, teacherID, c.Query("from"), c.Query("to"))
-	reply(c, res, err)
-}
-
-// centerCtx читает id центра и проверяет доступ (свой центр или SuperAdmin). При ошибке сам пишет ответ.
-func centerCtx(c *gin.Context) (int64, bool) {
-	id, ok := idParam(c, "id")
-	if !ok {
-		return 0, false
-	}
-	if err := auth.AuthorizeCenter(c, id); err != nil {
-		httpx.Fail(c, err)
-		return 0, false
-	}
-	return id, true
+	httpx.Reply(c, res, err)
 }
 
 func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
-	id, ok := centerCtx(c)
+	id, ok := auth.CenterParam(c)
 	if !ok {
 		return 0, 0, false
 	}
-	v, ok := idParam(c, name)
+	v, ok := httpx.IDParam(c, name)
 	if !ok {
 		return 0, 0, false
 	}
@@ -603,29 +608,4 @@ func optionalPositiveID(c *gin.Context, name string) (int64, bool) {
 		return 0, false
 	}
 	return v, true
-}
-
-func idParam(c *gin.Context, name string) (int64, bool) {
-	v, err := strconv.ParseInt(c.Param(name), 10, 64)
-	if err != nil {
-		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
-		return 0, false
-	}
-	return v, true
-}
-
-func bindJSON(c *gin.Context, dst any) bool {
-	if err := httpx.ShouldBindJSON(c, dst); err != nil {
-		httpx.Fail(c, httpx.BindError(err))
-		return false
-	}
-	return true
-}
-
-func reply(c *gin.Context, body any, err error) {
-	if err != nil {
-		httpx.Fail(c, err)
-		return
-	}
-	httpx.OK(c, body)
 }

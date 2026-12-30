@@ -93,7 +93,7 @@ func TestTeacherIncomeSelfOnly(t *testing.T) {
 	}
 
 	// Итог совпадает с ведомостью администратора (выплата считает ту же формулу).
-	pay, err := cash.MarkSalaryPayout(ctx, actor(), e.center, cashier.PayoutRequest{TeacherID: e.tid, Period: "2026-03"})
+	pay, err := cash.MarkSalaryPayout(ctx, actor(), e.center, cashier.PayoutRequest{TeacherID: e.tid, Period: "2026-03", Method: cashier.PayoutCash, ReceiptNote: "Расписка"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

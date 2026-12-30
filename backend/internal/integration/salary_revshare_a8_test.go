@@ -10,7 +10,7 @@ import (
 )
 
 // TestRevShareSalaryIgnoresDiscount — зарплата «процент от оплат группы» считается от базовой цены урока
-// (схема), без учёта индивидуальных скидок ученику (Q-030, CTR-PAY-010): скидка 50% ученику не
+// (схема), без учёта индивидуальных скидок ученику (CTR-PAY-010): скидка 50% ученику не
 // уменьшает revshare-начисление преподавателю.
 func TestRevShareSalaryIgnoresDiscount(t *testing.T) {
 	db, _ := freshDB(t)
@@ -45,7 +45,7 @@ func TestRevShareSalaryIgnoresDiscount(t *testing.T) {
 	}
 	conductAs(t, db, jsvc, center, l.ID, entries)
 
-	// Зарплата = 100 сомони (цена 100 × 50% × 2 присутствовавших); скидка 50% ученику не учтена (Q-030).
+	// Зарплата = 100 сомони (цена 100 × 50% × 2 присутствовавших); скидка 50% ученику не учтена.
 	accruals, err := cash.ListAccruals(ctx, center, tid, "", "")
 	if err != nil {
 		t.Fatal(err)

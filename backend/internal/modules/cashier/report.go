@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 )
@@ -26,7 +27,7 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 
 	rep := ProfitReportDTO{Period: period, ByMethod: map[string]money.Somoni{}, Reversals: []ReversalLineDTO{}}
 
-	payments, err := s.repo.Payments(ctx, centerID)
+	payments, err := s.repo.Payments(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return ProfitReportDTO{}, err
 	}
@@ -61,7 +62,7 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 		}
 	}
 
-	expenses, err := s.repo.Expenses(ctx, centerID)
+	expenses, err := s.repo.Expenses(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return ProfitReportDTO{}, err
 	}
@@ -74,7 +75,7 @@ func (s *Service) ProfitReport(ctx context.Context, centerID int64, period strin
 	}
 
 	// Ручные скидки начислений периода — отдельной строкой (CTR-FIN-100), информативно.
-	charges, err := s.repo.Charges(ctx, centerID, 0, &start)
+	charges, err := s.repo.Charges(ctx, centerID, access.BranchFilter(ctx), 0, &start)
 	if err != nil {
 		return ProfitReportDTO{}, err
 	}
@@ -116,7 +117,7 @@ func (s *Service) DebtorsSummary(ctx context.Context, centerID int64) ([]DebtorD
 	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
 		return nil, err
 	}
-	charges, err := s.repo.Charges(ctx, centerID, 0, nil)
+	charges, err := s.repo.Charges(ctx, centerID, access.BranchFilter(ctx), 0, nil)
 	if err != nil {
 		return nil, err
 	}

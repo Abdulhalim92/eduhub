@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -23,29 +22,45 @@ import (
 // PaymentRecorder создаёт платёж эквайринга в переданной транзакции (реализует cashier.Service).
 type PaymentRecorder interface {
 	RecordAcquiringPayment(ctx context.Context, tx *gorm.DB, centerID, studentID int64, groupID *int64, amount money.Somoni, cardLast4 string) (int64, bool, error)
+	RecordAcquiringChargePayment(ctx context.Context, tx *gorm.DB, centerID, chargeID int64, amount money.Somoni, cardLast4 string) (int64, error)
 }
 
 // systemActor — актор журнала безопасности для отклонённых вебхуков.
 var systemActor = audit.Actor{Name: "Эквайринг", Role: "Система", Device: "webhook"}
 
 // Service реализует операции эквайринга.
-type Service struct {
-	repo     *Repository
-	recorder PaymentRecorder
-	idem     *idempotency.Store
-	audit    *audit.Recorder
-	key      []byte
-	provider Provider
+// Guardians — проверка опеки (реализует identity.Repository): центр ребёнка при активной опеке аккаунта.
+type Guardians interface {
+	ChildCenter(ctx context.Context, accountID, studentID int64) (int64, bool, error)
 }
 
-// NewService создаёт сервис эквайринга со StubProvider (реальный — после Q-025).
-func NewService(repo *Repository, recorder PaymentRecorder, idem *idempotency.Store, rec *audit.Recorder, key []byte) *Service {
-	return &Service{repo: repo, recorder: recorder, idem: idem, audit: rec, key: key, provider: StubProvider{}}
+type Service struct {
+	repo      *Repository
+	guardians Guardians
+	recorder  PaymentRecorder
+	idem      *idempotency.Store
+	audit     *audit.Recorder
+	key       []byte
+	provider  Provider
+}
+
+// NewService создаёт сервис эквайринга со StubProvider (реальный — после выбора провайдера, Q-006).
+func NewService(repo *Repository, guardians Guardians, recorder PaymentRecorder, idem *idempotency.Store, rec *audit.Recorder, key []byte) *Service {
+	return &Service{repo: repo, guardians: guardians, recorder: recorder, idem: idem, audit: rec, key: key, provider: StubProvider{}}
 }
 
 // CreateConnection заводит подключение эквайринга: генерит публичный токен и секрет подписи, шифрует
 // секрет и сохраняет. Секрет возвращается один раз — больше его узнать нельзя.
 func (s *Service) CreateConnection(ctx context.Context, actor audit.Actor, centerID int64) (ConnectionDTO, error) {
+	return s.CreateConnectionConfig(ctx, actor, centerID, ConnectionConfig{})
+}
+
+// CreateConnectionConfig заводит подключение с адресом страницы оплаты и форматом вебхука провайдера
+// (CTR-FIN-060: формат задаётся настройкой, а не кодом). Секрет подписи возвращается один раз.
+func (s *Service) CreateConnectionConfig(ctx context.Context, actor audit.Actor, centerID int64, cfg ConnectionConfig) (ConnectionDTO, error) {
+	if err := validateConfig(cfg); err != nil {
+		return ConnectionDTO{}, err
+	}
 	if err := s.repo.CenterExists(ctx, centerID); err != nil {
 		return ConnectionDTO{}, err
 	}
@@ -61,7 +76,16 @@ func (s *Service) CreateConnection(ctx context.Context, actor audit.Actor, cente
 	if err != nil {
 		return ConnectionDTO{}, apierr.New(apierr.CodeInternal, "Не удалось сохранить ключ эквайринга")
 	}
-	conn := &Connection{CenterID: centerID, ConnToken: token, SecretEnc: enc, Provider: "stub", Active: true, CreatedAt: time.Now().UTC()}
+	provider := "stub"
+	if len(cfg.WebhookFormat) > 0 || cfg.PaymentURL != "" {
+		provider = "generic"
+	}
+	format := cfg.WebhookFormat
+	if format == nil {
+		format = map[string]string{}
+	}
+	conn := &Connection{CenterID: centerID, ConnToken: token, SecretEnc: enc, Provider: provider, Active: true,
+		PaymentURL: cfg.PaymentURL, WebhookFormat: format, CreatedAt: time.Now().UTC()}
 	if err := s.repo.CreateConnection(ctx, conn); err != nil {
 		return ConnectionDTO{}, err
 	}
@@ -87,15 +111,6 @@ func (s *Service) ListConnections(ctx context.Context, centerID int64) ([]Connec
 		out = append(out, connectionToDTO(&conns[i]))
 	}
 	return out, nil
-}
-
-// webhookPayload — тело вебхука эквайринга.
-type webhookPayload struct {
-	EventID   string       `json:"eventId"`
-	Amount    money.Somoni `json:"amount"`
-	StudentID int64        `json:"studentId"`
-	GroupID   *int64       `json:"groupId"`
-	CardLast4 string       `json:"cardLast4"`
 }
 
 // HandleWebhook обрабатывает вебхук эквайринга: центр определяется по conn_token, подпись проверяется
@@ -124,18 +139,21 @@ func (s *Service) HandleWebhook(ctx context.Context, connToken string, body []by
 		return WebhookResult{}, apierr.New(apierr.CodeUnauthorized, "Неверная подпись вебхука")
 	}
 
-	var p webhookPayload
-	if err := json.Unmarshal(body, &p); err != nil {
-		return WebhookResult{}, apierr.New(apierr.CodeValidation, "Некорректное тело вебхука")
+	p, err := parseWebhook(body, conn.WebhookFormat)
+	if err != nil {
+		return WebhookResult{}, err
 	}
 	if p.EventID == "" {
 		return WebhookResult{}, apierr.Field("Отсутствует идентификатор события", "eventId", "Обязателен")
 	}
-	if p.Amount < money.FromSomoni(1) {
+	if p.OrderRef == "" && p.Amount < money.FromSomoni(1) {
 		return WebhookResult{}, apierr.Field("Сумма платежа — минимум 1 сомони", "amount", "Минимум 1")
 	}
 
 	return idempotency.Do(ctx, s.repo.DB(), s.idem, "acquiring.webhook:"+connToken, p.EventID, func(tx *gorm.DB) (WebhookResult, error) {
+		if p.OrderRef != "" { // онлайн-оплата начисления по намерению (CTR-FIN-060)
+			return s.payIntent(ctx, tx, conn, p, body)
+		}
 		paymentID, matched, err := s.recorder.RecordAcquiringPayment(ctx, tx, conn.CenterID, p.StudentID, p.GroupID, p.Amount, p.CardLast4)
 		if err != nil {
 			return WebhookResult{}, err

@@ -36,11 +36,13 @@ type Result struct {
 	SuspendedStaff, RestoredStaff       []int64
 	SuspendedBranches, RestoredBranches []int64
 	StorageOver                         bool
+	// RevokedInvites — приглашения в штат, отозванные из-за нехватки мест в новом лимите (BR-041, BR-044).
+	RevokedInvites []int64
 }
 
 // Changed сообщает, были ли изменения статусов.
 func (r Result) Changed() bool {
-	return len(r.SuspendedStaff)+len(r.RestoredStaff)+len(r.SuspendedBranches)+len(r.RestoredBranches) > 0
+	return len(r.SuspendedStaff)+len(r.RestoredStaff)+len(r.SuspendedBranches)+len(r.RestoredBranches)+len(r.RevokedInvites) > 0
 }
 
 // Service применяет лимиты тарифа.
@@ -86,6 +88,9 @@ func (s *Service) ApplyPlanLimits(ctx context.Context, tx *gorm.DB, actor audit.
 	if err := s.applyStaff(ctx, db, actor, centerID, limits.Staff, reason, now, &res); err != nil {
 		return Result{}, err
 	}
+	if err := s.revokeInvites(ctx, db, actor, centerID, limits.Staff, &res); err != nil {
+		return Result{}, err
+	}
 	if err := s.applyBranches(ctx, db, actor, centerID, limits.Branches, reason, now, &res); err != nil {
 		return Result{}, err
 	}
@@ -113,6 +118,7 @@ func (s *Service) ApplyPlanLimits(ctx context.Context, tx *gorm.DB, actor audit.
 			"restoredStaff":     res.RestoredStaff,
 			"suspendedBranches": res.SuspendedBranches,
 			"restoredBranches":  res.RestoredBranches,
+			"revokedInvites":    res.RevokedInvites,
 			"limitStaff":        limits.Staff,
 			"limitBranches":     limits.Branches,
 		},
@@ -157,6 +163,34 @@ func (s *Service) applyStaff(ctx context.Context, db *gorm.DB, actor audit.Actor
 			}); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// revokeInvites отзывает ожидающие приглашения в штат, которым не хватает места в новом лимите: места
+// получают сначала активные сотрудники, затем приглашения в порядке отправки (BR-041, BR-044).
+func (s *Service) revokeInvites(ctx context.Context, db *gorm.DB, actor audit.Actor, centerID int64, limit int, res *Result) error {
+	var active int
+	if err := db.Raw(`SELECT count(*) FROM staff WHERE center_id = ? AND status = 'active'`, centerID).Scan(&active).Error; err != nil {
+		return fmt.Errorf("planlimits: active staff: %w", err)
+	}
+	free := max(limit-active, 0)
+	var ids []int64
+	if err := db.Raw(`SELECT id FROM staff_invites WHERE center_id = ? AND status = 'invited' AND expires_at > now()
+		ORDER BY invited_at, id OFFSET ? FOR UPDATE`, centerID, free).Scan(&ids).Error; err != nil {
+		return fmt.Errorf("planlimits: invites: %w", err)
+	}
+	for _, id := range ids {
+		if err := db.Exec(`UPDATE staff_invites SET status = 'revoked', responded_at = now() WHERE id = ?`, id).Error; err != nil {
+			return fmt.Errorf("planlimits: revoke invite: %w", err)
+		}
+		res.RevokedInvites = append(res.RevokedInvites, id)
+		if err := s.audit.Log(ctx, db, audit.Event{
+			Actor: actor, Action: "staff.invite.revoked", EntityType: "center", EntityID: itoa(centerID),
+			After: map[string]any{"invite": id}, Reason: "Приглашение отозвано: не хватает мест по лимиту тарифа",
+		}); err != nil {
+			return err
 		}
 	}
 	return nil

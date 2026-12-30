@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 )
 
-// Provider абстрагирует платёжный шлюз эквайринга. Реальный провайдер подключается после Q-025.
+// Provider абстрагирует платёжный шлюз эквайринга. Реальный провайдер подключается после выбора (Q-006).
 type Provider interface {
 	// Verify проверяет подпись sig тела body секретом подключения.
 	Verify(secret, body []byte, sig string) bool

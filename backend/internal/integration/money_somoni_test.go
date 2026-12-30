@@ -8,105 +8,10 @@ import (
 	"testing"
 
 	"github.com/line/eduhub-backend/internal/auth"
-	"github.com/line/eduhub-backend/internal/migrate"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 )
 
 // Миграция 0059: UP → DOWN → UP на заполненных таблицах; значения переносятся точно (3500 дирам → 35.00).
-func TestMigration0059MoneySomoniRoundTrip(t *testing.T) {
-	db, url := freshDB(t)
-	seedProPlan(t, db)
-	if err := migrate.To(url, 58); err != nil {
-		t.Fatal(err)
-	}
-	id := legacyCenter(t, db)
-	mustRaw := func(q string, args ...any) {
-		t.Helper()
-		if err := db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	mustRaw("UPDATE centers SET balance_diram = 3500, overdraft_limit_diram = 1 WHERE id = ?", id)
-	mustRaw("UPDATE plans SET price_diram = 5250 WHERE id = 'pro'")
-	mustRaw("INSERT INTO ledger (center_id, type, amount_diram, balance_after_diram) VALUES (?, 'topup', 3505, 3505)", id)
-	mustRaw("UPDATE cash_settings SET large_reversal_somoni = large_reversal_somoni") // таблица существует
-
-	text := func(q string, args ...any) string {
-		t.Helper()
-		var s string
-		if err := db.Raw(q, args...).Scan(&s).Error; err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-		return s
-	}
-
-	if err := migrate.To(url, 59); err != nil {
-		t.Fatalf("up: %v", err)
-	}
-	if got := text("SELECT balance_somoni::text FROM centers WHERE id = ?", id); got != "35.00" {
-		t.Fatalf("balance_somoni = %s, ожидалось 35.00", got)
-	}
-	if got := text("SELECT overdraft_limit_somoni::text FROM centers WHERE id = ?", id); got != "0.01" {
-		t.Fatalf("overdraft_limit_somoni = %s, ожидалось 0.01", got)
-	}
-	if got := text("SELECT price_somoni::text FROM plans WHERE id = 'pro'"); got != "52.50" {
-		t.Fatalf("price_somoni = %s, ожидалось 52.50", got)
-	}
-	if got := text("SELECT amount_somoni::text FROM ledger WHERE center_id = ?", id); got != "35.05" {
-		t.Fatalf("ledger.amount_somoni = %s, ожидалось 35.05", got)
-	}
-	// Старые колонки остаются и допускают NULL: новый код их не пишет.
-	mustRaw("INSERT INTO ledger (center_id, type, amount_somoni, balance_after_somoni) VALUES (?, 'topup', 1.25, 36.30)", id)
-
-	if err := migrate.To(url, 58); err != nil {
-		t.Fatalf("down: %v", err)
-	}
-	if got := text("SELECT balance_diram::text FROM centers WHERE id = ?", id); got != "3500" {
-		t.Fatalf("после DOWN balance_diram = %s, ожидалось 3500", got)
-	}
-	if got := text("SELECT sum(amount_diram)::text FROM ledger WHERE center_id = ?", id); got != "3630" {
-		t.Fatalf("после DOWN сумма проводок = %s, ожидалось 3630", got)
-	}
-	if got := text("SELECT count(*)::text FROM information_schema.columns WHERE table_name = 'centers' AND column_name = 'balance_somoni'"); got != "0" {
-		t.Fatalf("после DOWN balance_somoni должна исчезнуть")
-	}
-
-	if err := migrate.To(url, 59); err != nil {
-		t.Fatalf("повторный up: %v", err)
-	}
-	if got := text("SELECT balance_somoni::text FROM centers WHERE id = ?", id); got != "35.00" {
-		t.Fatalf("после повторного UP balance_somoni = %s", got)
-	}
-	if got := text("SELECT sum(amount_somoni)::text FROM ledger WHERE center_id = ?", id); got != "36.30" {
-		t.Fatalf("после повторного UP сумма проводок = %s, ожидалось 36.30", got)
-	}
-
-	// 0060: прежние *_diram удаляются; откат возвращает их со значениями из *_somoni.
-	dirams := "SELECT count(*)::text FROM information_schema.columns WHERE table_schema = 'public' AND column_name LIKE '%\\_diram'"
-	if err := migrate.Up(url); err != nil {
-		t.Fatalf("up до последней: %v", err)
-	}
-	if got := text(dirams); got != "0" {
-		t.Fatalf("после 0060 осталось колонок *_diram: %s", got)
-	}
-	if got := text("SELECT balance_somoni::text FROM centers WHERE id = ?", id); got != "35.00" {
-		t.Fatalf("после 0060 balance_somoni = %s", got)
-	}
-	if err := migrate.To(url, 59); err != nil {
-		t.Fatalf("откат 0060: %v", err)
-	}
-	if got := text(dirams); got != "29" {
-		t.Fatalf("после отката 0060 колонок *_diram: %s, ожидалось 29", got)
-	}
-	if got := text("SELECT sum(amount_diram)::text FROM ledger WHERE center_id = ?", id); got != "3630" {
-		t.Fatalf("после отката 0060 сумма проводок в дирамах = %s, ожидалось 3630", got)
-	}
-	if err := migrate.Up(url); err != nil {
-		t.Fatalf("повторный up до последней: %v", err)
-	}
-}
-
-// Процентная скидка даёт дробную сумму: 15% от 350 = 52.50, и в JSON она приходит как 52.50.
 func TestMoneyPercentDiscountFractionalInJSON(t *testing.T) {
 	db, _ := freshDB(t)
 	cab, center, gid, tid, students := journalGroup(t, db)

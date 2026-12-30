@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
@@ -13,6 +14,15 @@ import (
 // OpenShiftRequest — тело открытия смены.
 type OpenShiftRequest struct {
 	CashierName string `json:"cashierName"`
+}
+
+// shiftOwner — владелец смены по области роли запроса (BR-038).
+func shiftOwner(ctx context.Context) ShiftOwner {
+	sc, ok := access.From(ctx)
+	if !ok || !sc.Restricted() {
+		return ShiftOwner{}
+	}
+	return ShiftOwner{Restricted: true, BranchID: access.BranchFilter(ctx), AccountID: sc.AccountID}
 }
 
 // OpenShift открывает кассовую смену. Одновременно открыта не более одной смены на центр.
@@ -26,12 +36,15 @@ func (s *Service) OpenShift(ctx context.Context, actor audit.Actor, centerID int
 		if err := writable(center, "открывать смену"); err != nil {
 			return err
 		}
-		if open, err := s.repo.OpenShift(ctx, tx, centerID); err != nil {
+		if open, err := s.repo.OpenShift(ctx, tx, centerID, shiftOwner(ctx)); err != nil {
 			return err
 		} else if open != nil {
 			return apierr.Conflict("Смена уже открыта — закройте её перед открытием новой")
 		}
 		sh := &CashShift{CenterID: centerID, CashierName: req.CashierName, OpenedAt: time.Now().UTC(), Status: ShiftOpen}
+		if sc, ok := access.From(ctx); ok && sc.Restricted() {
+			sh.BranchID, sh.OpenedBy = sc.BranchID, sc.AccountID // смена привязана к филиалу кассира (BR-038)
+		}
 		if err := s.repo.CreateShift(ctx, tx, sh); err != nil {
 			return err
 		}
@@ -57,7 +70,7 @@ func (s *Service) CloseShift(ctx context.Context, actor audit.Actor, centerID, s
 		if err != nil {
 			return err
 		}
-		sh, err := s.repo.FindShift(ctx, tx, centerID, shiftID)
+		sh, err := s.repo.FindShift(ctx, tx, centerID, access.BranchFilter(ctx), shiftID)
 		if err != nil {
 			return err
 		}
@@ -99,7 +112,7 @@ func (s *Service) CurrentShift(ctx context.Context, centerID int64) (*ShiftDTO, 
 	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
 		return nil, err
 	}
-	open, err := s.repo.OpenShift(ctx, s.db, centerID)
+	open, err := s.repo.OpenShift(ctx, s.db, centerID, shiftOwner(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +125,7 @@ func (s *Service) CurrentShift(ctx context.Context, centerID int64) (*ShiftDTO, 
 
 // GetShift возвращает Z-отчёт смены на текущий момент.
 func (s *Service) GetShift(ctx context.Context, centerID, shiftID int64) (ZReport, error) {
-	sh, err := s.repo.FindShift(ctx, s.db, centerID, shiftID)
+	sh, err := s.repo.FindShift(ctx, s.db, centerID, access.BranchFilter(ctx), shiftID)
 	if err != nil {
 		return ZReport{}, err
 	}

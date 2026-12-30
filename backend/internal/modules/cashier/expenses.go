@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
@@ -50,6 +51,9 @@ func (s *Service) AddExpense(ctx context.Context, actor audit.Actor, centerID in
 			CenterID: centerID, Category: category, AmountDiram: req.Amount, Note: req.Note,
 			SpentOn: spentOn, Status: ExpenseActive, RecordedBy: actorUID(actor), CreatedAt: time.Now().UTC(),
 		}
+		if sc, ok := access.From(ctx); ok && sc.Restricted() {
+			e.BranchID = sc.BranchID // расход администратора принадлежит его филиалу (BR-038)
+		}
 		if err := s.repo.CreateExpense(ctx, tx, e); err != nil {
 			return err
 		}
@@ -72,7 +76,7 @@ func (s *Service) ListExpenses(ctx context.Context, centerID int64, period, stat
 	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
 		return ExpenseListDTO{}, err
 	}
-	es, err := s.repo.Expenses(ctx, centerID)
+	es, err := s.repo.Expenses(ctx, centerID, access.BranchFilter(ctx))
 	if err != nil {
 		return ExpenseListDTO{}, err
 	}
@@ -103,7 +107,7 @@ func (s *Service) ReverseExpense(ctx context.Context, actor audit.Actor, centerI
 		if err != nil {
 			return err
 		}
-		e, err := s.repo.FindExpense(ctx, tx, centerID, id)
+		e, err := s.repo.FindExpense(ctx, tx, centerID, access.BranchFilter(ctx), id)
 		if err != nil {
 			return err
 		}

@@ -231,7 +231,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 		}
 
 		// Понижение на более дешёвый платный тариф — запланировать на конец оплаченного периода
-		// (Q-003, PLT-TRF-020): текущий период дорабатывается по старой цене, счёт сейчас не выставляется,
+		// (PLT-TRF-020): текущий период дорабатывается по старой цене, счёт сейчас не выставляется,
 		// пересчёта и возврата нет. Планировщик переключит тариф по истечении периода.
 		if center.PlanPriceDiram > 0 && plan.PriceDiram < center.PlanPriceDiram {
 			if req.PayFromBalance || req.DeferPayment {
@@ -296,7 +296,7 @@ func (s *Service) RequestPlanChange(ctx context.Context, actor audit.Actor, cent
 			if err := s.repo.AddEvent(ctx, tx, Event{InvoiceID: inv.ID, Type: "deferred", ActorName: actor.Name, ActorRole: actor.Role, Text: "Тариф изменён до оплаты по решению SuperAdmin; оплата ожидается до " + due}); err != nil {
 				return PlanChangeResponse{}, err
 			}
-			// Отсрочка даёт 7-дневный льготный срок на оплату (Q-004, PLT-TRF-030, BR-034): expires_at = now,
+			// Отсрочка даёт 7-дневный льготный срок на оплату (PLT-TRF-030, BR-034): expires_at = now,
 			// поэтому подписка сразу в grace (доступ сохранён, срок = 7 дней). Если счёт не оплачен в срок,
 			// планировщик (SubscriptionJob) переведёт центр в «только чтение» и далее в блокировку.
 			expires := time.Now().UTC()
@@ -410,7 +410,7 @@ func (s *Service) setPlan(ctx context.Context, tx *gorm.DB, c *CenterInfo, p *Pl
 }
 
 // ApplyScheduledDowngrade применяет запланированное понижение тарифа, когда оплаченный период истёк
-// (Q-003, PLT-TRF-020): переключает центр на дешёвый тариф, снимает расписание и отменяет открытые
+// (PLT-TRF-020): переключает центр на дешёвый тариф, снимает расписание и отменяет открытые
 // счета на продление старого тарифа. Срок подписки не продлевается — дальше продление по новой цене.
 // Идемпотентно: нет расписания или период ещё не истёк — ничего не делает. Вызывает планировщик.
 func (s *Service) ApplyScheduledDowngrade(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (bool, error) {

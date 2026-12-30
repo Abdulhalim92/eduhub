@@ -9,7 +9,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/journal"
 )
 
-// TestAutoCoinRulesNightly — ночное исполнение автоправил баллов (Q-019, CTR-CIN-010): ученику со
+// TestAutoCoinRulesNightly — ночное исполнение автоправил баллов (CTR-CIN-010): ученику со
 // средним баллом за тесты месяца не ниже порога начисляется награда один раз за месяц; ниже порога —
 // не начисляется; повторный прогон идемпотентен.
 func TestAutoCoinRulesNightly(t *testing.T) {
@@ -25,8 +25,8 @@ func TestAutoCoinRulesNightly(t *testing.T) {
 	// Тест группы и сдачи этого месяца: students[0] 90% (≥80), students[1] 60% (<80).
 	test := &journal.Test{CenterID: center, GroupID: &gid, Title: "Тест", Questions: []journal.Question{}, CreatedAt: now}
 	mustExec(t, db, test)
-	mustExec(t, db, &journal.TestSubmission{TestID: test.ID, StudentID: students[0], Answers: []int{}, ScorePct: 90, GradedAt: now})
-	mustExec(t, db, &journal.TestSubmission{TestID: test.ID, StudentID: students[1], Answers: []int{}, ScorePct: 60, GradedAt: now})
+	mustExec(t, db, &journal.TestSubmission{TestID: test.ID, StudentID: students[0], Answers: []journal.Answer{}, ScorePct: 90, GradedAt: now})
+	mustExec(t, db, &journal.TestSubmission{TestID: test.ID, StudentID: students[1], Answers: []journal.Answer{}, ScorePct: 60, GradedAt: now})
 
 	n, err := cash.RunAutoCoinRules(ctx, actor(), center, now)
 	if err != nil || n != 1 {

@@ -18,7 +18,7 @@ type autoRule struct {
 	Coin      int    `gorm:"column:coin"`
 }
 
-// activeGroupCoinRules возвращает активные автоправила области «группа» центра (CTR-CIN-010, Q-019).
+// activeGroupCoinRules возвращает активные автоправила области «группа» центра (CTR-CIN-010).
 func (r *Repository) activeGroupCoinRules(ctx context.Context, centerID int64) ([]autoRule, error) {
 	var out []autoRule
 	err := r.db.WithContext(ctx).Table("coin_rules").
@@ -32,7 +32,7 @@ func (r *Repository) activeGroupCoinRules(ctx context.Context, centerID int64) (
 }
 
 // studentsMeetingTestAvg возвращает id активных учеников центра (состоящих в группе), чей средний
-// score_pct сданных за период [from, to) тестов своей группы не ниже threshold (CTR-CIN-010, Q-019).
+// score_pct сданных за период [from, to) тестов своей группы не ниже threshold (CTR-CIN-010).
 func (r *Repository) studentsMeetingTestAvg(ctx context.Context, centerID int64, from, to time.Time, threshold int) ([]int64, error) {
 	var ids []int64
 	err := r.db.WithContext(ctx).
@@ -63,8 +63,7 @@ func (r *Repository) insertCoinRuleGrant(ctx context.Context, tx *gorm.DB, cente
 	return res.RowsAffected == 1, nil
 }
 
-// RunAutoCoinRules исполняет активные автоправила баллов области «группа» за текущий месяц (CTR-CIN-010,
-// Q-019): ученику, чей средний балл за тесты месяца не ниже порога правила, один раз за месяц начисляется
+// RunAutoCoinRules исполняет активные автоправила баллов области «группа» за текущий месяц (CTR-CIN-010): ученику, чей средний балл за тесты месяца не ниже порога правила, один раз за месяц начисляется
 // награда. Идемпотентно (coin_rule_grants). Вызывается планировщиком ночью. Возвращает число начислений.
 func (s *Service) RunAutoCoinRules(ctx context.Context, actor audit.Actor, centerID int64, now time.Time) (int, error) {
 	period := now.Format("2006-01")

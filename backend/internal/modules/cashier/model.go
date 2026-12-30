@@ -70,11 +70,21 @@ func (PointLot) TableName() string { return "point_lots" }
 // TableName задаёт имя таблицы для GORM.
 func (CashSettings) TableName() string { return "cash_settings" }
 
+// ShiftOwner — чья открытая смена ищется: Restricted — кассир или администратор филиала (смена его филиала,
+// открытая им; BranchID — значение access.BranchFilter); иначе — общая смена центра без филиала.
+type ShiftOwner struct {
+	Restricted bool
+	BranchID   *int64
+	AccountID  *int64
+}
+
 // CashShift — кассовая смена.
 type CashShift struct {
 	ID          int64      `gorm:"column:id;primaryKey"`
 	CenterID    int64      `gorm:"column:center_id"`
 	CashierName string     `gorm:"column:cashier_name"`
+	BranchID    *int64     `gorm:"column:branch_id"`
+	OpenedBy    *int64     `gorm:"column:opened_by"`
 	OpenedAt    time.Time  `gorm:"column:opened_at"`
 	ClosedAt    *time.Time `gorm:"column:closed_at"`
 	Status      string     `gorm:"column:status"`
@@ -161,6 +171,7 @@ type Expense struct {
 	ReversalReason string       `gorm:"column:reversal_reason"`
 	ReversedAt     *time.Time   `gorm:"column:reversed_at"`
 	RecordedBy     *int64       `gorm:"column:recorded_by"`
+	BranchID       *int64       `gorm:"column:branch_id"`
 	CreatedAt      time.Time    `gorm:"column:created_at"`
 }
 
@@ -253,7 +264,49 @@ type SalaryPayout struct {
 	AmountDiram money.Somoni `gorm:"column:amount_somoni"`
 	PaidBy      string       `gorm:"column:paid_by"`
 	PaidAt      time.Time    `gorm:"column:paid_at"`
+	// Подтверждение выплаты (CTR-PAY-040, BR-054): способ, номер транзакции (безнал) или расписка (наличные).
+	Method      string `gorm:"column:method"`
+	TxNo        string `gorm:"column:tx_no"`
+	ReceiptNote string `gorm:"column:receipt_note"`
+	ProofFileID *int64 `gorm:"column:proof_file_id"`
 }
 
 // TableName задаёт имя таблицы для GORM.
 func (SalaryPayout) TableName() string { return "salary_payouts" }
+
+// Способы получения и выплаты зарплаты (CTR-PAY-040).
+const (
+	PayoutCard   = "card"   // банковская карта
+	PayoutWallet = "wallet" // электронный кошелёк
+	PayoutBank   = "bank"   // банковский перевод
+	PayoutCash   = "cash"   // наличные в центре
+)
+
+var payoutMethods = map[string]bool{PayoutCard: true, PayoutWallet: true, PayoutBank: true, PayoutCash: true}
+
+// Статусы месяца зарплаты для преподавателя: «Начислено» (месяц идёт), «К выплате», «Частично», «Выплачено».
+const (
+	MonthAccrued = "accrued"
+	MonthToPay   = "to_pay"
+	MonthPartial = "partial"
+	MonthPaid    = "paid"
+)
+
+// PayoutMethod — строка staff_payout_methods.
+type PayoutMethod struct {
+	CenterID       int64     `gorm:"column:center_id;primaryKey"`
+	StaffID        int64     `gorm:"column:staff_id;primaryKey"`
+	Method         string    `gorm:"column:method"`
+	RequisitesEnc  []byte    `gorm:"column:requisites_enc"`
+	RequisitesMask string    `gorm:"column:requisites_mask"`
+	UpdatedAt      time.Time `gorm:"column:updated_at"`
+}
+
+// TableName задаёт имя таблицы.
+func (PayoutMethod) TableName() string { return "staff_payout_methods" }
+
+// lastPayout — способ и время последней выплаты за месяц.
+type lastPayout struct {
+	Method string     `gorm:"column:method"`
+	PaidAt *time.Time `gorm:"column:paid_at"`
+}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/pkg/apierr"
@@ -50,7 +51,7 @@ func (s *Service) GenerateMonthlyCharges(ctx context.Context, actor audit.Actor,
 		if err != nil {
 			return err
 		}
-		rows, err := s.repo.ActiveStudentsWithGroup(ctx, tx, centerID)
+		rows, err := s.repo.ActiveStudentsWithGroup(ctx, tx, centerID, access.BranchFilter(ctx))
 		if err != nil {
 			return err
 		}
@@ -112,12 +113,12 @@ func (s *Service) CreateCharge(ctx context.Context, actor audit.Actor, centerID 
 		if err != nil {
 			return err
 		}
-		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, req.StudentID); err != nil {
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), req.StudentID); err != nil {
 			return err
 		} else if !ok {
 			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
 		}
-		if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, req.GroupID); err != nil {
+		if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, access.BranchFilter(ctx), req.GroupID); err != nil {
 			return err
 		} else if !ok {
 			return apierr.Field("Группа не найдена в этом центре", "groupId", "Неизвестная группа")
@@ -156,7 +157,7 @@ func (s *Service) CorrectCharge(ctx context.Context, actor audit.Actor, centerID
 		if err != nil {
 			return err
 		}
-		c, err := s.repo.FindCharge(ctx, tx, centerID, chargeID)
+		c, err := s.repo.FindCharge(ctx, tx, centerID, access.BranchFilter(ctx), chargeID)
 		if err != nil {
 			return err
 		}
@@ -195,13 +196,13 @@ func (s *Service) TransferDebt(ctx context.Context, actor audit.Actor, centerID,
 		if err := writable(center, "переносить долг"); err != nil {
 			return err
 		}
-		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID); err != nil {
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), studentID); err != nil {
 			return err
 		} else if !ok {
 			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
 		}
 		for _, gid := range []int64{fromGroupID, toGroupID} {
-			if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, gid); err != nil {
+			if ok, err := s.repo.GroupInCenter(ctx, tx, centerID, access.BranchFilter(ctx), gid); err != nil {
 				return err
 			} else if !ok {
 				return apierr.Field("Группа не найдена в этом центре", "groupId", "Неизвестная группа")
@@ -282,7 +283,7 @@ func (s *Service) ListCharges(ctx context.Context, centerID, studentID int64, pe
 		}
 		pp = &m
 	}
-	charges, err := s.repo.Charges(ctx, centerID, studentID, pp)
+	charges, err := s.repo.Charges(ctx, centerID, access.BranchFilter(ctx), studentID, pp)
 	if err != nil {
 		return nil, err
 	}

@@ -128,7 +128,7 @@ func (s *Service) TopUp(ctx context.Context, actor audit.Actor, centerID int64, 
 	})
 }
 
-// SetOverdraft отключён: в первой версии овердрафт не предоставляется (Q-002, PLT-BAL-050).
+// SetOverdraft отключён: в первой версии овердрафт не предоставляется (PLT-BAL-050).
 // Лимит фиксирован 0, изменение недоступно; механизм сохранён в модели (колонка, DTO) на будущее.
 func (s *Service) SetOverdraft(_ context.Context, _ audit.Actor, _ int64, _ SetOverdraftRequest) (centers.DTO, error) {
 	return centers.DTO{}, apierr.Conflict("Овердрафт отключён: изменение лимита недоступно")
@@ -140,9 +140,9 @@ type ReverseRequest struct {
 	Reason  string `json:"reason"`
 }
 
-// ReverseTopUp сторнирует ошибочное пополнение баланса (PLT-BAL-030, BR-010, Q-033): обязательная
+// ReverseTopUp сторнирует ошибочное пополнение баланса (PLT-BAL-030, BR-010): обязательная
 // причина, сторнирующая проводка, исходная запись сохраняется. Платформенный актор — SuperAdmin
-// (отдельные роли «Финансы»/владелец платформы не моделируются, Q-031). Идемпотентно.
+// (отдельные роли «Финансы»/владелец платформы не моделируются). Идемпотентно.
 func (s *Service) ReverseTopUp(ctx context.Context, actor audit.Actor, centerID int64, req ReverseRequest, idemKey string) (centers.DTO, error) {
 	reason := strings.TrimSpace(req.Reason)
 	if len([]rune(reason)) < 5 {

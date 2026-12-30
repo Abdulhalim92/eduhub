@@ -14,7 +14,6 @@ type Modules struct {
 	Payroll   bool `json:"payroll"`
 	Inventory bool `json:"inventory"`
 	CRM       bool `json:"crm"`
-	Geo       bool `json:"geo"`
 }
 
 // DTO — тариф для ответа (planDto): план + isFree, centers, mrr.
@@ -75,7 +74,6 @@ func toDTO(p Plan, centers int) DTO {
 			Payroll:   p.ModulePayroll,
 			Inventory: p.ModuleInventory,
 			CRM:       p.ModuleCRM,
-			Geo:       p.ModuleGeo,
 		},
 		Active:  p.Active,
 		IsFree:  p.PriceDiram == 0,

@@ -15,7 +15,7 @@ func (f *fakeReminder) SendInvoiceReminder(_ context.Context, _ int64, _, invoic
 	return true, nil
 }
 
-// TestInvoiceRemindersOverdue — напоминания по просроченным счетам (PLT-BIL-060, Q-012): просроченный
+// TestInvoiceRemindersOverdue — напоминания по просроченным счетам (PLT-BIL-060): просроченный
 // счёт напоминается раз в сутки (событие в истории + вызов отправителя); не просроченный — нет; повтор
 // в тот же день идемпотентен.
 func TestInvoiceRemindersOverdue(t *testing.T) {

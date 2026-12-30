@@ -3,12 +3,13 @@ package journal
 import (
 	"context"
 	"fmt"
-	"github.com/line/eduhub-backend/internal/idempotency"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
+	"github.com/line/eduhub-backend/internal/idempotency"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
 )
@@ -50,7 +51,7 @@ func (s *Service) SetBudget(ctx context.Context, centerID, groupID int64, req Bu
 		if err := writable(center, "задавать бюджет баллов"); err != nil {
 			return err
 		}
-		if _, err := s.repo.Group(ctx, tx, centerID, groupID); err != nil {
+		if _, err := s.repo.Group(ctx, tx, centerID, access.BranchFilter(ctx), groupID); err != nil {
 			return err
 		}
 		if req.Period != "week" && req.Period != "month" {
@@ -75,7 +76,7 @@ func (s *Service) SetBudget(ctx context.Context, centerID, groupID int64, req Bu
 
 // GetBudget возвращает бюджет группы и остаток за период.
 func (s *Service) GetBudget(ctx context.Context, centerID, groupID int64) (BudgetDTO, error) {
-	if _, err := s.repo.Group(ctx, s.db, centerID, groupID); err != nil {
+	if _, err := s.repo.Group(ctx, s.db, centerID, access.BranchFilter(ctx), groupID); err != nil {
 		return BudgetDTO{}, err
 	}
 	b, err := s.repo.Budget(ctx, s.db, groupID)
@@ -154,7 +155,7 @@ func (s *Service) grantPointsTx(ctx context.Context, tx *gorm.DB, actor audit.Ac
 		if err := writable(center, "начислять баллы"); err != nil {
 			return err
 		}
-		if _, err := s.repo.Group(ctx, tx, centerID, groupID); err != nil {
+		if _, err := s.repo.Group(ctx, tx, centerID, access.BranchFilter(ctx), groupID); err != nil {
 			return err
 		}
 		fields := map[string]string{}

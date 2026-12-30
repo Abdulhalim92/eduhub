@@ -450,7 +450,7 @@ func (s *Service) applyRenewal(ctx context.Context, tx *gorm.DB, inv *Invoice, a
 }
 
 // applyDeferredPaid закрывает отсрочённую смену тарифа оплатой: тариф уже действует, а оплата
-// открывает полный оплаченный период на 30 дней (Q-004). Если центр уже ушёл в «только чтение» или
+// открывает полный оплаченный период на 30 дней. Если центр уже ушёл в «только чтение» или
 // блокировку из-за просрочки отсрочки, оплата возвращает полный доступ (BR-034).
 func (s *Service) applyDeferredPaid(ctx context.Context, tx *gorm.DB, inv *Invoice, actor audit.Actor) error {
 	newExpires := time.Now().UTC().AddDate(0, 0, subscriptionDays)

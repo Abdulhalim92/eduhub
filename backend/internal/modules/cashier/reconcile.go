@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"gorm.io/gorm"
@@ -20,7 +21,7 @@ func (s *Service) Reconcile(ctx context.Context, actor audit.Actor, centerID, pa
 		if err != nil {
 			return err
 		}
-		p, err := s.repo.FindPayment(ctx, tx, centerID, paymentID)
+		p, err := s.repo.FindPayment(ctx, tx, centerID, access.BranchFilter(ctx), paymentID)
 		if err != nil {
 			return err
 		}

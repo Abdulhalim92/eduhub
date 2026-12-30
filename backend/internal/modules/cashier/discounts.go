@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/line/eduhub-backend/internal/access"
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
@@ -228,7 +229,7 @@ func (s *Service) AssignDiscount(ctx context.Context, actor audit.Actor, centerI
 		if err != nil {
 			return err
 		}
-		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID); err != nil {
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), studentID); err != nil {
 			return err
 		} else if !ok {
 			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
@@ -268,7 +269,7 @@ func (s *Service) RevokeDiscount(ctx context.Context, actor audit.Actor, centerI
 		if err != nil {
 			return err
 		}
-		a, err := s.repo.FindAssignment(ctx, tx, centerID, assignmentID)
+		a, err := s.repo.FindAssignment(ctx, tx, centerID, access.BranchFilter(ctx), assignmentID)
 		if err != nil {
 			return err
 		}
@@ -311,7 +312,7 @@ func (s *Service) AssignFamilyDiscount(ctx context.Context, actor audit.Actor, c
 		if err != nil {
 			return err
 		}
-		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, studentID); err != nil {
+		if _, ok, err := s.repo.StudentInCenter(ctx, tx, centerID, access.BranchFilter(ctx), studentID); err != nil {
 			return err
 		} else if !ok {
 			return apierr.Field("Ученик не найден в этом центре", "studentId", "Неизвестный ученик")
@@ -358,6 +359,11 @@ func (s *Service) AssignFamilyDiscount(ctx context.Context, actor audit.Actor, c
 func (s *Service) ListStudentDiscounts(ctx context.Context, centerID, studentID int64) ([]AssignmentDTO, error) {
 	if _, err := s.repo.Center(ctx, s.db, centerID); err != nil {
 		return nil, err
+	}
+	if _, ok, err := s.repo.StudentInCenter(ctx, s.db, centerID, access.BranchFilter(ctx), studentID); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, apierr.NotFound("Ученик не найден")
 	}
 	rows, err := s.repo.StudentAssignments(ctx, centerID, studentID)
 	if err != nil {
@@ -487,9 +493,9 @@ func (r *Repository) FamilyStudentIDs(ctx context.Context, tx *gorm.DB, centerID
 }
 
 // FindAssignment возвращает назначение центра или NOT_FOUND.
-func (r *Repository) FindAssignment(ctx context.Context, tx *gorm.DB, centerID, id int64) (*DiscountAssignment, error) {
+func (r *Repository) FindAssignment(ctx context.Context, tx *gorm.DB, centerID int64, branchID *int64, id int64) (*DiscountAssignment, error) {
 	var a DiscountAssignment
-	res := tx.WithContext(ctx).Where("id = ? AND center_id = ?", id, centerID).Limit(1).Find(&a)
+	res := visibleStudentRows(tx.WithContext(ctx), branchID, "student_id").Where("id = ? AND center_id = ?", id, centerID).Limit(1).Find(&a)
 	if res.Error != nil {
 		return nil, fmt.Errorf("cashier: find assignment: %w", res.Error)
 	}

@@ -260,11 +260,11 @@ func applyModules(p *Plan, m *Modules) {
 	if m == nil {
 		return
 	}
-	p.ModulePayroll, p.ModuleInventory, p.ModuleCRM, p.ModuleGeo = m.Payroll, m.Inventory, m.CRM, m.Geo
+	p.ModulePayroll, p.ModuleInventory, p.ModuleCRM = m.Payroll, m.Inventory, m.CRM
 }
 
 func modulesOf(p Plan) Modules {
-	return Modules{Payroll: p.ModulePayroll, Inventory: p.ModuleInventory, CRM: p.ModuleCRM, Geo: p.ModuleGeo}
+	return Modules{Payroll: p.ModulePayroll, Inventory: p.ModuleInventory, CRM: p.ModuleCRM}
 }
 
 func snapshot(p Plan) map[string]any {

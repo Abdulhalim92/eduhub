@@ -9,7 +9,7 @@ import (
 	"github.com/line/eduhub-backend/pkg/apierr"
 )
 
-// TestPayWithPointsMonthlyCap50 — баллами можно закрыть не более 50% стоимости месяца (Q-029, BR-030),
+// TestPayWithPointsMonthlyCap50 — баллами можно закрыть не более 50% стоимости месяца (BR-030),
 // лимит кумулятивный по начислению.
 func TestPayWithPointsMonthlyCap50(t *testing.T) {
 	db, _ := freshDB(t)
@@ -39,7 +39,7 @@ func TestPayWithPointsMonthlyCap50(t *testing.T) {
 	}
 }
 
-// TestPurgePointHistory24Months — очистка истории баллов (Q-029, BR-030): удаляются только
+// TestPurgePointHistory24Months — очистка истории баллов (BR-030): удаляются только
 // потреблённые лоты (remaining = 0) старше 24 месяцев; активные и недавние сохраняются.
 func TestPurgePointHistory24Months(t *testing.T) {
 	db, _ := freshDB(t)

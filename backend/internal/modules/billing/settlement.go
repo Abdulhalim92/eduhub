@@ -13,13 +13,13 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Статусы запроса на пополнение баланса (Q-018).
+// Статусы запроса на пополнение баланса.
 const (
 	TopUpPending  = "pending"
 	TopUpResolved = "resolved"
 )
 
-// TopUpRequest — запрос центра на пополнение баланса на платформе (PLT-BAL-030, CTR-STL-010, Q-018).
+// TopUpRequest — запрос центра на пополнение баланса на платформе (PLT-BAL-030, CTR-STL-010).
 // Фактическое пополнение выполняет платформа (finance.TopUp); запрос затем закрывается резолвом.
 type TopUpRequest struct {
 	ID          int64        `gorm:"column:id;primaryKey"`
@@ -130,7 +130,7 @@ func (s *Service) OwnerPayOnline(ctx context.Context, centerID int64, invID, ide
 }
 
 // OwnerPayFromBalance — центр оплачивает свой открытый счёт списанием со своего баланса на платформе
-// (Q-018, CTR-STL-010). Проверяет принадлежность; списание ниже нуля запрещено (овердрафт отключён).
+// (CTR-STL-010). Проверяет принадлежность; списание ниже нуля запрещено (овердрафт отключён).
 func (s *Service) OwnerPayFromBalance(ctx context.Context, actor audit.Actor, centerID int64, invID, idemKey string) (InvoiceDTO, error) {
 	if err := s.assertInvoiceBelongs(ctx, invID, centerID); err != nil {
 		return InvoiceDTO{}, err
@@ -144,7 +144,7 @@ type TopUpRequestInput struct {
 	Note   string       `json:"note"`
 }
 
-// RequestTopUp создаёт запрос центра на пополнение баланса (Q-018, CTR-STL-010): фактическое
+// RequestTopUp создаёт запрос центра на пополнение баланса (CTR-STL-010): фактическое
 // пополнение выполняет платформа (PLT-BAL-030), запрос фиксируется в журнале аудита.
 func (s *Service) RequestTopUp(ctx context.Context, actor audit.Actor, centerID int64, in TopUpRequestInput) (TopUpRequestDTO, error) {
 	if in.Amount < money.FromDirams(1) || in.Amount > money.FromSomoni(1_000_000) {
