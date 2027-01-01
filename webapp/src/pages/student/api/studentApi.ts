@@ -1,18 +1,14 @@
-/* Кабинет ученика (LRN-PRN-030, LRN-PRN-040): расписание, материалы, тесты, баллы, долг и квитанции, оплата месяца баллами, оценка уроков.
+/* Кабинет ученика (LRN-PRN-030): расписание, материалы, тесты, баллы, долг и квитанции, оплата месяца баллами.
    Сервер берёт ученика и центр из токена; заблокированному ученику отвечает FORBIDDEN «Доступ закрыт». */
 import { baseApi } from '@/api/baseApi'
-import type {
-  Charge,
-  FinanceResponse,
-  MaterialsResponse,
-  NpsRequest,
-  PayPointsRequest,
-  PointsResponse,
-  ScheduleResponse,
-  SubmitResult,
-  TestDetail,
-  TestListItem,
-} from './types'
+import { idempotencyHeader } from '@/lib/idempotency'
+import type { Charge, FinanceResponse, PayPointsRequest, PointsResponse, ScheduleResponse } from '@/pages/learner/types'
+import type { HomeworkListArgs, LearnerHomeworkPage, MySubmission } from '@/pages/learner/homework/types'
+import type { RewardCatalog, RewardOrder } from '@/pages/learner/rewards/types'
+import type { RateRequest, Rating } from '@/pages/learner/ratings/types'
+import type { Reaction, StoriesPage, Story } from '@/pages/learner/stories/types'
+import type { MyAchievement } from '@/pages/learner/achievements/AchievementsCard'
+import type { MaterialsResponse, SubmitAnswer, SubmitResult, TestDetail, TestListItem } from './types'
 
 export const studentApi = baseApi.injectEndpoints({
   endpoints: build => ({
@@ -32,9 +28,32 @@ export const studentApi = baseApi.injectEndpoints({
       query: id => `/me/tests/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'Tests', id }],
     }),
-    submitTest: build.mutation<SubmitResult, { id: number; answers: number[] }>({
+    /** Задания группы с моей сдачей: фильтр show (all, todo, review, done), порядок и счётчики — на сервере, по 10. */
+    myHomeworks: build.query<LearnerHomeworkPage, HomeworkListArgs>({
+      query: ({ show, page }) => ({ url: '/me/homeworks', params: { show, page, pageSize: 10 } }),
+      transformResponse: (r: LearnerHomeworkPage) => ({ ...r, items: r.items ?? [] }),
+      providesTags: ['MyHomework'],
+    }),
+    /** Временная ссылка на файл своей сдачи (BR-058). */
+    myHomeworkFileUrl: build.mutation<{ url: string }, { hid: number; fid: number }>({
+      query: ({ hid, fid }) => `/me/homeworks/${hid}/files/${fid}`,
+    }),
+    /** Сдача (BR-047): до проверки можно сдать заново — учитывается последняя. 409 (срок, проверено) тоже обновляет список. */
+    submitHomework: build.mutation<MySubmission, { id: number; text: string; fileIds: number[] }>({
+      query: ({ id, ...body }) => ({ url: `/me/homeworks/${id}/submit`, method: 'POST', body }),
+      invalidatesTags: (_r, e) => (e && (e as { status?: number }).status !== 409 ? [] : ['MyHomework']),
+    }),
+    /** Запрос загрузки файла сдачи: id файла и предподписанная ссылка на PUT (живёт 15 минут). */
+    requestUpload: build.mutation<{ fileId: number; uploadUrl: string }, { name: string; contentType: string; sizeBytes: number }>({
+      query: body => ({ url: '/me/files', method: 'POST', body: { kind: 'homework', ...body } }),
+    }),
+    confirmUpload: build.mutation<unknown, number>({
+      query: fid => ({ url: `/me/files/${fid}/confirm`, method: 'POST' }),
+    }),
+    submitTest: build.mutation<SubmitResult, { id: number; answers: SubmitAnswer[] }>({
       query: ({ id, answers }) => ({ url: `/me/tests/${id}/submit`, method: 'POST', body: { answers } }),
-      invalidatesTags: (_r, e, { id }) => (e ? [] : ['Tests', { type: 'Tests', id }]),
+      // 409 (уже сдан, срок прошёл) тоже обновляет тест: экран покажет сданный результат вместо формы
+      invalidatesTags: (_r, e, { id }) => (e && (e as { status?: number }).status !== 409 ? [] : ['Tests', { type: 'Tests', id }]),
     }),
     myPoints: build.query<PointsResponse, void>({
       query: () => '/me/points',
@@ -50,19 +69,63 @@ export const studentApi = baseApi.injectEndpoints({
       providesTags: ['Charges'],
     }),
     /** Оплата месяца своими баллами. Ученик деньгами не платит (BR-036): платёж вносит центр. */
-    payWithPoints: build.mutation<unknown, PayPointsRequest>({
-      query: body => ({ url: '/me/charges/pay-points', method: 'POST', body }),
-      invalidatesTags: (_r, e) => (e ? [] : ['Charges', 'Points', 'Finance']),
+    myRewards: build.query<RewardCatalog, void>({
+      query: () => '/me/rewards',
+      transformResponse: (r: RewardCatalog) => ({ ...r, items: r.items ?? [] }),
+      providesTags: ['Rewards'],
     }),
-    /** Ежемесячная оценка уроков; повтор в том же месяце — CONFLICT. */
-    sendNps: build.mutation<unknown, NpsRequest>({
-      query: body => ({ url: '/me/nps', method: 'POST', body }),
+    myRewardOrders: build.query<RewardOrder[], void>({
+      query: () => '/me/reward-orders',
+      transformResponse: (r: { items: RewardOrder[] | null }) => r.items ?? [],
+      providesTags: ['RewardOrders'],
+    }),
+    /** Обмен баллов на награду (BR-055). Повтор с тем же Idempotency-Key возвращает прежний заказ и не списывает баллы дважды. */
+    redeemReward: build.mutation<RewardOrder, { rid: number; idempotencyKey: string }>({
+      query: ({ rid, idempotencyKey }) => ({ url: `/me/rewards/${rid}/redeem`, method: 'POST', headers: idempotencyHeader(idempotencyKey) }),
+      invalidatesTags: (_r, e) => (e && (e as { status?: number }).status !== 409 ? [] : ['Rewards', 'RewardOrders', 'Points']),
+    }),
+    myRatings: build.query<Rating[], void>({
+      query: () => '/me/ratings',
+      transformResponse: (r: { items: Rating[] | null }) => r.items ?? [],
+      providesTags: ['Ratings'],
+    }),
+    /** Оценка один раз на объект (BR-051): повтор — 409 «Вы уже оценили»; список обновляется и после 409. */
+    rate: build.mutation<Rating, RateRequest>({
+      query: body => ({ url: '/me/ratings', method: 'POST', body }),
+      invalidatesTags: (_r, e) => (e && (e as { status?: number }).status !== 409 ? [] : ['Ratings']),
+    }),
+    /** Истории уроков группы ученика, новые сверху, по 10. */
+    myStories: build.query<StoriesPage, number>({
+      query: page => ({ url: '/me/stories', params: { page, pageSize: 10 } }),
+      transformResponse: (r: StoriesPage) => ({ ...r, items: r.items ?? [] }),
+      providesTags: ['Stories'],
+    }),
+    /** Реакция на историю урока (одна от аккаунта): reaction — поставить или заменить, null — снять. */
+    reactStory: build.mutation<Story, { storyId: number; reaction: Reaction | null }>({
+      query: ({ storyId, reaction }) =>
+        reaction ? { url: `/me/stories/${storyId}/reaction`, method: 'PUT', body: { reaction } } : { url: `/me/stories/${storyId}/reaction`, method: 'DELETE' },
+      invalidatesTags: ['Stories'],
+    }),
+    /** Достижения ученика за все месяцы (BR-052). */
+    myAchievements: build.query<MyAchievement[], void>({
+      query: () => '/me/achievements',
+      transformResponse: (r: { items: MyAchievement[] | null }) => r.items ?? [],
+      providesTags: ['Achievements'],
+    }),
+    payWithPoints: build.mutation<unknown, PayPointsRequest & { idempotencyKey: string }>({
+      query: ({ idempotencyKey, ...body }) => ({ url: '/me/charges/pay-points', method: 'POST', body, headers: idempotencyHeader(idempotencyKey) }),
+      invalidatesTags: (_r, e) => (e ? [] : ['Charges', 'Points', 'Finance']),
     }),
   }),
 })
 
 export const {
   useMyScheduleQuery,
+  useMyHomeworksQuery,
+  useMyHomeworkFileUrlMutation,
+  useSubmitHomeworkMutation,
+  useRequestUploadMutation,
+  useConfirmUploadMutation,
   useMyMaterialsQuery,
   useMyTestsQuery,
   useMyTestQuery,
@@ -71,5 +134,12 @@ export const {
   useMyFinanceQuery,
   useMyChargesQuery,
   usePayWithPointsMutation,
-  useSendNpsMutation,
+  useMyRewardsQuery,
+  useMyRewardOrdersQuery,
+  useRedeemRewardMutation,
+  useMyRatingsQuery,
+  useRateMutation,
+  useMyStoriesQuery,
+  useReactStoryMutation,
+  useMyAchievementsQuery,
 } = studentApi

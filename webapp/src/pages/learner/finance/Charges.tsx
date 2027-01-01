@@ -1,6 +1,7 @@
 /* Начисления по месяцам: стоимость, скидка, оплачено, остаток и статус; фильтр «Все / К оплате», по 10 на странице.
-   Неоплаченный месяц можно частично закрыть баллами (CTR-FIN-030). */
-import { useState } from 'react'
+   Неоплаченный месяц можно частично закрыть баллами (CTR-FIN-030): кнопка — только если сервер разрешает (maxPoints > 0).
+   Остальные действия по месяцу передаёт экран (actions). */
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { FilterChip } from '@/global/components/filters'
@@ -13,14 +14,17 @@ import { paginate } from '@/global/hooks/use-url-filters'
 import { useDates } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import type { Charge } from '../../api/types'
-import { chargeStatus } from '../../lib/charges'
-import type { FinanceFilters } from '../Finance'
+import type { Charge } from '../types'
+import type { PayPoints } from './PayPointsDialog'
+import { chargeStatus } from '../lib/charges'
+import { suggestedPoints } from '../lib/points'
+import type { FinanceFilters } from './FinanceView'
 import { PayPointsDialog } from './PayPointsDialog'
 
 type Q = { data?: Charge[]; error?: unknown; refetch: () => unknown }
 
-export function Charges({ q, balance, filters }: { q: Q; balance: number; filters: FinanceFilters }) {
+/** actions — дополнительные действия по неоплаченному месяцу (у родителя — оплата картой и заявка о переводе). */
+export function Charges({ q, balance, filters, pay, hint, actions }: { q: Q; balance: number; filters: FinanceFilters; pay: PayPoints; hint: string; actions?: (c: Charge) => ReactNode }) {
   const { t } = useTranslation()
   const dates = useDates()
   const [paying, setPaying] = useState<Charge | null>(null)
@@ -43,7 +47,7 @@ export function Charges({ q, balance, filters }: { q: Q; balance: number; filter
             {t('student.finance.due')}
           </FilterChip>
         </div>
-        <p className="text-[11px] text-slate-500">{t('student.finance.payHint')}</p>
+        <p className="text-[11px] text-slate-500">{hint}</p>
       </div>
       {q.error && !q.data ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -72,10 +76,15 @@ export function Charges({ q, balance, filters }: { q: Q; balance: number; filter
                     <span className={c.outstanding > 0 ? 'font-bold text-rose-600' : undefined}>{formatMoney(c.outstanding)}</span>
                   </Fact>
                 </dl>
-                {c.outstanding > 0 && balance > 0 && (
-                  <Button variant="outline" size="lg" className="w-full sm:w-auto sm:self-start" onClick={() => setPaying(c)}>
-                    {t('student.finance.payPoints')}
-                  </Button>
+                {c.outstanding > 0 && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    {actions?.(c)}
+                    {suggestedPoints(c, balance) > 0 && (
+                      <Button variant="outline" size="lg" className="w-full sm:w-auto" onClick={() => setPaying(c)}>
+                        {t('student.finance.payPoints')}
+                      </Button>
+                    )}
+                  </div>
                 )}
               </li>
             )
@@ -83,7 +92,7 @@ export function Charges({ q, balance, filters }: { q: Q; balance: number; filter
         </ul>
       )}
       <Pager page={view.page} total={view.total} onPage={filters.setPage} />
-      {paying && <PayPointsDialog charge={paying} balance={balance} onClose={() => setPaying(null)} />}
+      {paying && <PayPointsDialog charge={paying} balance={balance} pay={pay} onClose={() => setPaying(null)} />}
     </Panel>
   )
 }

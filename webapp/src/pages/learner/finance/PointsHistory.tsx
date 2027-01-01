@@ -1,4 +1,5 @@
-/* Достижения: начисленные баллы с причиной и датой (GET /me/points → achievements). Списания баллами — в квитанциях. Новые сверху, по 10. */
+/* История баллов (GET /me/points → achievements): начисления, списания (оплата месяца, обмен на награду) и сгорание по сроку —
+   с видом записи, причиной и датой; сумма со знаком приходит с сервера. Новые сверху, по 10. */
 import { useTranslation } from 'react-i18next'
 import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
 import { Pager } from '@/global/components/Pager'
@@ -9,9 +10,12 @@ import { useDates } from '@/lib/dates'
 import { formatNumber } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
 import { cn } from '@/lib/utils'
-import type { PointsResponse } from '../../api/types'
+import type { PointsResponse } from '../types'
 
 type Q = { data?: PointsResponse; error?: unknown; refetch: () => unknown }
+
+const KINDS = ['grant', 'spend', 'burn'] as const
+const kindKey = (kind: string) => `student.finance.kinds.${(KINDS as readonly string[]).includes(kind) ? (kind as (typeof KINDS)[number]) : 'other'}` as const
 
 export function PointsHistory({ q, page, onPage }: { q: Q; page: number; onPage: (p: number) => void }) {
   const { t } = useTranslation()
@@ -32,8 +36,10 @@ export function PointsHistory({ q, page, onPage }: { q: Q; page: number; onPage:
           {view.items.map((a, i) => (
             <li key={`${a.at}-${i}`} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-heading">{a.reason}</div>
-                <div className="text-[11px] text-slate-500">{dates.dateTime(a.at)}</div>
+                <div className="truncate text-sm font-semibold text-heading">{a.reason || t(kindKey(a.kind))}</div>
+                <div className="text-[11px] text-slate-500">
+                  {t(kindKey(a.kind))} · {dates.dateTime(a.at)}
+                </div>
               </div>
               <span className={cn('shrink-0 text-sm font-bold tabular-nums', a.amount >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
                 {a.amount > 0 ? '+' : a.amount < 0 ? '−' : ''}

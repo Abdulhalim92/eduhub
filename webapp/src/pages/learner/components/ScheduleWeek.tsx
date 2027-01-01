@@ -1,4 +1,5 @@
-/* Расписание на неделю (пн–вс): карточка группы и занятия по дням со статусом. Отметки посещаемости ученика сервер пока не отдаёт. */
+/* Расписание на неделю (пн–вс): карточка группы и занятия по дням со статусом и отметкой посещаемости.
+   Источник данных — параметр: ученик берёт /me/schedule, родитель — /me/children/{sid}/schedule. */
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { isShowingPrevious } from '@/api/query-state'
@@ -9,18 +10,35 @@ import { QueryError } from '@/global/components/QueryError'
 import { StatusBadge } from '@/global/components/StatusBadge'
 import { addDays, isoDay, mondayOf, parseDay, today, useDates } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { useMyScheduleQuery } from '../../api/studentApi'
-import type { GroupSummary, LessonSlot } from '../../api/types'
-import { lessonStatus, timeRange } from '../../lib/lessons'
+import type { GroupSummary, LessonSlot, ScheduleResponse } from '../types'
+import { Stars } from '../ratings/Stars'
+import { attendanceStatus, lessonStatus, timeRange } from '../lib/lessons'
+
+export type ScheduleQuery = { data?: ScheduleResponse; currentData?: ScheduleResponse; error?: unknown; isFetching: boolean; refetch: () => unknown }
 
 /** week — понедельник недели «YYYY-MM-DD»; пусто — текущая неделя. */
-export function ScheduleWeek({ week, onWeek }: { week: string; onWeek: (week: string) => void }) {
+/** useSchedule — хук запроса расписания за даты (YYYY-MM-DD включительно). */
+/** noGroupText — текст, когда ученик не в группе (у родителя — о ребёнке). */
+/** rating — оценка проведённых занятий (BR-051): звёзды по lessonId или «Оценить занятие». */
+export function ScheduleWeek({
+  week,
+  onWeek,
+  useSchedule,
+  noGroupText,
+  rating,
+}: {
+  week: string
+  onWeek: (week: string) => void
+  useSchedule: (range: { from: string; to: string }) => ScheduleQuery
+  noGroupText?: string
+  rating?: LessonRating
+}) {
   const { t } = useTranslation()
   const dates = useDates()
   const current = isoDay(mondayOf(today()))
   const monday = week ? mondayOf(parseDay(week)) : mondayOf(today())
   const sunday = addDays(monday, 6)
-  const q = useMyScheduleQuery({ from: isoDay(monday), to: isoDay(sunday) })
+  const q = useSchedule({ from: isoDay(monday), to: isoDay(sunday) })
   const go = (days: number) => {
     const next = isoDay(addDays(monday, days))
     onWeek(next === current ? '' : next)
@@ -30,7 +48,7 @@ export function ScheduleWeek({ week, onWeek }: { week: string; onWeek: (week: st
     if (q.error && !q.data) return <Panel><QueryError error={q.error} onRetry={() => q.refetch()} /></Panel>
     if (!q.data) return <Panel><ListSkeleton cards /></Panel>
     const { group, lessons } = q.data
-    if (!group) return <Panel><ListEmpty text={t('student.schedule.noGroup')} /></Panel>
+    if (!group) return <Panel><ListEmpty text={noGroupText ?? t('student.schedule.noGroup')} /></Panel>
     const byDay = groupByDay(lessons.slots ?? [])
     return (
       <>
@@ -54,10 +72,19 @@ export function ScheduleWeek({ week, onWeek }: { week: string; onWeek: (week: st
                     <ul className="flex min-w-0 flex-1 flex-col gap-2">
                       {slots.map(s => {
                         const st = lessonStatus(s)
+                        const att = s.attendance ? attendanceStatus(s.attendance) : undefined
                         return (
-                          <li key={`${s.date}-${s.startTime}-${s.lessonId ?? 'p'}`} className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-heading tabular-nums">{timeRange(s.startTime, group.durationMin)}</span>
-                            <StatusBadge tone={st.tone}>{t(st.key)}</StatusBadge>
+                          <li key={`${s.date}-${s.startTime}-${s.lessonId ?? 'p'}`} className="flex flex-col gap-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-heading tabular-nums">{timeRange(s.startTime, group.durationMin)}</span>
+                              <span className="flex flex-wrap gap-1.5">
+                                <StatusBadge tone={st.tone}>{t(st.key)}</StatusBadge>
+                                {att && <StatusBadge tone={att.tone}>{t(att.key)}</StatusBadge>}
+                              </span>
+                            </div>
+                            {s.topic && <div className="text-[11px] text-slate-500">{s.topic}</div>}
+                            {s.movedFrom && <div className="text-[11px] text-amber-700">{t('student.schedule.movedFrom', { date: dates.dayMonth(parseDay(s.movedFrom)) })}</div>}
+                            {rating && s.status === 'conducted' && s.lessonId !== null && <LessonStars slot={s} lessonId={s.lessonId} rating={rating} />}
                           </li>
                         )
                       })}
@@ -125,5 +152,19 @@ function GroupCard({ group }: { group: GroupSummary }) {
         ))}
       </dl>
     </Panel>
+  )
+}
+
+/** Оценка занятий в расписании: stars — выставленная оценка по lessonId, onRate — открыть диалог оценки. */
+export type LessonRating = { stars: (lessonId: number) => number | undefined; onRate: (slot: LessonSlot, lessonId: number) => void }
+
+function LessonStars({ slot, lessonId, rating }: { slot: LessonSlot; lessonId: number; rating: LessonRating }) {
+  const { t } = useTranslation()
+  const stars = rating.stars(lessonId)
+  if (stars !== undefined) return <Stars stars={stars} className="self-start" />
+  return (
+    <button type="button" onClick={() => rating.onRate(slot, lessonId)} className="self-start text-[11px] font-semibold text-brand hover:underline">
+      {t('ratings.rateLesson')}
+    </button>
   )
 }

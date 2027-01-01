@@ -1,6 +1,6 @@
 /* Занятия из расписания: время окончания, ближайшее занятие, подпись статуса. */
 import { isoDay, today } from '@/lib/dates'
-import type { LessonSlot } from '../api/types'
+import type { AttendanceStatus, LessonSlot } from '../types'
 
 const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -20,6 +20,15 @@ export function nextLesson(slots: LessonSlot[], durationMin: number, now = new D
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
     .find(s => s.date > day || (s.date === day && s.status !== 'conducted' && toMinutes(s.startTime) + durationMin > nowMin))
 }
+
+/** Отметка посещаемости: ключ подписи и тон метки. */
+export const attendanceStatus = (a: AttendanceStatus) =>
+  ({
+    present: { key: 'student.schedule.att.present', tone: 'emerald' },
+    late: { key: 'student.schedule.att.late', tone: 'amber' },
+    absent: { key: 'student.schedule.att.absent', tone: 'rose' },
+    excused: { key: 'student.schedule.att.excused', tone: 'indigo' },
+  } as const)[a]
 
 /** Ключ подписи и тон метки статуса занятия. */
 export const lessonStatus = (s: LessonSlot) =>

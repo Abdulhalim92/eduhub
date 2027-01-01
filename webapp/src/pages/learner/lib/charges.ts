@@ -1,9 +1,11 @@
 /* Долг по начислениям: сумма остатков, число неоплаченных месяцев, есть ли просрочка. */
-import type { Charge } from '../api/types'
+import { sumMoney } from '@/lib/money'
+import type { Charge } from '../types'
 
 export function debtOf(charges: Charge[]) {
   const due = charges.filter(c => c.outstanding > 0)
-  return { amount: due.reduce((s, c) => s + c.outstanding, 0), months: due.length, overdue: due.some(c => c.overdue) }
+  // сумма — в дирамах: 0,1 + 0,2 не превращается в 0,30000000000000004
+  return { amount: sumMoney(due.map(c => c.outstanding)), months: due.length, overdue: due.some(c => c.overdue) }
 }
 
 /** Статус месяца для метки: оплачен, к оплате или просрочен. */

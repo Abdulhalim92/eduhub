@@ -5,12 +5,13 @@ import { Link } from 'react-router'
 import { Panel } from '@/global/components/Panel'
 import { QueryError } from '@/global/components/QueryError'
 import { addDays, isoDay, parseDay, today, useDates } from '@/lib/dates'
-import type { ScheduleResponse } from '../../api/types'
-import { nextLesson, timeRange } from '../../lib/lessons'
+import type { ScheduleResponse } from '../types'
+import { nextLesson, timeRange } from '../lib/lessons'
 
 type Q = { data?: ScheduleResponse; error?: unknown; refetch: () => unknown }
 
-export function NextLessonCard({ q }: { q: Q }) {
+/** scheduleTo — ссылка «Всё расписание» своей роли. */
+export function NextLessonCard({ q, scheduleTo, noGroupText }: { q: Q; scheduleTo: string; noGroupText?: string }) {
   const { t } = useTranslation()
   const dates = useDates()
 
@@ -18,7 +19,7 @@ export function NextLessonCard({ q }: { q: Q }) {
     if (q.error && !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />
     if (!q.data) return <div className="h-16 animate-pulse rounded-xl bg-slate-100" aria-busy />
     const { group, lessons } = q.data
-    if (!group) return <p className="text-sm text-slate-500">{t('student.home.noGroup')}</p>
+    if (!group) return <p className="text-sm text-slate-500">{noGroupText ?? t('student.home.noGroup')}</p>
     const lesson = nextLesson(lessons.slots ?? [], group.durationMin)
     if (!lesson) return <p className="text-sm text-slate-500">{t('student.home.noLessons')}</p>
     const day = parseDay(lesson.date)
@@ -46,7 +47,7 @@ export function NextLessonCard({ q }: { q: Q }) {
     <Panel className="p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-heading">{t('student.home.nextLesson')}</h2>
-        <Link to="/student/study" className="flex items-center gap-0.5 text-xs font-semibold text-brand hover:underline">
+        <Link to={scheduleTo} className="flex items-center gap-0.5 text-xs font-semibold text-brand hover:underline">
           {t('student.home.schedule')}
           <ChevronRight className="size-3.5" aria-hidden />
         </Link>

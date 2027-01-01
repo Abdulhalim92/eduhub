@@ -9,7 +9,7 @@ import { paginate } from '@/global/hooks/use-url-filters'
 import { useDates } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import type { FinanceResponse } from '../../api/types'
+import type { FinanceResponse } from '../types'
 
 type Q = { data?: FinanceResponse; error?: unknown; refetch: () => unknown }
 const METHODS = ['cash', 'card', 'acq', 'points'] as const

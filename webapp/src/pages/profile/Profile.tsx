@@ -1,12 +1,16 @@
 /* Профиль: кто вошёл, переключение центра и роли (BR-035, BR-040 — человек может быть и учеником, и родителем), язык, выход.
-   Список членств — GET /me; переключение — POST /auth/membership с текущим токеном, новая сессия заменяет прежнюю, кеш данных сбрасывается. */
+   Список членств — GET /me; переключение — POST /auth/membership с текущим токеном, новая сессия заменяет прежнюю, кеш данных сбрасывается.
+   При входе по номеру телефона (SYS-ACC-050) — фото, имя, смена номера с кодом, язык сохраняется и на сервере; ученик видит
+   фото, которое загрузил родитель (BR-050). Входящие приглашения в штат центра (SYS-ACC-040) — отдельным разделом.
+   Вход без аккаунта (логин сотрудника) профиля на сервере не имеет (403): тогда — данные сессии без правки. */
 import { Check, LogOut } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { baseApi } from '@/api/baseApi'
-import { errorMessage } from '@/api/errors'
+import { errorMessage, isApiError } from '@/api/errors'
 import { homeFor } from '@/app/navigation'
 import type { AppDispatch } from '@/app/store'
 import { Button } from '@/components/ui/button'
@@ -19,6 +23,13 @@ import { clearSession, getSession, saveSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useMeQuery, useSelectMembershipMutation } from '@/pages/auth/api/authApi'
 import type { Membership } from '@/pages/auth/api/types'
+import { useConfirmAvatarMutation, useDeleteAvatarMutation, useMyProfileQuery, useRequestAvatarMutation, useUpdateProfileMutation } from './api/profileApi'
+import type { MyProfile } from './api/types'
+import { Invites } from './components/Invites'
+import { NameForm } from './components/NameForm'
+import { PhoneDialog } from './components/PhoneDialog'
+import { PhotoEditor } from './components/PhotoEditor'
+import { uploadPhoto } from './lib/photo'
 
 export function Profile() {
   const { t } = useTranslation()
@@ -26,7 +37,10 @@ export function Profile() {
   const dispatch = useDispatch<AppDispatch>()
   const session = getSession()
   const me = useMeQuery()
+  const profile = useMyProfileQuery()
+  const [update] = useUpdateProfileMutation()
   const [select, selecting] = useSelectMembershipMutation()
+  const noProfile = isApiError(profile.error) && profile.error.code === 'FORBIDDEN'
 
   const isCurrent = (m: Membership) => m.tenantId === session?.centerId && m.role === session?.role
   const pendingKey = selecting.isLoading && selecting.originalArgs ? `${selecting.originalArgs.tenantId}:${selecting.originalArgs.role}` : null
@@ -54,15 +68,26 @@ export function Profile() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Panel className="p-5">
-        <h2 className="text-sm font-bold text-heading">{t('profile.account')}</h2>
-        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-          <Row label={t('profile.name')} value={me.data?.name ?? session.name} />
-          <Row label={t('profile.phone')} value={formatPhone(me.data?.phone ?? session.login)} />
-          <Row label={t('profile.center')} value={session.centerName} />
-          <Row label={t('profile.role')} value={roleLabel(t, session.role, session.roleLabel)} />
-        </dl>
-      </Panel>
+      {profile.data ? (
+        <AccountEditor profile={profile.data} />
+      ) : (
+        <Panel className="p-5">
+          <h2 className="text-sm font-bold text-heading">{t('profile.account')}</h2>
+          <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+            <Row label={t('profile.name')} value={me.data?.name ?? session.name} />
+            <Row label={t('profile.phone')} value={formatPhone(me.data?.phone ?? session.login)} />
+            <Row label={t('profile.center')} value={session.centerName} />
+            <Row label={t('profile.role')} value={roleLabel(t, session.role, session.roleLabel)} />
+          </dl>
+          {profile.error && !noProfile && (
+            <div className="mt-3">
+              <QueryError error={profile.error} onRetry={() => profile.refetch()} />
+            </div>
+          )}
+        </Panel>
+      )}
+
+      <Invites />
 
       <Panel className="p-5">
         <h2 className="text-sm font-bold text-heading">{t('profile.roles')}</h2>
@@ -113,7 +138,12 @@ export function Profile() {
 
       <Panel className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-sm font-bold text-heading">{t('profile.language')}</h2>
-        <LanguageSwitch className="w-full sm:w-auto" />
+        <LanguageSwitch
+          className="w-full sm:w-auto"
+          onChange={lng => {
+            if (profile.data) update({ language: lng }).unwrap().catch(e => toast.error(errorMessage(e, t('common.saveError'))))
+          }}
+        />
       </Panel>
 
       <Button variant="outline" size="lg" className="w-full text-rose-600 sm:w-auto sm:self-start" onClick={logout}>
@@ -130,5 +160,71 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-xs text-slate-500">{label}</dt>
       <dd className="truncate font-semibold text-heading">{value || '—'}</dd>
     </div>
+  )
+}
+
+/** Свой профиль при входе по номеру телефона: фото, имя, номер со сменой по коду; центр и роль — из сессии. */
+function AccountEditor({ profile: p }: { profile: MyProfile }) {
+  const { t } = useTranslation()
+  const session = getSession()
+  const [update] = useUpdateProfileMutation()
+  const [requestAvatar] = useRequestAvatarMutation()
+  const [confirmAvatar] = useConfirmAvatarMutation()
+  const [deleteAvatar] = useDeleteAvatarMutation()
+  const [changingPhone, setChangingPhone] = useState(false)
+  // имя и номер в шапке берутся из сессии: после правки обновляем и её (токены не меняются)
+  const patchSession = (patch: { name?: string; login?: string }) => {
+    const s = getSession()
+    if (s) saveSession({ ...s, ...patch })
+  }
+  const name = p.displayName || session?.name || ''
+
+  return (
+    <Panel className="flex flex-col gap-4 p-5">
+      <h2 className="text-sm font-bold text-heading">{t('profile.account')}</h2>
+      <PhotoEditor
+        name={name}
+        url={p.avatarUrl}
+        hint={t('profile.photo.hint')}
+        onPick={file => uploadPhoto(file, r => requestAvatar(r).unwrap(), fid => confirmAvatar(fid).unwrap())}
+        onRemove={() => deleteAvatar().unwrap()}
+      />
+      <NameForm
+        id="pr-name"
+        label={t('profile.name')}
+        value={p.displayName}
+        onSave={async n => {
+          await update({ displayName: n }).unwrap()
+          patchSession({ name: n })
+        }}
+      />
+      <div className="flex items-center justify-between gap-3">
+        <Row label={t('profile.phone')} value={formatPhone(p.phone)} />
+        <Button variant="outline" onClick={() => setChangingPhone(true)}>
+          {t('profile.phoneChange.open')}
+        </Button>
+      </div>
+      {session && (
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <Row label={t('profile.center')} value={session.centerName} />
+          <Row label={t('profile.role')} value={roleLabel(t, session.role, session.roleLabel)} />
+        </dl>
+      )}
+      {p.studentPhotoUrl && (
+        <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2">
+          <img src={p.studentPhotoUrl} alt={t('profile.photo.fromParent')} className="size-12 rounded-full object-cover" />
+          <p className="text-xs text-slate-600">{t('profile.photo.fromParentHint')}</p>
+        </div>
+      )}
+      {changingPhone && (
+        <PhoneDialog
+          onClose={() => setChangingPhone(false)}
+          onChanged={np => {
+            patchSession({ login: np.phone })
+            setChangingPhone(false)
+          }}
+        />
+      )}
+    </Panel>
   )
 }
