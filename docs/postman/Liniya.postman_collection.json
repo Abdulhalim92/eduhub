@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Линия — Backend API",
-    "description": "Сгенерировано docs/postman/generate.py по маршрутам backend/internal. Маршрутов: 345. Авторизация по умолчанию — Bearer {{accessToken}}; публичные маршруты помечены noauth. Общие скрипты: scripts/pre-request.js, scripts/post-response.js.",
+    "description": "Сгенерировано docs/postman/generate.py по маршрутам backend/internal. Маршрутов: 346. Авторизация по умолчанию — Bearer {{accessToken}}; публичные маршруты помечены noauth. Общие скрипты: scripts/pre-request.js, scripts/post-response.js.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -72246,7 +72246,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"group\": {\n    \"id\": 1,\n    \"name\": \"Английский A1 · утро\",\n    \"course\": \"Английский язык\",\n    \"branch\": \"Филиал «Сино»\",\n    \"schedule\": \"0,2,4\",\n    \"startTime\": \"09:00\",\n    \"durationMin\": 90,\n    \"teacher\": \"Бахтиёр Исмоилов\"\n  },\n  \"lessons\": {\n    \"groupId\": 1,\n    \"from\": \"2026-12-01\",\n    \"to\": \"2027-01-29\",\n    \"slots\": [\n      {\n        \"date\": \"2026-12-02\",\n        \"weekday\": 2,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 7,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-04\",\n        \"weekday\": 4,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 8,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-07\",\n        \"weekday\": 0,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 9,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      }\n    ]\n  }\n}"
+                  "body": "{\n  \"group\": {\n    \"id\": 1,\n    \"name\": \"Английский A1 · утро\",\n    \"course\": \"Английский язык\",\n    \"courseId\": null,\n    \"courseTitle\": \"\",\n    \"branch\": \"Филиал «Сино»\",\n    \"schedule\": \"0,2,4\",\n    \"startTime\": \"09:00\",\n    \"durationMin\": 90,\n    \"teacher\": \"Бахтиёр Исмоилов\"\n  },\n  \"lessons\": {\n    \"groupId\": 1,\n    \"from\": \"2026-12-01\",\n    \"to\": \"2027-01-29\",\n    \"slots\": [\n      {\n        \"date\": \"2026-12-02\",\n        \"weekday\": 2,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 7,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-04\",\n        \"weekday\": 4,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 8,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-07\",\n        \"weekday\": 0,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 9,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      }\n    ]\n  }\n}"
                 },
                 {
                   "name": "401 — без токена",
@@ -73177,7 +73177,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "[\n  {\n    \"studentId\": 1,\n    \"name\": \"Парвиз Рахимов\",\n    \"status\": \"active\",\n    \"centerId\": 1,\n    \"centerName\": \"Центр Перспектива\",\n    \"group\": {\n      \"id\": 1,\n      \"name\": \"Английский A1 · утро\",\n      \"course\": \"Английский язык\"\n    }\n  },\n  {\n    \"studentId\": 217,\n    \"name\": \"Шахзода Исмоилова\",\n    \"status\": \"active\",\n    \"centerId\": 1,\n    \"centerName\": \"Центр Перспектива\",\n    \"group\": {\n      \"id\": 20,\n      \"name\": \"Математика 7 класс · вечерняя\",\n      \"course\": \"Математика\"\n    }\n  }\n]"
+                  "body": "[\n  {\n    \"studentId\": 1,\n    \"name\": \"Парвиз Рахимов\",\n    \"status\": \"active\",\n    \"centerId\": 1,\n    \"centerName\": \"Центр Перспектива\",\n    \"group\": {\n      \"id\": 1,\n      \"name\": \"Английский A1 · утро\",\n      \"course\": \"Английский язык\"\n    },\n    \"onlinePay\": true\n  },\n  {\n    \"studentId\": 217,\n    \"name\": \"Шахзода Исмоилова\",\n    \"status\": \"active\",\n    \"centerId\": 1,\n    \"centerName\": \"Центр Перспектива\",\n    \"group\": {\n      \"id\": 20,\n      \"name\": \"Математика 7 класс · вечерняя\",\n      \"course\": \"Математика\"\n    },\n    \"onlinePay\": true\n  }\n]"
                 },
                 {
                   "name": "401 — без токена",
@@ -74439,7 +74439,7 @@
                     }
                   ],
                   "cookie": [],
-                  "body": "{\n  \"group\": {\n    \"id\": 1,\n    \"name\": \"Английский A1 · утро\",\n    \"course\": \"Английский язык\",\n    \"branch\": \"Филиал «Сино»\",\n    \"schedule\": \"0,2,4\",\n    \"startTime\": \"09:00\",\n    \"durationMin\": 90,\n    \"teacher\": \"Бахтиёр Исмоилов\"\n  },\n  \"lessons\": {\n    \"groupId\": 1,\n    \"from\": \"2026-12-01\",\n    \"to\": \"2027-01-29\",\n    \"slots\": [\n      {\n        \"date\": \"2026-12-02\",\n        \"weekday\": 2,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 7,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-04\",\n        \"weekday\": 4,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 8,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-07\",\n        \"weekday\": 0,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 9,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      }\n    ]\n  }\n}"
+                  "body": "{\n  \"group\": {\n    \"id\": 1,\n    \"name\": \"Английский A1 · утро\",\n    \"course\": \"Английский язык\",\n    \"courseId\": null,\n    \"courseTitle\": \"\",\n    \"branch\": \"Филиал «Сино»\",\n    \"schedule\": \"0,2,4\",\n    \"startTime\": \"09:00\",\n    \"durationMin\": 90,\n    \"teacher\": \"Бахтиёр Исмоилов\"\n  },\n  \"lessons\": {\n    \"groupId\": 1,\n    \"from\": \"2026-12-01\",\n    \"to\": \"2027-01-29\",\n    \"slots\": [\n      {\n        \"date\": \"2026-12-02\",\n        \"weekday\": 2,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 7,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-04\",\n        \"weekday\": 4,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 8,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      },\n      {\n        \"date\": \"2026-12-07\",\n        \"weekday\": 0,\n        \"startTime\": \"09:00\",\n        \"status\": \"conducted\",\n        \"lessonId\": 9,\n        \"adHoc\": false,\n        \"stored\": true,\n        \"movedFrom\": null,\n        \"attendance\": null,\n        \"topic\": null\n      }\n    ]\n  }\n}"
                 },
                 {
                   "name": "401 — без токена",
@@ -85940,7 +85940,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/me/children/:sid/homeworks",
+                  "raw": "{{baseUrl}}/me/children/:sid/homeworks?show=",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -85950,7 +85950,13 @@
                     ":sid",
                     "homeworks"
                   ],
-                  "query": [],
+                  "query": [
+                    {
+                      "key": "show",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ],
                   "variable": [
                     {
                       "key": "sid",
@@ -86167,7 +86173,7 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{baseUrl}}/me/homeworks",
+                  "raw": "{{baseUrl}}/me/homeworks?show=",
                   "host": [
                     "{{baseUrl}}"
                   ],
@@ -86175,7 +86181,13 @@
                     "me",
                     "homeworks"
                   ],
-                  "query": [],
+                  "query": [
+                    {
+                      "key": "show",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ],
                   "variable": []
                 },
                 "description": "роли: student. Выполняется как: ученик (`{{tokenStudent}}`). Обработчик `studentList` — `backend/internal/modules/homework/handler.go`.",
@@ -86315,6 +86327,49 @@
                   "body": "{\n  \"code\": \"FORBIDDEN\",\n  \"message\": \"Недостаточно прав\"\n}"
                 }
               ]
+            },
+            {
+              "name": "GET /me/homeworks/:hid/files/:fid",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/homeworks/:hid/files/:fid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "homeworks",
+                    ":hid",
+                    "files",
+                    ":fid"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "hid",
+                      "value": "{{homeworkId}}"
+                    },
+                    {
+                      "key": "fid",
+                      "value": "{{fileId}}"
+                    }
+                  ]
+                },
+                "description": "роли: student. Выполняется как: ученик (`{{tokenStudent}}`). Обработчик `studentFile` — `backend/internal/modules/homework/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenStudent}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
             },
             {
               "name": "POST /me/homeworks/:hid/submit",

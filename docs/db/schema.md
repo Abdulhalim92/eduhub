@@ -1,6 +1,6 @@
 # Схема базы данных
 
-Фактическая схема PostgreSQL бэкенда (`backend/`) после миграции `0010`: 84 таблиц, 828 полей, 181 внешних ключей. Снимок снят с локальной базы, в которой применены все миграции, поэтому учитывает и `CREATE TABLE`, и последующие `ALTER`.
+Фактическая схема PostgreSQL бэкенда (`backend/`) после миграции `0010`: 84 таблиц, 830 полей, 182 внешних ключей. Снимок снят с локальной базы, в которой применены все миграции, поэтому учитывает и `CREATE TABLE`, и последующие `ALTER`.
 
 - Источник правды — миграции `backend/internal/migrate/migrations/`. Этот документ их не заменяет; после новой миграции его пересобирают командой `python3 docs/db/tools/build.py` (временная база, рабочая не затрагивается).
 - Целевая модель данных описана в `docs/tz/20-data-model.md`; расхождения с ней собраны в разделе [«Расхождения с моделью данных ТЗ»](#расхождения-с-моделью-данных-тз).
@@ -45,7 +45,7 @@ flowchart LR
     D3 -->|7| D0
     D3 -->|3| D1
     D3 -->|5| D2
-    D3 -->|1| D4
+    D3 -->|2| D4
     D4 -->|12| D0
     D4 -->|2| D1
     D4 -->|10| D2
@@ -977,6 +977,7 @@ erDiagram
         bigint id PK
         bigint owner_center_id FK
         bigint owner_staff_id FK
+        bigint cover_file_id FK
     }
     nps_responses {
         bigint id PK
@@ -997,6 +998,7 @@ erDiagram
     courses ||--o{ course_permissions : "course_id"
     staff ||--o{ course_permissions : "staff_id"
     courses ||--o{ course_requests : "course_id"
+    files |o--o{ courses : "cover_file_id"
     staff |o--o{ courses : "owner_staff_id"
     accounts |o--o{ nps_responses : "rater_account_id"
     students ||--o{ nps_responses : "student_id"
@@ -1004,7 +1006,7 @@ erDiagram
     students ||--o{ ratings : "student_id"
 ```
 
-На схеме связи `center_id`/`tenant_id` → `centers` (7) не показаны; таблицы из других доменов показаны без полей: [`accounts`](#accounts), [`groups`](#groups), [`students`](#students), [`staff`](#staff). В блоках только ключевые поля (PK, FK); все поля — в таблицах ниже.
+На схеме связи `center_id`/`tenant_id` → `centers` (7) не показаны; таблицы из других доменов показаны без полей: [`accounts`](#accounts), [`groups`](#groups), [`students`](#students), [`staff`](#staff), [`files`](#files). В блоках только ключевые поля (PK, FK); все поля — в таблицах ниже.
 
 ### catalog_leads
 
@@ -1154,6 +1156,7 @@ CREATE INDEX idx_course_requests_status ON public.course_requests USING btree (s
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
 | `price_somoni` | `numeric(14,2)` | NOT NULL | Цена курса для центров; сомони с точностью до дирама. По умолчанию: `0`. |
 | `owner_staff_id` | `bigint` | FK → [`staff`](#staff) | Личный курс преподавателя (staff.id); NULL — курс платформы или каталога центра. |
+| `cover_file_id` | `bigint` | FK → [`files`](#files) | Файл обложки в хранилище центра-владельца (files.id, ADR 0019); NULL — стандартная обложка по направлению. Через API не задаётся, его ставят демо-данные. |
 
 **Ссылаются сюда:** [`course_access`](#course_access) (course_id), [`course_permissions`](#course_permissions) (course_id), [`course_requests`](#course_requests) (course_id), [`groups`](#groups) (course_id), [`homeworks`](#homeworks) (source_course_id)
 
@@ -1405,8 +1408,9 @@ CREATE INDEX idx_attendance_student ON public.attendance USING btree (student_id
 | `status` | `text` | NOT NULL | pending — ожидает загрузки, uploaded — загружен. Значения: `pending`, `uploaded`. По умолчанию: `'pending'::text`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `student_id` | `bigint` | FK → [`students`](#students) | Ученик, загрузивший файл для сдачи ДЗ (BR-058); NULL — файл сотрудника центра. |
+| `name` | `text` | NOT NULL | Имя файла для подписи (без пути и управляющих символов, до 200 знаков); пустое — имя не передано. По умолчанию: `''::text`. |
 
-**Ссылаются сюда:** [`homework_submission_files`](#homework_submission_files) (file_id), [`rewards`](#rewards) (image_file_id), [`salary_payouts`](#salary_payouts) (proof_file_id), [`transfer_requests`](#transfer_requests) (screenshot_file_id)
+**Ссылаются сюда:** [`courses`](#courses) (cover_file_id), [`homework_submission_files`](#homework_submission_files) (file_id), [`rewards`](#rewards) (image_file_id), [`salary_payouts`](#salary_payouts) (proof_file_id), [`transfer_requests`](#transfer_requests) (screenshot_file_id)
 
 <details><summary>Ограничения и индексы</summary>
 

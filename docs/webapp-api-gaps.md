@@ -4,26 +4,22 @@ Web-приложение преподавателя, ученика и роди�
 
 Состояние:
 
-- **Ученик** — кабинет готов (6 экранов).
-- **Родитель** — главная и 3 заглушки; API родителя на сервере есть, в приложении не подключено.
-- **Преподаватель** — 3 заглушки; 14 маршрутов `/me/teacher/*` на сервере есть, в приложении не подключены.
+- **Ученик** — кабинет готов (6 экранов), в «Учёбе» — вкладка «Задания» со сдачей ДЗ, «Награды» за баллы, оценки центра, курса и занятий, истории уроков с реакциями, достижения, «Чаты», профиль (фото, имя, смена номера по коду, язык) и входящие приглашения.
+- **Родитель** — главная, «Дети», расписание с посещаемостью и ДЗ ребёнка, «Оплата и баллы» с оплатой баллами ребёнка, оплатой картой и заявками о переводе, «Награды» за баллы ребёнка, оценки центра, курса и занятий, истории уроков с реакциями, достижения, «Чаты», профиль с фото и именем ребёнка и входящие приглашения готовы.
+- **Преподаватель** — «Сегодня», журнал занятия, группы (состав, занятия, баллы, тесты, ДЗ и достижения для просмотра), тесты, «Доход», «Материалы» и «Чаты» готовы.
 
 ## 1. Уже подключено с сервера
 
-- **Вход:** `POST /auth/login`, `POST /auth/password`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/membership`, `GET /me`, обновление токена.
-- **Ученик:** `GET /me/schedule` (с `attendance`), `GET /me/materials`, `GET /me/tests`, `GET /me/tests/{id}`, `POST /me/tests/{id}/submit`, `GET /me/points`, `GET /me/finance`, `GET /me/charges`, `POST /me/charges/pay-points` (`Idempotency-Key`), `GET/POST /me/nps`.
+- **Вход:** `POST /auth/login`, `POST /auth/password`, `POST /auth/staff/login`, `POST /auth/staff/password`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /auth/membership`, `GET /me`, обновление токена.
+- **Ученик:** `GET /me/schedule` (с `attendance`), `GET /me/materials`, `GET /me/tests`, `GET /me/tests/{id}`, `POST /me/tests/{id}/submit`, `GET /me/points`, `GET /me/finance`, `GET /me/charges`, `POST /me/charges/pay-points` (`Idempotency-Key`), `GET /me/homeworks?show=`, `GET /me/homeworks/{hid}/files/{fid}`, `POST /me/homeworks/{hid}/submit`, `POST /me/files`, `POST /me/files/{fid}/confirm`, `GET /me/rewards`, `POST /me/rewards/{rid}/redeem` (`Idempotency-Key`), `GET /me/reward-orders`, `GET/POST /me/ratings`, `GET /me/stories`, `PUT/DELETE /me/stories/{storyId}/reaction`, `GET /me/achievements`, `GET /me/contacts`, `/me/chats*`, `/me/profile*`, `/me/invites*`.
+- **Родитель:** `GET /me/children`, `GET /me/children/{sid}/schedule` (с `attendance`), `GET /me/children/{sid}/points`, `GET /me/children/{sid}/finance`, `GET /me/children/{sid}/charges`, `POST /me/children/{sid}/pay-points` (`Idempotency-Key`), `GET /me/children/{sid}/homeworks?show=`, `POST /me/children/{sid}/charges/{cid}/pay-online` (`Idempotency-Key`), `GET /me/children/{sid}/payment-intents/{iid}`, `GET/POST /me/children/{sid}/transfer-requests` (`Idempotency-Key`), `POST /me/children/{sid}/transfer-requests/{rid}/withdraw`, `GET /me/children/{sid}/rewards`, `POST /me/children/{sid}/rewards/{rid}/redeem` (`Idempotency-Key`), `GET /me/children/{sid}/reward-orders`, `GET/POST /me/children/{sid}/ratings`, `GET /me/children/{sid}/stories`, `PUT/DELETE /me/stories/{storyId}/reaction`, `GET /me/children/{sid}/achievements`, `GET /me/contacts`, `/me/chats*`, `/me/profile*`, `/me/children/{sid}/profile`, `/me/children/{sid}/photo*`, `/me/invites*`.
+- **Преподаватель:** `GET /me/teacher/schedule`, `GET /me/teacher/groups`, `GET /me/teacher/groups/{id}`, `GET /me/teacher/lessons/{id}`, `POST /me/teacher/lessons/{id}/start`, `POST /me/teacher/groups/{id}/lessons/start`, `POST /me/teacher/lessons/{id}/finish`, `PUT /me/teacher/lessons/{id}/attendance`, `PUT /me/teacher/lessons/{id}/topic`, `GET /courses/{id}`, `GET /me/teacher/salary/accruals`, `GET /me/teacher/groups/{id}/lessons`, `GET …/point-budget`, `POST …/points`, `GET …/tests`, `GET/POST …/homeworks`, `GET /me/teacher/homeworks/{hid}/submissions`, `POST …/submissions/{sid}/review`, `GET /me/teacher/homeworks/{hid}/files/{fid}`, `GET …/achievements`, `POST /me/teacher/tests`, `GET /me/teacher/tests/{id}`, `GET /me/teacher/tests/{id}/results`, `GET /me/teacher/salary/months`, `GET /me/teacher/salary/payouts`, `GET /me/teacher/income-certificate`, `GET /me/teacher/salary/statement.pdf`, `GET/PUT /me/teacher/payout-method`, `GET /me/teacher/ratings`, `GET/POST /me/teacher/courses`, `POST /me/teacher/courses/{id}/transfer`, `GET /me/teacher/catalog`, `PATCH /courses/{id}`, `POST/PATCH/DELETE /courses/{id}/modules…`, `POST/PATCH/DELETE /courses/{id}/lessons…`, `POST/DELETE /courses/{id}/materials…`, `PUT/DELETE /me/teacher/groups/{id}/course`, `GET/PUT /me/teacher/lessons/{id}/story`, `GET …/achievements?period=`, `GET /me/contacts`, `GET/POST /me/chats`, `GET /me/chats/unread`, `GET/POST /me/chats/{did}/messages`, `POST /me/chats/{did}/read`.
 - **Общее:** `GET /me/notifications`.
 
 ## 2. Есть на сервере, но не подключено в приложении
 
-| Роль | Маршруты | Этап `webapp.md` |
-|:--|:--|:--|
-| Преподаватель | `GET /me/teacher/schedule`, `GET /me/teacher/lessons/{id}`, `POST …/start`, `POST …/finish`, `PUT …/attendance` | W1 |
-| Преподаватель | `GET /me/teacher/groups`, `GET /me/teacher/groups/{id}`, `GET …/lessons`, `GET …/point-budget`, `POST …/points` (`Idempotency-Key`), `POST /me/teacher/tests`, `GET /me/teacher/tests/{id}` | W2 |
-| Преподаватель | `GET /me/teacher/salary/accruals?period=`, `GET /me/teacher/salary/payouts` | W3 |
-| Преподаватель | Вход по логину и паролю сотрудника: `POST /auth/staff/login`, `POST /auth/staff/password` (форма вызывает `POST /auth/login`, учётка `demo_teacher` через неё не входит) | W0 |
-| Родитель | `GET /me/children`, `GET /me/children/{sid}/schedule`, `/finance`, `/charges`, `POST /me/children/{sid}/pay-points` (`Idempotency-Key`) | W4 |
-| Ученик | Поля `coinRate`, `maxPoints` у начислений и `kind` у записей баллов — сервер отдаёт, типы приложения их не описывают | W0, W5 |
+- Заявка на пробный урок из приложения (`LRN-CAT-010`, `BR-056`): `POST /me/trial-requests {centerId, groupId?, childName, note?}`, `GET /me/trial-requests` со статусом и датой пробного. Экран — работа приложения.
+- Пароль сотрудника (`SYS-ACC-050`): `POST /me/profile/password {currentPassword, newPassword}` — для преподавателя, вошедшего по логину; у такого входа нет аккаунта, и остальной профиль (`/me/profile`) ему недоступен (`403`). Экран смены пароля в приложении не подключён.
 
 ## 3. Чего не хватает на сервере
 
@@ -31,43 +27,21 @@ Web-приложение преподавателя, ученика и роди�
 
 | Пробел | Что не так | Этап `backend.md` |
 |:--|:--|:--|
-| — | Пробелов нет | — |
-
-### 3.2 Новое в спецификации 2.20
-
-| Функция | Требования | Этап |
-|:--|:--|:--|
+| Шкала оценки у задания | `GET …/homeworks` и `GET /me/teacher/homeworks/{hid}/submissions` не отдают текущую шкалу центра (`BR-057`), а у сдачи `gradeScale` заполнен только после оценки. Приложение берёт шкалу из занятия задания (`GET /me/teacher/lessons/{id}`); у задания без занятия оценка вводится числом, границы проверяет сервер (`400 fields.grade`) | — |
+| Обложка курса | У курсов без загруженной обложки `cover` — путь ресурса кабинета центра (`src/assets/courses/*.jpg`), а не ссылка: Web-приложение показывает заглушку | — |
+| Направления курса | Нет маршрута со списком направлений: список из пяти направлений сервера повторён в приложении (`lib/courses.ts`); новое направление на сервере потребует правки приложения | — |
+| Шкала у достижения «Лучший в группе» | `value` — средний балл журнала без шкалы (`BR-057`): за месяцы со шкалой 100 приходит «96,67», со шкалой 5 — «4,8», и приложение не может подписать «из 5» или «из 100» | — |
+| Пустой диалог в списке | `POST /me/chats` создаёт диалог, но `GET /me/chats` не отдаёт диалоги без сообщений, а маршрута одного диалога нет: имя собеседника приложение передаёт при переходе из «Нового чата»; после перезагрузки страницы пустого диалога в шапке — «Диалог» | — |
+| Карточка задания | Нет `GET /me/teacher/homeworks/{hid}`: экран проверки находит задание в списке группы (`pageSize=100`); задание за пределами первых 100 откроется как «Задание не найдено» | — |
+| Срок и пометка «Экзамен» теста у ученика | `GET /me/tests` и `GET /me/tests/{tid}` не отдают `deadline` и `isExam` (`BR-048`): ученик узнаёт о прошедшем сроке только по `409` при сдаче, экзамен в списке не отличить | — |
+| Пробное занятие | По `BR-051` пробное занятие не оценивается, но в журнале нет признака пробного занятия или ученика-гостя: `POST /me/ratings` и `POST /me/children/{sid}/ratings` проверяют только, что занятие проведено и относится к группе ученика, и приложение показывает «Оценить занятие» у любого проведённого занятия | — |
+| Истории урока без аккаунта | `GET /me/stories` и реакции требуют аккаунт (`403` «Нужен вход ученика или родителя»): ученик, вошедший по логину и паролю теневого профиля (`BR-036`), видит вместо ленты ошибку доступа | — |
+| Неверный код смены номера | `POST /me/profile/phone/confirm` на неверный код отвечает `401 UNAUTHORIZED`, как на истёкшую сессию. Приложение для этого запроса не обновляет токены и не выходит (`extraOptions.keepSession`); по смыслу подходит `400` с `fields.code` | — |
+| Удаление фото ребёнка | Для фото ребёнка есть загрузка и замена (`/me/children/{sid}/photo`), но нет удаления: родитель может заменить фото, а убрать — нет | — |
 
 ## 4. Приложение отстаёт от сервера
 
-1. **Дробные сомони.** `formatMoney` (`webapp/src/lib/format.ts`) — `Intl.NumberFormat('ru-RU')` без настройки дробной части: 297.50 показывается как «297,5». Допущение о целых сомони записано в `docs/tz/50-api.md` и в шапке `webapp/src/pages/student/api/types.ts`. Этап W0.
-2. **Ежемесячная оценка.** `NpsCard` (`pages/student/home/StudentHome.tsx`) и `POST /me/nps` относятся к ежемесячному опросу, исключённому в 2.20 (`LRN-PRN-040`); маршрут на сервере пока есть. Этап W0.
-3. **README.** `webapp/README.md` пишет, что на сервере нет роли `teacher`; роль и 14 маршрутов `/me/teacher/*` есть.
-
-## 5. Закрыто
-
-- Шкала оценок (`BR-057`): занятие в журнале преподавателя отдаёт `gradeScale` центра (5 или 100), оценка вне шкалы — `400 fields.grade`; у отметки и сдачи ДЗ есть `gradeScale` — шкала, по которой поставлена оценка. Старые оценки показывать в их шкале («4 из 5»).
-- Файлы сдачи ДЗ (`BR-058`): ученик загружает файл `POST /me/files {contentType, sizeBytes}` → загрузка по `uploadUrl` → `POST /me/files/{fid}/confirm`, затем `POST /me/homeworks/{hid}/submit {text, fileIds}` (до 3 файлов по 10 МБ: PNG, JPEG, PDF, Word, Excel, PowerPoint). Преподаватель открывает файл сдачи через `GET /me/teacher/homeworks/{hid}/files/{fid}` → `{url}`. У задания `acceptLate`: при `false` сдача после срока — `409`.
-- Тема занятия из программы курса (`BR-059`): `PUT /me/teacher/lessons/{id}/topic {courseItemId}` подставляет название урока программы; у занятия поле `courseItemId`. Ученик и родитель видят `topic` у начатого занятия в расписании.
-- PDF (`BR-061`): ученик — `GET /me/payments/{pid}/receipt.pdf`; родитель — `GET /me/children/{sid}/payments/{pid}/receipt.pdf`, договор `GET /me/children/{sid}/contract.pdf` (`409`, пока центр не добавил текст); преподаватель — справка о выплатах `GET /me/teacher/salary/statement.pdf?from=&to=`. Ответ — файл `application/pdf`, скачивать с токеном (`fetch` + `Blob`), а не обычной ссылкой.
-
-- Заявка на пробный урок из приложения (`LRN-CAT-010`, `BR-056`): `POST /me/trial-requests {centerId, groupId?, childName, note?}`, `GET /me/trial-requests` со статусом и датой пробного. Экран — работа приложения.
-- Исключения расписания (`CTR-SCH-010`): `GET /me/teacher/schedule` и слоты журнала и ученика учитывают каникулы (слота нет), переносы (слот в новый день, поле `movedFrom`) и замены на период (слот у преподавателя замены, у основного его нет; «Начать урок» основного — `409`). Показ метки «Перенесено с …» — работа приложения.
-- Входящие приглашения в штат (`SYS-ACC-040`, `BR-041`): `GET /me/invites`, `POST /me/invites/{iid}/accept|decline`; после принятия новая роль появляется в выборе центра и роли при следующем входе.
-- Чат (`LRN-CHT-010`, `BR-049`): `GET /me/contacts`, `GET/POST /me/chats`, `GET /me/chats/unread`, `GET/POST /me/chats/{did}/messages` (курсор `before`/`after`, отправка с `Idempotency-Key`), `POST /me/chats/{did}/read`. Новые сообщения — опросом списка или `after` (push-канала нет).
-- Профиль (`SYS-ACC-050`, `BR-050`): `GET/PATCH /me/profile`, аватар (`POST /me/profile/avatar` → загрузка по ссылке → `…/{fileId}/confirm`), смена телефона по коду (`POST /me/profile/phone`, `…/phone/confirm`), пароль сотрудника (`POST /me/profile/password`), профиль и фото ребёнка (`/me/children/{sid}/profile`, `/me/children/{sid}/photo`).
-- История урока (`LRN-TCH-060`): преподаватель — `GET/PUT /me/teacher/lessons/{id}/story` (только в окне отметок); ученик — `GET /me/stories`, родитель — `GET /me/children/{sid}/stories`; реакция — `PUT/DELETE /me/stories/{storyId}/reaction` (набор `like`, `love`, `clap`, `smile`, `wow`).
-- Зарплата преподавателя (`CTR-PAY-040`, `BR-054`): `GET/PUT /me/teacher/payout-method` (только маска), `GET /me/teacher/salary/months?from=&to=` (статусы месяцев), `GET /me/teacher/income-certificate?from=&to=` (данные справки), справка о выплатах в PDF — `GET /me/teacher/salary/statement.pdf?from=&to=`.
-- Онлайн-оплата (`CTR-FIN-060`): `POST /me/children/{sid}/charges/{cid}/pay-online` (`Idempotency-Key`) → переход по `redirectUrl` на страницу провайдера; статус — `GET /me/children/{sid}/payment-intents/{iid}`. Кнопку «Оплатить картой» показывать, только если ответ не `409` «не подключена».
-- Заявка о переводе (`CTR-FIN-065`, `BR-053`): `POST/GET /me/children/{sid}/transfer-requests` (`Idempotency-Key`, `TX_DUPLICATE` под полем номера), `POST …/{rid}/withdraw`; статусы `pending`, `confirmed`, `rejected` (с причиной), `withdrawn`.
-- Награды (`CTR-CIN-020`, `BR-055`): ученик — `GET /me/rewards`, `POST /me/rewards/{rid}/redeem` (`Idempotency-Key`), `GET /me/reward-orders`; родитель — то же под `/me/children/{sid}/…`. Ответ каталога содержит баланс баллов ребёнка.
-- Оценки (`BR-051`): `POST/GET /me/ratings` (ученик), `POST/GET /me/children/{sid}/ratings` (родитель) — объект `lesson|course|center`, один раз (`409` на повтор); `GET /me/teacher/ratings` — средние без имён. Ежемесячный опрос (`NpsCard`, `/me/nps`) больше не нужен.
-- Достижения (`LRN-PRN-050`, `BR-052`): `GET /me/achievements`, `GET /me/children/{sid}/achievements`, `GET /me/teacher/groups/{id}/achievements?period=`; рассчитываются воркером за прошлый месяц.
-- Тесты (`BR-048`): вопросы `single`, `multi`, `short`, одна попытка (`409` на повтор), срок `deadline`, пометка `isExam`; у преподавателя — список тестов группы со сводкой (`GET /me/teacher/groups/{id}/tests`) и результаты учеников (`GET /me/teacher/tests/{id}/results`). Ответ ученика по вопросу — число, массив чисел или строка.
-- Домашние задания (`LRN-TCH-050`, `BR-047`): преподаватель — `POST/GET /me/teacher/groups/{id}/homeworks`, `GET /me/teacher/homeworks/{hid}/submissions`, `POST …/submissions/{sid}/review`; ученик — `GET /me/homeworks`, `POST /me/homeworks/{hid}/submit`; родитель — `GET /me/children/{sid}/homeworks`. Файлы сдачи — см. «Файлы сдачи ДЗ» выше (`fileIds` вместо прежнего `fileId`).
-- Курсы (`LRN-TCH-030`, `BR-042`, `BR-043`): «Мои курсы» — `GET/POST /me/teacher/courses`, структура — `/courses/{id}/…` (преподаватель правит свои личные курсы), передача в центр — `POST /me/teacher/courses/{id}/transfer`, «Каталог центра» — `GET /me/teacher/catalog`, курс группы — `PUT/DELETE /me/teacher/groups/{id}/course`; у группы `courseId`, `courseTitle`. Ученик получает программу прикреплённого курса группы (`GET /me/materials`). Файлов у материалов по-прежнему нет: только структура (тип, название).
-- Занятие по слоту расписания: `POST /me/teacher/groups/{id}/lessons/start {date}` начинает урок по слоту своей группы на сегодня, создавая занятие, если центр его не создал. В `GET /me/teacher/schedule` у такого слота `lessonId: null` — кнопка «Начать урок» вызывает этот маршрут, а не `/me/teacher/lessons/{id}/start`.
-- Окно отметок `BR-046`: `PUT /me/teacher/lessons/{id}/attendance` до «Начать урок» отвечает `409 CONFLICT` «Сначала начните урок», после «Закончить урок» + 1 час — `409 CONFLICT` «Журнал занятия закрыт» (время сервера). Занятие в ответах получает `editable` и `editableUntil` (момент закрытия окна у завершённого занятия, иначе `null`): интерфейс показывает режим «только чтение» по этим полям, а не считает окно сам.
+Расхождений нет: приложение отстаёт от сервера только неподключёнными маршрутами (раздел 2).
 
 ## Где смотреть в приложении
 
