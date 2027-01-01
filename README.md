@@ -64,7 +64,7 @@ webapp/       Web-приложение преподавателя, ученик�
 mobile/       Flutter-приложение (справка для переноса в webapp/)
 docs/
   spec/src/   спецификация в Markdown (источник правды)
-  spec/       Specifikaciya_Liniya_v2_20.docx (выгрузка), build/, tools/ (сборка и проверка)
+  spec/       Specifikaciya_Liniya_v2_22.docx (выгрузка), build/, tools/ (сборка и проверка)
   tz/         ТЗ на бэкенд
   plans/      планы работ по слоям (v2.20/)
   db/         схема БД (schema.md, schema.html, tools/build.py)
