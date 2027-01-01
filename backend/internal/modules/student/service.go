@@ -98,7 +98,7 @@ func (s *Service) ScheduleFor(ctx context.Context, studentID, tenantID int64, fr
 		return ScheduleResponse{}, err
 	} else if ok {
 		resp.Group = &GroupSummary{
-			ID: g.ID, Name: g.Name, Course: g.Course, Branch: g.Branch, Schedule: g.Days,
+			ID: g.ID, Name: g.Name, Course: g.Course, CourseID: g.CourseID, CourseTitle: g.CourseTitle, Branch: g.Branch, Schedule: g.Days,
 			StartTime: g.StartTime, DurationMin: g.DurationMin, Teacher: g.Teacher,
 		}
 	}

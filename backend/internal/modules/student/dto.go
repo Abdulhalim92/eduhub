@@ -10,9 +10,13 @@ import (
 
 // GroupSummary — сводка группы ученика.
 type GroupSummary struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	Course      string `json:"course"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Course string `json:"course"`
+	// CourseID — прикреплённый курс группы (BR-042): по нему ученик и родитель оценивают курс (BR-051); null — курса нет.
+	CourseID *int64 `json:"courseId"`
+	// CourseTitle — название прикреплённого курса; пусто — курса нет.
+	CourseTitle string `json:"courseTitle"`
 	Branch      string `json:"branch"`
 	Schedule    string `json:"schedule"`
 	StartTime   string `json:"startTime"`
