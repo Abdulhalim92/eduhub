@@ -176,7 +176,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// S3_ENDPOINT, иначе стаб-бэкенд (dev/тест). Ошибка инициализации S3 — откат на стаб, сервер стартует.
 	var storage filestore.Storage = filestore.StubStorage{}
 	if cfg.Integrations.S3Endpoint != "" {
-		if s3, err := filestore.NewS3Storage(cfg.Integrations.S3Endpoint, cfg.Integrations.S3Bucket, cfg.Integrations.S3AccessKey, cfg.Integrations.S3SecretKey, cfg.Integrations.S3UseSSL); err != nil {
+		if s3, err := filestore.NewS3Storage(cfg.Integrations.S3Config()); err != nil {
 			slog.Error("s3 storage init failed, falling back to stub", "error", err)
 		} else {
 			storage = s3
@@ -185,6 +185,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	filesSvc := files.NewService(files.NewRepository(db), storage, rec)
 	homeworkSvc := homework.NewService(homework.NewRepository(db), guardians, filesSvc)
 	marketplaceSvc.SetHomeworkCopier(homeworkSvc)
+	marketplaceSvc.SetFileLinker(filesSvc) // обложки курсов из хранилища (ADR 0019)
 	homework.NewHandler(homeworkSvc).Register(api)
 	// Достижения учеников по итогам месяца (LRN-PRN-050, BR-052); расчёт — плановая задача воркера.
 	achievements.NewHandler(achievements.NewService(achievements.NewRepository(db), guardians)).Register(api)
@@ -224,13 +225,16 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	cashierSvc.SetSecretKey(cfg.AcquiringKey)
 	cashier.NewHandler(cashierSvc).Register(api)
 	// Заказы наград каталога центра (CTR-CIN-020, BR-055): баллы — лотами кассы, идемпотентный обмен.
-	rewards.NewHandler(rewards.NewService(rewards.NewRepository(db), guardians, cashierSvc, rec, idem)).Register(api)
+	rewardsSvc := rewards.NewService(rewards.NewRepository(db), guardians, cashierSvc, rec, idem)
+	rewardsSvc.SetFileLinker(filesSvc) // imageUrl наград (ADR 0019)
+	rewards.NewHandler(rewardsSvc).Register(api)
 	// Заявки родителей о переводе (CTR-FIN-065, BR-053): подтверждение создаёт p2p-платёж кассы.
 	transfers.NewHandler(transfers.NewService(transfers.NewRepository(db), guardians, cashierSvc, rec, idem)).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
 	// Баллы лотами (CTR-FIN-030): начисление из журнала и кабинета создаёт лот через cashier.
 	journalSvc.SetPointsGranter(cashierSvc)
 	cabinetSvc.SetPointsGranter(cashierSvc)
+	cabinetSvc.SetFileLinker(filesSvc) // imageUrl наград в кабинете (ADR 0019)
 
 	// Эквайринг центра (INT-ACQ-010): публичный вебхук + управление подключениями. Платёж из вебхука
 	// создаётся через cashier от системного актора.

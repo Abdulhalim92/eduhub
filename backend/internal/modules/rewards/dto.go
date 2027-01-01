@@ -37,9 +37,11 @@ type CatalogItemDTO struct {
 	Category    string `json:"category"`
 	Description string `json:"description"`
 	ImageFileID *int64 `json:"imageFileId"`
-	Price       int    `json:"price"`
-	Remaining   *int   `json:"remaining"` // null — без ограничения
-	Affordable  bool   `json:"affordable"`
+	// ImageURL — предподписанная ссылка на картинку (ADR 0019, 15 минут); null — картинки нет.
+	ImageURL   *string `json:"imageUrl"`
+	Price      int     `json:"price"`
+	Remaining  *int    `json:"remaining"` // null — без ограничения
+	Affordable bool    `json:"affordable"`
 }
 
 // CatalogDTO — активные награды центра ученика с остатком и баланс его баллов.

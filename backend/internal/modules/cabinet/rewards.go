@@ -2,6 +2,7 @@ package cabinet
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 
 	"github.com/line/eduhub-backend/internal/modules/centers"
@@ -19,7 +20,9 @@ type RewardDTO struct {
 	StatusLabel string `json:"statusLabel"`
 	Description string `json:"description"`
 	ImageFileID *int64 `json:"imageFileId"`
-	Remaining   *int   `json:"remaining"` // null — без ограничения
+	// ImageURL — предподписанная ссылка на картинку (ADR 0019, 15 минут); null — картинки нет.
+	ImageURL  *string `json:"imageUrl"`
+	Remaining *int    `json:"remaining"` // null — без ограничения
 }
 
 func rewardToDTO(r Reward) RewardDTO {
@@ -29,6 +32,21 @@ func rewardToDTO(r Reward) RewardDTO {
 	}
 	return RewardDTO{ID: r.ID, Name: r.Name, Category: r.Category, Price: r.Price, Status: r.Status, StatusLabel: label,
 		Description: r.Description, ImageFileID: r.ImageFileID, Remaining: r.Remaining}
+}
+
+// rewardDTO — награда для ответа со ссылкой на картинку; сбой хранилища не ломает ответ (imageUrl = null).
+func (s *Service) rewardDTO(ctx context.Context, centerID int64, r Reward) RewardDTO {
+	dto := rewardToDTO(r)
+	if r.ImageFileID == nil || s.files == nil {
+		return dto
+	}
+	url, err := s.files.DownloadURL(ctx, centerID, *r.ImageFileID)
+	if err != nil {
+		slog.WarnContext(ctx, "reward image link failed", "reward_id", r.ID, "error", err)
+		return dto
+	}
+	dto.ImageURL = &url
+	return dto
 }
 
 // RewardsListResponse — ответ cabinet.rewards.list.
@@ -53,7 +71,7 @@ func (s *Service) RewardsList(ctx context.Context, centerID int64, status string
 	}
 	items := make([]RewardDTO, 0, len(list))
 	for _, r := range list {
-		items = append(items, rewardToDTO(r))
+		items = append(items, s.rewardDTO(ctx, centerID, r))
 	}
 	return RewardsListResponse{Center: centerDTO, Items: items, Total: total, Page: page, PageSize: pageSize, Categories: rewardCategories}, nil
 }
@@ -156,7 +174,7 @@ func (s *Service) CreateReward(ctx context.Context, centerID int64, req RewardRe
 		if err := s.repo.CreateReward(ctx, tx, rw); err != nil {
 			return err
 		}
-		out = rewardToDTO(*rw)
+		out = s.rewardDTO(ctx, centerID, *rw)
 		return nil
 	})
 	return out, err
@@ -207,7 +225,7 @@ func (s *Service) UpdateReward(ctx context.Context, centerID, rewardID int64, re
 		if err := s.repo.SaveReward(ctx, tx, rw); err != nil {
 			return err
 		}
-		out = rewardToDTO(*rw)
+		out = s.rewardDTO(ctx, centerID, *rw)
 		return nil
 	})
 	return out, err

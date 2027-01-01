@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/line/eduhub-backend/pkg/filestore"
 )
 
 // Config — все параметры запуска сервиса.
@@ -38,11 +40,13 @@ type Integrations struct {
 	GeocoderURL string
 	GeocoderKey string
 	// S3-совместимое объектное хранилище (файлы, ADR 0019).
-	S3Endpoint  string
-	S3Bucket    string
-	S3AccessKey string
-	S3SecretKey string
-	S3UseSSL    bool
+	S3Endpoint string
+	// S3PublicEndpoint — адрес хранилища для браузера: им подписываются ссылки (пусто — S3Endpoint).
+	S3PublicEndpoint string
+	S3Bucket         string
+	S3AccessKey      string
+	S3SecretKey      string
+	S3UseSSL         bool
 }
 
 // IsProd сообщает, что сервис запущен в продакшене (строгие логи без диагностических секретов).
@@ -81,6 +85,7 @@ func Load() (Config, error) {
 		GeocoderURL:           os.Getenv("GEOCODER_URL"),
 		GeocoderKey:           os.Getenv("GEOCODER_KEY"),
 		S3Endpoint:            os.Getenv("S3_ENDPOINT"),
+		S3PublicEndpoint:      os.Getenv("S3_PUBLIC_ENDPOINT"),
 		S3Bucket:              os.Getenv("S3_BUCKET"),
 		S3AccessKey:           os.Getenv("S3_ACCESS_KEY"),
 		S3SecretKey:           os.Getenv("S3_SECRET_KEY"),
@@ -112,4 +117,10 @@ func envDuration(key string, def time.Duration) time.Duration {
 		}
 	}
 	return def
+}
+
+// S3Config — настройки файлового хранилища для filestore.NewS3Storage.
+func (i Integrations) S3Config() filestore.S3Config {
+	return filestore.S3Config{Endpoint: i.S3Endpoint, PublicEndpoint: i.S3PublicEndpoint, Bucket: i.S3Bucket,
+		AccessKey: i.S3AccessKey, SecretKey: i.S3SecretKey, UseSSL: i.S3UseSSL}
 }

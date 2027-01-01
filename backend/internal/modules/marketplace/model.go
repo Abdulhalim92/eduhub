@@ -71,6 +71,7 @@ type Course struct {
 	PriceDiram    money.Somoni `gorm:"column:price_somoni"`
 	OwnerCenterID *int64       `gorm:"column:owner_center_id"`
 	OwnerStaffID  *int64       `gorm:"column:owner_staff_id"` // личный курс преподавателя (LRN-TCH-030)
+	CoverFileID   *int64       `gorm:"column:cover_file_id"`  // файл обложки в хранилище центра (ADR 0019)
 	Lessons       int          `gorm:"column:lessons"`
 	Tests         int          `gorm:"column:tests"`
 	BuyersOther   int          `gorm:"column:buyers_other"`

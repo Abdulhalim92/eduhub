@@ -20,6 +20,8 @@ CREATE TABLE courses (
     updated_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
     price_somoni    NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (price_somoni >= 0),
     owner_staff_id  BIGINT        REFERENCES staff (id),
+    -- файл обложки в хранилище центра-владельца (ADR 0019); NULL — стандартная обложка по направлению
+    cover_file_id   BIGINT        REFERENCES files (id),
     CONSTRAINT courses_owner_staff_has_center CHECK ((owner_staff_id IS NULL) OR (owner_center_id IS NOT NULL))
 );
 CREATE INDEX idx_courses_direction ON courses (direction);

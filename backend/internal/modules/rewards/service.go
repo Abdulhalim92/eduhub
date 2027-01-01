@@ -2,6 +2,7 @@ package rewards
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,29 @@ type Service struct {
 	idem      *idempotency.Store
 	// clock — источник серверного времени; в тестах подменяется через SetClock.
 	clock func() time.Time
+	// files выдаёт ссылку на картинку награды (ADR 0019); nil — imageUrl не заполняется.
+	files FileLinker
+}
+
+// FileLinker выдаёт предподписанную ссылку на файл центра (модуль files).
+type FileLinker interface {
+	DownloadURL(ctx context.Context, centerID, fileID int64) (string, error)
+}
+
+// SetFileLinker подключает выдачу ссылок на картинки наград.
+func (s *Service) SetFileLinker(f FileLinker) { s.files = f }
+
+// imageURL — ссылка на картинку награды; nil — картинки нет или ссылку выдать не удалось (каталог при этом работает).
+func (s *Service) imageURL(ctx context.Context, centerID int64, fileID *int64) *string {
+	if fileID == nil || s.files == nil {
+		return nil
+	}
+	url, err := s.files.DownloadURL(ctx, centerID, *fileID)
+	if err != nil {
+		slog.WarnContext(ctx, "reward image link failed", "file_id", *fileID, "error", err)
+		return nil
+	}
+	return &url
 }
 
 // NewService создаёт сервис заказов наград.
@@ -224,7 +248,7 @@ func (s *Service) Catalog(ctx context.Context, role string, accountID, tenantID,
 	out := CatalogDTO{Balance: balance, Items: make([]CatalogItemDTO, 0, len(rows))}
 	for _, r := range rows {
 		out.Items = append(out.Items, CatalogItemDTO{ID: r.ID, Name: r.Name, Category: r.Category, Description: r.Description,
-			ImageFileID: r.ImageFileID, Price: r.Price, Remaining: r.Remaining, Affordable: balance >= r.Price})
+			ImageFileID: r.ImageFileID, ImageURL: s.imageURL(ctx, tenant, r.ImageFileID), Price: r.Price, Remaining: r.Remaining, Affordable: balance >= r.Price})
 	}
 	return out, nil
 }

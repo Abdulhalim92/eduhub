@@ -27,7 +27,17 @@ type Service struct {
 	creds   *credentials.Store
 	audit   *audit.Recorder
 	points  PointsGranter
+	// files выдаёт ссылки на картинки наград (ADR 0019); nil — imageUrl не заполняется.
+	files FileLinker
 }
+
+// FileLinker выдаёт предподписанную ссылку на файл центра (модуль files).
+type FileLinker interface {
+	DownloadURL(ctx context.Context, centerID, fileID int64) (string, error)
+}
+
+// SetFileLinker подключает выдачу ссылок на картинки наград.
+func (s *Service) SetFileLinker(f FileLinker) { s.files = f }
 
 // NewService создаёт сервис кабинета.
 func NewService(repo *Repository, centersSvc *centers.Service, creds *credentials.Store, rec *audit.Recorder) *Service {

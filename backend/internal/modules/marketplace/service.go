@@ -5,6 +5,7 @@ package marketplace
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,17 @@ type Service struct {
 	audit   *audit.Recorder
 	// homework копирует ДЗ курса в группу при прикреплении (BR-042); nil — не подключено.
 	homework HomeworkCopier
+	// files выдаёт ссылку на файл обложки (ADR 0019); nil — только стандартные обложки.
+	files FileLinker
 }
+
+// FileLinker выдаёт предподписанную ссылку на файл центра (модуль files).
+type FileLinker interface {
+	DownloadURL(ctx context.Context, centerID, fileID int64) (string, error)
+}
+
+// SetFileLinker подключает выдачу ссылок на файлы обложек курсов.
+func (s *Service) SetFileLinker(f FileLinker) { s.files = f }
 
 // NewService создаёт сервис маркетплейса.
 func NewService(repo *Repository, billingSvc *billing.Service, rec *audit.Recorder) *Service {
@@ -38,12 +49,30 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func courseEntity(c *Course) (string, string) { return itoa(c.ID), c.Title }
 
+// coverURL — ссылка на файл обложки курса; "" — файла нет или ссылку выдать не удалось (тогда стандартная обложка:
+// сбой хранилища не должен ломать каталог).
+func (s *Service) coverURL(ctx context.Context, c Course) string {
+	if c.CoverFileID == nil || c.OwnerCenterID == nil || s.files == nil {
+		return ""
+	}
+	url, err := s.files.DownloadURL(ctx, *c.OwnerCenterID, *c.CoverFileID)
+	if err != nil {
+		slog.WarnContext(ctx, "course cover link failed", "course_id", c.ID, "error", err)
+		return ""
+	}
+	return url
+}
+
 func (s *Service) courseDTO(ctx context.Context, c Course) (CourseDTO, error) {
 	n, err := s.repo.ActiveBuyers(ctx, c.ID)
 	if err != nil {
 		return CourseDTO{}, err
 	}
-	return toCourseDTO(c, n), nil
+	dto := toCourseDTO(c, n)
+	if url := s.coverURL(ctx, c); url != "" {
+		dto.Cover = url
+	}
+	return dto, nil
 }
 
 // List возвращает каталог курсов платформы и сводку.

@@ -1,7 +1,8 @@
 // Command seed применяет миграции и наполняет БД данными для разработки и демонстрации: тарифы,
 // менеджеры платформы, 29 центров с кабинетами, счетами, филиалами и баллами, курсы маркетплейса,
 // учётные записи суперадмина и администратора центра, демо-аккаунты ученика и родителя для входа
-// по OTP. Расширенные демо-данные центра 1 (seedDemo, файлы demo_*.go) в production не создаются.
+// по OTP. Расширенные демо-данные центра 1 (seedDemo, файлы demo_*.go) и демо-мир преподавателя из моков
+// мобильного приложения с картинками в хранилище (seedMobileWorld) в production не создаются.
 // Идемпотентен: повторный запуск не дублирует записи.
 package main
 
@@ -13,6 +14,7 @@ import (
 	"github.com/line/eduhub-backend/internal/config"
 	"github.com/line/eduhub-backend/internal/database"
 	"github.com/line/eduhub-backend/internal/migrate"
+	"github.com/line/eduhub-backend/pkg/filestore"
 )
 
 func main() {
@@ -79,7 +81,23 @@ func run() error {
 	if err := seedDemo(ctx, db, cfg); err != nil {
 		return err
 	}
-	return seedActivity(ctx, db, cfg)
+	if err := seedActivity(ctx, db, cfg); err != nil {
+		return err
+	}
+	return seedMobileWorld(ctx, db, cfg, mediaStorage(cfg))
+}
+
+// mediaStorage — хранилище для картинок демо-данных (ADR 0019); nil — S3 не настроен, ссылки будут стаб-ссылками.
+func mediaStorage(cfg config.Config) mediaStore {
+	if cfg.Integrations.S3Endpoint == "" {
+		return nil
+	}
+	s3, err := filestore.NewS3Storage(cfg.Integrations.S3Config())
+	if err != nil {
+		slog.Error("demo media: s3 init failed, files recorded without upload", "error", err)
+		return nil
+	}
+	return s3
 }
 
 func envDefault(key, def string) string {
