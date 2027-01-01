@@ -1,4 +1,5 @@
-/* Вход по телефону и SMS-коду (SYS-ACC-030, основной), по логину и паролю со сменой временного (SYS-ACC-010, запасной),
+/* Вход по телефону и SMS-коду (SYS-ACC-030, основной), по логину и паролю со сменой временного (SYS-ACC-010, запасной;
+   сотрудник центра — преподаватель — входит через /auth/staff/*, ответ того же формата),
    кто вошёл (GET /me) и переключение центра и роли (POST /auth/membership, BR-035, BR-040). */
 import { baseApi } from '@/api/baseApi'
 import type { Me, OtpRequested, OtpResult, OtpSessionResponse, OtpVerifyResponse, PasswordSessionResponse, SignedIn } from './types'
@@ -38,6 +39,15 @@ export const authApi = baseApi.injectEndpoints({
       query: body => ({ url: '/auth/password', method: 'POST', body }),
       transformResponse: passwordSignedIn,
     }),
+    /** Вход сотрудника центра по логину, выданному центром (преподаватель). Ошибки — как у login. */
+    staffLogin: build.mutation<PasswordSignedIn, { login: string; password: string }>({
+      query: body => ({ url: '/auth/staff/login', method: 'POST', body }),
+      transformResponse: passwordSignedIn,
+    }),
+    staffChangePassword: build.mutation<PasswordSignedIn, { login: string; password: string; newPassword: string }>({
+      query: body => ({ url: '/auth/staff/password', method: 'POST', body }),
+      transformResponse: passwordSignedIn,
+    }),
     /** Код на телефон. LOCKED — код уже отправлен (раз в минуту) или номер заблокирован после 5 неверных вводов. */
     requestOtp: build.mutation<OtpRequested, string>({
       query: phone => ({ url: '/auth/otp/request', method: 'POST', body: { phone } }),
@@ -65,4 +75,13 @@ export const authApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useLoginMutation, useChangePasswordMutation, useRequestOtpMutation, useVerifyOtpMutation, useSelectMembershipMutation, useMeQuery } = authApi
+export const {
+  useLoginMutation,
+  useChangePasswordMutation,
+  useStaffLoginMutation,
+  useStaffChangePasswordMutation,
+  useRequestOtpMutation,
+  useVerifyOtpMutation,
+  useSelectMembershipMutation,
+  useMeQuery,
+} = authApi

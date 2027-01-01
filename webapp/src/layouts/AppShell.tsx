@@ -8,10 +8,12 @@ import type { NavItem } from '@/app/navigation'
 import { roleTitle } from '@/lib/role'
 import { getSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
+import { NavBadge } from './NavBadge'
 import { useDocumentTitle } from './use-document-title'
 
-/** notificationsTo — адрес экрана уведомлений роли: в шапке появляется колокольчик. */
-export function AppShell({ nav, notificationsTo }: { nav: NavItem[]; notificationsTo?: string }) {
+/** notificationsTo — адрес экрана уведомлений роли: в шапке появляется колокольчик.
+    profileTo — профиль не пунктом меню, а по аватару в шапке и в сайдбаре (кабинет преподавателя, как в мобильном приложении). */
+export function AppShell({ nav, notificationsTo, profileTo }: { nav: NavItem[]; notificationsTo?: string; profileTo?: string }) {
   const { t } = useTranslation()
   const location = useLocation()
   const screen = useScreen()
@@ -21,7 +23,7 @@ export function AppShell({ nav, notificationsTo }: { nav: NavItem[]; notificatio
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      <Sidebar nav={nav} />
+      <Sidebar nav={nav} profileTo={profileTo} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 lg:h-16 2xl:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -38,6 +40,16 @@ export function AppShell({ nav, notificationsTo }: { nav: NavItem[]; notificatio
                 className="flex size-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand"
               >
                 <Bell className="size-5" aria-hidden />
+              </Link>
+            )}
+            {profileTo && session && (
+              <Link
+                to={profileTo}
+                aria-label={t('layout.openProfile')}
+                aria-current={location.pathname === profileTo ? 'page' : undefined}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-xs font-bold text-brand transition hover:bg-brand-light aria-[current=page]:ring-2 aria-[current=page]:ring-brand lg:hidden"
+              >
+                {initials(session.name)}
               </Link>
             )}
           </div>
@@ -57,7 +69,7 @@ export function AppShell({ nav, notificationsTo }: { nav: NavItem[]; notificatio
 /** Активен точный адрес раздела или его вложенный экран (кроме главной, иначе она горела бы всегда). */
 const isActive = (item: NavItem, path: string, home: string) => path === item.to || (item.to !== home && path.startsWith(item.to + '/'))
 
-function Sidebar({ nav }: { nav: NavItem[] }) {
+function Sidebar({ nav, profileTo }: { nav: NavItem[]; profileTo?: string }) {
   const { t } = useTranslation()
   const path = useActivePath()
   const session = getSession()
@@ -86,21 +98,35 @@ function Sidebar({ nav }: { nav: NavItem[] }) {
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
                 <span className="flex-1 truncate">{t(item.title)}</span>
+                {item.badge && <NavBadge />}
               </Link>
             )
           })}
         </nav>
       </div>
-      {session && (
-        <div className="flex items-center gap-2.5 border-t border-white/10 pt-4">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">{initials(session.name)}</div>
-          <div className="min-w-0 leading-tight">
-            <div className="truncate text-xs font-semibold text-white">{session.name}</div>
-            <div className="truncate text-[10px] text-sidebar-muted">{roleTitle(t, session)}</div>
-          </div>
-        </div>
-      )}
+      {session && <SidebarUser name={session.name} role={roleTitle(t, session)} profileTo={profileTo} />}
     </aside>
+  )
+}
+
+/** Пользователь внизу сайдбара; с profileTo — ссылка на профиль. */
+function SidebarUser({ name, role, profileTo }: { name: string; role: string; profileTo?: string }) {
+  const { t } = useTranslation()
+  const body = (
+    <>
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">{initials(name)}</div>
+      <div className="min-w-0 leading-tight">
+        <div className="truncate text-xs font-semibold text-white">{name}</div>
+        <div className="truncate text-[10px] text-sidebar-muted">{role}</div>
+      </div>
+    </>
+  )
+  return profileTo ? (
+    <Link to={profileTo} aria-label={t('layout.openProfile')} className="-mx-2 flex items-center gap-2.5 rounded-lg border-t border-white/10 px-2 pt-4 transition hover:bg-white/5">
+      {body}
+    </Link>
+  ) : (
+    <div className="flex items-center gap-2.5 border-t border-white/10 pt-4">{body}</div>
   )
 }
 
@@ -127,8 +153,9 @@ function BottomNav({ nav }: { nav: NavItem[] }) {
                   active ? 'text-brand' : 'text-slate-500 hover:text-slate-700',
                 )}
               >
-                <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition', active && 'bg-brand-subtle')}>
+                <span className={cn('relative flex h-7 w-12 items-center justify-center rounded-full transition', active && 'bg-brand-subtle')}>
                   <Icon className="size-5" aria-hidden />
+                  {item.badge && <NavBadge className="absolute -top-1 right-1" />}
                 </span>
                 <span className="max-w-full truncate px-1">{t(item.title)}</span>
               </Link>

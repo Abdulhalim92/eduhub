@@ -1,10 +1,13 @@
 /* Форматирование чисел, денег и дат (ru-RU, валюта — сомони). Тексты с падежами — через i18n (plural), не здесь. */
 const nf = new Intl.NumberFormat('ru-RU')
+/** Деньги — всегда два знака после запятой: «297,50», «900,00» (BR-027: сомони с точностью до дирама). */
+const moneyFmt = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const dayFmt = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' })
 
 export const formatNumber = (n: number) => nf.format(n)
-export const formatMoney = (n: number) => `${nf.format(n)} сомони`
-/** Сумма операции со знаком: «+2 600 сомони», «−200 сомони» (типографский минус). */
+/** «297,50 сомони», «1 800,00 сомони». */
+export const formatMoney = (n: number) => `${moneyFmt.format(n)} сомони`
+/** Сумма операции со знаком: «+2 600,00 сомони», «−200,00 сомони» (типографский минус). */
 export const formatSignedMoney = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatMoney(Math.abs(n))}`
 /** «5 декабря» */
 export const formatDay = (iso: string) => dayFmt.format(new Date(iso))

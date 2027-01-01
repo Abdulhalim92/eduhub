@@ -1,4 +1,5 @@
 /* Вход: по телефону и SMS-коду (SYS-ACC-030, основной) или по логину и паролю (SYS-ACC-010, запасной; временный пароль — обязательная смена).
+   Сотрудник центра (преподаватель) отмечает «Я сотрудник центра»: логин сотрудника проверяет /auth/staff/login, а не вход кабинетов.
    После входа — раздел своей роли (ученик, родитель, преподаватель); владелец и администратор центра — на страницу со ссылкой в кабинет центра.
    Проверки (одинаковое сообщение, блокировка после 5 попыток, срок и лимиты кода) — на сервере. */
 import { useEffect, useState } from 'react'
@@ -18,7 +19,13 @@ import { PasswordInput } from '@/global/components/PasswordInput'
 import { applyServerErrors } from '@/lib/server-errors'
 import { saveSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useChangePasswordMutation, useLoginMutation, type PasswordSignedIn } from '@/pages/auth/api/authApi'
+import {
+  useChangePasswordMutation,
+  useLoginMutation,
+  useStaffChangePasswordMutation,
+  useStaffLoginMutation,
+  type PasswordSignedIn,
+} from '@/pages/auth/api/authApi'
 import type { SignedIn } from '@/pages/auth/api/types'
 import { authInput } from '@/pages/auth/components/auth-styles'
 import { AuthLayout } from '@/pages/auth/components/AuthLayout'
@@ -26,7 +33,7 @@ import { FormAlert } from '@/pages/auth/components/FormAlert'
 import { SmsLoginForm } from './components/SmsLoginForm'
 
 type Method = 'sms' | 'password'
-type Creds = { login: string; password: string }
+type Creds = { login: string; password: string; staff: boolean }
 
 /** Возврат после входа — только на свой путь (не на чужой сайт по ссылке ?next=https://…). */
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : null)
@@ -91,14 +98,17 @@ export function Login() {
 
 function LoginForm({ onSuccess }: { onSuccess: (r: PasswordSignedIn, creds: Creds) => void }) {
   const { t } = useTranslation()
-  const [signIn, { isLoading }] = useLoginMutation()
+  const [signIn, plain] = useLoginMutation()
+  const [staffSignIn, staff] = useStaffLoginMutation()
+  const isLoading = plain.isLoading || staff.isLoading
   const [error, setError] = useState('')
-  const { register, handleSubmit, setValue } = useForm({ defaultValues: { login: '', password: '' } })
+  const { register, handleSubmit, setValue } = useForm({ defaultValues: { login: '', password: '', staff: false } })
 
   const onSubmit = handleSubmit(async v => {
     setError('')
     try {
-      onSuccess(await signIn(v).unwrap(), v)
+      const creds = { login: v.login, password: v.password }
+      onSuccess(await (v.staff ? staffSignIn(creds) : signIn(creds)).unwrap(), v)
     } catch (e) {
       // одно сообщение для «нет логина» и «не тот пароль»; пароль стираем, логин оставляем
       setError(errorMessage(e, t('common.loadError')))
@@ -115,6 +125,13 @@ function LoginForm({ onSuccess }: { onSuccess: (r: PasswordSignedIn, creds: Cred
       <Field label={t('auth.login.password')} htmlFor="login-password">
         <PasswordInput id="login-password" autoComplete="current-password" className={authInput()} {...register('password')} />
       </Field>
+      <label htmlFor="login-staff" className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 text-sm text-slate-700">
+        <input id="login-staff" type="checkbox" className="size-4 accent-brand" {...register('staff')} />
+        <span>
+          <span className="block font-semibold text-heading">{t('auth.login.staff')}</span>
+          <span className="block text-[11px] text-slate-500">{t('auth.login.staffHint')}</span>
+        </span>
+      </label>
       <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
         {isLoading ? t('auth.login.submitting') : t('auth.login.submit')}
       </Button>
@@ -125,7 +142,9 @@ function LoginForm({ onSuccess }: { onSuccess: (r: PasswordSignedIn, creds: Cred
 
 function ChangeForm({ creds, onDone }: { creds: Creds; onDone: (r: SignedIn) => void }) {
   const { t } = useTranslation()
-  const [changePassword, { isLoading }] = useChangePasswordMutation()
+  const [changePassword, plain] = useChangePasswordMutation()
+  const [staffChangePassword, staff] = useStaffChangePasswordMutation()
+  const isLoading = plain.isLoading || staff.isLoading
   const [error, setError] = useState('')
   const { register, handleSubmit, setError: setFieldError, clearErrors, formState } = useForm({ defaultValues: { newPassword: '', repeat: '' } })
   const errors = formState.errors
@@ -138,7 +157,8 @@ function ChangeForm({ creds, onDone }: { creds: Creds; onDone: (r: SignedIn) => 
       return
     }
     try {
-      onDone(await changePassword({ ...creds, newPassword: v.newPassword }).unwrap())
+      const body = { login: creds.login, password: creds.password, newPassword: v.newPassword }
+      onDone(await (creds.staff ? staffChangePassword(body) : changePassword(body)).unwrap())
     } catch (e) {
       if (!applyServerErrors(e, setFieldError, ['newPassword'])) setError(errorMessage(e, t('common.saveError')))
     }

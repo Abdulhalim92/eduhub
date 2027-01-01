@@ -55,17 +55,21 @@ function refreshTokens(): Promise<boolean> {
   return refreshing
 }
 
-const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (args, api, extra) => {
+/** keepSession — 401 этого запроса не про сессию (неверный код подтверждения): без обмена токенов, повтора и выхода. */
+export type ApiExtraOptions = { keepSession?: boolean }
+
+const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError, ApiExtraOptions> = async (args, api, extra) => {
   const req = typeof args === 'string' ? { url: args } : args
   const hadToken = !!getToken()
-  const send = () => rawBaseQuery({ ...req, url: baseUrl() + req.url.replace(/^\//, '') }, api, extra)
+  const keepSession = extra?.keepSession === true
+  const send = () => rawBaseQuery({ ...req, url: baseUrl() + req.url.replace(/^\//, '') }, api, {})
   let res = await send()
   // access-токен короткий: при 401 один раз меняем refresh-токен на новую пару и повторяем запрос
-  if (res.error?.status === 401 && hadToken && (await refreshTokens())) res = await send()
+  if (res.error?.status === 401 && hadToken && !keepSession && (await refreshTokens())) res = await send()
   if (!res.error) return { data: res.data }
   const error = toApiError(res.error)
   // обновить не удалось — сессия закончилась: на вход
-  if (error.code === 'UNAUTHORIZED' && hadToken) {
+  if (error.code === 'UNAUTHORIZED' && hadToken && !keepSession) {
     clearSession()
     if (!window.location.pathname.startsWith('/login')) window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
   }
@@ -75,7 +79,36 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (arg
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Me', 'Charges', 'Points', 'Finance', 'Tests'],
+  tagTypes: [
+    // ученик и родитель
+    'Me',
+    'Charges',
+    'Transfers',
+    'Points',
+    'Finance',
+    'Tests',
+    'Children',
+    'MyHomework',
+    'Rewards',
+    'RewardOrders',
+    'Ratings',
+    'Stories',
+    'Achievements',
+    'Profile',
+    'ChildProfile',
+    'Invites',
+    // преподаватель
+    'TeacherSchedule',
+    'TeacherLesson',
+    'TeacherGroup',
+    'PointBudget',
+    'TeacherTests',
+    'Homework',
+    'Courses',
+    'Salary',
+    // общее
+    'Chats',
+  ],
   // данные экрана свежие 30 с: переход туда-обратно не дёргает сервер
   refetchOnMountOrArgChange: 30,
   endpoints: () => ({}),
