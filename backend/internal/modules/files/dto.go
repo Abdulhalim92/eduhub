@@ -4,6 +4,8 @@ import "time"
 
 // UploadRequest — тело запроса на загрузку файла.
 type UploadRequest struct {
+	// Name — имя выбранного файла (необязательно): сервер убирает путь и управляющие символы, обрезает до 200 знаков.
+	Name        string `json:"name"`
 	Kind        string `json:"kind"`
 	ContentType string `json:"contentType"`
 	SizeBytes   int64  `json:"sizeBytes"`

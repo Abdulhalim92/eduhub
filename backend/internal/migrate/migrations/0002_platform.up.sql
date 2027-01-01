@@ -197,6 +197,8 @@ CREATE TABLE files (
     storage_key  TEXT        NOT NULL UNIQUE,
     status       TEXT        NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'uploaded')),
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    student_id   BIGINT
+    student_id   BIGINT,
+    -- имя файла, как его выбрал загрузивший (без пути и управляющих символов, до 200 знаков); '' — не указано
+    name         TEXT        NOT NULL DEFAULT ''
 );
 CREATE INDEX idx_files_center ON files (center_id);

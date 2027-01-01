@@ -50,15 +50,33 @@ type Submission struct {
 	Status     string `gorm:"column:status"`
 	Text       string `gorm:"column:text"`
 	// FileIDs — файлы сдачи по порядку (homework_submission_files), заполняет репозиторий.
-	FileIDs           []int64    `gorm:"-"`
-	SubmittedAt       *time.Time `gorm:"column:submitted_at"`
-	Grade             *int       `gorm:"column:grade"`
-	GradeScale        *int       `gorm:"column:grade_scale"` // шкала, по которой поставлена оценка (BR-057)
-	Passed            *bool      `gorm:"column:passed"`
-	Comment           string     `gorm:"column:comment"`
-	ReviewedByStaffID *int64     `gorm:"column:reviewed_by_staff_id"`
-	ReviewedAt        *time.Time `gorm:"column:reviewed_at"`
+	FileIDs []int64 `gorm:"-"`
+	// Files — те же файлы с именем, типом и размером (для показа), заполняет репозиторий.
+	Files             []SubmissionFile `gorm:"-"`
+	SubmittedAt       *time.Time       `gorm:"column:submitted_at"`
+	Grade             *int             `gorm:"column:grade"`
+	GradeScale        *int             `gorm:"column:grade_scale"` // шкала, по которой поставлена оценка (BR-057)
+	Passed            *bool            `gorm:"column:passed"`
+	Comment           string           `gorm:"column:comment"`
+	ReviewedByStaffID *int64           `gorm:"column:reviewed_by_staff_id"`
+	ReviewedAt        *time.Time       `gorm:"column:reviewed_at"`
 }
+
+// SubmissionFile — файл сдачи для показа.
+type SubmissionFile struct {
+	ID          int64
+	Name        string
+	ContentType string
+	SizeBytes   int64
+}
+
+// Группы списка ДЗ ученика (BR-047): «сделать» — сдачи нет, «на проверке» — сдано, «проверено» — есть оценка или отметка.
+const (
+	ShowAll    = "all"
+	ShowTodo   = "todo"
+	ShowReview = "review"
+	ShowDone   = "done"
+)
 
 // TableName задаёт имя таблицы.
 func (Submission) TableName() string { return "homework_submissions" }

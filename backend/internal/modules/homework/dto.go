@@ -54,6 +54,24 @@ type SubmissionDTO struct {
 	Passed      *bool      `json:"passed"`
 	Comment     string     `json:"comment"`
 	ReviewedAt  *time.Time `json:"reviewedAt"`
+	// Files — файлы сдачи по порядку: имя (может быть пустым), тип и размер; ссылку выдаёт отдельный маршрут.
+	Files []SubmissionFileDTO `json:"files"`
+}
+
+// SubmissionFileDTO — файл сдачи.
+type SubmissionFileDTO struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	ContentType string `json:"contentType"`
+	SizeBytes   int64  `json:"sizeBytes"`
+}
+
+// HomeworkCounts — число заданий ученика по группам фильтра (все, сделать, на проверке, проверено).
+type HomeworkCounts struct {
+	All    int64 `json:"all" gorm:"column:all_count"`
+	Todo   int64 `json:"todo" gorm:"column:todo"`
+	Review int64 `json:"review" gorm:"column:review"`
+	Done   int64 `json:"done" gorm:"column:done"`
 }
 
 // HomeworkListResponse — страница заданий.
@@ -62,6 +80,8 @@ type HomeworkListResponse struct {
 	Total    int64         `json:"total"`
 	Page     int           `json:"page"`
 	PageSize int           `json:"pageSize"`
+	// Counts — счётчики фильтра; только в списках ученика и ребёнка, у преподавателя — нет.
+	Counts *HomeworkCounts `json:"counts,omitempty"`
 }
 
 func homeworkToDTO(h Homework) HomeworkDTO {
@@ -71,12 +91,16 @@ func homeworkToDTO(h Homework) HomeworkDTO {
 
 func submissionToDTO(studentID int64, name string, sub *Submission) SubmissionDTO {
 	if sub == nil {
-		return SubmissionDTO{StudentID: studentID, StudentName: name, Status: StatusNotSubmitted, FileIDs: []int64{}}
+		return SubmissionDTO{StudentID: studentID, StudentName: name, Status: StatusNotSubmitted, FileIDs: []int64{}, Files: []SubmissionFileDTO{}}
 	}
 	fileIDs := sub.FileIDs
 	if fileIDs == nil {
 		fileIDs = []int64{}
 	}
-	return SubmissionDTO{StudentID: studentID, StudentName: name, Status: sub.Status, Text: sub.Text, FileIDs: fileIDs,
+	files := make([]SubmissionFileDTO, 0, len(sub.Files))
+	for _, f := range sub.Files {
+		files = append(files, SubmissionFileDTO(f))
+	}
+	return SubmissionDTO{StudentID: studentID, StudentName: name, Status: sub.Status, Text: sub.Text, FileIDs: fileIDs, Files: files,
 		SubmittedAt: sub.SubmittedAt, Grade: sub.Grade, GradeScale: sub.GradeScale, Passed: sub.Passed, Comment: sub.Comment, ReviewedAt: sub.ReviewedAt}
 }

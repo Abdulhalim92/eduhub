@@ -75,6 +75,61 @@ func (r *Repository) GroupHomeworks(ctx context.Context, centerID, groupID int64
 	return rows, total, nil
 }
 
+// showGroupSQL — группа задания для ученика по его сдаче s (LEFT JOIN): 0 — сделать, 1 — на проверке, 2 — проверено.
+const showGroupSQL = "CASE WHEN s.status IN ('reviewed', 'marked') THEN 2 WHEN s.status IN ('submitted', 'late') THEN 1 ELSE 0 END"
+
+var showGroup = map[string]int{ShowTodo: 0, ShowReview: 1, ShowDone: 2}
+
+// StudentHomeworks — задания группы для ученика: фильтр по группе его сдачи (show; all — все), порядок — сначала
+// «сделать» по ближнему сроку (без срока — ниже), затем «на проверке» и «проверено», внутри — новые первыми.
+func (r *Repository) StudentHomeworks(ctx context.Context, centerID, groupID, studentID int64, show string, p httpx.Page) ([]Homework, int64, error) {
+	q := r.db.WithContext(ctx).Table("homeworks h").
+		Joins("LEFT JOIN homework_submissions s ON s.homework_id = h.id AND s.student_id = ?", studentID).
+		Where("h.center_id = ? AND h.group_id = ?", centerID, groupID)
+	if g, ok := showGroup[show]; ok {
+		q = q.Where(showGroupSQL+" = ?", g)
+	}
+	var total int64
+	if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("homework: student count: %w", err)
+	}
+	rows := []Homework{}
+	order := showGroupSQL + ", CASE WHEN " + showGroupSQL + " = 0 THEN h.deadline END ASC NULLS LAST, h.created_at DESC, h.id DESC"
+	if err := q.Select("h.*").Order(order).Limit(p.PageSize).Offset(p.Offset()).Find(&rows).Error; err != nil {
+		return nil, 0, fmt.Errorf("homework: student list: %w", err)
+	}
+	return rows, total, nil
+}
+
+// StudentCounts — число заданий группы по группам сдачи ученика.
+func (r *Repository) StudentCounts(ctx context.Context, centerID, groupID, studentID int64) (HomeworkCounts, error) {
+	var c HomeworkCounts
+	err := r.db.WithContext(ctx).Table("homeworks h").
+		Joins("LEFT JOIN homework_submissions s ON s.homework_id = h.id AND s.student_id = ?", studentID).
+		Where("h.center_id = ? AND h.group_id = ?", centerID, groupID).
+		Select("COUNT(*) AS all_count, " +
+			"COUNT(*) FILTER (WHERE " + showGroupSQL + " = 0) AS todo, " +
+			"COUNT(*) FILTER (WHERE " + showGroupSQL + " = 1) AS review, " +
+			"COUNT(*) FILTER (WHERE " + showGroupSQL + " = 2) AS done").
+		Scan(&c).Error
+	if err != nil {
+		return HomeworkCounts{}, fmt.Errorf("homework: student counts: %w", err)
+	}
+	return c, nil
+}
+
+// StudentHasFile — файл входит в сдачу этого ученика по этому заданию.
+func (r *Repository) StudentHasFile(ctx context.Context, hwID, studentID, fileID int64) (bool, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Table("homework_submission_files sf").
+		Joins("JOIN homework_submissions s ON s.id = sf.submission_id").
+		Where("s.homework_id = ? AND s.student_id = ? AND sf.file_id = ?", hwID, studentID, fileID).Count(&n).Error
+	if err != nil {
+		return false, fmt.Errorf("homework: student file: %w", err)
+	}
+	return n > 0, nil
+}
+
 // GroupStudents — ученики группы центра по имени.
 func (r *Repository) GroupStudents(ctx context.Context, centerID, groupID int64) ([]studentRow, error) {
 	var students []studentRow
@@ -135,17 +190,25 @@ func (r *Repository) fillFiles(ctx context.Context, db *gorm.DB, subs []Submissi
 	var rows []struct {
 		SubmissionID int64
 		FileID       int64
+		Name         string
+		ContentType  string
+		SizeBytes    int64
 	}
-	if err := db.WithContext(ctx).Table("homework_submission_files").Select("submission_id, file_id").
-		Where("submission_id IN ?", ids).Order("submission_id, position").Scan(&rows).Error; err != nil {
+	if err := db.WithContext(ctx).Table("homework_submission_files sf").
+		Select("sf.submission_id, sf.file_id, f.name, f.content_type, f.size_bytes").
+		Joins("JOIN files f ON f.id = sf.file_id").
+		Where("sf.submission_id IN ?", ids).Order("sf.submission_id, sf.position").Scan(&rows).Error; err != nil {
 		return fmt.Errorf("homework: submission files: %w", err)
 	}
-	by := map[int64][]int64{}
+	byID := map[int64][]int64{}
+	byFile := map[int64][]SubmissionFile{}
 	for _, r := range rows {
-		by[r.SubmissionID] = append(by[r.SubmissionID], r.FileID)
+		byID[r.SubmissionID] = append(byID[r.SubmissionID], r.FileID)
+		byFile[r.SubmissionID] = append(byFile[r.SubmissionID], SubmissionFile{ID: r.FileID, Name: r.Name, ContentType: r.ContentType, SizeBytes: r.SizeBytes})
 	}
 	for i := range subs {
-		subs[i].FileIDs = by[subs[i].ID]
+		subs[i].FileIDs = byID[subs[i].ID]
+		subs[i].Files = byFile[subs[i].ID]
 	}
 	return nil
 }

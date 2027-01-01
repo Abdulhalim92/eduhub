@@ -223,17 +223,29 @@ func (s *Service) studentGroup(ctx context.Context, tenantID, studentID int64) (
 	return gid, nil
 }
 
-// StudentList — задания группы ученика с его сдачами.
-func (s *Service) StudentList(ctx context.Context, tenantID, studentID int64, p httpx.Page) (HomeworkListResponse, error) {
+// StudentList — задания группы ученика с его сдачами. show — группа по его сдаче (all или пусто — все, todo,
+// review, done; иное — VALIDATION fields.show); порядок и счётчики фильтра считает сервер (BR-047).
+func (s *Service) StudentList(ctx context.Context, tenantID, studentID int64, p httpx.Page, show string) (HomeworkListResponse, error) {
+	if show == "" {
+		show = ShowAll
+	}
+	if show != ShowAll && show != ShowTodo && show != ShowReview && show != ShowDone {
+		return HomeworkListResponse{}, apierr.Field("Неизвестный фильтр заданий", "show", "all, todo, review или done")
+	}
 	gid, err := s.studentGroup(ctx, tenantID, studentID)
 	if err != nil {
 		return HomeworkListResponse{}, err
 	}
-	out := HomeworkListResponse{Items: []HomeworkDTO{}, Page: p.Page, PageSize: p.PageSize}
+	out := HomeworkListResponse{Items: []HomeworkDTO{}, Page: p.Page, PageSize: p.PageSize, Counts: &HomeworkCounts{}}
 	if gid == nil {
 		return out, nil
 	}
-	rows, total, err := s.repo.GroupHomeworks(ctx, tenantID, *gid, p)
+	counts, err := s.repo.StudentCounts(ctx, tenantID, *gid, studentID)
+	if err != nil {
+		return HomeworkListResponse{}, err
+	}
+	out.Counts = &counts
+	rows, total, err := s.repo.StudentHomeworks(ctx, tenantID, *gid, studentID, show, p)
 	if err != nil {
 		return HomeworkListResponse{}, err
 	}
@@ -337,7 +349,7 @@ func (s *Service) Submit(ctx context.Context, tenantID, studentID, hwID int64, r
 }
 
 // ChildList — задания, статусы, оценки и комментарии ребёнка для родителя с активной опекой; чужой ребёнок — 404.
-func (s *Service) ChildList(ctx context.Context, accountID, studentID int64, p httpx.Page) (HomeworkListResponse, error) {
+func (s *Service) ChildList(ctx context.Context, accountID, studentID int64, p httpx.Page, show string) (HomeworkListResponse, error) {
 	tenant, found, err := s.guardians.ChildCenter(ctx, accountID, studentID)
 	if err != nil {
 		return HomeworkListResponse{}, err
@@ -345,7 +357,34 @@ func (s *Service) ChildList(ctx context.Context, accountID, studentID int64, p h
 	if !found {
 		return HomeworkListResponse{}, apierr.NotFound("Ребёнок не найден")
 	}
-	return s.StudentList(ctx, tenant, studentID, p)
+	return s.StudentList(ctx, tenant, studentID, p, show)
+}
+
+// StudentFileURL выдаёт ученику ссылку на файл своей сдачи (BR-058): задание его группы, файл — из его сдачи этого
+// задания; иначе NOT_FOUND. Ссылка временная, как у преподавателя.
+func (s *Service) StudentFileURL(ctx context.Context, tenantID, studentID, hwID, fileID int64) (string, error) {
+	gid, err := s.studentGroup(ctx, tenantID, studentID)
+	if err != nil {
+		return "", err
+	}
+	if gid == nil {
+		return "", apierr.NotFound("Задание не найдено")
+	}
+	h, err := s.repo.GroupHomework(ctx, s.repo.DB(), tenantID, *gid, hwID)
+	if err != nil {
+		return "", err
+	}
+	if h == nil {
+		return "", apierr.NotFound("Задание не найдено")
+	}
+	ok, err := s.repo.StudentHasFile(ctx, hwID, studentID, fileID)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", apierr.NotFound("Файл не найден")
+	}
+	return s.files.DownloadURL(ctx, tenantID, fileID)
 }
 
 // CopyCourseHomework копирует домашние задания курса в группу в транзакции прикрепления курса (BR-042).

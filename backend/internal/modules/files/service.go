@@ -112,7 +112,7 @@ func (s *Service) requestUpload(ctx context.Context, actor audit.Actor, centerID
 	}
 	f := &File{
 		CenterID: centerID, Kind: req.Kind, ContentType: req.ContentType, SizeBytes: req.SizeBytes,
-		StorageKey: key, Status: StatusPending, CreatedAt: time.Now().UTC(), StudentID: studentID,
+		StorageKey: key, Status: StatusPending, CreatedAt: time.Now().UTC(), StudentID: studentID, Name: sanitizeName(req.Name),
 	}
 	if err := s.repo.CreateFile(ctx, f); err != nil {
 		return UploadDTO{}, err

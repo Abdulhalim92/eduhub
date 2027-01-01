@@ -165,11 +165,11 @@ func TestBR047_ParentSeesOnlyOwnChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	acc := e.guardian(e.students[0])
-	page, err := e.svc.ChildList(ctx, acc, e.students[0], httpx.Page{Page: 1, PageSize: 10})
+	page, err := e.svc.ChildList(ctx, acc, e.students[0], httpx.Page{Page: 1, PageSize: 10}, "")
 	if err != nil || page.Total != 1 || page.Items[0].My == nil || page.Items[0].My.Grade == nil || *page.Items[0].My.Grade != 4 {
 		t.Fatalf("задания и оценка ребёнка: %+v %v", page, err)
 	}
-	_, err = e.svc.ChildList(ctx, acc, e.students[1], httpx.Page{Page: 1, PageSize: 10})
+	_, err = e.svc.ChildList(ctx, acc, e.students[1], httpx.Page{Page: 1, PageSize: 10}, "")
 	if ae := asAPIError(t, err); ae.Code != apierr.CodeNotFound {
 		t.Fatalf("чужой ребёнок: ждали NOT_FOUND, got %v", err)
 	}
@@ -181,7 +181,7 @@ func TestBR047_TeacherForeignGroup404(t *testing.T) {
 	if ae := asAPIError(t, err); ae.Code != apierr.CodeNotFound {
 		t.Fatalf("чужая группа: %v", err)
 	}
-	page, err := e.svc.StudentList(context.Background(), e.center, e.students[0], httpx.Page{Page: 1, PageSize: 10})
+	page, err := e.svc.StudentList(context.Background(), e.center, e.students[0], httpx.Page{Page: 1, PageSize: 10}, "")
 	if err != nil || page.Total != 0 || page.Items == nil {
 		t.Fatalf("у ученика пока нет заданий, список пустой ([]): %+v %v", page, err)
 	}
@@ -267,5 +267,14 @@ func TestBR047_HomeworkHTTPFlow(t *testing.T) {
 	}
 	if code, body = e.call(student, http.MethodGet, "/me/homeworks", ""); code != http.StatusOK || !strings.Contains(body, `"grade":5`) {
 		t.Fatalf("список ученика с оценкой: %d %s", code, body)
+	}
+	if code, body = e.call(student, http.MethodGet, "/me/homeworks?show=done", ""); code != http.StatusOK || !strings.Contains(body, `"counts":{"all":1,"todo":0,"review":0,"done":1}`) {
+		t.Fatalf("фильтр «проверено» и счётчики: %d %s", code, body)
+	}
+	if code, body = e.call(student, http.MethodGet, "/me/homeworks?show=archive", ""); code != http.StatusBadRequest || !strings.Contains(body, `"show"`) {
+		t.Fatalf("неизвестный фильтр: ждали 400 fields.show, получили %d %s", code, body)
+	}
+	if code, body = e.call(student, http.MethodGet, "/me/homeworks/"+hid+"/files/999999", ""); code != http.StatusNotFound {
+		t.Fatalf("файл не из своей сдачи: ждали 404, получили %d %s", code, body)
 	}
 }

@@ -25,6 +25,7 @@ func (h *Handler) Register(r gin.IRouter) {
 	st := auth.RequireRole(auth.RoleStudent)
 	r.GET("/me/homeworks", st, h.studentList)
 	r.POST("/me/homeworks/:hid/submit", st, h.submit)
+	r.GET("/me/homeworks/:hid/files/:fid", st, h.studentFile)
 
 	p := auth.RequireRole(auth.RoleParent)
 	r.GET("/me/children/:sid/homeworks", p, h.childList)
@@ -134,7 +135,7 @@ func (h *Handler) studentList(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.StudentList(c.Request.Context(), tid, sid, httpx.ParsePage(c))
+	res, err := h.svc.StudentList(c.Request.Context(), tid, sid, httpx.ParsePage(c), c.Query("show"))
 	httpx.Reply(c, res, err)
 }
 
@@ -155,6 +156,24 @@ func (h *Handler) submit(c *gin.Context) {
 	httpx.Reply(c, res, err)
 }
 
+// studentFile — ссылка на файл своей сдачи (BR-058).
+func (h *Handler) studentFile(c *gin.Context) {
+	sid, tid, ok := studentCtx(c)
+	if !ok {
+		return
+	}
+	hid, ok := httpx.IDParam(c, "hid")
+	if !ok {
+		return
+	}
+	fid, ok := httpx.IDParam(c, "fid")
+	if !ok {
+		return
+	}
+	url, err := h.svc.StudentFileURL(c.Request.Context(), tid, sid, hid, fid)
+	httpx.Reply(c, gin.H{"url": url}, err)
+}
+
 func (h *Handler) childList(c *gin.Context) {
 	p, authed := auth.Principal(c)
 	if !authed || p.Role != auth.RoleParent || p.AccountID == nil {
@@ -165,6 +184,6 @@ func (h *Handler) childList(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.ChildList(c.Request.Context(), *p.AccountID, student, httpx.ParsePage(c))
+	res, err := h.svc.ChildList(c.Request.Context(), *p.AccountID, student, httpx.ParsePage(c), c.Query("show"))
 	httpx.Reply(c, res, err)
 }
