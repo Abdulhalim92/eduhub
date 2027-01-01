@@ -42,7 +42,7 @@ func (s *Service) Children(ctx context.Context, accountID int64) ([]ChildDTO, er
 	out := make([]ChildDTO, 0, len(rows))
 	for i := range rows {
 		r := rows[i]
-		dto := ChildDTO{StudentID: r.StudentID, Name: r.Name, Status: r.Status, CenterID: r.TenantID, CenterName: r.CenterName}
+		dto := ChildDTO{StudentID: r.StudentID, Name: r.Name, Status: r.Status, CenterID: r.TenantID, CenterName: r.CenterName, OnlinePay: r.OnlinePay}
 		if r.GroupID != nil {
 			dto.Group = &ChildGroup{ID: *r.GroupID, Name: r.GroupName, Course: r.Course}
 		}

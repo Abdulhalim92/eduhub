@@ -25,6 +25,7 @@ type ChildRow struct {
 	GroupID    *int64 `gorm:"column:group_id"`
 	GroupName  string `gorm:"column:group_name"`
 	Course     string `gorm:"column:course"`
+	OnlinePay  bool   `gorm:"column:online_pay"`
 }
 
 // Children возвращает детей, привязанных к аккаунту родителя (активные связи).
@@ -32,7 +33,8 @@ func (r *Repository) Children(ctx context.Context, accountID int64) ([]ChildRow,
 	var out []ChildRow
 	err := r.db.WithContext(ctx).Table("student_guardians AS g").
 		Select(`g.student_id, s.name, s.status, s.center_id AS tenant_id, c.name AS center_name,
-			s.group_id, COALESCE(gr.name, '') AS group_name, COALESCE(gr.course, '') AS course`).
+			s.group_id, COALESCE(gr.name, '') AS group_name, COALESCE(gr.course, '') AS course,
+			EXISTS (SELECT 1 FROM acquiring_connections ac WHERE ac.center_id = s.center_id AND ac.active) AS online_pay`).
 		Joins("JOIN students s ON s.id = g.student_id").
 		Joins("JOIN centers c ON c.id = s.center_id").
 		Joins("LEFT JOIN groups gr ON gr.id = s.group_id").
