@@ -1,7 +1,8 @@
 /* Кабинет ученика (LRN-PRN-030): материалы и тесты — backend/internal/modules/student/dto.go. Ученик и центр берутся сервером из токена.
    Расписание, баллы и деньги — общие с родителем: pages/learner/types.ts. */
 
-export type MaterialType = 'plan' | 'video' | 'pdf' | 'slides' | 'test' | string
+/** Тип материала программы курса (как у преподавателя); неизвестный тип с сервера показывается как «Материал». */
+export type MaterialType = 'plan' | 'video' | 'pdf' | 'slides' | 'test' | 'homework' | 'practice' | 'audio' | 'link'
 
 export interface ProgramMaterial {
   id: number

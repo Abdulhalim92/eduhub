@@ -12,9 +12,9 @@ import type { MaterialType, ProgramMaterial } from '../../api/types'
 import { MaterialDialog } from './MaterialDialog'
 
 const ICONS: Record<string, LucideIcon> = { plan: ScrollText, video: Video, pdf: FileText, slides: Presentation, test: ListChecks }
-const TYPES = ['plan', 'video', 'pdf', 'slides', 'test'] as const
+const TYPES = ['plan', 'video', 'pdf', 'slides', 'test', 'homework', 'practice', 'audio', 'link'] as const satisfies readonly MaterialType[]
 
-const typeKey = (type: MaterialType) => `student.materials.types.${(TYPES as readonly string[]).includes(type) ? (type as (typeof TYPES)[number]) : 'other'}` as const
+const typeKey = (type: string) => `student.materials.types.${(TYPES as readonly string[]).includes(type) ? (type as (typeof TYPES)[number]) : 'other'}` as const
 
 export function Materials() {
   const { t } = useTranslation()
