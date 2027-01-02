@@ -1487,6 +1487,7 @@ export const ru = {
       teacher: 'Преподаватель',
       choose: 'Выберите…',
       schedule: 'Дни занятий',
+      presets: 'Быстрый выбор:',
       startTime: 'Начало (ЧЧ:ММ)',
       duration: 'Длительность, мин',
       hwPoints: 'Баллы за ДЗ в день',

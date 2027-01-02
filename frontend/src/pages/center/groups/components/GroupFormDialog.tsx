@@ -1,7 +1,7 @@
 /* Создание и правка группы (CTR-GRP-010, CTR-SCH-010). Все проверки — на сервере: даты, преподаватель центра, формат времени,
    длительность 30–240 мин, пересечение занятий преподавателя (BR-024), места не меньше состава. Ошибки — под полями. */
 import type { ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, type Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Field } from '@/global/components/Field'
@@ -12,6 +12,7 @@ import { submitForm } from '@/lib/submit-form'
 import { useCreateGroupMutation, useUpdateGroupMutation } from '../api/groupsApi'
 import type { Group, GroupInput, GroupOptions } from '../api/types'
 import { FormSelect } from '@/global/components/Select'
+import { DaysPicker } from './DaysPicker'
 
 type Props = { open: boolean; centerId: number; options: GroupOptions; group?: Group; onClose: () => void }
 
@@ -41,6 +42,9 @@ export function GroupFormDialog({ open, centerId, options, group, onClose }: Pro
 }
 
 type Values = Record<Exclude<keyof GroupInput, 'status'>, string> & { status: string }
+
+/** Дни формы («1,3») → массив для сервера. */
+const daysList = (csv: string) => (csv ? csv.split(',').map(Number) : [])
 const NUMBERS = ['teacherId', 'durationMin', 'hwPoints', 'visitPoints', 'examDay', 'examPoints', 'capacity', 'price'] as const
 const day = (iso: string) => iso.slice(0, 10)
 const inDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
@@ -51,7 +55,7 @@ function defaults(o: GroupOptions, g?: Group): Values {
     course: g?.course ?? '',
     branch: g?.branch ?? o.branches[0] ?? '',
     teacherId: g ? String(g.teacherId) : '',
-    schedule: g?.schedule ?? o.schedules[0] ?? '',
+    days: g ? g.days.join(',') : '0,2,4',
     startTime: g?.startTime ?? '10:00',
     durationMin: String(g?.durationMin ?? 90),
     hwPoints: String(g?.hwPoints ?? 10),
@@ -77,7 +81,7 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
   const order = Object.keys(defaults(o)) as (keyof Values)[]
 
   const onSubmit = handleSubmit(async v => {
-    const body = { ...v, name: v.name.trim(), course: v.course.trim(), ...Object.fromEntries(NUMBERS.map(k => [k, v[k] === '' ? NaN : Number(v[k])])) } as unknown as GroupInput
+    const body = { ...v, name: v.name.trim(), course: v.course.trim(), days: daysList(v.days), ...Object.fromEntries(NUMBERS.map(k => [k, v[k] === '' ? NaN : Number(v[k])])) } as unknown as GroupInput
     if (!group) delete body.status
     const ok = await submitForm(() => save(body), err => applyServerErrors(err, setError, order), t('common.saveError'))
     if (ok !== undefined) onSaved()
@@ -124,19 +128,21 @@ function GroupForm({ options: o, group, busy, onCancel, save, onSaved }: FormPro
         </FormSelect>,
         { required: true },
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {field(
-          'schedule',
-          t('groups.form.schedule'),
-          <FormSelect {...sel('schedule')}>
-            {o.schedules.map(s => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </FormSelect>,
-          { required: true },
-        )}
+      {field(
+        'days',
+        t('groups.form.schedule'),
+        <DaysPicker
+          control={control as unknown as Control<Record<string, string>>}
+          name="days"
+          days={o.days}
+          presets={o.schedules}
+          onChange={() => clearErrors('days')}
+          describedBy={e.days ? 'grp-days-error' : undefined}
+          invalid={!!e.days}
+        />,
+        { required: true },
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {input('startTime', t('groups.form.startTime'), { placeholder: '18:00', required: true })}
         {input('durationMin', t('groups.form.duration'), { type: 'number', required: true })}
       </div>

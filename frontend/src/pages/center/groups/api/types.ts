@@ -34,7 +34,7 @@ export interface Group {
   lowFill: boolean
 }
 
-/** Справочники форм и фильтров. schedules — допустимые наборы дней («Пн, Ср, Пт»), days — подписи дней недели. */
+/** Справочники форм и фильтров. schedules — готовые наборы дней для быстрого выбора («Пн, Ср, Пт»), days — подписи дней недели; допустим любой набор. */
 export interface GroupOptions {
   courses: string[]
   branches: string[]
@@ -81,7 +81,8 @@ export interface GroupInput {
   course: string
   branch: string
   teacherId: number
-  schedule: string
+  /** Дни занятий 0..6 (Пн..Вс), от одного до семи, любой набор (CTR-GRP-010). */
+  days: number[]
   startTime: string
   durationMin: number
   hwPoints: number
