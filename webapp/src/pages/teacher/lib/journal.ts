@@ -19,6 +19,12 @@ export const TAGS = [
   { value: 'Ушёл раньше', key: 'leftEarly', warning: true },
 ] as const
 
+/** Предел своего текста комментария в знаках (BR-063); проверяет и сервер. */
+export const COMMENT_MAX = 500
+
+/** Длина в знаках (кодовых точках), как считает сервер. */
+export const commentLength = (text: string) => [...text.trim()].length
+
 export type TagKey = (typeof TAGS)[number]['key']
 
 /** «a, b, c» → список без пустых. */
@@ -36,22 +42,25 @@ export const toggleTag = (raw: string, tag: string) => {
 }
 
 export const draftFrom = (rows: AttendanceRow[]): Draft =>
-  Object.fromEntries(rows.map(r => [r.studentId, { studentId: r.studentId, status: r.status, lateMin: r.lateMin, grade: r.grade, tags: r.tags }]))
+  Object.fromEntries(rows.map(r => [r.studentId, { studentId: r.studentId, status: r.status, lateMin: r.lateMin, grade: r.grade, tags: r.tags, comment: r.comment ?? '' }]))
 
 const same = (a: AttendanceEntry, b: AttendanceEntry) =>
-  a.status === b.status && (a.status !== 'late' || a.lateMin === b.lateMin) && a.grade === b.grade && parseTags(a.tags).join('|') === parseTags(b.tags).join('|')
+  a.status === b.status && (a.status !== 'late' || a.lateMin === b.lateMin) && a.grade === b.grade && parseTags(a.tags).join('|') === parseTags(b.tags).join('|') && a.comment.trim() === b.comment.trim()
 
 /** Изменённые строки черновика относительно сервера — их и отправляем. */
 export const changedEntries = (draft: Draft, rows: AttendanceRow[]): AttendanceEntry[] =>
   rows.flatMap(r => {
     const d = draft[r.studentId]
     if (!d) return []
-    const base = { studentId: r.studentId, status: r.status, lateMin: r.lateMin, grade: r.grade, tags: r.tags }
-    return same(d, base) ? [] : [{ ...d, lateMin: d.status === 'late' ? d.lateMin : 0 }]
+    const base = { studentId: r.studentId, status: r.status, lateMin: r.lateMin, grade: r.grade, tags: r.tags, comment: r.comment ?? '' }
+    return same(d, base) ? [] : [{ ...d, lateMin: d.status === 'late' ? d.lateMin : 0, comment: d.comment.trim() }]
   })
 
 /** Строки, которые сервер отклонит: «опоздал» без минут. */
 export const invalidLate = (draft: Draft) => Object.values(draft).filter(e => e.status === 'late' && !(e.lateMin >= 1))
+
+/** Отправляемые строки с комментарием длиннее предела (сервер их отклонит). */
+export const invalidComment = (entries: AttendanceEntry[]) => entries.filter(e => commentLength(e.comment) > COMMENT_MAX)
 
 /** Отправляемые строки с оценкой вне текущей шкалы центра: неверный ввод или старая оценка по другой шкале (сервер их отклонит). */
 export const invalidGrade = (entries: AttendanceEntry[], scale: number) => entries.filter(e => e.grade !== null && !(e.grade >= 0 && e.grade <= scale))

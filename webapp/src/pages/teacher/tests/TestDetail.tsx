@@ -1,21 +1,25 @@
-/* Тест преподавателя: вопросы с верными ответами и результаты учеников (процент, время сдачи). Сервер отдаёт весь состав:
-   у несдавших scorePct = null — они перечислены отдельно. */
-import { Check, ChevronLeft } from 'lucide-react'
+/* Тест преподавателя: настройки выдачи (BR-048) с правкой, вопросы с верными ответами, результаты учеников (лучший процент, попытки,
+   «Сдал / Не сдал», время сдачи) и «Как увидит ученик». Сервер отдаёт весь состав: у несдавших scorePct = null — они перечислены отдельно. */
+import { Check, ChevronLeft, Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { isApiError } from '@/api/errors'
+import { Button } from '@/components/ui/button'
 import { Pager } from '@/global/components/Pager'
 import { Panel } from '@/global/components/Panel'
 import { QueryError } from '@/global/components/QueryError'
 import { Segmented } from '@/global/components/Segmented'
 import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
-import { useDates } from '@/lib/dates'
+import { parseDay, useDates } from '@/lib/dates'
 import { PAGE_SIZE } from '@/lib/pager'
 import { cn } from '@/lib/utils'
 import { useTeacherGroupQuery, useTeacherTestQuery, useTestResultsQuery } from '../api/teacherApi'
 import type { Question, SubmittedResult, TestResult } from '../api/types'
+import { useSettingsSummary } from '../lib/testSettings'
+import { TestPreview } from './components/TestPreview'
+import { TestSettingsDialog } from './components/TestSettingsDialogs'
 
 const tone = (pct: number): BadgeTone => (pct >= 80 ? 'emerald' : pct >= 50 ? 'amber' : 'rose')
 
@@ -27,7 +31,9 @@ export function TestDetail() {
   const results = useTestResultsQuery(id, { skip: !Number.isFinite(id) })
   const groupId = test.data?.groupId ?? 0
   const group = useTeacherGroupQuery(groupId, { skip: !groupId })
-  const [tab, setTab] = useState<'results' | 'questions'>('results')
+  const [tab, setTab] = useState<'results' | 'questions' | 'preview'>('results')
+  const [editing, setEditing] = useState(false)
+  const summary = useSettingsSummary()
 
   const back = (
     <Link to={groupId ? `/teacher/groups/${groupId}?tab=tests` : '/teacher/groups'} className="inline-flex items-center gap-1 self-start text-xs font-semibold text-brand hover:underline">
@@ -69,13 +75,24 @@ export function TestDetail() {
     <div className="flex flex-col gap-4">
       {back}
       <Panel className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-lg font-extrabold text-heading">{x.title}</h1>
-          {x.isExam && <StatusBadge tone="indigo">{t('teacher.tests.exam')}</StatusBadge>}
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <h1 className="text-lg font-extrabold text-heading">{x.title}</h1>
+            {x.isExam && <StatusBadge tone="indigo">{t('teacher.tests.exam')}</StatusBadge>}
+            {x.sourceCourseId && <StatusBadge tone="slate">{t('teacher.tests.fromCourse')}</StatusBadge>}
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <Settings2 className="size-4" aria-hidden />
+            {t('teacher.tests.settings.edit')}
+          </Button>
         </div>
         <p className="mt-1 text-[11px] text-slate-500">
           {t('teacher.tests.questions', { count: questions.length })}
           {x.deadline ? ` · ${t('teacher.tests.until', { date: dates.dateTime(x.deadline) })}` : ` · ${t('teacher.tests.noDeadline')}`}
+        </p>
+        <p className="mt-0.5 text-[11px] text-slate-500">
+          {summary(x)}
+          {x.opensAt && ` · ${t('teacher.tests.settings.opensFrom', { date: dates.dayMonth(parseDay(x.opensAt)) })}`}
         </p>
         <p className="mt-1 text-xs font-semibold text-heading">
           {t('teacher.tests.submitted', { submitted: done.length, members: rows.length })}
@@ -88,10 +105,13 @@ export function TestDetail() {
         options={[
           { value: 'results', label: t('teacher.tests.results') },
           { value: 'questions', label: t('teacher.tests.questionsTab') },
+          { value: 'preview', label: t('teacher.tests.preview.tab') },
         ]}
         onChange={setTab}
       />
-      {tab === 'results' ? (
+      {tab === 'preview' ? (
+        <TestPreview questions={questions} />
+      ) : tab === 'results' ? (
         <Results results={done} loading={!results.data} error={results.error} onRetry={() => results.refetch()} missing={missing.map(s => s.studentName)} dateTime={dates.dateTime} />
       ) : (
         <ol className="flex flex-col gap-3">
@@ -100,6 +120,7 @@ export function TestDetail() {
           ))}
         </ol>
       )}
+      {editing && <TestSettingsDialog test={x} onClose={() => setEditing(false)} />}
     </div>
   )
 }
@@ -124,8 +145,12 @@ function Results({ results, loading, error, onRetry, missing, dateTime }: { resu
                 <li key={r.studentId} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-heading">{r.studentName}</div>
-                    <div className="text-[11px] text-slate-500">{dateTime(r.submittedAt)}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {dateTime(r.submittedAt)}
+                      {r.attempts > 1 && ` · ${t('teacher.tests.attemptsUsed', { count: r.attempts })}`}
+                    </div>
                   </div>
+                  {r.passed !== null && <StatusBadge tone={r.passed ? 'emerald' : 'rose'}>{r.passed ? t('teacher.tests.passedMark') : t('teacher.tests.failedMark')}</StatusBadge>}
                   <StatusBadge tone={tone(r.scorePct)}>{`${r.scorePct}%`}</StatusBadge>
                 </li>
               ))}

@@ -41,14 +41,15 @@ export function monthBars(months: string[], items: SalaryMonth[]) {
 }
 
 export type SchemeShare = { scheme: string; total: number; count: number; pct: number }
+export type GroupShare = { groupId: number; name: string; total: number; count: number; pct: number }
 
-/** Начисления по схемам: сумма, число занятий, доля в % (целые, в сумме 100). Порядок — по убыванию суммы, затем по названию. */
-export function schemeShares(accruals: SalaryAccrual[]): SchemeShare[] {
+/** Доли начислений по ключу: сумма, число занятий, доля в % (целые, в сумме 100). Порядок — по убыванию суммы, затем по ключу. */
+function sharesBy(accruals: SalaryAccrual[], keyOf: (a: SalaryAccrual) => string) {
   const groups = new Map<string, number[]>()
-  for (const a of accruals) groups.set(a.schemeType, [...(groups.get(a.schemeType) ?? []), a.amount])
+  for (const a of accruals) groups.set(keyOf(a), [...(groups.get(keyOf(a)) ?? []), a.amount])
   const total = sumMoney(accruals.map(a => a.amount))
-  const rows = [...groups].map(([scheme, amounts]) => ({ scheme, total: sumMoney(amounts), count: amounts.length, pct: 0 }))
-  rows.sort((a, b) => b.total - a.total || a.scheme.localeCompare(b.scheme))
+  const rows = [...groups].map(([key, amounts]) => ({ key, total: sumMoney(amounts), count: amounts.length, pct: 0 }))
+  rows.sort((a, b) => b.total - a.total || a.key.localeCompare(b.key))
   if (total <= 0) return rows
   // метод наибольшего остатка: целые проценты в сумме дают ровно 100
   const raw = rows.map(r => (r.total / total) * 100)
@@ -63,8 +64,54 @@ export function schemeShares(accruals: SalaryAccrual[]): SchemeShare[] {
   return rows.map((r, i) => ({ ...r, pct: floors[i] }))
 }
 
+/** Начисления по схемам. */
+export const schemeShares = (accruals: SalaryAccrual[]): SchemeShare[] =>
+  sharesBy(accruals, a => a.schemeType).map(({ key, ...r }) => ({ scheme: key, ...r }))
+
+/** Начисления по группам (CTR-PAY-010): название — из начисления. */
+export function groupShares(accruals: SalaryAccrual[]): GroupShare[] {
+  const names = new Map(accruals.map(a => [String(a.groupId), a.groupName]))
+  return sharesBy(accruals, a => String(a.groupId)).map(({ key, ...r }) => ({ groupId: Number(key), name: names.get(key) ?? '', ...r }))
+}
+
 /** Знак ручной записи в итоге: премия +, аванс и штраф −. */
 export const entrySign = (e: Pick<SalaryEntry, 'kind'>) => (e.kind === 'bonus' ? 1 : -1)
 
 /** Сумма начислений за занятия. */
 export const accrualsTotal = (accruals: SalaryAccrual[]) => sumMoney(accruals.map(a => a.amount))
+
+/** Период дохода длиннее месяца: квартал, год или произвольный диапазон месяцев. */
+export type PeriodKind = 'quarter' | 'year' | 'range'
+export const PERIOD_MAX_MONTHS = 12
+
+/** Квартал, в который входит месяц: «2026-11» → 2026-10…2026-12. */
+export function quarterOf(period: string) {
+  const [y, m] = period.split('-').map(Number)
+  const first = Math.floor((m - 1) / 3) * 3 + 1
+  return { from: `${y}-${pad2(first)}`, to: `${y}-${pad2(first + 2)}` }
+}
+
+/** Календарный год месяца. */
+export const yearOf = (period: string) => ({ from: `${period.slice(0, 4)}-01`, to: `${period.slice(0, 4)}-12` })
+
+/** Месяцы from…to включительно по возрастанию; пусто, если from позже to. */
+export function monthsBetween(from: string, to: string) {
+  const out: string[] = []
+  for (let p = from; p <= to && out.length <= 240; p = shiftPeriod(p, 1)) out.push(p)
+  return out
+}
+
+/** Почему диапазон нельзя показать, или null: порядок месяцев, будущее, длиннее 12 месяцев. */
+export function rangeProblem(from: string, to: string, current: string): 'order' | 'future' | 'tooLong' | null {
+  if (!isPeriod(from) || !isPeriod(to) || from > to) return 'order'
+  if (to > current) return 'future'
+  if (monthsBetween(from, to).length > PERIOD_MAX_MONTHS) return 'tooLong'
+  return null
+}
+
+/** Итоги периода по месяцам сервера: начислено к выплате, выплачено, остаток (в дирамах, без потерь). */
+export function periodTotals(items: SalaryMonth[]) {
+  const net = sumMoney(items.map(i => i.net))
+  const paid = sumMoney(items.map(i => i.paid))
+  return { net, paid, rest: sumMoney([net, -paid]) }
+}

@@ -37,6 +37,8 @@ export function useUrlFilters<K extends string>(defaults: Record<K, string>, all
     page,
     isFiltered: (only: K[] = keys) => only.some(k => values[k] !== defaults[k]),
     set: (key: K, value: string) => write({ [key]: value, page: 1 }, true),
+    /** Несколько ключей одной записью в адрес (два set подряд затёрли бы друг друга). */
+    setMany: (patch: Partial<Record<K, string>>) => write({ ...(patch as Record<string, string>), page: 1 }, true),
     setPage: (n: number) => write({ page: n }, false),
     reset: (only: K[] = keys) => write(Object.fromEntries([...only.map(k => [k, defaults[k]]), ['page', 1]]), true),
   }

@@ -8,7 +8,7 @@ import type { RewardCatalog, RewardOrder } from '@/pages/learner/rewards/types'
 import type { RateRequest, Rating } from '@/pages/learner/ratings/types'
 import type { Reaction, StoriesPage, Story } from '@/pages/learner/stories/types'
 import type { MyAchievement } from '@/pages/learner/achievements/AchievementsCard'
-import type { MaterialsResponse, SubmitAnswer, SubmitResult, TestDetail, TestListItem } from './types'
+import type { MaterialDetail, MaterialsResponse, SubmitAnswer, SubmitResult, TestAttempt, TestDetail, TestListItem } from './types'
 
 export const studentApi = baseApi.injectEndpoints({
   endpoints: build => ({
@@ -18,6 +18,11 @@ export const studentApi = baseApi.injectEndpoints({
     }),
     myMaterials: build.query<MaterialsResponse, void>({
       query: () => '/me/materials',
+    }),
+    /** Открытие материала: сервер запоминает первое открытие (BR-065). */
+    myMaterial: build.query<MaterialDetail, number>({
+      query: id => `/me/materials/${id}`,
+      keepUnusedDataFor: 0,
     }),
     myTests: build.query<TestListItem[], void>({
       query: () => '/me/tests',
@@ -50,8 +55,13 @@ export const studentApi = baseApi.injectEndpoints({
     confirmUpload: build.mutation<unknown, number>({
       query: fid => ({ url: `/me/files/${fid}/confirm`, method: 'POST' }),
     }),
-    submitTest: build.mutation<SubmitResult, { id: number; answers: SubmitAnswer[] }>({
-      query: ({ id, answers }) => ({ url: `/me/tests/${id}/submit`, method: 'POST', body: { answers } }),
+    /** Начало попытки (BR-048): незавершённая продолжается с теми же вопросами; попыток нет или срок прошёл — 409. */
+    startAttempt: build.mutation<TestAttempt, number>({
+      query: id => ({ url: `/me/tests/${id}/attempts`, method: 'POST' }),
+      invalidatesTags: (_r, e, id) => (e && (e as { status?: number }).status !== 409 ? [] : [{ type: 'Tests', id }]),
+    }),
+    submitTest: build.mutation<SubmitResult, { id: number; attemptId: number | null; answers: SubmitAnswer[] }>({
+      query: ({ id, attemptId, answers }) => ({ url: `/me/tests/${id}/submit`, method: 'POST', body: attemptId ? { attemptId, answers } : { answers } }),
       // 409 (уже сдан, срок прошёл) тоже обновляет тест: экран покажет сданный результат вместо формы
       invalidatesTags: (_r, e, { id }) => (e && (e as { status?: number }).status !== 409 ? [] : ['Tests', { type: 'Tests', id }]),
     }),
@@ -127,9 +137,11 @@ export const {
   useRequestUploadMutation,
   useConfirmUploadMutation,
   useMyMaterialsQuery,
+  useMyMaterialQuery,
   useMyTestsQuery,
   useMyTestQuery,
   useSubmitTestMutation,
+  useStartAttemptMutation,
   useMyPointsQuery,
   useMyFinanceQuery,
   useMyChargesQuery,

@@ -8,6 +8,21 @@ export interface ProgramMaterial {
   type: MaterialType
   name: string
   size?: string
+  /** У материала есть ссылка, конспект или файл (BR-065); содержимое — в GET /me/materials/:mid. */
+  hasContent?: boolean
+  /** Ученик уже открывал материал. */
+  opened?: boolean
+}
+
+/** GET /me/materials/:mid — содержимое видимого материала; fileUrl — временная ссылка или null. */
+export interface MaterialDetail {
+  id: number
+  type: MaterialType
+  name: string
+  url: string
+  body: string
+  fileName: string
+  fileUrl: string | null
 }
 
 export interface ProgramLesson {
@@ -22,14 +37,24 @@ export interface ProgramModule {
   lessons?: ProgramLesson[] | null
 }
 
-/** GET /me/materials: программа курса группы «модуль → урок → материал» (просмотр, без скачивания). */
+/** GET /me/materials: программа курса группы «модуль → урок → материал»: только открытые ученику материалы, без содержимого. */
 export interface MaterialsResponse {
   course: string
   program: { modules?: ProgramModule[] | null }
 }
 
 /** Тест в списке: scorePct и submittedAt — если ученик уже сдавал. */
-export interface TestListItem {
+/** Попытки и проходной балл (BR-048): maxAttempts = 0 — без ограничений; passed = null — без проходного балла или без сдачи. */
+export interface TestAttemptsInfo {
+  attemptsUsed: number
+  maxAttempts: number
+  passPct: number | null
+  passed: boolean | null
+  deadline: string | null
+}
+
+/** GET /me/tests: questions — вопросов в попытке; scorePct — лучший результат. */
+export interface TestListItem extends TestAttemptsInfo {
   id: number
   title: string
   questions: number
@@ -40,22 +65,37 @@ export interface TestListItem {
 /** Тип вопроса (BR-048): один вариант, несколько вариантов, короткий ответ текстом. */
 export type QuestionType = 'single' | 'multi' | 'short'
 
-/** GET /me/tests/:id — без правильных ответов. У вопроса short вариантов нет. */
-export interface TestDetail {
+export type StudentQuestion = { type: QuestionType; text: string; options?: string[] | null }
+
+/** Попытка: её вопросы в порядке показа, без правильных ответов. */
+export interface TestAttempt {
+  id: number
+  questions: StudentQuestion[]
+}
+
+/** GET /me/tests/:id — без правильных ответов. При случайном наборе (drawCount) questions = [], вопросы — в попытке. */
+export interface TestDetail extends TestAttemptsInfo {
   id: number
   title: string
-  questions: { type: QuestionType; text: string; options?: string[] | null }[]
+  questions: StudentQuestion[]
   scorePct?: number
   submittedAt?: string
+  drawCount: number | null
+  /** Незавершённая попытка или null. */
+  attempt: TestAttempt | null
 }
 
 /** Ответ по вопросу: номер варианта, массив номеров, строка или null (не отвечен). */
 export type SubmitAnswer = number | number[] | string | null
 
-/** POST /me/tests/:id/submit {answers}. Попытка одна: повтор и сдача после срока — 409 CONFLICT. */
+/** POST /me/tests/:id/submit {attemptId?, answers}: результат попытки и лучший результат. Сверх попыток и после срока — 409. */
 export interface SubmitResult {
   testId: number
   correct: number
   total: number
   scorePct: number
+  bestPct: number
+  passed: boolean | null
+  /** null — без ограничений. */
+  attemptsLeft: number | null
 }

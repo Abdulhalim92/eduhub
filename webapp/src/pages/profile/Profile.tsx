@@ -1,18 +1,14 @@
 /* Профиль: кто вошёл, переключение центра и роли (BR-035, BR-040 — человек может быть и учеником, и родителем), язык, выход.
-   Список членств — GET /me; переключение — POST /auth/membership с текущим токеном, новая сессия заменяет прежнюю, кеш данных сбрасывается.
+   Список членств — GET /me; переключение — useSwitchMembership (POST /auth/membership).
    При входе по номеру телефона (SYS-ACC-050) — фото, имя, смена номера с кодом, язык сохраняется и на сервере; ученик видит
    фото, которое загрузил родитель (BR-050). Входящие приглашения в штат центра (SYS-ACC-040) — отдельным разделом.
    Вход без аккаунта (логин сотрудника) профиля на сервере не имеет (403): тогда — данные сессии без правки. */
-import { Check, LogOut } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { baseApi } from '@/api/baseApi'
 import { errorMessage, isApiError } from '@/api/errors'
-import { homeFor } from '@/app/navigation'
-import type { AppDispatch } from '@/app/store'
 import { Button } from '@/components/ui/button'
 import { LanguageSwitch } from '@/global/components/LanguageSwitch'
 import { Panel } from '@/global/components/Panel'
@@ -21,42 +17,32 @@ import { formatPhone } from '@/lib/format'
 import { roleLabel } from '@/lib/role'
 import { clearSession, getSession, saveSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { useMeQuery, useSelectMembershipMutation } from '@/pages/auth/api/authApi'
-import type { Membership } from '@/pages/auth/api/types'
+import { useMeQuery } from '@/pages/auth/api/authApi'
 import { useConfirmAvatarMutation, useDeleteAvatarMutation, useMyProfileQuery, useRequestAvatarMutation, useUpdateProfileMutation } from './api/profileApi'
 import type { MyProfile } from './api/types'
+import { WriteAdmin } from '@/pages/chats/components/WriteAdmin'
 import { Invites } from './components/Invites'
+import { LogoutButton } from './components/LogoutButton'
+import { PasswordDialog } from './components/PasswordDialog'
+import { TeacherWork } from './components/TeacherWork'
 import { NameForm } from './components/NameForm'
 import { PhoneDialog } from './components/PhoneDialog'
 import { PhotoEditor } from './components/PhotoEditor'
 import { uploadPhoto } from './lib/photo'
+import { membershipKey, useSwitchMembership } from './useSwitchMembership'
 
 export function Profile() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const dispatch = useDispatch<AppDispatch>()
   const session = getSession()
   const me = useMeQuery()
   const profile = useMyProfileQuery()
   const [update] = useUpdateProfileMutation()
-  const [select, selecting] = useSelectMembershipMutation()
+  const { switchTo, isCurrent, pendingKey, busy: switching } = useSwitchMembership()
+  const [changingPassword, setChangingPassword] = useState(false)
+  // вход по выданному логину (не по номеру телефона): только у него есть пароль; окончательно решает сервер (409)
+  const staffLogin = !!session && !session.login.startsWith('+')
   const noProfile = isApiError(profile.error) && profile.error.code === 'FORBIDDEN'
-
-  const isCurrent = (m: Membership) => m.tenantId === session?.centerId && m.role === session?.role
-  const pendingKey = selecting.isLoading && selecting.originalArgs ? `${selecting.originalArgs.tenantId}:${selecting.originalArgs.role}` : null
-
-  const switchTo = async (m: Membership) => {
-    try {
-      const r = await select({ tenantId: m.tenantId, role: m.role }).unwrap()
-      saveSession(r.session, r.token, r.refreshToken)
-      // данные прежней роли и центра не должны мелькнуть в новой
-      dispatch(baseApi.util.resetApiState())
-      toast.success(t('profile.switched', { role: roleLabel(t, m.role), center: m.tenantName }))
-      navigate(homeFor(m.role), { replace: true })
-    } catch (e) {
-      toast.error(errorMessage(e, t('common.saveError')))
-    }
-  }
 
   // кеш данных сбрасывает экран входа: здесь сброс заставил бы профиль перезапросить /me уже без токена
   const logout = () => {
@@ -89,6 +75,33 @@ export function Profile() {
 
       <Invites />
 
+      {session.role === 'teacher' && (
+        <TeacherWork
+          centerName={session.centerName}
+          otherCenters={[...new Set((me.data?.memberships ?? []).filter(m => m.role === 'teacher' && m.tenantName !== session.centerName).map(m => m.tenantName))]}
+        />
+      )}
+
+      {staffLogin && (
+        <Panel className="flex items-center justify-between gap-3 p-4 sm:p-5">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-heading">{t('profile.password.title')}</h2>
+            <p className="mt-0.5 text-xs text-slate-500">{t('profile.password.hint', { login: session.login })}</p>
+          </div>
+          <Button variant="outline" className="shrink-0" onClick={() => setChangingPassword(true)}>
+            {t('profile.password.open')}
+          </Button>
+        </Panel>
+      )}
+      {changingPassword && <PasswordDialog onClose={() => setChangingPassword(false)} />}
+
+      {session.role === 'teacher' && (
+        <Panel className="flex items-center justify-between gap-3 p-4 sm:p-5">
+          <p className="text-xs text-slate-600">{t('profile.writeAdminHint')}</p>
+          <WriteAdmin base="/teacher/chats" className="shrink-0" />
+        </Panel>
+      )}
+
       <Panel className="p-5">
         <h2 className="text-sm font-bold text-heading">{t('profile.roles')}</h2>
         <p className="mt-1 text-xs text-slate-500">{t('profile.rolesHint')}</p>
@@ -101,13 +114,13 @@ export function Profile() {
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
             {me.data.memberships.map(m => {
-              const key = `${m.tenantId}:${m.role}`
+              const key = membershipKey(m)
               const current = isCurrent(m)
               return (
                 <li key={key}>
                   <button
                     type="button"
-                    disabled={current || selecting.isLoading}
+                    disabled={current || switching}
                     onClick={() => switchTo(m)}
                     aria-label={current ? undefined : t('profile.switch', { center: m.tenantName, role: roleLabel(t, m.role) })}
                     aria-current={current ? 'true' : undefined}
@@ -146,10 +159,7 @@ export function Profile() {
         />
       </Panel>
 
-      <Button variant="outline" size="lg" className="w-full text-rose-600 sm:w-auto sm:self-start" onClick={logout}>
-        <LogOut aria-hidden />
-        {t('profile.logout')}
-      </Button>
+      <LogoutButton onLogout={logout} />
     </div>
   )
 }

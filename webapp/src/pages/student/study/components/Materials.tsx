@@ -1,11 +1,15 @@
-/* Программа курса группы: модуль → урок → материал (LRN-PRN-030). Только просмотр: скачивания материалов у сервера нет. */
+/* Программа курса группы: модуль → урок → материал (LRN-PRN-030). Видны только открытые ученику материалы (BR-065);
+   материал с содержимым открывается в окне, первое открытие запоминает сервер. */
 import { ChevronDown, FileText, ListChecks, Presentation, ScrollText, Video, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { StatusBadge } from '@/global/components/StatusBadge'
 import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
 import { Panel } from '@/global/components/Panel'
 import { QueryError } from '@/global/components/QueryError'
 import { useMyMaterialsQuery } from '../../api/studentApi'
-import type { MaterialType } from '../../api/types'
+import type { MaterialType, ProgramMaterial } from '../../api/types'
+import { MaterialDialog } from './MaterialDialog'
 
 const ICONS: Record<string, LucideIcon> = { plan: ScrollText, video: Video, pdf: FileText, slides: Presentation, test: ListChecks }
 const TYPES = ['plan', 'video', 'pdf', 'slides', 'test'] as const
@@ -15,6 +19,12 @@ const typeKey = (type: MaterialType) => `student.materials.types.${(TYPES as rea
 export function Materials() {
   const { t } = useTranslation()
   const q = useMyMaterialsQuery()
+  const [open, setOpen] = useState<ProgramMaterial | null>(null)
+  const close = () => {
+    setOpen(null)
+    // отметка «открыт» обновляется после закрытия окна
+    void q.refetch()
+  }
 
   if (q.error && !q.data) return <Panel><QueryError error={q.error} onRetry={() => q.refetch()} /></Panel>
   if (!q.data) return <Panel><ListSkeleton cards /></Panel>
@@ -55,13 +65,29 @@ export function Materials() {
                           <ul className="mt-2 flex flex-col gap-1.5">
                             {materials.map(mat => {
                               const Icon = ICONS[mat.type] ?? FileText
-                              return (
-                                <li key={mat.id} className="flex items-center gap-2.5 text-xs">
+                              const row = (
+                                <>
                                   <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand" aria-hidden>
                                     <Icon className="size-3.5" />
                                   </span>
                                   <span className="min-w-0 flex-1 truncate text-heading">{mat.name}</span>
+                                  {mat.hasContent && !mat.opened && <StatusBadge tone="indigo">{t('student.materials.new')}</StatusBadge>}
                                   <span className="shrink-0 text-[11px] text-slate-400">{t(typeKey(mat.type))}</span>
+                                </>
+                              )
+                              return (
+                                <li key={mat.id}>
+                                  {mat.hasContent ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpen(mat)}
+                                      className="flex min-h-10 w-full items-center gap-2.5 rounded-lg text-left text-xs transition hover:bg-slate-50"
+                                    >
+                                      {row}
+                                    </button>
+                                  ) : (
+                                    <div className="flex min-h-10 items-center gap-2.5 text-xs">{row}</div>
+                                  )}
                                 </li>
                               )
                             })}
@@ -76,6 +102,7 @@ export function Materials() {
           )
         })
       )}
+      {open && <MaterialDialog id={open.id} name={open.name} onClose={close} />}
     </div>
   )
 }

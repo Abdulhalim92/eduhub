@@ -1,5 +1,6 @@
 /* Программа курса: модули → уроки → материалы (тип, название, условный размер). У своего курса (canEdit) — добавление,
-   переименование и удаление через меню; у курса центра — только просмотр. */
+   переименование и удаление через меню; у курса центра — только просмотр. Материал открывает окно содержимого (BR-065), тест —
+   банк вопросов (BR-066). */
 import {
   FileText,
   Headphones,
@@ -16,10 +17,12 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Panel } from '@/global/components/Panel'
 import type { CourseContent, CourseLesson, CourseMaterial, CourseModule, MaterialType } from '../../api/types'
+import { ContentDialog } from './ContentDialog'
 import { MaterialDialog, NameDialog, RemoveDialog } from './ProgramDialogs'
 
 const ICON: Record<MaterialType, LucideIcon> = {
@@ -43,6 +46,9 @@ type Dialog =
   | { kind: 'removeLesson'; l: CourseLesson }
   | { kind: 'addMaterial'; l: CourseLesson }
   | { kind: 'removeMaterial'; mat: CourseMaterial }
+  | { kind: 'content'; mat: CourseMaterial }
+
+const hasContent = (m: CourseMaterial) => Boolean(m.url || m.body || m.fileId)
 
 type MenuItem = { label: string; onSelect: () => void; danger?: boolean }
 
@@ -133,14 +139,44 @@ export function ProgramTree({ courseId, content, canEdit }: { courseId: number; 
                         const Icon = ICON[mat.type] ?? FileText
                         return (
                           <li key={mat.id} className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2">
-                            <Icon className="size-4 shrink-0 text-brand" aria-hidden />
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-xs font-semibold text-heading">{mat.name}</div>
-                              <div className="text-[11px] text-slate-500">
-                                {t(`teacher.courses.materialType.${mat.type}`, { defaultValue: mat.type })}
-                                {mat.size && ` · ${mat.size}`}
-                              </div>
-                            </div>
+                            {mat.type === 'test' ? (
+                              // тест курса: банк вопросов и режим набора (BR-066)
+                              <Link
+                                to={`/teacher/materials/courses/${courseId}/quiz/${mat.id}`}
+                                aria-label={t('teacher.courseQuiz.open', { name: mat.name })}
+                                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                              >
+                                <Icon className="size-4 shrink-0 text-brand" aria-hidden />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-xs font-semibold text-heading">{mat.name}</div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {t('teacher.courses.materialType.test')}
+                                    {' · '}
+                                    {mat.quiz?.questions.length
+                                      ? [mat.size, mat.quiz.drawCount && t('teacher.courseQuiz.drawShort', { count: mat.quiz.drawCount })].filter(Boolean).join(' · ')
+                                      : t('teacher.courseQuiz.emptyBank')}
+                                  </div>
+                                </div>
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setDialog({ kind: 'content', mat })}
+                                aria-label={t('teacher.materialContent.open', { name: mat.name })}
+                                className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                              >
+                                <Icon className="size-4 shrink-0 text-brand" aria-hidden />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-xs font-semibold text-heading">{mat.name}</div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {t(`teacher.courses.materialType.${mat.type}`, { defaultValue: mat.type })}
+                                    {mat.size && ` · ${mat.size}`}
+                                    {' · '}
+                                    {hasContent(mat) ? t('teacher.materialContent.has') : t('teacher.materialContent.none')}
+                                  </div>
+                                </div>
+                              </button>
+                            )}
                             {canEdit && (
                               <Button
                                 type="button"
@@ -211,6 +247,7 @@ export function ProgramTree({ courseId, content, canEdit }: { courseId: number; 
           onClose={close}
         />
       )}
+      {dialog?.kind === 'content' && <ContentDialog courseId={courseId} material={dialog.mat} canEdit={canEdit} onClose={close} />}
       {dialog?.kind === 'addMaterial' && <MaterialDialog courseId={courseId} lessonId={dialog.l.id} onClose={close} />}
       {dialog?.kind === 'removeModule' && (
         <RemoveDialog

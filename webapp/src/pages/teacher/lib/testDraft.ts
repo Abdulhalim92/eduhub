@@ -1,6 +1,6 @@
 /* Черновик теста для конструктора (по образцу quiz_builder_screen.dart). Только вопросы с автопроверкой (BR-048):
    один вариант, несколько вариантов, короткий ответ. Проверки здесь — подсказки до отправки; правило проверяет сервер. */
-import type { CreateTestRequest, Question, QuestionType } from '../api/types'
+import type { CreateTestRequest, Question, QuestionType, TestSettings } from '../api/types'
 
 export type DraftQuestion = {
   key: string
@@ -16,8 +16,6 @@ export type DraftQuestion = {
 export type TestDraft = {
   title: string
   isExam: boolean
-  /** datetime-local по Душанбе, '' — без срока. */
-  deadline: string
   lessonId: number | null
   questions: DraftQuestion[]
 }
@@ -34,7 +32,7 @@ export const newQuestion = (type: QuestionType = 'single'): DraftQuestion => ({
   answers: '',
 })
 
-export const newDraft = (): TestDraft => ({ title: '', isExam: false, deadline: '', lessonId: null, questions: [newQuestion()] })
+export const newDraft = (): TestDraft => ({ title: '', isExam: false, lessonId: null, questions: [newQuestion()] })
 
 /** Смена типа сохраняет текст и варианты; верные ответы приводятся к новому типу. */
 export function changeType(q: DraftQuestion, type: QuestionType): DraftQuestion {
@@ -84,7 +82,20 @@ export function draftProblem(d: TestDraft): DraftProblem | null {
 /** Срок из поля datetime-local (время Душанбе, UTC+5) в ISO-строку с поясом. */
 export const deadlineISO = (local: string) => (local ? `${local.length === 16 ? `${local}:00` : local}+05:00` : null)
 
-function toQuestion(q: DraftQuestion): Question {
+/** Вопрос с сервера → черновик (правка банка теста курса). */
+export function fromQuestion(q: Question): DraftQuestion {
+  const type = q.type || 'single'
+  return {
+    key: key(),
+    type,
+    text: q.text,
+    options: type === 'short' ? [] : [...(q.options ?? [])],
+    correct: type === 'multi' ? [...(q.correctMulti ?? [])] : type === 'single' ? [q.correct] : [],
+    answers: (q.answers ?? []).join(', '),
+  }
+}
+
+export function toQuestion(q: DraftQuestion): Question {
   const text = q.text.trim()
   if (q.type === 'short') return { type: 'short', text, correct: 0, answers: splitAnswers(q.answers) }
   const options = q.options.map(o => o.trim())
@@ -92,11 +103,12 @@ function toQuestion(q: DraftQuestion): Question {
   return { type: 'single', text, options, correct: q.correct[0] ?? 0 }
 }
 
-export const toRequest = (groupId: number, d: TestDraft): CreateTestRequest => ({
+/** Тело создания теста; настройки выдачи (BR-048) передаются отдельно, срок — из них. */
+export const toRequest = (groupId: number, d: TestDraft, settings: TestSettings & { deadline: string | null }): CreateTestRequest => ({
   groupId,
   lessonId: d.lessonId,
   title: d.title.trim(),
   isExam: d.isExam,
-  deadline: deadlineISO(d.deadline),
   questions: d.questions.map(toQuestion),
+  ...settings,
 })

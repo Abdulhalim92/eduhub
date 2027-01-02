@@ -1,4 +1,5 @@
-/* Тесты ученика (LRN-PRN-030): тесты его группы и общие тесты центра; фильтр «Все / Не сданы / Сданы», по 10 на странице. */
+/* Тесты ученика (LRN-PRN-030): открытые тесты его группы и общие тесты центра с лучшим результатом, попытками и отметкой «Сдал / Не сдал»
+   (BR-048); фильтр «Все / Не сданы / Сданы», по 10 на странице. */
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -49,11 +50,13 @@ export function Tests() {
                   <span className="block truncate text-sm font-semibold text-heading">{test.title}</span>
                   <span className="block text-[11px] text-slate-500">
                     {t('student.tests.questions', { count: test.questions })}
+                    {test.maxAttempts !== 1 &&
+                      ` · ${test.maxAttempts === 0 ? t('student.tests.attemptsUsed', { used: test.attemptsUsed }) : t('student.tests.attemptsOf', { used: test.attemptsUsed, total: test.maxAttempts })}`}
                     {test.submittedAt && ` · ${t('student.tests.submittedAt', { date: dates.date(test.submittedAt) })}`}
                   </span>
                 </span>
                 {test.submittedAt ? (
-                  <StatusBadge tone="indigo">{t('student.tests.passed', { score: test.scorePct ?? 0 })}</StatusBadge>
+                  <StatusBadge tone={test.passed === null ? 'indigo' : test.passed ? 'emerald' : 'rose'}>{t('student.tests.passed', { score: test.scorePct ?? 0 })}</StatusBadge>
                 ) : (
                   <StatusBadge tone="slate">{t('student.tests.notPassed')}</StatusBadge>
                 )}

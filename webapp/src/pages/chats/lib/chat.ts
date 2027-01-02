@@ -49,3 +49,13 @@ export const timeOf = (iso: string) => {
   const d = new Date(iso)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+
+/** Кому писать «администратору»: администратор активного центра, иначе его владелец; при нескольких — первый по имени.
+    null — в контактах такого нет (тогда открывается «Новый чат» с фильтром «Сотрудники центра»). */
+export function pickAdmin(items: Contact[], centerId: number): Contact | null {
+  for (const role of ['admin', 'owner']) {
+    const found = items.filter(c => (c.roles ?? []).some(r => r.role === role && r.centerId === centerId)).sort((a, b) => a.name.localeCompare(b.name) || a.accountId - b.accountId)
+    if (found.length) return found[0]
+  }
+  return null
+}

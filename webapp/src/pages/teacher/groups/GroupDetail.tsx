@@ -1,4 +1,4 @@
-/* Группа преподавателя: шапка (курс, расписание, филиал, ученики) и вкладки «Состав», «Занятия», «Баллы», «Тесты», «ДЗ»,
+/* Группа преподавателя: шапка (курс, расписание, филиал, ученики) и вкладки «Состав», «Занятия», «Материалы», «Баллы», «Тесты», «ДЗ»,
    «Достижения». Вкладка хранится в адресе (?tab=), чтобы «назад» из теста или занятия возвращал на неё. */
 import { ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -11,14 +11,16 @@ import { useDates } from '@/lib/dates'
 import { useTeacherGroupQuery } from '../api/teacherApi'
 import { scheduleLabel } from '../lib/weekdays'
 import { AchievementsTab } from './components/AchievementsTab'
+import { GradesTab } from './components/GradesTab'
 import { GroupCourse } from './components/GroupCourse'
 import { HomeworkTab } from './components/HomeworkTab'
 import { LessonsTab } from './components/LessonsTab'
+import { MaterialsTab } from './components/MaterialsTab'
 import { PointsTab } from './components/PointsTab'
 import { RosterTab } from './components/RosterTab'
 import { TestsTab } from './components/TestsTab'
 
-const TABS = ['roster', 'lessons', 'points', 'tests', 'homework', 'achievements'] as const
+const TABS = ['roster', 'grades', 'lessons', 'materials', 'points', 'tests', 'homework', 'achievements'] as const
 type Tab = (typeof TABS)[number]
 
 export function GroupDetail() {
@@ -68,6 +70,7 @@ export function GroupDetail() {
         <p className="mt-0.5 text-xs text-slate-600">{g.courseTitle || g.course || t('teacher.groups.noCourse')}</p>
         <p className="mt-2 text-[11px] text-slate-500">
           {scheduleLabel(dates, g.days, g.startTime)} · {g.branch} · {t('teacher.day.students', { count: g.members })}
+          {g.attendancePct !== null && ` · ${t('teacher.student.groupAttendance', { v: g.attendancePct })}`}
         </p>
         <GroupCourse group={g} />
       </Panel>
@@ -76,12 +79,14 @@ export function GroupDetail() {
           label={t('teacher.groups.tabsLabel')}
           value={tab}
           options={TABS.map(v => ({ value: v, label: t(`teacher.groups.tabs.${v}`) }))}
-          onChange={v => setParams(p => ({ ...Object.fromEntries(p), tab: v }), { replace: true })}
+          onChange={v => setParams(p => { const next = new URLSearchParams(p); next.set('tab', v); for (const k of ['student', 'vis', 'q', 'page']) next.delete(k); return next }, { replace: true })}
         />
       </div>
-      {tab === 'roster' && <RosterTab students={students} />}
+      {tab === 'roster' && <RosterTab groupId={g.id} students={students} />}
+      {tab === 'grades' && <GradesTab groupId={g.id} students={students} />}
       {tab === 'lessons' && <LessonsTab groupId={g.id} />}
-      {tab === 'points' && <PointsTab groupId={g.id} students={students} />}
+      {tab === 'materials' && <MaterialsTab groupId={g.id} />}
+      {tab === 'points' && <PointsTab key={params.get('student') ?? ''} groupId={g.id} students={students} initialStudent={Number(params.get('student')) || null} />}
       {tab === 'tests' && <TestsTab groupId={g.id} members={g.members} />}
       {tab === 'homework' && <HomeworkTab groupId={g.id} />}
       {tab === 'achievements' && <AchievementsTab groupId={g.id} />}

@@ -26,6 +26,12 @@ export const profileApi = baseApi.injectEndpoints({
       invalidatesTags: (_r, e) => (e ? [] : ['Profile']),
     }),
     /** Код приходит на новый номер; до подтверждения вход идёт по старому. */
+    /** Смена своего пароля сотрудником с выданным логином; у входа по коду сервер отвечает 409. Неверный текущий пароль —
+        401 (как у POST /auth/staff/password): это не конец сессии, поэтому keepSession. */
+    changeOwnPassword: build.mutation<{ ok: boolean }, { currentPassword: string; newPassword: string }>({
+      query: body => ({ url: '/me/profile/password', method: 'POST', body }),
+      extraOptions: { keepSession: true },
+    }),
     requestPhone: build.mutation<{ sent: boolean }, string>({
       query: newPhone => ({ url: '/me/profile/phone', method: 'POST', body: { newPhone } }),
     }),
@@ -70,6 +76,7 @@ export const profileApi = baseApi.injectEndpoints({
 })
 
 export const {
+  useChangeOwnPasswordMutation,
   useMyProfileQuery,
   useUpdateProfileMutation,
   useRequestAvatarMutation,

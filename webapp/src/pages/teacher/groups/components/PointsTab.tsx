@@ -1,6 +1,7 @@
 /* Баллы группы (LRN-TCH-040): бюджет на период и начисление выбранным ученикам одинакового количества с причиной.
    Запросы идут по одному ученику (lib/points.runBatch); у каждого ученика свой Idempotency-Key, который живёт до успеха:
-   повтор после сбоя не начислит дважды. Начисленные ученики снимаются с выбора, итог — «начислено N из M». */
+   повтор после сбоя не начислит дважды. Начисленные ученики снимаются с выбора, итог — «начислено N из M».
+   Ниже — история бюджета группы (LRN-TCH-070). */
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -12,15 +13,19 @@ import { ProgressBar } from '@/global/components/ProgressBar'
 import { QueryError } from '@/global/components/QueryError'
 import { fieldAria, inputClass } from '@/global/components/form-styles'
 import { useGrantPointsMutation, usePointBudgetQuery } from '../../api/teacherApi'
-import type { TeacherGroupDetail } from '../../api/types'
+import type { RosterStudent } from '../../api/types'
 import { batchProblem, POINTS_MAX, runBatch } from '../../lib/points'
+import { PointsHistory } from './PointsHistory'
 
-export function PointsTab({ groupId, students }: { groupId: number; students: TeacherGroupDetail['students'] }) {
+/** initialStudent — выбран только этот ученик (переход из состава или журнала оценок). */
+export function PointsTab({ groupId, students, initialStudent = null }: { groupId: number; students: RosterStudent[]; initialStudent?: number | null }) {
   const { t } = useTranslation()
   const budget = usePointBudgetQuery(groupId)
   const [grant] = useGrantPointsMutation()
   const active = students.filter(s => s.status === 'active')
-  const [selected, setSelected] = useState<Set<number>>(() => new Set(active.map(s => s.id)))
+  const [selected, setSelected] = useState<Set<number>>(() =>
+    initialStudent !== null && active.some(s => s.id === initialStudent) ? new Set([initialStudent]) : new Set(active.map(s => s.id)),
+  )
   const [amount, setAmount] = useState('10')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,9 +38,12 @@ export function PointsTab({ groupId, students }: { groupId: number; students: Te
   const b = budget.data
   if (!b.period)
     return (
-      <Panel className="p-5">
-        <p className="text-sm text-slate-600">{t('teacher.points.noBudget')}</p>
-      </Panel>
+      <div className="flex flex-col gap-4">
+        <Panel className="p-5">
+          <p className="text-sm text-slate-600">{t('teacher.points.noBudget')}</p>
+        </Panel>
+        <PointsHistory groupId={groupId} />
+      </div>
     )
 
   const n = Number(amount)
@@ -163,6 +171,7 @@ export function PointsTab({ groupId, students }: { groupId: number; students: Te
           {busy ? t('teacher.points.granting') : t('teacher.points.grant', { sum: Number.isFinite(n) ? selected.size * n : 0 })}
         </Button>
       </Panel>
+      <PointsHistory groupId={groupId} />
     </div>
   )
 }

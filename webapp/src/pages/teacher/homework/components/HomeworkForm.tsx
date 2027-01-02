@@ -18,10 +18,11 @@ import { dushanbeToday, shiftDay, useNow } from '../../lib/time'
 
 const MODES: HomeworkMode[] = ['online', 'teacher_mark']
 
-export function HomeworkForm({ groupId, onClose }: { groupId: number; onClose: () => void }) {
+/** lessonId — задание сразу привязано к этому занятию (из итогов урока). */
+export function HomeworkForm({ groupId, lessonId, onClose }: { groupId: number; lessonId?: number; onClose: () => void }) {
   const { t } = useTranslation()
   const dates = useDates()
-  const [draft, setDraft] = useState<HomeworkDraft>(newHomeworkDraft)
+  const [draft, setDraft] = useState<HomeworkDraft>(() => ({ ...newHomeworkDraft(), lessonId: lessonId ?? null }))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [create, { isLoading }] = useCreateHomeworkMutation()
   const today = dushanbeToday(useNow(60_000))

@@ -1,6 +1,7 @@
 /* Диалог (LRN-CHT-010, BR-049): сообщения по дням, «Показать ранние», новые — опросом; открытие и новые входящие
    отмечают диалог прочитанным. Отправка — только текст до 4000 знаков, Enter отправляет, Shift+Enter — новая строка;
-   повтор после сетевой ошибки уходит с тем же Idempotency-Key. Ошибки сервера (нет общего центра, частые сообщения) — тостом. */
+   повтор после сетевой ошибки уходит с тем же Idempotency-Key. У преподавателя над полем — быстрые ответы: фраза
+   подставляется в поле, отправляет её сам преподаватель. Ошибки сервера (нет общего центра, частые сообщения) — тостом. */
 import { ChevronLeft, SendHorizontal } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,7 +19,9 @@ import { Avatar } from './components/Avatar'
 import { isSameDay, MESSAGE_MAX, textOk, timeOf } from './lib/chat'
 import { useDialogMessages } from './lib/useDialogMessages'
 
-function Thread({ did, base }: { did: number; base: string }) {
+const QUICK = ['materials', 'homework', 'goodWork', 'grade'] as const
+
+function Thread({ did, base, quick }: { did: number; base: string; quick: boolean }) {
   const { t } = useTranslation()
   const dates = useDates()
   const dialogs = useDialogsQuery()
@@ -135,7 +138,24 @@ function Thread({ did, base }: { did: number; base: string }) {
             </>
           )}
         </div>
-        <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 p-2 sm:p-3">
+        {quick && feed.state === 'ready' && (
+          <div role="group" aria-label={t('chats.quick.label')} className="flex gap-2 overflow-x-auto border-t border-slate-100 px-2 pt-2 sm:px-3">
+            {QUICK.map(k => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  setText(t(`chats.quick.${k}`))
+                  document.getElementById('chat-text')?.focus()
+                }}
+                className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 hover:border-brand hover:text-brand"
+              >
+                {t(`chats.quick.${k}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        <form onSubmit={submit} className={cn('flex items-end gap-2 p-2 sm:p-3', !(quick && feed.state === 'ready') && 'border-t border-slate-100')}>
           <label htmlFor="chat-text" className="sr-only">
             {t('chats.message')}
           </label>
@@ -160,9 +180,10 @@ function Thread({ did, base }: { did: number; base: string }) {
   )
 }
 
-export function DialogView({ base }: { base: string }) {
+/** quick — быстрые ответы над полем ввода (кабинет преподавателя). */
+export function DialogView({ base, quick = false }: { base: string; quick?: boolean }) {
   const did = Number(useParams().did)
   if (!Number.isInteger(did) || did <= 0) return null
   // смена диалога — новая лента: ответы прежнего диалога не попадут в новый
-  return <Thread key={did} did={did} base={base} />
+  return <Thread key={did} did={did} base={base} quick={quick} />
 }

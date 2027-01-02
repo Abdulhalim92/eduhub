@@ -21,6 +21,12 @@ export interface ScheduleItem {
   startedAt: string | null
   /** Слот перенесён с этой даты (исключение расписания). */
   movedFrom?: string | null
+  /** Названия филиала и аудитории группы ("" — не заданы). */
+  branch: string
+  room: string
+  /** Занятие чужой группы (замена, CTR-SCH-020); mainTeacher — основной преподаватель группы. */
+  substitute: boolean
+  mainTeacher: string
 }
 
 export interface Lesson {
@@ -56,6 +62,8 @@ export interface AttendanceRow {
   gradeScale: number | null
   /** Теги поведения через запятую. */
   tags: string
+  /** Свой текст комментария, до 500 знаков (BR-063). */
+  comment: string
 }
 
 export interface LessonDetail {
@@ -72,6 +80,8 @@ export interface AttendanceEntry {
   lateMin: number
   grade: number | null
   tags: string
+  /** Свой текст комментария, до 500 знаков: родитель получит уведомление (BR-063). */
+  comment: string
 }
 
 export interface TopicRequest {
@@ -94,13 +104,79 @@ export interface TeacherGroup {
   members: number
 }
 
+/** Ученик в составе своей группы: показатели по журналу группы (LRN-TCH-070, BR-062); null — нет отметок или оценок. */
+export type RosterStudent = { id: number; name: string; status: string; attendancePct: number | null; avgGradePct: number | null; points: number }
+
 export interface TeacherGroupDetail extends TeacherGroup {
-  students: { id: number; name: string; status: string }[]
+  students: RosterStudent[]
+  /** Посещаемость группы по всем отметкам проведённых занятий; null — отметок нет. */
+  attendancePct: number | null
 }
+
+/** Отметка ученика в проведённом занятии (карточка ученика). */
+export type StudentLessonMark = { lessonId: number; date: string; startTime: string; status: AttendanceStatus; lateMin: number; grade: number | null; gradeScale: number | null; tags: string; comment: string }
+/** Родитель ученика для «Написать родителю»: только со своим входом, без телефона (BR-049). */
+export type StudentParent = { accountId: number; name: string; relation: string }
+
+/** Карточка ученика своей группы (LRN-TCH-070): без телефонов, долгов, платежей, баланса баллов и фото (BR-062). */
+export type TeacherStudentCard = {
+  id: number
+  name: string
+  status: string
+  groupId: number
+  attendancePct: number | null
+  absences: number
+  avgGradePct: number | null
+  points: number
+  lastLessons: StudentLessonMark[] | null
+  parents: StudentParent[] | null
+}
+
+/** Начисление баллов в истории бюджета группы (преподавателем или администратором). */
+export type PointGrant = { id: number; studentId: number; studentName: string; amount: number; reason: string; lessonId: number | null; at: string }
+export type PointGrantsPage = { items: PointGrant[] | null; total: number; page: number; pageSize: number }
 
 /** Тип материала программы (LRN-TCH-030): только структура — тип, название, условный размер; файлов и версий нет. */
 export type MaterialType = 'plan' | 'video' | 'pdf' | 'slides' | 'test' | 'homework' | 'practice' | 'audio' | 'link'
-export type CourseMaterial = { id: number; type: MaterialType; name: string; size: string }
+/** Материал программы: url, body, fileId/fileName — содержимое (BR-065), у материала без содержимого полей нет. */
+export type CourseMaterial = { id: number; type: MaterialType; name: string; size: string; url?: string; body?: string; fileId?: number; fileName?: string; quiz?: CourseQuiz }
+
+/** Банк теста курса (BR-066): 1–100 вопросов; drawCount — случайные N на попытку, null — все вопросы. */
+export type CourseQuiz = { questions: Question[]; drawCount: number | null }
+
+/** Видимость материала в группе (BR-065): нет настройки — «Опубликован» без даты. */
+export type MaterialStatus = 'published' | 'draft'
+export type GroupMaterialRow = {
+  id: number
+  type: MaterialType
+  name: string
+  status: MaterialStatus
+  openAt: string | null
+  visibleNow: boolean
+  hasContent: boolean
+  opened: number
+  students: number
+}
+export type GroupMaterialLesson = { id: number; title: string; materials: GroupMaterialRow[] }
+export type GroupMaterialModule = { id: number; title: string; lessons: GroupMaterialLesson[] }
+/** GET /me/teacher/groups/:id/materials — программа прикреплённого курса; course = null — курс не прикреплён. */
+export type GroupMaterials = { course: { id: number; title: string } | null; modules: GroupMaterialModule[] }
+/** GET /me/teacher/groups/:id/materials/:mid — содержимое, видимость и «Кто открыл» (openedAt = null — не открывал). */
+export type GroupMaterialDetail = {
+  id: number
+  type: MaterialType
+  name: string
+  url: string
+  body: string
+  fileName: string
+  fileUrl: string | null
+  lesson: string
+  status: MaterialStatus
+  openAt: string | null
+  visibleNow: boolean
+  views: { studentId: number; name: string; openedAt: string | null }[]
+}
+export type VisibilityRequest = { status: MaterialStatus; openAt: string | null }
 export type CourseLesson = { id: number; title: string; materials: CourseMaterial[] | null }
 export type CourseModule = { id: number; title: string; lessons: CourseLesson[] | null }
 
@@ -141,6 +217,36 @@ export interface SalaryAccrual {
   schemeType: string
   detail: string
   at: string
+  /** Занятие начисления (CTR-PAY-010): группа, курс, филиал ("" — не задан), дата; substitution — урок на замене. */
+  groupId: number
+  groupName: string
+  course: string
+  branch: string
+  lessonDate: string
+  substitution: boolean
+}
+
+/** Своя схема выплат (только просмотр): groupId null — по умолчанию. Суммы — сомони. */
+export interface TeacherScheme {
+  id: number
+  groupId: number | null
+  groupName: string
+  type: 'fixed' | 'perhead' | 'revshare'
+  rate: number
+  percent: number
+  lessonPrice: number
+}
+
+/** Прогноз текущего месяца (BR-064): оценка, не гарантия. Суммы — сомони. */
+export interface SalaryForecast {
+  period: string
+  accrued: number
+  conductedLessons: number
+  plannedLessons: number
+  planned: number
+  unpricedLessons: number
+  attendancePct: number
+  total: number
 }
 
 export interface SalaryAccrualsResponse {
@@ -193,13 +299,31 @@ export type TeacherTest = {
   isExam: boolean
   deadline: string | null
   questions: Question[] | null
+} & TestSettings & {
+  /** Случайные N вопросов на попытку (BR-066); null — все. */
+  drawCount: number | null
+  /** Выдан из теста курса (BR-066): копия банка, правки курса его не меняют. */
+  sourceCourseId: number | null
+  sourceMaterialId: number | null
 }
+
+/** Настройки выдачи (BR-048): дата открытия YYYY-MM-DD (Душанбе), попытки 1/2/3/5 или 0 — без ограничений, проходной балл. */
+export type TestSettings = { opensAt: string | null; maxAttempts: number; passPct: number | null }
 
 /** Тест в списке группы: число сдач и средний результат. */
 export type TeacherTestItem = TeacherTest & { submitted: number; avgPct: number }
 
 /** Строка результатов: весь состав группы; scorePct и submittedAt — null, если ученик ещё не сдал. */
-export type TestResult = { studentId: number; studentName: string; scorePct: number | null; submittedAt: string | null }
+export type TestResult = {
+  studentId: number
+  studentName: string
+  /** Лучший результат (BR-048). */
+  scorePct: number | null
+  submittedAt: string | null
+  attempts: number
+  /** «Сдал / Не сдал»; null — без проходного балла или без сдачи. */
+  passed: boolean | null
+}
 export type SubmittedResult = TestResult & { scorePct: number; submittedAt: string }
 
 export type CreateTestRequest = {
@@ -209,7 +333,10 @@ export type CreateTestRequest = {
   isExam: boolean
   deadline: string | null
   questions: Question[]
-}
+} & TestSettings
+
+/** POST /me/teacher/groups/:id/tests/from-course — выдача теста курса копией (BR-066). */
+export type IssueCourseTestRequest = { groupId: number; materialId: number; lessonId: number | null; deadline: string | null; isExam: boolean } & TestSettings
 
 export type HomeworkMode = 'online' | 'teacher_mark'
 export type TeacherHomework = {
@@ -222,6 +349,8 @@ export type TeacherHomework = {
   deadline: string | null
   acceptLate: boolean
   fromCourse: boolean
+  /** Материал курса, из которого создано задание (задание урока); null — своё. */
+  sourceMaterialId: number | null
   createdAt: string
 }
 export type HomeworkPage = { items: TeacherHomework[] | null; total: number; page: number; pageSize: number }

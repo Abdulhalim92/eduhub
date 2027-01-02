@@ -1,4 +1,4 @@
-/* Строка занятия: время с концом, группа, метки (перенос, доп. занятие), статус и действие. */
+/* Строка занятия: время с концом, группа, метки (замена, аудитория, перенос, доп. занятие), статус и действие. */
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
@@ -17,6 +17,8 @@ export function SlotRow({ slot, state, members, busy, onOpen }: Props) {
   const dates = useDates()
   const action = slotAction(slot)
   const meta = [
+    slot.room,
+    slot.substitute && slot.mainTeacher ? t('teacher.day.substituteFor', { name: slot.mainTeacher }) : '',
     members !== undefined ? t('teacher.day.students', { count: members }) : '',
     slot.adHoc ? t('teacher.day.extra') : '',
     slot.movedFrom ? t('teacher.day.moved', { date: dates.dayMonth(parseDay(slot.movedFrom)) }) : '',
@@ -30,20 +32,27 @@ export function SlotRow({ slot, state, members, busy, onOpen }: Props) {
       </div>
       <div className="min-w-0 flex-1 text-left">
         <div className="truncate text-sm font-semibold text-heading">{slot.groupName}</div>
-        {meta.length > 0 && <div className="truncate text-[11px] text-slate-500">{meta.join(' · ')}</div>}
+        {(slot.substitute || meta.length > 0) && (
+          <div className="truncate text-[11px] text-slate-500">
+            {slot.substitute && <span className="font-semibold text-amber-700">{t('teacher.day.substitute')}</span>}
+            {slot.substitute && meta.length > 0 && ' · '}
+            {meta.join(' · ')}
+          </div>
+        )}
       </div>
       <StatusBadge tone={TONE[state]}>{t(`teacher.day.state.${state}`)}</StatusBadge>
-      {action !== 'none' && <ChevronRight className="size-4 shrink-0 text-slate-400" aria-hidden />}
+      {(action !== 'none' || slot.substitute) && <ChevronRight className="size-4 shrink-0 text-slate-400" aria-hidden />}
     </>
   )
   const cls = cn('flex w-full items-center gap-3 px-4 py-3 sm:px-5', state === 'running' && 'bg-brand-subtle/60')
-  if (action === 'none') return <div className={cls}>{body}</div>
+  // слот замены открывает «Подробнее о замене» даже без действия
+  if (action === 'none' && !slot.substitute) return <div className={cls}>{body}</div>
   return (
     <button
       type="button"
       disabled={busy}
       onClick={() => onOpen(slot)}
-      aria-label={`${slot.startTime} ${slot.groupName}: ${action === 'start' ? t('teacher.day.start') : t('teacher.day.openJournal')}`}
+      aria-label={`${slot.startTime} ${slot.groupName}: ${slot.substitute ? t('teacher.day.substituteMore') : action === 'start' ? t('teacher.day.start') : t('teacher.day.openJournal')}`}
       className={cn(cls, 'transition hover:bg-slate-50 disabled:opacity-60')}
     >
       {body}

@@ -1,5 +1,5 @@
-/* Конструктор теста группы (LRN-TCH-030, BR-048), по образцу quiz_builder_screen.dart: название, «Экзамен», срок, привязка
-   к занятию и вопросы только с автопроверкой. Ручной проверки ответов нет: балл считает сервер при отправке попытки.
+/* Конструктор теста группы (LRN-TCH-030, BR-048), по образцу quiz_builder_screen.dart: название, «Экзамен», привязка к занятию,
+   настройки выдачи (дата открытия, срок, попытки, проходной балл) и вопросы только с автопроверкой. Ручной проверки ответов нет: балл считает сервер при отправке попытки.
    Адрес: /teacher/tests/new?groupId=… — после создания открывается тест. */
 import { ChevronLeft, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -16,7 +16,9 @@ import { parseDay, useDates } from '@/lib/dates'
 import { useCreateTestMutation, useGroupLessonsQuery, useTeacherGroupQuery } from '../api/teacherApi'
 import { draftProblem, newDraft, newQuestion, type TestDraft, toRequest } from '../lib/testDraft'
 import { dushanbeToday, shiftDay, useNow } from '../lib/time'
+import { newSettings, type SettingsDraft, settingsProblem, toSettings } from '../lib/testSettings'
 import { QuestionEditor } from './components/QuestionEditor'
+import { SettingsFields } from './components/SettingsFields'
 
 const MAX_QUESTIONS = 50
 
@@ -32,6 +34,7 @@ export function TestBuilder() {
   const lessons = useGroupLessonsQuery(range, { skip: !valid })
   const [create, { isLoading }] = useCreateTestMutation()
   const [draft, setDraft] = useState<TestDraft>(newDraft)
+  const [settings, setSettings] = useState<SettingsDraft>(newSettings)
   const [tried, setTried] = useState(false)
   const [serverField, setServerField] = useState<{ field: string; message: string } | null>(null)
 
@@ -45,9 +48,9 @@ export function TestBuilder() {
     e.preventDefault()
     setTried(true)
     setServerField(null)
-    if (problem || !valid) return
+    if (problem || settingsProblem(settings) || !valid) return
     try {
-      const test = await create(toRequest(groupId, draft)).unwrap()
+      const test = await create(toRequest(groupId, draft, toSettings(settings))).unwrap()
       toast.success(t('teacher.tests.created'))
       navigate(`/teacher/tests/${test.id}`, { replace: true })
     } catch (err) {
@@ -79,9 +82,6 @@ export function TestBuilder() {
             className={inputClass(titleError)}
           />
         </Field>
-        <Field label={t('teacher.tests.deadline')} htmlFor="test-deadline" optional hint={t('teacher.tests.deadlineHint')} error={serverField?.field === 'deadline' ? serverField.message : undefined}>
-          <input {...fieldAria('test-deadline', undefined, true)} type="datetime-local" value={draft.deadline} onChange={e => set({ deadline: e.target.value })} className={inputClass()} />
-        </Field>
         <Field label={t('teacher.tests.lesson')} htmlFor="test-lesson" optional error={serverField?.field === 'lessonId' ? serverField.message : undefined}>
           <Select id="test-lesson" value={draft.lessonId ? String(draft.lessonId) : ''} onChange={v => set({ lessonId: v ? Number(v) : null })} size="md">
             <option value="">{t('teacher.tests.noLesson')}</option>
@@ -97,6 +97,11 @@ export function TestBuilder() {
           {t('teacher.tests.isExam')}
         </label>
         <p className="-mt-1 text-[11px] text-slate-400">{t('teacher.tests.isExamHint')}</p>
+      </Panel>
+
+      <Panel className="flex flex-col gap-3 p-4 sm:p-5">
+        <h2 className="text-sm font-bold text-heading">{t('teacher.tests.settings.title')}</h2>
+        <SettingsFields idPrefix="test" value={settings} onChange={p => setSettings(s => ({ ...s, ...p }))} showProblems={tried} serverError={serverField} />
       </Panel>
 
       {draft.questions.map((q, i) => (

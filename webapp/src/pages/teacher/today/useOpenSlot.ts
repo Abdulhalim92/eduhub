@@ -1,6 +1,7 @@
 /* Действие со строкой расписания: открыть журнал сохранённого занятия или «Начать урок».
    Сегодняшний слот без занятия начинается через слот группы (сервер создаёт занятие), сохранённое — через само занятие;
-   после ответа сервера открывается журнал. Будущий слот без занятия начать нельзя (сервер принимает только сегодняшнюю дату). */
+   после ответа сервера открывается журнал. Будущий слот без занятия начать нельзя (сервер принимает только сегодняшнюю дату).
+   Слот замены (CTR-SCH-020) сначала открывает «Подробнее о замене» (details), действие слота — из этого окна (openNow). */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -25,6 +26,7 @@ export function useOpenSlot() {
   const [startSlot] = useStartSlotMutation()
   // ключ слота, который сейчас начинается: кнопка этой строки заблокирована, повторное нажатие не уходит
   const [busy, setBusy] = useState<string | null>(null)
+  const [details, setDetails] = useState<ScheduleItem | null>(null)
 
   const open = async (s: ScheduleItem) => {
     const action = slotAction(s)
@@ -41,7 +43,9 @@ export function useOpenSlot() {
     }
   }
 
-  return { open, busy }
+  const request = (s: ScheduleItem) => (s.substitute ? setDetails(s) : open(s))
+
+  return { open: request, openNow: open, busy, details, showDetails: setDetails, closeDetails: () => setDetails(null) }
 }
 
 export const slotKey = (s: ScheduleItem) => `${s.groupId}|${s.date}|${s.startTime}`

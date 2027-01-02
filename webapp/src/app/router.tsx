@@ -27,9 +27,12 @@ import { Tests } from '@/pages/student/tests/Tests'
 import { TestTake } from '@/pages/student/tests/TestTake'
 import { GroupDetail } from '@/pages/teacher/groups/GroupDetail'
 import { Groups } from '@/pages/teacher/groups/Groups'
+import { StudentCard } from '@/pages/teacher/groups/StudentCard'
 import { LessonJournal } from '@/pages/teacher/lesson/LessonJournal'
+import { CourseQuiz } from '@/pages/teacher/materials/CourseQuiz'
 import { TestBuilder } from '@/pages/teacher/tests/TestBuilder'
 import { TestDetail } from '@/pages/teacher/tests/TestDetail'
+import { Schedule } from '@/pages/teacher/schedule/Schedule'
 import { Today } from '@/pages/teacher/today/Today'
 import { NAV, profileByAvatar, type AppRole } from './navigation'
 import { NotFound } from './NotFound'
@@ -38,19 +41,24 @@ import type { RouteHandle, ScreenKey } from './route-handle'
 
 const handle = (title: ScreenKey) => ({ title }) satisfies RouteHandle
 
-/** Раздел роли: каркас с её меню и экраны. notifications — в шапке колокольчик и экран уведомлений. */
-const area = (role: AppRole, children: RouteObject[], notifications = false): RouteObject => ({
+/** Раздел роли: каркас с её меню и экраны; у каждой роли в шапке колокольчик и экран уведомлений. */
+const area = (role: AppRole, children: RouteObject[]): RouteObject => ({
   path: `/${role}`,
   element: (
     <RequireSession role={role}>
       <AppShell
         nav={NAV[role]}
-        notificationsTo={notifications ? `/${role}/notifications` : undefined}
+        notificationsTo={`/${role}/notifications`}
+        calendarTo={role === 'teacher' ? '/teacher/schedule' : undefined}
         profileTo={profileByAvatar(role) ? `/${role}/profile` : undefined}
       />
     </RequireSession>
   ),
-  children: [...children, { path: 'profile', element: <Profile />, handle: handle('screens.profile') }],
+  children: [
+    ...children,
+    { path: 'notifications', element: <Notifications />, handle: handle('screens.notifications') },
+    { path: 'profile', element: <Profile />, handle: handle('screens.profile') },
+  ],
 })
 
 export const routes: RouteObject[] = [
@@ -73,11 +81,9 @@ export const routes: RouteObject[] = [
       { path: 'tests/:id', element: <TestTake />, handle: handle('screens.test') },
       { path: 'finance', element: <Finance />, handle: handle('screens.finance') },
       { path: 'rewards', element: <StudentRewards />, handle: handle('screens.rewards') },
-      { path: 'notifications', element: <Notifications />, handle: handle('screens.notifications') },
       { path: 'chats', element: <Chats base="/student/chats" />, handle: handle('screens.chats') },
       { path: 'chats/:did', element: <DialogView base="/student/chats" />, handle: handle('screens.dialog') },
     ],
-    true,
   ),
   area('parent', [
     { index: true, element: <ParentHome />, handle: handle('screens.home') },
@@ -92,16 +98,19 @@ export const routes: RouteObject[] = [
   ]),
   area('teacher', [
     { index: true, element: <Today />, handle: handle('screens.today') },
+    { path: 'schedule', element: <Schedule />, handle: handle('screens.schedule') },
     { path: 'lessons/:id', element: <LessonJournal />, handle: handle('screens.lesson') },
     { path: 'groups', element: <Groups />, handle: handle('screens.groups') },
     { path: 'groups/:id', element: <GroupDetail />, handle: handle('screens.group') },
+    { path: 'groups/:id/students/:sid', element: <StudentCard />, handle: handle('screens.student') },
     { path: 'groups/:gid/homeworks/:hid', element: <HomeworkReview />, handle: handle('screens.homework') },
     { path: 'tests/new', element: <TestBuilder />, handle: handle('screens.testNew') },
     { path: 'tests/:id', element: <TestDetail />, handle: handle('screens.test') },
     { path: 'materials', element: <Materials />, handle: handle('screens.materials') },
     { path: 'materials/courses/:id', element: <CourseView />, handle: handle('screens.course') },
+    { path: 'materials/courses/:id/quiz/:matid', element: <CourseQuiz />, handle: handle('screens.courseQuiz') },
     { path: 'chats', element: <Chats base="/teacher/chats" />, handle: handle('screens.chats') },
-    { path: 'chats/:did', element: <DialogView base="/teacher/chats" />, handle: handle('screens.dialog') },
+    { path: 'chats/:did', element: <DialogView base="/teacher/chats" quick />, handle: handle('screens.dialog') },
     { path: 'income', element: <Income />, handle: handle('screens.income') },
   ]),
   { path: '*', element: <NotFound /> },

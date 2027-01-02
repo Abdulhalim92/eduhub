@@ -39,4 +39,4 @@ export const chatApi = baseApi.injectEndpoints({
   }),
 })
 
-export const { useContactsQuery, useDialogsQuery, useUnreadQuery, useOpenDialogMutation, useLazyMessagesQuery, useSendMutation, useMarkReadMutation } = chatApi
+export const { useContactsQuery, useLazyContactsQuery, useDialogsQuery, useUnreadQuery, useOpenDialogMutation, useLazyMessagesQuery, useSendMutation, useMarkReadMutation } = chatApi

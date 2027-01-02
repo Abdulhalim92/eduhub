@@ -1,5 +1,6 @@
-/* Вкладка «Выплаты»: способ получения (только маска реквизитов, BR-054) и история выплат центра, новые сверху, по 10 на странице. */
-import { Wallet } from 'lucide-react'
+/* Вкладка «Выплаты»: способ получения (только маска реквизитов, BR-054) и история выплат центра, новые сверху, по 10 на странице.
+   Строка выплаты раскрывается в начисления её месяца (выписка месяца с сервера, загружается при раскрытии). */
+import { ChevronDown, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -10,7 +11,9 @@ import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
 import { useDates } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/pager'
-import { usePayoutMethodQuery, useSalaryPayoutsQuery } from '../../api/teacherApi'
+import { cn } from '@/lib/utils'
+import { usePayoutMethodQuery, useSalaryAccrualsQuery, useSalaryPayoutsQuery } from '../../api/teacherApi'
+import { AccrualsList } from './AccrualsList'
 import { PayoutMethodDialog } from './PayoutMethodDialog'
 
 export function PayoutsTab() {
@@ -20,6 +23,7 @@ export function PayoutsTab() {
   const payouts = useSalaryPayoutsQuery()
   const [editing, setEditing] = useState(false)
   const [page, setPage] = useState(1)
+  const [expanded, setExpanded] = useState<number | null>(null)
   const rows = [...(payouts.data ?? [])].sort((a, b) => b.paidAt.localeCompare(a.paidAt) || b.id - a.id)
   const m = method.data
 
@@ -69,15 +73,24 @@ export function PayoutsTab() {
           <>
             <ul className="mt-2 divide-y divide-slate-100">
               {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(p => (
-                <li key={p.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-heading first-letter:uppercase">{dates.period(p.period)}</div>
-                    <div className="mt-0.5 text-[11px] text-slate-500">
-                      {dates.date(p.paidAt)} · {t(`teacher.income.method.kinds.${p.method}`)}
-                      {p.txNo && ` · ${t('teacher.income.txNo', { no: p.txNo })}`}
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    aria-expanded={expanded === p.id}
+                    onClick={() => setExpanded(e => (e === p.id ? null : p.id))}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-slate-50 sm:px-5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-heading first-letter:uppercase">{dates.period(p.period)}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        {dates.date(p.paidAt)} · {t(`teacher.income.method.kinds.${p.method}`)}
+                        {p.txNo && ` · ${t('teacher.income.txNo', { no: p.txNo })}`}
+                      </div>
                     </div>
-                  </div>
-                  <span className="text-sm font-semibold text-emerald-700 tabular-nums">{formatMoney(p.amount)}</span>
+                    <span className="text-sm font-semibold text-emerald-700 tabular-nums">{formatMoney(p.amount)}</span>
+                    <ChevronDown className={cn('size-4 shrink-0 text-slate-400 transition', expanded === p.id && 'rotate-180')} aria-hidden />
+                  </button>
+                  {expanded === p.id && <MonthAccruals period={p.period} />}
                 </li>
               ))}
             </ul>
@@ -88,4 +101,11 @@ export function PayoutsTab() {
       {editing && m && <PayoutMethodDialog current={m} onClose={() => setEditing(false)} />}
     </div>
   )
+}
+
+function MonthAccruals({ period }: { period: string }) {
+  const q = useSalaryAccrualsQuery(period)
+  if (q.error && !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />
+  if (!q.data) return <ListSkeleton />
+  return <AccrualsList compact accruals={q.data.accruals ?? []} />
 }

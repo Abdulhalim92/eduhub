@@ -1,5 +1,5 @@
 /* ДЗ группы (LRN-TCH-050): «Новое задание» и список — название, режим, срок, задание из курса; задание открывает проверку сдач.
-   Страницы по 10 — на сервере. */
+   Задание урока (из материала курса, LRN-TCH-030) показывает урок и материал. Страницы по 10 — на сервере. */
 import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,8 @@ import { QueryError } from '@/global/components/QueryError'
 import { StatusBadge } from '@/global/components/StatusBadge'
 import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
 import { useDates } from '@/lib/dates'
-import { useGroupHomeworksQuery } from '../../api/teacherApi'
+import { useGroupHomeworksQuery, useGroupMaterialsQuery } from '../../api/teacherApi'
+import { materialIndex } from '../../lib/groupMaterials'
 import { HomeworkForm } from '../../homework/components/HomeworkForm'
 
 export function HomeworkTab({ groupId }: { groupId: number }) {
@@ -20,6 +21,8 @@ export function HomeworkTab({ groupId }: { groupId: number }) {
   const [page, setPage] = useState(1)
   const q = useGroupHomeworksQuery({ id: groupId, page })
   const items = q.currentData?.items ?? []
+  // названия материалов и уроков для заданий урока; без курса — просто «из курса»
+  const source = materialIndex(useGroupMaterialsQuery(groupId).data?.modules)
   const [creating, setCreating] = useState(false)
 
   return (
@@ -50,7 +53,11 @@ export function HomeworkTab({ groupId }: { groupId: number }) {
                       <p className="mt-1 text-[11px] text-slate-500">
                         {t('teacher.homework.given', { date: dates.date(h.createdAt) })}
                         {h.deadline && ` · ${t('teacher.homework.deadline', { date: dates.dateTime(h.deadline) })}`}
-                        {h.fromCourse && ` · ${t('teacher.homework.fromCourse')}`}
+                        {(() => {
+                          const from = h.sourceMaterialId ? source.get(h.sourceMaterialId) : undefined
+                          if (from) return ` · ${t('teacher.homework.fromLesson', from)}`
+                          return h.fromCourse ? ` · ${t('teacher.homework.fromCourse')}` : null
+                        })()}
                         {h.mode === 'online' && !h.acceptLate && ` · ${t('teacher.homework.noLate')}`}
                       </p>
                     </div>

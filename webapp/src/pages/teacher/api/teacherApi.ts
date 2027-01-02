@@ -11,6 +11,10 @@ import type {
   CourseFieldsRequest,
   AttachCourseRequest,
   CreateTestRequest,
+  IssueCourseTestRequest,
+  GroupMaterials,
+  GroupMaterialDetail,
+  VisibilityRequest,
   GrantPointsRequest,
   GrantPointsResult,
   GroupAchievement,
@@ -25,9 +29,12 @@ import type {
   TeacherTest,
   TeacherTestItem,
   TestResult,
+  TestSettings,
   Lesson,
   LessonDetail,
   SalaryAccrualsResponse,
+  SalaryForecast,
+  TeacherScheme,
   SalaryMonth,
   SalaryPayout,
   IncomeCertificate,
@@ -37,6 +44,8 @@ import type {
   ScheduleItem,
   TeacherGroup,
   TeacherGroupDetail,
+  TeacherStudentCard,
+  PointGrantsPage,
   TopicRequest,
 } from './types'
 
@@ -56,6 +65,16 @@ export const teacherApi = baseApi.injectEndpoints({
     teacherGroup: build.query<TeacherGroupDetail, number>({
       query: id => `/me/teacher/groups/${id}`,
       providesTags: (_r, _e, id) => [{ type: 'TeacherGroup', id }],
+    }),
+    /** Карточка ученика своей группы (LRN-TCH-070). */
+    teacherStudent: build.query<TeacherStudentCard, { groupId: number; studentId: number }>({
+      query: ({ groupId, studentId }) => `/me/teacher/groups/${groupId}/students/${studentId}`,
+      providesTags: (_r, _e, a) => [{ type: 'TeacherStudent', id: a.studentId }],
+    }),
+    /** История бюджета баллов группы, новые первыми, по 10. */
+    groupPointGrants: build.query<PointGrantsPage, { groupId: number; page: number }>({
+      query: ({ groupId, page }) => ({ url: `/me/teacher/groups/${groupId}/point-grants`, params: { page } }),
+      providesTags: (_r, _e, a) => [{ type: 'PointGrants', id: a.groupId }],
     }),
     teacherLesson: build.query<LessonDetail, number>({
       query: id => `/me/teacher/lessons/${id}`,
@@ -118,20 +137,53 @@ export const teacherApi = baseApi.injectEndpoints({
       invalidatesTags: (_r, e) => (e ? [] : [{ type: 'Courses', id: 'catalog' }]),
     }),
     /** Правка программы (модули, уроки, материалы). Ответ — вся страница курса; кэш страницы обновляется повторным GET. */
-    editProgram: build.mutation<CourseResponse, { id: number; method: 'POST' | 'PATCH' | 'DELETE'; path: string; body?: object }>({
+    editProgram: build.mutation<CourseResponse, { id: number; method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; path: string; body?: object }>({
       query: ({ id, method, path, body }) => ({ url: `/courses/${id}/${path}`, method, body }),
       invalidatesTags: (_r, e, { id }) => (e ? [] : [{ type: 'Courses', id }, { type: 'Courses', id: 'mine' }]),
     }),
+    groupMaterials: build.query<GroupMaterials, number>({
+      query: id => `/me/teacher/groups/${id}/materials`,
+      providesTags: (_r, _e, id) => [{ type: 'GroupMaterials', id }],
+    }),
+    groupMaterial: build.query<GroupMaterialDetail, { groupId: number; id: number }>({
+      query: ({ groupId, id }) => `/me/teacher/groups/${groupId}/materials/${id}`,
+      providesTags: (_r, _e, { groupId }) => [{ type: 'GroupMaterials', id: groupId }],
+    }),
+    setMaterialVisibility: build.mutation<GroupMaterialDetail, { groupId: number; id: number } & VisibilityRequest>({
+      query: ({ groupId, id, ...body }) => ({ url: `/me/teacher/groups/${groupId}/materials/${id}/visibility`, method: 'PUT', body }),
+      invalidatesTags: (_r, e, { groupId }) => (e ? [] : [{ type: 'GroupMaterials', id: groupId }]),
+    }),
+    remindMaterial: build.mutation<{ sent: number }, { groupId: number; id: number }>({
+      query: ({ groupId, id }) => ({ url: `/me/teacher/groups/${groupId}/materials/${id}/remind`, method: 'POST' }),
+    }),
+    /** Загрузка файла материала (BR-065): до 20 МБ, в квоте хранилища центра. */
+    requestMaterialUpload: build.mutation<{ fileId: number; uploadUrl: string }, { name: string; contentType: string; sizeBytes: number }>({
+      query: body => ({ url: '/me/teacher/files', method: 'POST', body }),
+    }),
+    confirmMaterialUpload: build.mutation<unknown, number>({
+      query: id => ({ url: `/me/teacher/files/${id}/confirm`, method: 'POST' }),
+    }),
     attachCourse: build.mutation<{ ok: boolean }, { groupId: number } & AttachCourseRequest>({
       query: ({ groupId, ...body }) => ({ url: `/me/teacher/groups/${groupId}/course`, method: 'PUT', body }),
-      invalidatesTags: (_r, e) => (e ? [] : ['TeacherGroup', 'Homework']),
+      invalidatesTags: (_r, e) => (e ? [] : ['TeacherGroup', 'Homework', 'GroupMaterials']),
     }),
     detachCourse: build.mutation<{ ok: boolean }, number>({
       query: groupId => ({ url: `/me/teacher/groups/${groupId}/course`, method: 'DELETE' }),
-      invalidatesTags: (_r, e) => (e ? [] : ['TeacherGroup']),
+      invalidatesTags: (_r, e) => (e ? [] : ['TeacherGroup', 'GroupMaterials']),
     }),
     salaryAccruals: build.query<SalaryAccrualsResponse, string>({
       query: period => ({ url: '/me/teacher/salary/accruals', params: { period } }),
+      providesTags: ['Salary'],
+    }),
+    /** Свои схемы выплат в центре — только просмотр (CTR-PAY-010). */
+    salarySchemes: build.query<TeacherScheme[], void>({
+      query: () => '/me/teacher/salary/schemes',
+      transformResponse: (r: { items: TeacherScheme[] | null }) => r.items ?? [],
+      providesTags: ['Salary'],
+    }),
+    /** Прогноз текущего месяца (BR-064). */
+    salaryForecast: build.query<SalaryForecast, void>({
+      query: () => '/me/teacher/salary/forecast',
       providesTags: ['Salary'],
     }),
     /** Статусы и суммы месяцев за период «YYYY-MM»…«YYYY-MM» включительно. */
@@ -200,6 +252,8 @@ export const teacherApi = baseApi.injectEndpoints({
         body,
         headers: idempotencyHeader(idempotencyKey),
       }),
+      // баллы ученика в составе, в карточке и история бюджета
+      invalidatesTags: (_r, e, a) => (e ? [] : [{ type: 'TeacherGroup', id: a.groupId }, { type: 'PointGrants', id: a.groupId }, { type: 'TeacherStudent', id: a.studentId }]),
     }),
     groupTests: build.query<TeacherTestItem[], number>({
       query: id => `/me/teacher/groups/${id}/tests`,
@@ -218,6 +272,17 @@ export const teacherApi = baseApi.injectEndpoints({
     createTest: build.mutation<TeacherTest, CreateTestRequest>({
       query: body => ({ url: '/me/teacher/tests', method: 'POST', body }),
       invalidatesTags: (_r, e, { groupId }) => (e ? [] : [{ type: 'TeacherTests', id: `group-${groupId}` }]),
+    }),
+    /** Выдача теста курса группе копией (BR-066); пустой банк — 409. */
+    issueCourseTest: build.mutation<TeacherTest, IssueCourseTestRequest>({
+      query: ({ groupId, ...body }) => ({ url: `/me/teacher/groups/${groupId}/tests/from-course`, method: 'POST', body }),
+      invalidatesTags: (_r, e, { groupId }) => (e ? [] : [{ type: 'TeacherTests', id: `group-${groupId}` }]),
+    }),
+    /** Настройки выдачи (BR-048): вопросы и набор не меняются. */
+    updateTestSettings: build.mutation<TeacherTest, { id: number; groupId: number | null; deadline: string | null } & TestSettings>({
+      query: ({ id, deadline, opensAt, maxAttempts, passPct }) => ({ url: `/me/teacher/tests/${id}/settings`, method: 'PATCH', body: { deadline, opensAt, maxAttempts, passPct } }),
+      invalidatesTags: (_r, e, { id, groupId }) =>
+        e ? [] : [{ type: 'TeacherTests', id }, { type: 'TeacherTests', id: `results-${id}` }, { type: 'TeacherTests', id: `group-${groupId}` }],
     }),
     groupHomeworks: build.query<HomeworkPage, { id: number; page: number }>({
       query: ({ id, page }) => ({ url: `/me/teacher/groups/${id}/homeworks`, params: { page, pageSize: 10 } }),
@@ -271,7 +336,15 @@ export const {
   useTeacherScheduleQuery,
   useTeacherGroupsQuery,
   useTeacherGroupQuery,
+  useGroupMaterialsQuery,
+  useGroupMaterialQuery,
+  useSetMaterialVisibilityMutation,
+  useRemindMaterialMutation,
+  useRequestMaterialUploadMutation,
+  useConfirmMaterialUploadMutation,
   useTeacherLessonQuery,
+  useTeacherStudentQuery,
+  useGroupPointGrantsQuery,
   useStartLessonMutation,
   useStartSlotMutation,
   useFinishLessonMutation,
@@ -280,6 +353,8 @@ export const {
   useCourseQuery,
   useSalaryAccrualsQuery,
   useSalaryMonthsQuery,
+  useSalarySchemesQuery,
+  useSalaryForecastQuery,
   useGroupHomeworksAllQuery,
   useLessonStoryQuery,
   useSaveLessonStoryMutation,
@@ -308,6 +383,8 @@ export const {
   useTeacherTestQuery,
   useTestResultsQuery,
   useCreateTestMutation,
+  useIssueCourseTestMutation,
+  useUpdateTestSettingsMutation,
   useGroupHomeworksQuery,
   useGroupAchievementsQuery,
 } = teacherApi

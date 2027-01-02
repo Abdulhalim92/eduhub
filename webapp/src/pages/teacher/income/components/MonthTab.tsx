@@ -1,5 +1,8 @@
-/* Вкладка «Месяц»: итог к выплате и статус (с сервера), график за 6 месяцев, из чего складывается итог, начисления за занятия
-   (по 10 на странице) и оценки учеников. */
+/* Вкладка «Месяц»: итог к выплате и статус (с сервера), «Схема выплат» (просмотр), прогноз «Этот месяц» для текущего месяца,
+   график за 6 месяцев, из чего складывается итог, «По группам», начисления за занятия (по 10 на странице, фильтр по группе)
+   и оценки учеников. */
+import { FileText } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Panel } from '@/global/components/Panel'
 import { QueryError } from '@/global/components/QueryError'
@@ -9,10 +12,13 @@ import { useSalaryAccrualsQuery, useSalaryMonthsQuery } from '../../api/teacherA
 import { lastMonths } from '../../lib/income'
 import { AccrualsList } from './AccrualsList'
 import { Breakdown } from './Breakdown'
+import { ForecastCard } from './ForecastCard'
+import { GroupShares } from './GroupShares'
 import { MonthChart } from './MonthChart'
 import { MonthNav } from './MonthNav'
 import { MONTH_TONE } from './monthStatus'
 import { RatingsCard } from './RatingsCard'
+import { SchemesDialog } from './SchemesDialog'
 
 export function MonthTab({ period, current, onPeriod }: { period: string; current: string; onPeriod: (p: string) => void }) {
   const { t } = useTranslation()
@@ -22,6 +28,8 @@ export function MonthTab({ period, current, onPeriod }: { period: string; curren
   const data = accruals.currentData
   const month = history.currentData?.find(m => m.period === period)
   const items = data?.accruals ?? []
+  const [group, setGroup] = useState(0)
+  const [schemesOpen, setSchemesOpen] = useState(false)
 
   return (
     <div className="flex flex-col gap-4">
@@ -47,11 +55,22 @@ export function MonthTab({ period, current, onPeriod }: { period: string; curren
             </p>
           </div>
         )}
+        <button
+          type="button"
+          onClick={() => setSchemesOpen(true)}
+          className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+        >
+          <FileText className="size-3.5" aria-hidden />
+          {t('teacher.income.scheme.button')}
+        </button>
       </Panel>
+      {period === current && <ForecastCard />}
       <MonthChart months={months} items={history.currentData} error={history.error} onRetry={() => history.refetch()} selected={period} onPeriod={onPeriod} />
       {data && <Breakdown accruals={items} entries={data.entries ?? []} net={data.net} />}
-      {data && <AccrualsList key={period} accruals={items} />}
+      {data && <GroupShares accruals={items} selected={group} onSelect={setGroup} />}
+      {data && <AccrualsList key={period} accruals={items} group={group} onGroup={setGroup} />}
       <RatingsCard />
+      {schemesOpen && <SchemesDialog onClose={() => setSchemesOpen(false)} />}
     </div>
   )
 }

@@ -1,4 +1,4 @@
-/* Ученик в журнале (LRN-TCH-020): статус, минуты опоздания, оценка по шкале центра (BR-057), теги поведения.
+/* Ученик в журнале (LRN-TCH-020): статус, минуты опоздания, оценка по шкале центра (BR-057), комментарий — теги и свой текст (BR-063).
    Вне окна отметок — только показ. Оценка, поставленная по другой шкале, показывается в своей («4 из 5»). */
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
@@ -8,7 +8,8 @@ import { inputClass } from '@/global/components/form-styles'
 import { StatusBadge, type BadgeTone } from '@/global/components/StatusBadge'
 import { cn } from '@/lib/utils'
 import type { AttendanceEntry, AttendanceRow, AttendanceStatus } from '../../api/types'
-import { parseTags, TAGS, toggleTag } from '../../lib/journal'
+import { parseTags, TAGS } from '../../lib/journal'
+import { CommentPanel } from './CommentPanel'
 
 const STATUSES: AttendanceStatus[] = ['present', 'late', 'absent', 'excused']
 const TONE: Record<AttendanceStatus, BadgeTone> = { present: 'emerald', late: 'amber', absent: 'rose', excused: 'slate' }
@@ -48,7 +49,7 @@ export function StudentRow({ row, entry, scale, editable, dirty, onChange }: Pro
             {row.status === 'late' && row.lateMin > 0 ? `${t('teacher.lesson.status.late')} · ${row.lateMin}′` : t(`teacher.lesson.status.${row.status}`)}
           </StatusBadge>
         </div>
-        {(row.grade !== null || tags.length > 0) && (
+        {(row.grade !== null || tags.length > 0 || row.comment) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
             {row.grade !== null && (
               <span className="font-semibold">
@@ -60,12 +61,14 @@ export function StudentRow({ row, entry, scale, editable, dirty, onChange }: Pro
                 {tagLabel(tag)}
               </span>
             ))}
+            {row.comment && <p className="w-full whitespace-pre-line break-words text-slate-600">{row.comment}</p>}
           </div>
         )}
       </li>
     )
 
   const set = (patch: Partial<AttendanceEntry>) => onChange({ ...entry, ...patch })
+  const marks = tags.length + (entry.comment.trim() ? 1 : 0)
   const id = `st-${row.studentId}`
   return (
     <li className={cn('px-4 py-3 sm:px-5', dirty && 'bg-amber-50/50')}>
@@ -119,40 +122,21 @@ export function StudentRow({ row, entry, scale, editable, dirty, onChange }: Pro
           onClick={() => setOpen(o => !o)}
           className="flex min-h-9 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-brand hover:bg-brand-subtle"
         >
-          {t('teacher.lesson.tags')}
-          {tags.length > 0 && ` · ${tags.length}`}
+          {t('teacher.lesson.comment')}
+          {marks > 0 && ` · ${marks}`}
           <ChevronDown className={cn('size-3.5 transition', open && 'rotate-180')} aria-hidden />
         </button>
       </div>
 
-      {open && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {TAGS.map(tag => {
-            const on = tags.includes(tag.value)
-            return (
-              <button
-                key={tag.value}
-                type="button"
-                aria-pressed={on}
-                onClick={() => set({ tags: toggleTag(entry.tags, tag.value) })}
-                className={cn(
-                  'min-h-8 rounded-full border px-3 text-[11px] font-medium transition',
-                  on ? (tag.warning ? 'border-rose-300 bg-rose-100 text-rose-700' : 'border-emerald-300 bg-emerald-100 text-emerald-800') : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
-                )}
-              >
-                {t(`teacher.tags.${tag.key}`)}
-              </button>
-            )
-          })}
-        </div>
-      )}
-      {!open && tags.length > 0 && (
+      {open && <CommentPanel id={id} tags={entry.tags} comment={entry.comment} onChange={set} />}
+      {!open && (tags.length > 0 || entry.comment.trim() !== '') && (
         <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
           {tags.map(tag => (
             <span key={tag} className="rounded-full bg-slate-100 px-2 py-0.5">
               {tagLabel(tag)}
             </span>
           ))}
+          {entry.comment.trim() && <p className="w-full truncate text-slate-500">{entry.comment.trim()}</p>}
         </div>
       )}
     </li>

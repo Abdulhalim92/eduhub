@@ -1,5 +1,5 @@
 /* Журнал занятия (LRN-TCH-010, LRN-TCH-020), по образцу журнала мобильного приложения: шапка с таймером, окно отметок (BR-046),
-   тема (BR-059), ученики. Отметки правятся черновиком и уходят одним запросом по «Сохранить отметки»; принимает ли журнал
+   тема (BR-059), ученики; у проведённого урока — итоги (LessonSummary). Отметки правятся черновиком и уходят одним запросом по «Сохранить отметки»; принимает ли журнал
    отметки, решает сервер (поле editable). Ошибку CONFLICT (журнал закрылся, урок не начат) показываем текстом сервера и
    перечитываем занятие. */
 import { ChevronLeft } from 'lucide-react'
@@ -20,9 +20,10 @@ import {
   useTeacherLessonQuery,
 } from '../api/teacherApi'
 import type { AttendanceEntry, AttendanceRow, LessonDetail } from '../api/types'
-import { attendanceCounts, changedEntries, draftFrom, invalidGrade, invalidLate, type Draft } from '../lib/journal'
+import { attendanceCounts, COMMENT_MAX, changedEntries, draftFrom, invalidComment, invalidGrade, invalidLate, type Draft } from '../lib/journal'
 import { FinishDialog } from './components/FinishDialog'
 import { LessonHeader } from './components/LessonHeader'
+import { LessonSummary } from './components/LessonSummary'
 import { StudentRow } from './components/StudentRow'
 import { StoryCard } from './components/StoryCard'
 import { TopicCard } from './components/TopicCard'
@@ -98,6 +99,10 @@ function Journal({ detail, refetch }: { detail: LessonDetail; refetch: () => voi
       toast.error(t('teacher.lesson.lateInvalid'))
       return false
     }
+    if (invalidComment(changed).length > 0) {
+      toast.error(t('teacher.lesson.commentInvalid', { max: COMMENT_MAX }))
+      return false
+    }
     if (invalidGrade(changed, gradeScale).length > 0) {
       toast.error(t('teacher.lesson.gradeInvalid', { scale: gradeScale }))
       return false
@@ -151,6 +156,7 @@ function Journal({ detail, refetch }: { detail: LessonDetail; refetch: () => voi
         onStart={onStart}
         onFinish={() => setFinishOpen(true)}
       />
+      {lesson.status === 'conducted' && <LessonSummary lesson={lesson} students={students} />}
       <WindowBanner lesson={lesson} />
       <TopicCard key={`${lesson.id}-${lesson.editable}`} lesson={lesson} courseId={group.data?.courseId ?? null} />
       <StoryCard lesson={lesson} />

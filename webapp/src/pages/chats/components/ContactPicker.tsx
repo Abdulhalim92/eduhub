@@ -17,12 +17,13 @@ import { Avatar } from './Avatar'
 
 const FILTERS: ContactFilter[] = ['all', ...CONTACT_ROLES]
 
-export function ContactPicker({ base, onClose }: { base: string; onClose: () => void }) {
+/** initialRole — фильтр при открытии (из «Написать администратору» — «Сотрудники центра»). */
+export function ContactPicker({ base, onClose, initialRole = 'all' }: { base: string; onClose: () => void; initialRole?: ContactFilter }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const q = useContactsQuery()
   const [query, setQuery] = useState('')
-  const [role, setRole] = useState<ContactFilter>('all')
+  const [role, setRole] = useState<ContactFilter>(initialRole)
   const [page, setPage] = useState(1)
   const [open, { isLoading, originalArgs }] = useOpenDialogMutation()
   const view = paginate(filterContacts(q.data ?? [], query, role), page, PAGE_SIZE)

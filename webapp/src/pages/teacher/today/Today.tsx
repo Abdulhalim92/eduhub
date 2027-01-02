@@ -1,19 +1,23 @@
 /* «Сегодня» преподавателя (LRN-TCH-010), по образцу «Мой день» мобильного приложения: герой с идущим или ближайшим уроком,
-   плитки дня, «Требует внимания», уроки сегодня и ближайшие дни. Данные — расписание на 7 дней от сегодня (по Душанбе),
-   группы (число учеников) и начисления за месяц. Экран раз в 30 с пересчитывает состояния уроков по часам. */
+   плитки дня, «Как работать в кабинете», «Требует внимания» (неначатые уроки, приглашения), уроки сегодня и ближайшие дни.
+   Данные — расписание на 7 дней от сегодня (по Душанбе), группы (число учеников), начисления за месяц и приглашения. Экран раз в 30 с пересчитывает состояния уроков по часам. */
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Panel } from '@/global/components/Panel'
 import { QueryError } from '@/global/components/QueryError'
 import { parseDay, useDates } from '@/lib/dates'
 import { sumMoney } from '@/lib/money'
+import { useMyInvitesQuery } from '@/pages/profile/api/profileApi'
 import { useSalaryAccrualsQuery, useTeacherGroupsQuery, useTeacherScheduleQuery } from '../api/teacherApi'
 import type { ScheduleItem } from '../api/types'
 import { dushanbeToday, heroSlot, shiftDay, slotState, useNow } from '../lib/time'
 import { Attention } from './components/Attention'
 import { DayTiles } from './components/DayTiles'
+import { GuideButton } from './components/GuideDialog'
 import { HeroCard } from './components/HeroCard'
 import { SlotRow } from './components/SlotRow'
+import { SubstituteDialog } from './components/SubstituteDialog'
 import { slotKey, useOpenSlot } from './useOpenSlot'
 
 export function Today() {
@@ -27,7 +31,8 @@ export function Today() {
   const groups = useTeacherGroupsQuery()
   const period = today.slice(0, 7)
   const accruals = useSalaryAccrualsQuery(period)
-  const { open, busy } = useOpenSlot()
+  const invites = useMyInvitesQuery()
+  const { open, openNow, busy, details, showDetails, closeDetails } = useOpenSlot()
 
   const members = useMemo(() => new Map((groups.data ?? []).map(g => [g.id, g.members])), [groups.data])
 
@@ -63,7 +68,8 @@ export function Today() {
         members={hero ? members.get(hero.slot.groupId) : undefined}
         now={now}
         busy={hero !== null && busy === slotKey(hero.slot)}
-        onOpen={open}
+        onOpen={openNow}
+        onDetails={showDetails}
       />
       <DayTiles
         lessons={todays.length}
@@ -73,7 +79,8 @@ export function Today() {
         accrued={accrued}
         accruedError={Boolean(accruals.error)}
       />
-      <Attention slots={unmarked} busy={busy} onOpen={open} />
+      <GuideButton />
+      <Attention slots={unmarked} invites={invites.data?.length ?? 0} busy={busy} onOpen={open} />
 
       <section className="flex flex-col gap-2" aria-labelledby="timeline-title">
         <h2 id="timeline-title" className="text-sm font-bold text-heading">
@@ -95,9 +102,14 @@ export function Today() {
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="week-title">
-        <h2 id="week-title" className="text-sm font-bold text-heading">
-          {t('teacher.day.week')}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="week-title" className="text-sm font-bold text-heading">
+            {t('teacher.day.week')}
+          </h2>
+          <Link to="/teacher/schedule" className="text-xs font-semibold text-brand hover:underline">
+            {t('teacher.day.fullSchedule')}
+          </Link>
+        </div>
         {later.length === 0 ? (
           <Panel>
             <p className="px-5 py-8 text-center text-sm text-slate-400">{t('teacher.day.weekEmpty')}</p>
@@ -121,6 +133,7 @@ export function Today() {
           </Panel>
         )}
       </section>
+      <SubstituteDialog slot={details} busy={busy !== null} onClose={closeDetails} onOpen={openNow} />
     </div>
   )
 }

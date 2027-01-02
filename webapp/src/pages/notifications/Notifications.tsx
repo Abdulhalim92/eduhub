@@ -1,4 +1,4 @@
-/* Уведомления (ученик; позже — родитель и преподаватель): новые сверху, по 10 на странице. Текст — как прислал сервер, выводится как текст. */
+/* Уведомления ученика, родителя и преподавателя: новые сверху, по 10 на странице. Текст — как прислал сервер, выводится как текст. */
 import { useTranslation } from 'react-i18next'
 import { ListEmpty, ListSkeleton } from '@/global/components/list-states'
 import { Pager } from '@/global/components/Pager'
