@@ -126,7 +126,8 @@ export function FilterChip({ active, onClick, children }: { active: boolean; onC
       onClick={onClick}
       className={cn(
         'h-9 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition',
-        active ? 'border-brand/40 bg-brand-subtle text-brand' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-heading',
+        // выбранный — сплошной цвет бренда: отличается от невыбранного с первого взгляда
+        active ? 'border-brand bg-brand text-white hover:bg-brand-dark' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-heading',
       )}
     >
       {children}
