@@ -7,7 +7,7 @@
 Платформа «Линия» (Multi-Tenant SaaS для учебных центров). В репозитории шесть слоёв: спецификация, ТЗ, Go-бэкенд `backend/`, веб-фронтенд `frontend/` (кабинеты платформы и центра, React, без моков), Web-приложение `webapp/` (преподаватель, ученик, родитель; React, без моков, заменяет мобильное приложение по `NFR-CLI-020`) и мобильное приложение `mobile/` (Flutter, по умолчанию на моках; справка до переноса в `webapp/`). Прежний HTML-прототип удалён из рабочего дерева (коммит `b0e35c7`), его описания в `docs/` и `.claude/rules/` могут встречаться как историческая справка. Язык интерфейса — русский (в мобильном ещё таджикский и английский), валюта — сомони.
 
 Где что лежит:
-- **Требования** — `docs/spec/src/` (Markdown, источник правды); выгрузка `docs/spec/Specifikaciya_Liniya_v<версия>.docx` (сейчас `v2_22`).
+- **Требования** — `docs/spec/src/` (Markdown, источник правды); выгрузка `docs/spec/Specifikaciya_Liniya_v<версия>.docx` (сейчас `v2_30`).
 - **ТЗ на бэкенд** — `docs/tz/` (индекс `README.md`, трассировка `85-traceability.md`). При изменении спецификации обновлять ТЗ и трассировку.
 - **Контракт API** — `docs/tz/50-api.md` и спецификация; расхождения клиентов с API — `docs/frontend-api-gaps.md` (кабинеты платформы и центра) и `docs/webapp-api-gaps.md` (Web-приложение).
 - **Бэкенд на Go** — `backend/` (свой `go.mod`, модульный монолит, Clean Architecture); правила — `.claude/rules/go.md`, `db.md`, `migrations.md`, `security.md`, `architecture.md`, `money.md`; агенты — `.claude/agents/go-*`, `db-*`, `sec-auditor`, `arch-sysdesign`.

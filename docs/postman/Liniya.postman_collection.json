@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Линия — Backend API",
-    "description": "Сгенерировано docs/postman/generate.py по маршрутам backend/internal. Маршрутов: 346. Авторизация по умолчанию — Bearer {{accessToken}}; публичные маршруты помечены noauth. Общие скрипты: scripts/pre-request.js, scripts/post-response.js.",
+    "description": "Сгенерировано docs/postman/generate.py по маршрутам backend/internal. Маршрутов: 362. Авторизация по умолчанию — Bearer {{accessToken}}; публичные маршруты помечены noauth. Общие скрипты: scripts/pre-request.js, scripts/post-response.js.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2488,7 +2488,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"entries\": [\n    {\n      \"studentId\": {{studentId}},\n      \"status\": \"present\"\n    },\n    {\n      \"studentId\": {{scnStudentId}},\n      \"status\": \"present\"\n    }\n  ]\n}",
+              "raw": "{\n  \"entries\": [\n    {\n      \"studentId\": {{studentId}},\n      \"status\": \"present\",\n      \"tags\": \"Активен на уроке\",\n      \"comment\": \"Хорошо решал задачи у доски\"\n    },\n    {\n      \"studentId\": {{scnStudentId}},\n      \"status\": \"present\"\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -25565,6 +25565,119 @@
                   "body": "{\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Материал не найден\"\n}"
                 }
               ]
+            },
+            {
+              "name": "PATCH /courses/:id/materials/:matid",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/courses/:id/materials/:matid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses",
+                    ":id",
+                    "materials",
+                    ":matid"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{courseId}}"
+                    },
+                    {
+                      "key": "matid",
+                      "value": "{{materialId}}"
+                    }
+                  ]
+                },
+                "description": "роли: superadmin, center_admin, owner, admin, teacher. Выполняется как: владелец центра (`{{tokenOwner}}`). Обработчик `updateMaterial` — `backend/internal/modules/marketplace/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenOwner}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Пример\",\n  \"url\": \"Пример\",\n  \"body\": \"Пример\",\n  \"fileId\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PUT /courses/:id/materials/:matid/quiz",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/courses/:id/materials/:matid/quiz",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "courses",
+                    ":id",
+                    "materials",
+                    ":matid",
+                    "quiz"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{courseId}}"
+                    },
+                    {
+                      "key": "matid",
+                      "value": "{{materialId}}"
+                    }
+                  ]
+                },
+                "description": "роли: superadmin, center_admin, owner, admin, teacher. Выполняется как: владелец центра (`{{tokenOwner}}`). Обработчик `updateQuiz` — `backend/internal/modules/marketplace/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenOwner}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"questions\": [\n    {\n      \"type\": \"Пример\",\n      \"text\": \"Пример\",\n      \"options\": [\n        \"Пример\"\n      ],\n      \"correct\": 1,\n      \"correctMulti\": [\n        1\n      ],\n      \"answers\": [\n        \"Пример\"\n      ]\n    }\n  ],\n  \"drawCount\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
             },
             {
               "name": "POST /courses/:id/modules",
@@ -69599,6 +69712,91 @@
                   "body": "{\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Файл не найден\"\n}"
                 }
               ]
+            },
+            {
+              "name": "POST /me/teacher/files",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/files",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "files"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `requestTeacher` — `backend/internal/modules/files/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Пример\",\n  \"kind\": \"Пример\",\n  \"contentType\": \"Пример\",\n  \"sizeBytes\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /me/teacher/files/:fid/confirm",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/files/:fid/confirm",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "files",
+                    ":fid",
+                    "confirm"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "fid",
+                      "value": "{{fileId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `confirmTeacher` — `backend/internal/modules/files/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -72012,6 +72210,43 @@
               ]
             },
             {
+              "name": "GET /me/materials/:mid",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/materials/:mid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "materials",
+                    ":mid"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "mid",
+                      "value": "{{materialId}}"
+                    }
+                  ]
+                },
+                "description": "роли: student. Выполняется как: ученик (`{{tokenStudent}}`). Обработчик `material` — `backend/internal/modules/student/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenStudent}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
               "name": "GET /me/points",
               "request": {
                 "method": "GET",
@@ -72751,6 +72986,44 @@
                   "body": "{\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Тест не найден\"\n}"
                 }
               ]
+            },
+            {
+              "name": "POST /me/tests/:tid/attempts",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/tests/:tid/attempts",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "tests",
+                    ":tid",
+                    "attempts"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "tid",
+                      "value": "{{testId}}"
+                    }
+                  ]
+                },
+                "description": "роли: student. Выполняется как: ученик (`{{tokenStudent}}`). Обработчик `startAttempt` — `backend/internal/modules/student/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenStudent}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
             },
             {
               "name": "POST /me/tests/:tid/submit",
@@ -75939,6 +76212,45 @@
               ]
             },
             {
+              "name": "GET /me/teacher/groups/:id/point-grants",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/point-grants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "point-grants"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `pointGrants` — `backend/internal/modules/teacher/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
               "name": "POST /me/teacher/groups/:id/points",
               "request": {
                 "method": "POST",
@@ -76336,6 +76648,50 @@
               ]
             },
             {
+              "name": "GET /me/teacher/groups/:id/students/:sid",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/students/:sid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "students",
+                    ":sid"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    },
+                    {
+                      "key": "sid",
+                      "value": "{{studentId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `studentCard` — `backend/internal/modules/teacher/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
               "name": "GET /me/teacher/groups/:id/tests",
               "request": {
                 "method": "GET",
@@ -76567,6 +76923,60 @@
                   "body": "{\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Группа не найдена\"\n}"
                 }
               ]
+            },
+            {
+              "name": "POST /me/teacher/groups/:id/tests/from-course",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/tests/from-course",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "tests",
+                    "from-course"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `issueCourseTest` — `backend/internal/modules/teacher/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"materialId\": 1,\n  \"lessonId\": {{lessonId}},\n  \"deadline\": \"{{todayIso}}\",\n  \"isExam\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
             },
             {
               "name": "GET /me/teacher/income-certificate",
@@ -78869,6 +79279,39 @@
               ]
             },
             {
+              "name": "GET /me/teacher/salary/forecast",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/salary/forecast",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "salary",
+                    "forecast"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `salaryForecast` — `backend/internal/modules/teacher/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
               "name": "GET /me/teacher/salary/months",
               "request": {
                 "method": "GET",
@@ -79252,6 +79695,39 @@
                   "body": "{\n  \"code\": \"FORBIDDEN\",\n  \"message\": \"Недостаточно прав\"\n}"
                 }
               ]
+            },
+            {
+              "name": "GET /me/teacher/salary/schemes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/salary/schemes",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "salary",
+                    "schemes"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `salarySchemes` — `backend/internal/modules/teacher/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
             },
             {
               "name": "GET /me/teacher/schedule",
@@ -80202,6 +80678,59 @@
                   "body": "{\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Тест не найден\"\n}"
                 }
               ]
+            },
+            {
+              "name": "PATCH /me/teacher/tests/:id/settings",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/tests/:id/settings",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "tests",
+                    ":id",
+                    "settings"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{testId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `testSettings` — `backend/internal/modules/teacher/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"deadline\": \"{{todayIso}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
             }
           ]
         },
@@ -89621,6 +90150,198 @@
                   "body": "{\n  \"code\": \"NOT_FOUND\",\n  \"message\": \"Приглашение не найдено\"\n}"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "materials",
+          "item": [
+            {
+              "name": "GET /me/teacher/groups/:id/materials",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/materials",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "materials"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `list` — `backend/internal/modules/materials/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "GET /me/teacher/groups/:id/materials/:mid",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/materials/:mid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "materials",
+                    ":mid"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    },
+                    {
+                      "key": "mid",
+                      "value": "{{materialId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `get` — `backend/internal/modules/materials/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "POST /me/teacher/groups/:id/materials/:mid/remind",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/materials/:mid/remind",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "materials",
+                    ":mid",
+                    "remind"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    },
+                    {
+                      "key": "mid",
+                      "value": "{{materialId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `remind` — `backend/internal/modules/materials/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "PUT /me/teacher/groups/:id/materials/:mid/visibility",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/me/teacher/groups/:id/materials/:mid/visibility",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "me",
+                    "teacher",
+                    "groups",
+                    ":id",
+                    "materials",
+                    ":mid",
+                    "visibility"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "{{groupId}}"
+                    },
+                    {
+                      "key": "mid",
+                      "value": "{{materialId}}"
+                    }
+                  ]
+                },
+                "description": "роли: teacher. Выполняется как: преподаватель (`{{tokenTeacher}}`). Обработчик `visibility` — `backend/internal/modules/materials/handler.go`.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tokenTeacher}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"Пример\",\n  \"openAt\": \"Пример\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
             }
           ]
         },

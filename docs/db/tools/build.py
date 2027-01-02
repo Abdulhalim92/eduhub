@@ -38,7 +38,7 @@ DOMAINS = {
     "Идентификация и доступ": "users accounts account_files phone_change_requests memberships otp_codes login_attempts access_credentials telegram_links connect_requests revoked_tokens",
     "Люди центра": "students student_guardians staff staff_invites",
     "Каталог и маркетплейс": "courses course_access course_permissions course_requests catalog_leads nps_responses ratings",
-    "Учёба и журнал": "groups rooms schedule_exceptions lessons attendance tests test_submissions homeworks homework_submissions homework_submission_files lesson_stories lesson_story_reactions files notifications",
+    "Учёба и журнал": "groups rooms schedule_exceptions lessons attendance tests test_attempts test_submissions homeworks homework_submissions homework_submission_files material_visibility material_views material_reminders lesson_stories lesson_story_reactions files notifications",
     "Деньги: счета и платежи": "ledger invoices invoice_events payments charges transfer_requests lesson_balances topup_requests discount_rules discount_assignments acquiring_connections acquiring_unmatched acquiring_intents idempotency_keys",
     "Касса и расходы": "cash_settings cash_shifts expenses recurring_expenses assets asset_issues",
     "Зарплата": "salary_schemes salary_accruals salary_entries salary_payouts staff_payout_methods",

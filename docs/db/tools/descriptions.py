@@ -32,7 +32,8 @@ TABLES = {
  'attendance': ('Отметки посещаемости и оценки ученика на занятии. Одна строка на пару занятие–ученик.', 'LRN-TCH'),
 
  'tests': ('Тесты с автопроверкой для группы или занятия; вопросы с вариантами и правильным ответом в JSONB.', 'LRN-TCH-030'),
- 'test_submissions': ('Ответы ученика на тест и результат автопроверки в процентах. Одна попытка на пару тест–ученик.', 'LRN-TCH-030'),
+ 'test_submissions': ('Лучший результат ученика по тесту (BR-048): одна строка на пару тест–ученик, обновляется только более высоким результатом.', 'LRN-TCH-030'),
+ 'test_attempts': ('Попытки ученика по тесту (BR-048): вопросы попытки, ответы и результат. Попытка расходуется при начале; незавершённая у пары тест–ученик одна.', 'LRN-TCH-030'),
  'files': ('Метаданные файлов центра. Содержимое лежит в объектном хранилище по storage_key, загрузка и скачивание — по предподписанным ссылкам.', 'ADR 0019'),
  'notifications': ('Уведомления на языке получателя с каналом доставки и статусом. Идемпотентность по event_key; при сбое канала уведомление остаётся failed и повторяется.', 'INT-NTF-010'),
  'ledger': ('Журнал проводок по балансу центра на платформе. Источник истины для centers.balance_somoni, только добавление; ошибка исправляется сторно.', 'BR-010, PLT-BAL-030'),
@@ -200,10 +201,16 @@ COLS = {
  'lessons.date': 'Дата занятия.', 'lessons.start_time': 'Время начала.', 'lessons.duration_min': 'Длительность, минуты.',
  'lessons.status': 'planned — запланировано, conducted — проведено.', 'lessons.ad_hoc': 'Внеплановое занятие, создано вручную.', 'lessons.conducted_at': 'Когда отмечено проведённым.',
  'attendance.status': 'Присутствовал, опоздал, отсутствовал или уважительная причина.', 'attendance.late_min': 'Опоздание, минуты.',
- 'attendance.grade': 'Оценка за занятие от 0 до шкалы центра; NULL — без оценки.', 'attendance.grade_scale': 'Шкала, по которой поставлена оценка: 5 или 100; NULL — оценки нет (BR-057).', 'attendance.tags': 'Метки преподавателя (строкой, по названию).',
+ 'attendance.grade': 'Оценка за занятие от 0 до шкалы центра; NULL — без оценки.', 'attendance.grade_scale': 'Шкала, по которой поставлена оценка: 5 или 100; NULL — оценки нет (BR-057).', 'attendance.tags': 'Метки преподавателя (строкой, по названию).', 'attendance.comment': 'Свой текст комментария преподавателя к отметке, до 500 знаков; родитель получает уведомление (BR-063).',
 
 
  'tests.title': 'Название теста.', 'tests.questions': 'Вопросы: [{text, options[], correct}].',
+ 'tests.opens_at': 'Дата открытия по Душанбе (BR-048); до неё тест ученикам не виден; NULL — сразу.',
+ 'tests.max_attempts': 'Число попыток: 1, 2, 3, 5 или 0 — без ограничений (BR-048).', 'tests.pass_pct': 'Проходной балл, %, для отметки «Сдал / Не сдал»; NULL — без него.',
+ 'tests.draw_count': 'Случайных вопросов на попытку (BR-066); NULL — все вопросы.', 'tests.source_course_id': 'Курс, из теста которого выдан тест (BR-066).',
+ 'tests.source_material_id': 'Материал-тест в программе курса, из которого выдан тест.',
+ 'test_attempts.test_id': 'Тест.', 'test_attempts.question_idx': 'Индексы вопросов теста в порядке показа в попытке.', 'test_attempts.answers': 'Ответы по вопросам попытки; NULL — попытка не сдана.',
+ 'test_attempts.score_pct': 'Результат попытки, %.', 'test_attempts.started_at': 'Начало попытки.', 'test_attempts.submitted_at': 'Сдача попытки; NULL — не завершена.',
  'test_submissions.test_id': 'Тест.', 'test_submissions.answers': 'Ответы ученика (JSONB).', 'test_submissions.score_pct': 'Результат, %.', 'test_submissions.graded_at': 'Когда проверено.',
  # files / notifications
  'files.kind': 'Назначение файла (по названию); homework — файл сдачи ДЗ учеником.', 'files.student_id': 'Ученик, загрузивший файл для сдачи ДЗ (BR-058); NULL — файл сотрудника центра.', 'files.content_type': 'MIME-тип.', 'files.size_bytes': 'Размер, байт.', 'files.name': 'Имя файла для подписи (без пути и управляющих символов, до 200 знаков); пустое — имя не передано.',
@@ -371,3 +378,13 @@ TABLES['rooms'] = ('Аудитория филиала: вместимость, �
 TABLES['schedule_exceptions'] = ('Исключение расписания: каникулы или праздник (центр или филиал), перенос занятия группы, замена преподавателя на период.', 'CTR-SCH-010, CTR-SCH-020')
 COLS.update({'rooms.branch_id': 'Филиал аудитории.', 'rooms.name': 'Название, уникально в филиале без учёта регистра.', 'rooms.capacity': 'Вместимость (1..500).', 'rooms.status': 'active или archived.', 'groups.room_id': 'Аудитория группы (филиал группы).', 'schedule_exceptions.kind': 'holiday, move или substitute.', 'schedule_exceptions.branch_id': 'Филиал каникул (null — весь центр).', 'schedule_exceptions.group_id': 'Группа переноса или замены.', 'schedule_exceptions.date': 'Начало периода или исходный день переноса.', 'schedule_exceptions.date_to': 'Конец периода (у переноса равен date).', 'schedule_exceptions.new_date': 'Новый день переноса.', 'schedule_exceptions.new_start_time': 'Новое время начала (ЧЧ:ММ).', 'schedule_exceptions.substitute_teacher_id': 'Преподаватель замены.', 'schedule_exceptions.reason': 'Причина (до 200 символов).', 'schedule_exceptions.created_by': 'Кто создал.'})
 COLS.update({'catalog_leads.trial_date': 'Дата пробного урока.', 'catalog_leads.lost_reason': 'Причина отказа.', 'catalog_leads.account_id': 'Аккаунт родителя (заявка из Web-приложения).', 'catalog_leads.student_id': 'Ученик, созданный при зачислении.', 'catalog_leads.requests': 'Обращений, объединённых в заявку (BR-056).'})
+
+# 2.28: содержимое и видимость материалов курса (LRN-TCH-030, BR-065)
+TABLES['material_visibility'] = ('Видимость материала курса в группе: «Черновик» или «Опубликован», дата открытия; нет строки — опубликован без даты.', 'LRN-TCH-030, BR-065')
+COLS.update({'material_visibility.course_id': 'Курс, к программе которого относится материал.', 'material_visibility.material_id': 'Id материала в программе курса (уникален внутри курса).', 'material_visibility.status': 'published — ученики группы видят; draft — скрыт.', 'material_visibility.open_at': 'Дата открытия для учеников (Asia/Dushanbe); NULL — сразу.', 'material_visibility.updated_by': 'Преподаватель, изменивший видимость.'})
+TABLES['material_views'] = ('Первое открытие материала курса учеником; запись не меняется.', 'LRN-TCH-030, BR-065')
+COLS.update({'material_views.opened_at': 'Когда ученик впервые открыл материал.'})
+TABLES['material_reminders'] = ('Напоминания «открой материал»: по материалу группы не чаще раза в сутки.', 'LRN-TCH-030, BR-065')
+COLS.update({'material_reminders.day': 'День отправки (Asia/Dushanbe).', 'material_reminders.sent': 'Сколько ученикам отправлено.', 'material_reminders.staff_id': 'Преподаватель, отправивший напоминание.'})
+COLS.update({'files.staff_id': 'Преподаватель, загрузивший файл материала курса (BR-065); NULL — не он.'})
+COLS.update({'material_views.material_id': 'Id материала в программе курса.', 'material_reminders.material_id': 'Id материала в программе курса.'})

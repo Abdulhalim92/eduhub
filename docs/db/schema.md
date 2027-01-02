@@ -1,6 +1,6 @@
 # Схема базы данных
 
-Фактическая схема PostgreSQL бэкенда (`backend/`) после миграции `0010`: 84 таблиц, 830 полей, 182 внешних ключей. Снимок снят с локальной базы, в которой применены все миграции, поэтому учитывает и `CREATE TABLE`, и последующие `ALTER`.
+Фактическая схема PostgreSQL бэкенда (`backend/`) после миграции `0010`: 88 таблиц, 867 полей, 197 внешних ключей. Снимок снят с локальной базы, в которой применены все миграции, поэтому учитывает и `CREATE TABLE`, и последующие `ALTER`.
 
 - Источник правды — миграции `backend/internal/migrate/migrations/`. Этот документ их не заменяет; после новой миграции его пересобирают командой `python3 docs/db/tools/build.py` (временная база, рабочая не затрагивается).
 - Целевая модель данных описана в `docs/tz/20-data-model.md`; расхождения с ней собраны в разделе [«Расхождения с моделью данных ТЗ»](#расхождения-с-моделью-данных-тз).
@@ -12,10 +12,10 @@
 
 | Правило в `20-data-model.md` | Фактическая схема |
 |:--|:--|
-| RLS на каждой таблице центра, тест на таблицу без политики | RLS есть у `students` (политики `students_tenant_isolation`). У остальных 57 таблиц с колонкой центра изоляция держится на условиях `WHERE` в репозиториях. |
+| RLS на каждой таблице центра, тест на таблицу без политики | RLS есть у `students` (политики `students_tenant_isolation`). У остальных 60 таблиц с колонкой центра изоляция держится на условиях `WHERE` в репозиториях. |
 | Составные ключи (`tenant_id`, `id`) | База не мешает связать строку с объектом другого центра: изоляция обеспечивается кодом. |
-| Идентификаторы UUID v7 | `id bigint` (identity) у 64 таблиц, `text` у 4 (`invoices`, `plans`, `sms_packages`, `sms_sales`); у 16 таблиц ключ без колонки `id`. |
-| Колонка центра `tenant_id` | `center_id` в 53 таблицах; `tenant_id` в `catalog_leads`, `memberships`, `nps_responses`, `student_guardians`, `users`. |
+| Идентификаторы UUID v7 | `id bigint` (identity) у 65 таблиц, `text` у 4 (`invoices`, `plans`, `sms_packages`, `sms_sales`); у 19 таблиц ключ без колонки `id`. |
+| Колонка центра `tenant_id` | `center_id` в 56 таблицах; `tenant_id` в `catalog_leads`, `memberships`, `nps_responses`, `student_guardians`, `users`. |
 | Деньги `NUMERIC(14,2)` в сомони, суффикс `_somoni` | 32 колонок `*_somoni` — все `numeric(14,2)`, как требует `BR-027`. |
 | Баллы — целые числа | `integer` в `group_point_budgets.amount`, `point_grants.amount`, `point_lots.amount`, `point_lots.remaining`, `students.coin`. |
 | Финансовые журналы только на добавление | Триггеры `ledger` (`trg_ledger_no_update`) и `audit_log` (`trg_audit_log_chain`, `trg_audit_log_no_update`) запрещают изменение; у `audit_log` хеш-цепочка sha256. |
@@ -30,7 +30,7 @@ flowchart LR
     D1["Идентификация и доступ<br/>11 табл."]
     D2["Люди центра<br/>4 табл."]
     D3["Каталог и маркетплейс<br/>7 табл."]
-    D4["Учёба и журнал<br/>14 табл."]
+    D4["Учёба и журнал<br/>18 табл."]
     D5["Деньги: счета и платежи<br/>14 табл."]
     D6["Касса и расходы<br/>6 табл."]
     D7["Зарплата<br/>5 табл."]
@@ -46,10 +46,10 @@ flowchart LR
     D3 -->|3| D1
     D3 -->|5| D2
     D3 -->|2| D4
-    D4 -->|12| D0
+    D4 -->|15| D0
     D4 -->|2| D1
-    D4 -->|10| D2
-    D4 -->|2| D3
+    D4 -->|15| D2
+    D4 -->|6| D3
     D5 -->|13| D0
     D5 -->|2| D1
     D5 -->|6| D2
@@ -75,7 +75,7 @@ flowchart LR
 - [Идентификация и доступ](#идентификация-и-доступ): [`access_credentials`](#access_credentials), [`account_files`](#account_files), [`accounts`](#accounts), [`connect_requests`](#connect_requests), [`login_attempts`](#login_attempts), [`memberships`](#memberships), [`otp_codes`](#otp_codes), [`phone_change_requests`](#phone_change_requests), [`revoked_tokens`](#revoked_tokens), [`telegram_links`](#telegram_links), [`users`](#users)
 - [Люди центра](#люди-центра): [`staff`](#staff), [`staff_invites`](#staff_invites), [`student_guardians`](#student_guardians), [`students`](#students)
 - [Каталог и маркетплейс](#каталог-и-маркетплейс): [`catalog_leads`](#catalog_leads), [`course_access`](#course_access), [`course_permissions`](#course_permissions), [`course_requests`](#course_requests), [`courses`](#courses), [`nps_responses`](#nps_responses), [`ratings`](#ratings)
-- [Учёба и журнал](#учёба-и-журнал): [`attendance`](#attendance), [`files`](#files), [`groups`](#groups), [`homework_submission_files`](#homework_submission_files), [`homework_submissions`](#homework_submissions), [`homeworks`](#homeworks), [`lesson_stories`](#lesson_stories), [`lesson_story_reactions`](#lesson_story_reactions), [`lessons`](#lessons), [`notifications`](#notifications), [`rooms`](#rooms), [`schedule_exceptions`](#schedule_exceptions), [`test_submissions`](#test_submissions), [`tests`](#tests)
+- [Учёба и журнал](#учёба-и-журнал): [`attendance`](#attendance), [`files`](#files), [`groups`](#groups), [`homework_submission_files`](#homework_submission_files), [`homework_submissions`](#homework_submissions), [`homeworks`](#homeworks), [`lesson_stories`](#lesson_stories), [`lesson_story_reactions`](#lesson_story_reactions), [`lessons`](#lessons), [`material_reminders`](#material_reminders), [`material_views`](#material_views), [`material_visibility`](#material_visibility), [`notifications`](#notifications), [`rooms`](#rooms), [`schedule_exceptions`](#schedule_exceptions), [`test_attempts`](#test_attempts), [`test_submissions`](#test_submissions), [`tests`](#tests)
 - [Деньги: счета и платежи](#деньги-счета-и-платежи): [`acquiring_connections`](#acquiring_connections), [`acquiring_intents`](#acquiring_intents), [`acquiring_unmatched`](#acquiring_unmatched), [`charges`](#charges), [`discount_assignments`](#discount_assignments), [`discount_rules`](#discount_rules), [`idempotency_keys`](#idempotency_keys), [`invoice_events`](#invoice_events), [`invoices`](#invoices), [`ledger`](#ledger), [`lesson_balances`](#lesson_balances), [`payments`](#payments), [`topup_requests`](#topup_requests), [`transfer_requests`](#transfer_requests)
 - [Касса и расходы](#касса-и-расходы): [`asset_issues`](#asset_issues), [`assets`](#assets), [`cash_settings`](#cash_settings), [`cash_shifts`](#cash_shifts), [`expenses`](#expenses), [`recurring_expenses`](#recurring_expenses)
 - [Зарплата](#зарплата): [`salary_accruals`](#salary_accruals), [`salary_entries`](#salary_entries), [`salary_payouts`](#salary_payouts), [`salary_schemes`](#salary_schemes), [`staff_payout_methods`](#staff_payout_methods)
@@ -288,7 +288,7 @@ center_integrations_kind_check: CHECK ((kind = ANY (ARRAY['sms'::text, 'telegram
 | `grade_scale` | `smallint` | NOT NULL | Шкала оценок центра: 5 или 100, по умолчанию 5; меняет владелец (BR-057). По умолчанию: `5`. |
 | `contract_template` | `text` | NOT NULL | Текст договора с родителем с полями {ребёнок}, {родитель}, {группа}, {цена}, {дата}; пусто — договор не формируется (BR-061). По умолчанию: `''::text`. |
 
-**Ссылаются сюда:** [`acquiring_connections`](#acquiring_connections) (center_id), [`acquiring_intents`](#acquiring_intents) (center_id), [`acquiring_unmatched`](#acquiring_unmatched) (center_id), [`asset_issues`](#asset_issues) (center_id), [`assets`](#assets) (center_id), [`branch_submissions`](#branch_submissions) (center_id), [`branches`](#branches) (center_id), [`cash_settings`](#cash_settings) (center_id), [`cash_shifts`](#cash_shifts) (center_id), [`catalog_leads`](#catalog_leads) (tenant_id), [`center_integrations`](#center_integrations) (center_id), [`center_profiles`](#center_profiles) (center_id), [`charges`](#charges) (center_id), [`coin_rule_grants`](#coin_rule_grants) (center_id), [`coin_rules`](#coin_rules) (center_id), [`course_access`](#course_access) (center_id), [`course_permissions`](#course_permissions) (center_id), [`course_requests`](#course_requests) (center_id), [`courses`](#courses) (owner_center_id), [`discount_assignments`](#discount_assignments) (center_id), [`discount_rules`](#discount_rules) (center_id), [`expenses`](#expenses) (center_id), [`files`](#files) (center_id), [`groups`](#groups) (center_id), [`homeworks`](#homeworks) (center_id), [`invoices`](#invoices) (center_id), [`ledger`](#ledger) (center_id), [`lesson_stories`](#lesson_stories) (center_id), [`lessons`](#lessons) (center_id), [`memberships`](#memberships) (tenant_id), [`notifications`](#notifications) (center_id), [`nps_responses`](#nps_responses) (tenant_id), [`payments`](#payments) (center_id), [`point_grants`](#point_grants) (center_id), [`point_lots`](#point_lots) (center_id), [`ratings`](#ratings) (center_id), [`recurring_expenses`](#recurring_expenses) (center_id), [`reward_orders`](#reward_orders) (center_id), [`rewards`](#rewards) (center_id), [`rooms`](#rooms) (center_id), [`salary_accruals`](#salary_accruals) (center_id), [`salary_entries`](#salary_entries) (center_id), [`salary_payouts`](#salary_payouts) (center_id), [`salary_schemes`](#salary_schemes) (center_id), [`schedule_exceptions`](#schedule_exceptions) (center_id), [`sms_sales`](#sms_sales) (center_id), [`staff`](#staff) (center_id), [`staff_invites`](#staff_invites) (center_id), [`staff_payout_methods`](#staff_payout_methods) (center_id), [`student_achievements`](#student_achievements) (center_id), [`student_guardians`](#student_guardians) (tenant_id), [`students`](#students) (center_id), [`support_sessions`](#support_sessions) (center_id), [`tests`](#tests) (center_id), [`topup_requests`](#topup_requests) (center_id), [`transfer_requests`](#transfer_requests) (center_id), [`users`](#users) (tenant_id)
+**Ссылаются сюда:** [`acquiring_connections`](#acquiring_connections) (center_id), [`acquiring_intents`](#acquiring_intents) (center_id), [`acquiring_unmatched`](#acquiring_unmatched) (center_id), [`asset_issues`](#asset_issues) (center_id), [`assets`](#assets) (center_id), [`branch_submissions`](#branch_submissions) (center_id), [`branches`](#branches) (center_id), [`cash_settings`](#cash_settings) (center_id), [`cash_shifts`](#cash_shifts) (center_id), [`catalog_leads`](#catalog_leads) (tenant_id), [`center_integrations`](#center_integrations) (center_id), [`center_profiles`](#center_profiles) (center_id), [`charges`](#charges) (center_id), [`coin_rule_grants`](#coin_rule_grants) (center_id), [`coin_rules`](#coin_rules) (center_id), [`course_access`](#course_access) (center_id), [`course_permissions`](#course_permissions) (center_id), [`course_requests`](#course_requests) (center_id), [`courses`](#courses) (owner_center_id), [`discount_assignments`](#discount_assignments) (center_id), [`discount_rules`](#discount_rules) (center_id), [`expenses`](#expenses) (center_id), [`files`](#files) (center_id), [`groups`](#groups) (center_id), [`homeworks`](#homeworks) (center_id), [`invoices`](#invoices) (center_id), [`ledger`](#ledger) (center_id), [`lesson_stories`](#lesson_stories) (center_id), [`lessons`](#lessons) (center_id), [`material_reminders`](#material_reminders) (center_id), [`material_views`](#material_views) (center_id), [`material_visibility`](#material_visibility) (center_id), [`memberships`](#memberships) (tenant_id), [`notifications`](#notifications) (center_id), [`nps_responses`](#nps_responses) (tenant_id), [`payments`](#payments) (center_id), [`point_grants`](#point_grants) (center_id), [`point_lots`](#point_lots) (center_id), [`ratings`](#ratings) (center_id), [`recurring_expenses`](#recurring_expenses) (center_id), [`reward_orders`](#reward_orders) (center_id), [`rewards`](#rewards) (center_id), [`rooms`](#rooms) (center_id), [`salary_accruals`](#salary_accruals) (center_id), [`salary_entries`](#salary_entries) (center_id), [`salary_payouts`](#salary_payouts) (center_id), [`salary_schemes`](#salary_schemes) (center_id), [`schedule_exceptions`](#schedule_exceptions) (center_id), [`sms_sales`](#sms_sales) (center_id), [`staff`](#staff) (center_id), [`staff_invites`](#staff_invites) (center_id), [`staff_payout_methods`](#staff_payout_methods) (center_id), [`student_achievements`](#student_achievements) (center_id), [`student_guardians`](#student_guardians) (tenant_id), [`students`](#students) (center_id), [`support_sessions`](#support_sessions) (center_id), [`tests`](#tests) (center_id), [`topup_requests`](#topup_requests) (center_id), [`transfer_requests`](#transfer_requests) (center_id), [`users`](#users) (tenant_id)
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -830,7 +830,7 @@ erDiagram
 | `suspended_at` | `timestamp with time zone` |  | Когда сотрудник приостановлен; NULL — не приостановлен. |
 | `account_id` | `bigint` | FK → [`accounts`](#accounts) | Аккаунт сотрудника по телефону для входа в Web-приложение; NULL — не привязан. |
 
-**Ссылаются сюда:** [`course_permissions`](#course_permissions) (staff_id), [`courses`](#courses) (owner_staff_id), [`groups`](#groups) (teacher_id), [`homework_submissions`](#homework_submissions) (reviewed_by_staff_id), [`homeworks`](#homeworks) (created_by_staff_id), [`lesson_stories`](#lesson_stories) (teacher_id), [`lessons`](#lessons) (teacher_id), [`salary_accruals`](#salary_accruals) (teacher_id), [`salary_entries`](#salary_entries) (teacher_id), [`salary_payouts`](#salary_payouts) (teacher_id), [`salary_schemes`](#salary_schemes) (teacher_id), [`schedule_exceptions`](#schedule_exceptions) (substitute_teacher_id), [`staff_invites`](#staff_invites) (staff_id), [`staff_payout_methods`](#staff_payout_methods) (staff_id)
+**Ссылаются сюда:** [`course_permissions`](#course_permissions) (staff_id), [`courses`](#courses) (owner_staff_id), [`files`](#files) (staff_id), [`groups`](#groups) (teacher_id), [`homework_submissions`](#homework_submissions) (reviewed_by_staff_id), [`homeworks`](#homeworks) (created_by_staff_id), [`lesson_stories`](#lesson_stories) (teacher_id), [`lessons`](#lessons) (teacher_id), [`material_reminders`](#material_reminders) (staff_id), [`material_visibility`](#material_visibility) (updated_by), [`salary_accruals`](#salary_accruals) (teacher_id), [`salary_entries`](#salary_entries) (teacher_id), [`salary_payouts`](#salary_payouts) (teacher_id), [`salary_schemes`](#salary_schemes) (teacher_id), [`schedule_exceptions`](#schedule_exceptions) (substitute_teacher_id), [`staff_invites`](#staff_invites) (staff_id), [`staff_payout_methods`](#staff_payout_methods) (staff_id)
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -931,7 +931,7 @@ CREATE UNIQUE INDEX uq_guardian ON public.student_guardians USING btree (student
 | `photo_file_id` | `bigint` | FK → [`account_files`](#account_files) | Фото ребёнка от родителя; центру не отдаётся (BR-050). |
 | `profile_name` | `text` | NOT NULL | Имя ребёнка в профиле семьи; ФИО ведёт центр. По умолчанию: `''::text`. |
 
-**Ссылаются сюда:** [`account_files`](#account_files) (student_id), [`acquiring_intents`](#acquiring_intents) (student_id), [`attendance`](#attendance) (student_id), [`catalog_leads`](#catalog_leads) (student_id), [`charges`](#charges) (student_id), [`coin_rule_grants`](#coin_rule_grants) (student_id), [`discount_assignments`](#discount_assignments) (student_id), [`files`](#files) (student_id), [`homework_submissions`](#homework_submissions) (student_id), [`lesson_balances`](#lesson_balances) (student_id), [`nps_responses`](#nps_responses) (student_id), [`payments`](#payments) (student_id), [`point_grants`](#point_grants) (student_id), [`point_lots`](#point_lots) (student_id), [`ratings`](#ratings) (student_id), [`reward_orders`](#reward_orders) (student_id), [`student_achievements`](#student_achievements) (student_id), [`student_guardians`](#student_guardians) (student_id), [`test_submissions`](#test_submissions) (student_id), [`transfer_requests`](#transfer_requests) (student_id)
+**Ссылаются сюда:** [`account_files`](#account_files) (student_id), [`acquiring_intents`](#acquiring_intents) (student_id), [`attendance`](#attendance) (student_id), [`catalog_leads`](#catalog_leads) (student_id), [`charges`](#charges) (student_id), [`coin_rule_grants`](#coin_rule_grants) (student_id), [`discount_assignments`](#discount_assignments) (student_id), [`files`](#files) (student_id), [`homework_submissions`](#homework_submissions) (student_id), [`lesson_balances`](#lesson_balances) (student_id), [`material_views`](#material_views) (student_id), [`nps_responses`](#nps_responses) (student_id), [`payments`](#payments) (student_id), [`point_grants`](#point_grants) (student_id), [`point_lots`](#point_lots) (student_id), [`ratings`](#ratings) (student_id), [`reward_orders`](#reward_orders) (student_id), [`student_achievements`](#student_achievements) (student_id), [`student_guardians`](#student_guardians) (student_id), [`test_attempts`](#test_attempts) (student_id), [`test_submissions`](#test_submissions) (student_id), [`transfer_requests`](#transfer_requests) (student_id)
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1158,7 +1158,7 @@ CREATE INDEX idx_course_requests_status ON public.course_requests USING btree (s
 | `owner_staff_id` | `bigint` | FK → [`staff`](#staff) | Личный курс преподавателя (staff.id); NULL — курс платформы или каталога центра. |
 | `cover_file_id` | `bigint` | FK → [`files`](#files) | Файл обложки в хранилище центра-владельца (files.id, ADR 0019); NULL — стандартная обложка по направлению. Через API не задаётся, его ставят демо-данные. |
 
-**Ссылаются сюда:** [`course_access`](#course_access) (course_id), [`course_permissions`](#course_permissions) (course_id), [`course_requests`](#course_requests) (course_id), [`groups`](#groups) (course_id), [`homeworks`](#homeworks) (source_course_id)
+**Ссылаются сюда:** [`course_access`](#course_access) (course_id), [`course_permissions`](#course_permissions) (course_id), [`course_requests`](#course_requests) (course_id), [`groups`](#groups) (course_id), [`homeworks`](#homeworks) (source_course_id), [`material_reminders`](#material_reminders) (course_id), [`material_views`](#material_views) (course_id), [`material_visibility`](#material_visibility) (course_id), [`tests`](#tests) (source_course_id)
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1253,6 +1253,7 @@ erDiagram
         bigint id PK
         bigint center_id FK
         bigint student_id FK
+        bigint staff_id FK
     }
     groups {
         bigint id PK
@@ -1297,6 +1298,27 @@ erDiagram
         bigint group_id FK
         bigint teacher_id FK
     }
+    material_reminders {
+        bigint center_id FK
+        bigint group_id PK,FK
+        bigint course_id PK,FK
+        bigint material_id PK
+        date day PK
+        bigint staff_id FK
+    }
+    material_views {
+        bigint center_id FK
+        bigint student_id PK,FK
+        bigint course_id PK,FK
+        bigint material_id PK
+    }
+    material_visibility {
+        bigint center_id FK
+        bigint group_id PK,FK
+        bigint course_id PK,FK
+        bigint material_id PK
+        bigint updated_by FK
+    }
     notifications {
         bigint id PK
         bigint account_id FK
@@ -1314,6 +1336,11 @@ erDiagram
         bigint group_id FK
         bigint substitute_teacher_id FK
     }
+    test_attempts {
+        bigint id PK
+        bigint test_id FK
+        bigint student_id FK
+    }
     test_submissions {
         bigint id PK
         bigint test_id FK
@@ -1324,9 +1351,11 @@ erDiagram
         bigint center_id FK
         bigint group_id FK
         bigint lesson_id FK
+        bigint source_course_id FK
     }
     lessons ||--o{ attendance : "lesson_id"
     students ||--o{ attendance : "student_id"
+    staff |o--o{ files : "staff_id"
     students |o--o{ files : "student_id"
     branches |o--o{ groups : "branch_id"
     courses |o--o{ groups : "course_id"
@@ -1348,18 +1377,29 @@ erDiagram
     lesson_stories ||--o{ lesson_story_reactions : "story_id"
     groups ||--o{ lessons : "group_id"
     staff |o--o{ lessons : "teacher_id"
+    courses ||--o{ material_reminders : "course_id"
+    groups ||--o{ material_reminders : "group_id"
+    staff |o--o{ material_reminders : "staff_id"
+    courses ||--o{ material_views : "course_id"
+    students ||--o{ material_views : "student_id"
+    courses ||--o{ material_visibility : "course_id"
+    groups ||--o{ material_visibility : "group_id"
+    staff |o--o{ material_visibility : "updated_by"
     accounts ||--o{ notifications : "account_id"
     branches ||--o{ rooms : "branch_id"
     branches |o--o{ schedule_exceptions : "branch_id"
     groups |o--o{ schedule_exceptions : "group_id"
     staff |o--o{ schedule_exceptions : "substitute_teacher_id"
+    students ||--o{ test_attempts : "student_id"
+    tests ||--o{ test_attempts : "test_id"
     students ||--o{ test_submissions : "student_id"
     tests ||--o{ test_submissions : "test_id"
     groups |o--o{ tests : "group_id"
     lessons |o--o{ tests : "lesson_id"
+    courses |o--o{ tests : "source_course_id"
 ```
 
-На схеме связи `center_id`/`tenant_id` → `centers` (9) не показаны; таблицы из других доменов показаны без полей: [`students`](#students), [`branches`](#branches), [`courses`](#courses), [`staff`](#staff), [`accounts`](#accounts). В блоках только ключевые поля (PK, FK); все поля — в таблицах ниже.
+На схеме связи `center_id`/`tenant_id` → `centers` (12) не показаны; таблицы из других доменов показаны без полей: [`students`](#students), [`staff`](#staff), [`branches`](#branches), [`courses`](#courses), [`accounts`](#accounts). В блоках только ключевые поля (PK, FK); все поля — в таблицах ниже.
 
 ### attendance
 
@@ -1377,6 +1417,7 @@ erDiagram
 | `grade` | `integer` |  | Оценка за занятие от 0 до шкалы центра; NULL — без оценки. |
 | `grade_scale` | `smallint` |  | Шкала, по которой поставлена оценка: 5 или 100; NULL — оценки нет (BR-057). |
 | `tags` | `text` | NOT NULL | Метки преподавателя (строкой, по названию). По умолчанию: `''::text`. |
+| `comment` | `text` | NOT NULL | Свой текст комментария преподавателя к отметке, до 500 знаков; родитель получает уведомление (BR-063). По умолчанию: `''::text`. |
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
 
@@ -1384,6 +1425,7 @@ erDiagram
 
 ```sql
 UNIQUE (lesson_id, student_id)
+attendance_comment_check: CHECK ((char_length(comment) <= 500))
 attendance_grade_scale_check: CHECK ((grade_scale = ANY (ARRAY[5, 100])))
 attendance_status_check: CHECK ((status = ANY (ARRAY['present'::text, 'late'::text, 'absent'::text, 'excused'::text])))
 CREATE INDEX idx_attendance_student ON public.attendance USING btree (student_id)
@@ -1409,6 +1451,7 @@ CREATE INDEX idx_attendance_student ON public.attendance USING btree (student_id
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `student_id` | `bigint` | FK → [`students`](#students) | Ученик, загрузивший файл для сдачи ДЗ (BR-058); NULL — файл сотрудника центра. |
 | `name` | `text` | NOT NULL | Имя файла для подписи (без пути и управляющих символов, до 200 знаков); пустое — имя не передано. По умолчанию: `''::text`. |
+| `staff_id` | `bigint` | FK → [`staff`](#staff) | Преподаватель, загрузивший файл материала курса (BR-065); NULL — не он. |
 
 **Ссылаются сюда:** [`courses`](#courses) (cover_file_id), [`homework_submission_files`](#homework_submission_files) (file_id), [`rewards`](#rewards) (image_file_id), [`salary_payouts`](#salary_payouts) (proof_file_id), [`transfer_requests`](#transfer_requests) (screenshot_file_id)
 
@@ -1419,6 +1462,7 @@ UNIQUE (storage_key)
 files_size_bytes_check: CHECK ((size_bytes >= 0))
 files_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'uploaded'::text])))
 CREATE INDEX idx_files_center ON public.files USING btree (center_id)
+CREATE INDEX idx_files_staff ON public.files USING btree (staff_id) WHERE (staff_id IS NOT NULL)
 CREATE INDEX idx_files_student ON public.files USING btree (student_id) WHERE (student_id IS NOT NULL)
 ```
 
@@ -1455,7 +1499,7 @@ CREATE INDEX idx_files_student ON public.files USING btree (student_id) WHERE (s
 | `course_id` | `bigint` | FK → [`courses`](#courses) | Прикреплённый курс группы (BR-042); NULL — курс не прикреплён. |
 | `room_id` | `bigint` | FK → [`rooms`](#rooms) | Аудитория группы (филиал группы). |
 
-**Ссылаются сюда:** [`catalog_leads`](#catalog_leads) (group_id), [`charges`](#charges) (group_id), [`group_point_budgets`](#group_point_budgets) (group_id), [`homeworks`](#homeworks) (group_id), [`lesson_balances`](#lesson_balances) (group_id), [`lesson_stories`](#lesson_stories) (group_id), [`lessons`](#lessons) (group_id), [`payments`](#payments) (group_id), [`point_grants`](#point_grants) (group_id), [`salary_schemes`](#salary_schemes) (group_id), [`schedule_exceptions`](#schedule_exceptions) (group_id), [`student_achievements`](#student_achievements) (group_id), [`students`](#students) (group_id), [`tests`](#tests) (group_id), [`transfer_requests`](#transfer_requests) (group_id)
+**Ссылаются сюда:** [`catalog_leads`](#catalog_leads) (group_id), [`charges`](#charges) (group_id), [`group_point_budgets`](#group_point_budgets) (group_id), [`homeworks`](#homeworks) (group_id), [`lesson_balances`](#lesson_balances) (group_id), [`lesson_stories`](#lesson_stories) (group_id), [`lessons`](#lessons) (group_id), [`material_reminders`](#material_reminders) (group_id), [`material_visibility`](#material_visibility) (group_id), [`payments`](#payments) (group_id), [`point_grants`](#point_grants) (group_id), [`salary_schemes`](#salary_schemes) (group_id), [`schedule_exceptions`](#schedule_exceptions) (group_id), [`student_achievements`](#student_achievements) (group_id), [`students`](#students) (group_id), [`tests`](#tests) (group_id), [`transfer_requests`](#transfer_requests) (group_id)
 
 <details><summary>Ограничения и индексы</summary>
 
@@ -1649,6 +1693,62 @@ CREATE INDEX idx_lessons_center ON public.lessons USING btree (center_id)
 
 </details>
 
+### material_reminders
+
+Напоминания «открой материал»: по материалу группы не чаще раза в сутки.
+
+Требования: LRN-TCH-030, BR-065· создана в `0007_learning`.
+
+| Поле | Тип | Ключ | Описание |
+|:--|:--|:--|:--|
+| `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
+| `group_id` | `bigint` | PK<br>FK → [`groups`](#groups) | Группа. |
+| `course_id` | `bigint` | PK<br>FK → [`courses`](#courses) | Курс магазина. |
+| `material_id` | `bigint` | PK | Id материала в программе курса. |
+| `day` | `date` | PK | День отправки (Asia/Dushanbe). |
+| `sent` | `integer` | NOT NULL | Сколько ученикам отправлено. |
+| `staff_id` | `bigint` | FK → [`staff`](#staff) | Преподаватель, отправивший напоминание. |
+| `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
+
+### material_views
+
+Первое открытие материала курса учеником; запись не меняется.
+
+Требования: LRN-TCH-030, BR-065· создана в `0007_learning`.
+
+| Поле | Тип | Ключ | Описание |
+|:--|:--|:--|:--|
+| `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
+| `student_id` | `bigint` | PK<br>FK → [`students`](#students) | Ученик. |
+| `course_id` | `bigint` | PK<br>FK → [`courses`](#courses) | Курс магазина. |
+| `material_id` | `bigint` | PK | Id материала в программе курса. |
+| `opened_at` | `timestamp with time zone` | NOT NULL | Когда ученик впервые открыл материал. По умолчанию: `now()`. |
+
+### material_visibility
+
+Видимость материала курса в группе: «Черновик» или «Опубликован», дата открытия; нет строки — опубликован без даты.
+
+Требования: LRN-TCH-030, BR-065· создана в `0007_learning`.
+
+| Поле | Тип | Ключ | Описание |
+|:--|:--|:--|:--|
+| `center_id` | `bigint` | FK → [`centers`](#centers)<br>NOT NULL | Центр, которому принадлежит запись. |
+| `group_id` | `bigint` | PK<br>FK → [`groups`](#groups) | Группа. |
+| `course_id` | `bigint` | PK<br>FK → [`courses`](#courses) | Курс, к программе которого относится материал. |
+| `material_id` | `bigint` | PK | Id материала в программе курса (уникален внутри курса). |
+| `status` | `text` | NOT NULL | published — ученики группы видят; draft — скрыт. Значения: `published`, `draft`. |
+| `open_at` | `date` |  | Дата открытия для учеников (Asia/Dushanbe); NULL — сразу. |
+| `updated_by` | `bigint` | FK → [`staff`](#staff) | Преподаватель, изменивший видимость. |
+| `updated_at` | `timestamp with time zone` | NOT NULL | Когда запись последний раз изменялась (UTC). По умолчанию: `now()`. |
+
+<details><summary>Ограничения и индексы</summary>
+
+```sql
+material_visibility_status_check: CHECK ((status = ANY (ARRAY['published'::text, 'draft'::text])))
+```
+
+</details>
+
 ### notifications
 
 Уведомления на языке получателя с каналом доставки и статусом. Идемпотентность по event_key; при сбое канала уведомление остаётся failed и повторяется.
@@ -1750,9 +1850,35 @@ CREATE UNIQUE INDEX uq_schedule_exceptions_move ON public.schedule_exceptions US
 
 </details>
 
+### test_attempts
+
+Попытки ученика по тесту (BR-048): вопросы попытки, ответы и результат. Попытка расходуется при начале; незавершённая у пары тест–ученик одна.
+
+Требования: LRN-TCH-030· создана в `0007_learning`.
+
+| Поле | Тип | Ключ | Описание |
+|:--|:--|:--|:--|
+| `id` | `bigint` | PK | Идентификатор записи. |
+| `test_id` | `bigint` | FK → [`tests`](#tests)<br>NOT NULL | Тест. |
+| `student_id` | `bigint` | FK → [`students`](#students)<br>NOT NULL | Ученик. |
+| `question_idx` | `jsonb` | NOT NULL | Индексы вопросов теста в порядке показа в попытке. |
+| `answers` | `jsonb` |  | Ответы по вопросам попытки; NULL — попытка не сдана. |
+| `score_pct` | `integer` |  | Результат попытки, %. |
+| `started_at` | `timestamp with time zone` | NOT NULL | Начало попытки. По умолчанию: `now()`. |
+| `submitted_at` | `timestamp with time zone` |  | Сдача попытки; NULL — не завершена. |
+
+<details><summary>Ограничения и индексы</summary>
+
+```sql
+CREATE INDEX idx_test_attempts_student ON public.test_attempts USING btree (test_id, student_id)
+CREATE UNIQUE INDEX uq_test_attempts_open ON public.test_attempts USING btree (test_id, student_id) WHERE (submitted_at IS NULL)
+```
+
+</details>
+
 ### test_submissions
 
-Ответы ученика на тест и результат автопроверки в процентах. Одна попытка на пару тест–ученик.
+Лучший результат ученика по тесту (BR-048): одна строка на пару тест–ученик, обновляется только более высоким результатом.
 
 Требования: LRN-TCH-030· создана в `0007_learning`.
 
@@ -1790,12 +1916,21 @@ UNIQUE (test_id, student_id)
 | `created_at` | `timestamp with time zone` | NOT NULL | Когда запись создана (UTC). По умолчанию: `now()`. |
 | `is_exam` | `boolean` | NOT NULL | Пометка «Экзамен»: учитывается в достижениях отдельно (BR-052). По умолчанию: `false`. |
 | `deadline` | `timestamp with time zone` |  | Срок сдачи теста; после него сдача отклоняется. NULL — без срока. |
+| `opens_at` | `date` |  | Дата открытия по Душанбе (BR-048); до неё тест ученикам не виден; NULL — сразу. |
+| `max_attempts` | `integer` | NOT NULL | Число попыток: 1, 2, 3, 5 или 0 — без ограничений (BR-048). По умолчанию: `1`. |
+| `pass_pct` | `integer` |  | Проходной балл, %, для отметки «Сдал / Не сдал»; NULL — без него. |
+| `draw_count` | `integer` |  | Случайных вопросов на попытку (BR-066); NULL — все вопросы. |
+| `source_course_id` | `bigint` | FK → [`courses`](#courses) | Курс, из теста которого выдан тест (BR-066). |
+| `source_material_id` | `bigint` |  | Материал-тест в программе курса, из которого выдан тест. |
 
-**Ссылаются сюда:** [`test_submissions`](#test_submissions) (test_id)
+**Ссылаются сюда:** [`test_attempts`](#test_attempts) (test_id), [`test_submissions`](#test_submissions) (test_id)
 
 <details><summary>Ограничения и индексы</summary>
 
 ```sql
+tests_draw_count_check: CHECK ((draw_count >= 1))
+tests_max_attempts_check: CHECK ((max_attempts = ANY (ARRAY[0, 1, 2, 3, 5])))
+tests_pass_pct_check: CHECK (((pass_pct >= 1) AND (pass_pct <= 100)))
 CREATE INDEX idx_tests_center ON public.tests USING btree (center_id)
 CREATE INDEX idx_tests_group ON public.tests USING btree (group_id) WHERE (group_id IS NOT NULL)
 ```
