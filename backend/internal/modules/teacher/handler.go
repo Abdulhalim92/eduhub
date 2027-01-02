@@ -29,6 +29,8 @@ type SalaryReader interface {
 	MyPayoutMethod(ctx context.Context, centerID, staffID int64) (cashier.PayoutMethodDTO, error)
 	TeacherSalaryMonths(ctx context.Context, centerID, staffID int64, from, to string) ([]cashier.SalaryMonthDTO, error)
 	IncomeCertificate(ctx context.Context, centerID, staffID int64, from, to string) (cashier.IncomeCertificateDTO, error)
+	TeacherSchemes(ctx context.Context, centerID, teacherID int64) ([]cashier.TeacherSchemeDTO, error)
+	TeacherForecast(ctx context.Context, centerID, teacherID int64) (cashier.ForecastDTO, error)
 }
 
 // NewHandler создаёт обработчик кабинета преподавателя.
@@ -50,14 +52,20 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.PUT("/me/teacher/lessons/:id/attendance", t, h.attendance)
 	r.PUT("/me/teacher/lessons/:id/topic", t, h.topic)
 	r.GET("/me/teacher/groups/:id/point-budget", t, h.pointBudget)
+	r.GET("/me/teacher/groups/:id/point-grants", t, h.pointGrants)
+	r.GET("/me/teacher/groups/:id/students/:sid", t, h.studentCard)
 	r.POST("/me/teacher/groups/:id/points", t, h.grantPoints)
 	r.POST("/me/teacher/tests", t, h.createTest)
 	r.GET("/me/teacher/tests/:id", t, h.getTest)
 	r.GET("/me/teacher/groups/:id/tests", t, h.groupTests)
 	r.GET("/me/teacher/tests/:id/results", t, h.testResults)
+	r.PATCH("/me/teacher/tests/:id/settings", t, h.testSettings)
+	r.POST("/me/teacher/groups/:id/tests/from-course", t, h.issueCourseTest)
 	r.GET("/me/teacher/salary/accruals", t, h.salaryAccruals)
 	r.GET("/me/teacher/salary/payouts", t, h.salaryPayouts)
 	r.GET("/me/teacher/salary/months", t, h.salaryMonths)
+	r.GET("/me/teacher/salary/schemes", t, h.salarySchemes)
+	r.GET("/me/teacher/salary/forecast", t, h.salaryForecast)
 	r.GET("/me/teacher/income-certificate", t, h.incomeCertificate)
 	r.GET("/me/teacher/payout-method", t, h.payoutMethod)
 	r.PUT("/me/teacher/payout-method", t, h.setPayoutMethod)
@@ -69,6 +77,26 @@ func (h *Handler) salaryAccruals(c *gin.Context) {
 		return
 	}
 	res, err := h.salary.TeacherSalary(c.Request.Context(), cid, sid, c.Query("period"))
+	httpx.Reply(c, res, err)
+}
+
+// salarySchemes — свои схемы выплат в центре, только просмотр (CTR-PAY-010).
+func (h *Handler) salarySchemes(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.salary.TeacherSchemes(c.Request.Context(), cid, sid)
+	httpx.Reply(c, gin.H{"items": res}, err)
+}
+
+// salaryForecast — прогноз дохода за текущий месяц, оценка, не гарантия (BR-064).
+func (h *Handler) salaryForecast(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	res, err := h.salary.TeacherForecast(c.Request.Context(), cid, sid)
 	httpx.Reply(c, res, err)
 }
 
@@ -333,6 +361,39 @@ func (h *Handler) pointBudget(c *gin.Context) {
 	httpx.Reply(c, res, err)
 }
 
+// pointGrants — история бюджета баллов своей группы (LRN-TCH-070).
+func (h *Handler) pointGrants(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.TeacherPointGrants(c.Request.Context(), cid, sid, id, httpx.ParsePage(c))
+	httpx.Reply(c, res, err)
+}
+
+// studentCard — карточка ученика своей группы (LRN-TCH-070, BR-062).
+func (h *Handler) studentCard(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	studentID, err := strconv.ParseInt(c.Param("sid"), 10, 64)
+	if err != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
+		return
+	}
+	res, err := h.svc.TeacherStudentCard(c.Request.Context(), cid, sid, id, studentID)
+	httpx.Reply(c, res, err)
+}
+
 func (h *Handler) grantPoints(c *gin.Context) {
 	cid, sid, ok := selfCtx(c)
 	if !ok {
@@ -362,6 +423,44 @@ func (h *Handler) createTest(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.TeacherCreateTest(c.Request.Context(), cid, sid, req)
+	httpx.Reply(c, res, err)
+}
+
+// testSettings — настройки выдачи теста своей группы (BR-048).
+func (h *Handler) testSettings(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var req journal.TestSettingsPatch
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.TeacherUpdateTestSettings(c.Request.Context(), cid, sid, id, req)
+	httpx.Reply(c, res, err)
+}
+
+// issueCourseTest — выдача теста курса своей группе (BR-066).
+func (h *Handler) issueCourseTest(c *gin.Context) {
+	cid, sid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	id, ok := idParam(c)
+	if !ok {
+		return
+	}
+	var req journal.IssueCourseTestRequest
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.TeacherIssueCourseTest(c.Request.Context(), auth.ActorFrom(c), cid, sid, id, req)
 	httpx.Reply(c, res, err)
 }
 

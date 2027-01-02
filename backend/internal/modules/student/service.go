@@ -2,12 +2,15 @@ package student
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/clock"
 	"github.com/line/eduhub-backend/internal/modules/cashier"
 	"github.com/line/eduhub-backend/internal/modules/journal"
+	"github.com/line/eduhub-backend/internal/modules/materials"
 	"github.com/line/eduhub-backend/pkg/apierr"
 	"github.com/line/eduhub-backend/pkg/money"
 )
@@ -20,6 +23,8 @@ type Schedule interface {
 // TestGrader — сдача и автооценка теста (реализуется journal.Service), единый источник грейда.
 type TestGrader interface {
 	SubmitTest(ctx context.Context, centerID, testID int64, req journal.SubmitRequest) (journal.SubmitResult, error)
+	StartAttempt(ctx context.Context, centerID, testID, studentID int64) (journal.AttemptView, error)
+	StudentTestState(ctx context.Context, centerID, testID, studentID int64) (journal.StudentTestState, error)
 }
 
 // Billing — долг и оплата месяца баллами (реализуется cashier.Service). Самообслуживание ученика/
@@ -31,11 +36,21 @@ type Billing interface {
 
 // Service реализует кабинет ученика.
 type Service struct {
-	repo     *Repository
-	schedule Schedule
-	grader   TestGrader
-	billing  Billing
+	repo      *Repository
+	schedule  Schedule
+	grader    TestGrader
+	billing   Billing
+	materials Materials
 }
+
+// Materials — видимость и содержимое материалов курса для ученика (BR-065).
+type Materials interface {
+	StudentProgram(ctx context.Context, centerID, groupID, courseID, studentID int64) (materials.StudentProgramDTO, error)
+	StudentMaterial(ctx context.Context, centerID, groupID, courseID, studentID, materialID int64) (materials.ContentDTO, error)
+}
+
+// SetMaterials подключает видимость материалов; без неё программа отдаётся пустой.
+func (s *Service) SetMaterials(m Materials) { s.materials = m }
 
 // NewService создаёт сервис кабинета ученика.
 func NewService(repo *Repository, schedule Schedule, grader TestGrader, billing Billing) *Service {
@@ -139,41 +154,76 @@ func (s *Service) ScheduleFor(ctx context.Context, studentID, tenantID int64, fr
 	return resp, nil
 }
 
-// Materials возвращает программу курса группы ученика (без скачивания файлов).
+// Materials возвращает программу курса группы ученика только с видимыми ему материалами, без содержимого (BR-065).
 func (s *Service) Materials(ctx context.Context, studentID, tenantID int64) (MaterialsResponse, error) {
+	gc, err := s.groupCourse(ctx, studentID, tenantID)
+	if err != nil {
+		return MaterialsResponse{}, err
+	}
+	if gc.courseID == 0 || s.materials == nil {
+		return MaterialsResponse{Course: gc.title, Program: emptyProgram()}, nil
+	}
+	p, err := s.materials.StudentProgram(ctx, tenantID, gc.groupID, gc.courseID, studentID)
+	if err != nil {
+		return MaterialsResponse{}, err
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return MaterialsResponse{}, fmt.Errorf("student: encode program: %w", err)
+	}
+	return MaterialsResponse{Course: gc.title, Program: raw}, nil
+}
+
+// Material — содержимое видимого материала; первое открытие записывается (BR-065). Скрытый или чужой — NOT_FOUND.
+func (s *Service) Material(ctx context.Context, studentID, tenantID, materialID int64) (materials.ContentDTO, error) {
+	gc, err := s.groupCourse(ctx, studentID, tenantID)
+	if err != nil {
+		return materials.ContentDTO{}, err
+	}
+	if gc.courseID == 0 || s.materials == nil {
+		return materials.ContentDTO{}, apierr.NotFound("Материал не найден")
+	}
+	return s.materials.StudentMaterial(ctx, tenantID, gc.groupID, gc.courseID, studentID, materialID)
+}
+
+// studentCourse — группа ученика и её курс: прикреплённый (BR-042) или, пока курс не выбран, найденный по названию.
+type studentCourse struct {
+	groupID  int64
+	courseID int64
+	title    string
+}
+
+func (s *Service) groupCourse(ctx context.Context, studentID, tenantID int64) (studentCourse, error) {
 	st, err := s.ctxStudent(ctx, studentID, tenantID)
 	if err != nil {
-		return MaterialsResponse{}, err
+		return studentCourse{}, err
 	}
 	if st.GroupID == nil {
-		return MaterialsResponse{Program: emptyProgram()}, nil
+		return studentCourse{}, nil
 	}
 	g, ok, err := s.repo.Group(ctx, *st.GroupID)
-	if err != nil {
-		return MaterialsResponse{}, err
+	if err != nil || !ok {
+		return studentCourse{}, err
 	}
-	if !ok {
-		return MaterialsResponse{Program: emptyProgram()}, nil
-	}
-	if g.CourseID != nil { // прикреплённый курс группы (BR-042)
-		content, found, err := s.repo.CourseContentByID(ctx, tenantID, *g.CourseID)
+	out := studentCourse{groupID: *st.GroupID}
+	if g.CourseID != nil {
+		out.title = g.CourseTitle
+		found, err := s.repo.CourseAccessible(ctx, tenantID, *g.CourseID)
 		if err != nil {
-			return MaterialsResponse{}, err
+			return studentCourse{}, err
 		}
 		if found {
-			return MaterialsResponse{Course: g.CourseTitle, Program: content}, nil
+			out.courseID = *g.CourseID
 		}
-		return MaterialsResponse{Course: g.CourseTitle, Program: emptyProgram()}, nil
+		return out, nil
 	}
-	// Группа без прикреплённого курса: прежнее сопоставление по названию (до выбора курса).
-	content, found, err := s.repo.CourseContent(ctx, tenantID, g.Course)
+	out.title = g.Course
+	id, err := s.repo.CourseIDByTitle(ctx, tenantID, g.Course)
 	if err != nil {
-		return MaterialsResponse{}, err
+		return studentCourse{}, err
 	}
-	if !found {
-		return MaterialsResponse{Course: g.Course, Program: emptyProgram()}, nil
-	}
-	return MaterialsResponse{Course: g.Course, Program: content}, nil
+	out.courseID = id
+	return out, nil
 }
 
 // Points возвращает баланс баллов и историю достижений.

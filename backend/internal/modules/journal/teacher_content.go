@@ -89,8 +89,10 @@ type TeacherTestItem struct {
 type TestResultDTO struct {
 	StudentID   int64      `json:"studentId"`
 	StudentName string     `json:"studentName"`
-	ScorePct    *int       `json:"scorePct"`
+	ScorePct    *int       `json:"scorePct"` // лучший результат (BR-048)
 	SubmittedAt *time.Time `json:"submittedAt"`
+	Attempts    int        `json:"attempts"` // начатые попытки
+	Passed      *bool      `json:"passed"`   // null — без проходного балла или без сдачи
 }
 
 // TeacherGroupTests — тесты своей группы, новые первыми, со сводкой сдач (LRN-TCH-030).
@@ -149,11 +151,16 @@ func (s *Service) TeacherTestResults(ctx context.Context, centerID, staffID, tes
 		return out, nil
 	}
 	err = s.db.WithContext(ctx).Table("students st").
-		Select("st.id AS student_id, st.name AS student_name, ts.score_pct, ts.graded_at AS submitted_at").
+		Select(`st.id AS student_id, st.name AS student_name, ts.score_pct, ts.graded_at AS submitted_at,
+			GREATEST((SELECT count(*) FROM test_attempts ta WHERE ta.test_id = ? AND ta.student_id = st.id),
+				CASE WHEN ts.test_id IS NULL THEN 0 ELSE 1 END) AS attempts`, testID).
 		Joins("LEFT JOIN test_submissions ts ON ts.student_id = st.id AND ts.test_id = ?", testID).
 		Where("st.center_id = ? AND st.group_id = ?", centerID, *t.GroupID).Order("st.name, st.id").Scan(&out).Error
 	if err != nil {
 		return nil, fmt.Errorf("journal: test results: %w", err)
+	}
+	for i := range out {
+		out[i].Passed = passedOf(t.PassPct, out[i].ScorePct)
 	}
 	return out, nil
 }

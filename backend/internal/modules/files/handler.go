@@ -28,6 +28,9 @@ func (h *Handler) Register(r gin.IRouter) {
 	student := auth.RequireRole(auth.RoleStudent)
 	r.POST("/me/files", student, h.requestOwn)
 	r.POST("/me/files/:fid/confirm", student, h.confirmOwn)
+	teacher := auth.RequireRole(auth.RoleTeacher)
+	r.POST("/me/teacher/files", teacher, h.requestTeacher)
+	r.POST("/me/teacher/files/:fid/confirm", teacher, h.confirmTeacher)
 }
 
 // studentCtx — ученик и его центр из токена.
@@ -128,4 +131,41 @@ func centerAndParam(c *gin.Context, name string) (int64, int64, bool) {
 		return 0, 0, false
 	}
 	return id, v, true
+}
+
+// teacherCtx — преподаватель и его центр из токена.
+func teacherCtx(c *gin.Context) (staffID, centerID int64, ok bool) {
+	p, authed := auth.Principal(c)
+	if !authed || p.StaffID == nil || p.TenantID == nil {
+		httpx.Fail(c, apierr.New(apierr.CodeForbidden, "Доступ только для преподавателя"))
+		return 0, 0, false
+	}
+	return *p.StaffID, *p.TenantID, true
+}
+
+func (h *Handler) requestTeacher(c *gin.Context) {
+	sid, cid, ok := teacherCtx(c)
+	if !ok {
+		return
+	}
+	var req UploadRequest
+	if err := httpx.ShouldBindJSON(c, &req); err != nil {
+		httpx.Fail(c, httpx.BindError(err))
+		return
+	}
+	res, err := h.svc.RequestTeacherUpload(c.Request.Context(), auth.ActorFrom(c), cid, sid, req)
+	httpx.Reply(c, res, err)
+}
+
+func (h *Handler) confirmTeacher(c *gin.Context) {
+	sid, cid, ok := teacherCtx(c)
+	if !ok {
+		return
+	}
+	fid, ok := httpx.IDParam(c, "fid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.ConfirmTeacherUpload(c.Request.Context(), auth.ActorFrom(c), cid, sid, fid)
+	httpx.Reply(c, res, err)
 }

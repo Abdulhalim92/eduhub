@@ -3,6 +3,7 @@ package marketplace
 import (
 	"time"
 
+	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/pkg/money"
 )
 
@@ -39,7 +40,23 @@ type Material struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
 	Size string `json:"size"`
+	// Содержимое (BR-065): ссылка https, конспект и файл хранилища центра; пустое — не задано.
+	URL      string `json:"url,omitempty"`
+	Body     string `json:"body,omitempty"`
+	FileID   int64  `json:"fileId,omitempty"`
+	FileName string `json:"fileName,omitempty"`
+	// Quiz — банк теста курса (BR-066), только у материала типа test.
+	Quiz *Quiz `json:"quiz,omitempty"`
 }
+
+// Quiz — банк вопросов теста курса и режим набора: DrawCount — случайные N на попытку, nil — все вопросы.
+type Quiz struct {
+	Questions []journal.Question `json:"questions"`
+	DrawCount *int               `json:"drawCount"`
+}
+
+// HasContent — у материала задано хотя бы одно из ссылки, конспекта или файла.
+func (m Material) HasContent() bool { return m.URL != "" || m.Body != "" || m.FileID != 0 }
 
 // Lesson — урок с материалами.
 type Lesson struct {

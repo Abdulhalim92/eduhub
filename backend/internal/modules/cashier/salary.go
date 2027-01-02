@@ -118,11 +118,7 @@ func (s *Service) ListAccruals(ctx context.Context, centerID, teacherID int64, f
 	if err != nil {
 		return nil, err
 	}
-	out := make([]AccrualDTO, 0, len(accruals))
-	for i := range accruals {
-		out = append(out, accrualToDTO(&accruals[i]))
-	}
-	return out, nil
+	return s.accrualDTOs(ctx, centerID, accruals)
 }
 
 // CreateSalaryEntryRequest — тело ручной записи зарплаты. Сумма — в сомони.

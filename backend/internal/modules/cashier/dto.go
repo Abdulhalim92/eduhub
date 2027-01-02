@@ -229,6 +229,14 @@ type AccrualDTO struct {
 	SchemeType string       `json:"schemeType"`
 	Detail     string       `json:"detail"`
 	At         time.Time    `json:"at"`
+	// Занятие начисления (CTR-PAY-010): группа, курс, филиал ("" — не задан), дата; Substitution — занятие вёл
+	// не основной преподаватель группы (CTR-PAY-020).
+	GroupID      int64  `json:"groupId"`
+	GroupName    string `json:"groupName"`
+	Course       string `json:"course"`
+	Branch       string `json:"branch"`
+	LessonDate   string `json:"lessonDate"`
+	Substitution bool   `json:"substitution"`
 }
 
 func accrualToDTO(a *SalaryAccrual) AccrualDTO {

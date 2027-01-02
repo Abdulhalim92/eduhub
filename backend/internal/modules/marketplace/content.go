@@ -129,3 +129,19 @@ func (c *Course) RemoveMaterial(id int64) bool {
 	}
 	return false
 }
+
+// FindMaterial возвращает материал программы по id; nil — не найден.
+func (c *Course) FindMaterial(id int64) *Material {
+	for mi := range c.Content.Modules {
+		m := &c.Content.Modules[mi]
+		for li := range m.Lessons {
+			l := &m.Lessons[li]
+			for i := range l.Materials {
+				if l.Materials[i].ID == id {
+					return &l.Materials[i]
+				}
+			}
+		}
+	}
+	return nil
+}

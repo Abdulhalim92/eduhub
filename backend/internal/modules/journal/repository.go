@@ -240,7 +240,7 @@ func (r *Repository) PresentStudentIDs(ctx context.Context, tx *gorm.DB, lessonI
 func (r *Repository) UpsertAttendance(ctx context.Context, tx *gorm.DB, a *Attendance) error {
 	err := tx.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "lesson_id"}, {Name: "student_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"status", "late_min", "grade", "grade_scale", "tags", "updated_at"}),
+		DoUpdates: clause.AssignmentColumns([]string{"status", "late_min", "grade", "grade_scale", "tags", "comment", "updated_at"}),
 	}).Create(a).Error
 	if err != nil {
 		return fmt.Errorf("journal: upsert attendance: %w", err)

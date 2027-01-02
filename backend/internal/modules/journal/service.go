@@ -33,6 +33,8 @@ type Service struct {
 	hook   ConductHook
 	points PointsGranter
 	idem   *idempotency.Store
+	// notifier — уведомления о комментариях и замечаниях (BR-063); nil — не отправляются.
+	notifier Notifier
 	// clock — источник серверного времени (BR-046); в тестах подменяется через SetClock.
 	clock func() time.Time
 }

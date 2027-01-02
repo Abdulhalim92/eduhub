@@ -44,13 +44,14 @@ func (s *Service) TeacherSalary(ctx context.Context, centerID, teacherID int64, 
 	if err != nil {
 		return TeacherSalaryDTO{}, err
 	}
+	dtos, err := s.accrualDTOs(ctx, centerID, accruals)
+	if err != nil {
+		return TeacherSalaryDTO{}, err
+	}
 	out := TeacherSalaryDTO{
 		Period: period, Net: net,
-		Accruals: make([]AccrualDTO, 0, len(accruals)),
+		Accruals: dtos,
 		Entries:  make([]SalaryEntryDTO, 0, len(entries)),
-	}
-	for i := range accruals {
-		out.Accruals = append(out.Accruals, accrualToDTO(&accruals[i]))
 	}
 	for i := range entries {
 		out.Entries = append(out.Entries, salaryEntryToDTO(&entries[i]))

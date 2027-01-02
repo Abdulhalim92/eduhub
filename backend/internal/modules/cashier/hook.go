@@ -2,12 +2,10 @@ package cashier
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/modules/journal"
-	"github.com/line/eduhub-backend/pkg/money"
 	"gorm.io/gorm"
 )
 
@@ -53,21 +51,8 @@ func (h *Hook) OnConducted(ctx context.Context, tx *gorm.DB, lesson journal.Less
 		return nil // схемы нет — зарплата не начисляется
 	}
 
-	heads := int64(len(presentStudentIDs))
-	var amount money.Somoni
-	var detail string
-	switch scheme.Type {
-	case SchemeFixed:
-		amount = scheme.RateDiram
-		detail = "фиксированная за занятие"
-	case SchemePerHead:
-		amount = scheme.RateDiram.MulRatio(heads, 1)
-		detail = fmt.Sprintf("за присутствовавших: %d", heads)
-	case SchemeRevShare:
-		perHead := scheme.LessonPriceDiram.Percent(int64(scheme.Percent))
-		amount = perHead.MulRatio(heads, 1)
-		detail = fmt.Sprintf("%d%% от цены урока × %d", scheme.Percent, heads)
-	default:
+	amount, detail, ok := lessonAmount(scheme, int64(len(presentStudentIDs)))
+	if !ok {
 		return nil
 	}
 

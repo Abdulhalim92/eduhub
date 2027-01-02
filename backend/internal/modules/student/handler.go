@@ -23,9 +23,11 @@ func (h *Handler) Register(r gin.IRouter) {
 	s := auth.RequireRole(auth.RoleStudent)
 	r.GET("/me/schedule", s, h.schedule)
 	r.GET("/me/materials", s, h.materials)
+	r.GET("/me/materials/:mid", s, h.material)
 	r.GET("/me/tests", s, h.tests)
 	r.GET("/me/tests/:tid", s, h.testDetail)
 	r.POST("/me/tests/:tid/submit", s, h.submitTest)
+	r.POST("/me/tests/:tid/attempts", s, h.startAttempt)
 	r.GET("/me/points", s, h.points)
 	r.GET("/me/finance", s, h.finance)
 	r.GET("/me/charges", s, h.charges)
@@ -83,6 +85,19 @@ func (h *Handler) materials(c *gin.Context) {
 	httpx.Reply(c, res, err)
 }
 
+func (h *Handler) material(c *gin.Context) {
+	sid, tid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	mid, ok := httpx.IDParam(c, "mid")
+	if !ok {
+		return
+	}
+	res, err := h.svc.Material(c.Request.Context(), sid, tid, mid)
+	httpx.Reply(c, res, err)
+}
+
 func (h *Handler) tests(c *gin.Context) {
 	sid, tid, ok := selfCtx(c)
 	if !ok {
@@ -106,6 +121,20 @@ func (h *Handler) testDetail(c *gin.Context) {
 	httpx.Reply(c, res, err)
 }
 
+func (h *Handler) startAttempt(c *gin.Context) {
+	sid, tid, ok := selfCtx(c)
+	if !ok {
+		return
+	}
+	testID, perr := strconv.ParseInt(c.Param("tid"), 10, 64)
+	if perr != nil {
+		httpx.Fail(c, apierr.New(apierr.CodeValidation, "Некорректный идентификатор"))
+		return
+	}
+	res, err := h.svc.StartAttempt(c.Request.Context(), sid, tid, testID)
+	httpx.Reply(c, res, err)
+}
+
 func (h *Handler) submitTest(c *gin.Context) {
 	sid, tid, ok := selfCtx(c)
 	if !ok {
@@ -117,13 +146,14 @@ func (h *Handler) submitTest(c *gin.Context) {
 		return
 	}
 	var req struct {
-		Answers []journal.Answer `json:"answers"` // число, массив чисел, строка или null по каждому вопросу
+		AttemptID *int64           `json:"attemptId"`
+		Answers   []journal.Answer `json:"answers"` // число, массив чисел, строка или null по каждому вопросу попытки
 	}
 	if err := httpx.ShouldBindJSON(c, &req); err != nil {
 		httpx.Fail(c, httpx.BindError(err))
 		return
 	}
-	res, err := h.svc.SubmitTest(c.Request.Context(), sid, tid, testID, req.Answers)
+	res, err := h.svc.SubmitTest(c.Request.Context(), sid, tid, testID, req.AttemptID, req.Answers)
 	httpx.Reply(c, res, err)
 }
 

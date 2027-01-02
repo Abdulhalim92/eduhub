@@ -19,7 +19,9 @@ import (
 
 const (
 	maxFileBytes = 10 << 20 // 10 МБ на файл
-	gib          = 1 << 30
+	// maxMaterialBytes — файл материала курса, загруженный преподавателем (BR-065).
+	maxMaterialBytes = 20 << 20
+	gib              = 1 << 30
 )
 
 // allowedTypes — разрешённые MIME-типы загрузки сотрудником центра (allow-list).
@@ -36,6 +38,25 @@ var studentTypes = map[string]bool{
 
 // KindHomework — вид файла, загруженного учеником для сдачи ДЗ.
 const KindHomework = "homework"
+
+// KindMaterial — файл материала курса, загруженный преподавателем (BR-065).
+const KindMaterial = "material"
+
+// materialTypes — разрешённые MIME-типы файла материала: документы, изображения, аудио и видео.
+var materialTypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "application/pdf": true,
+	"application/msword": true,
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   true,
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         true,
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": true,
+	"audio/mpeg": true, "audio/mp4": true, "audio/x-m4a": true, "video/mp4": true,
+}
+
+// owner — кто загрузил файл: ученик, сотрудник (преподаватель) или центр (оба nil).
+type owner struct {
+	studentID *int64
+	staffID   *int64
+}
 
 // Service реализует операции файлового хранилища.
 type Service struct {
@@ -56,7 +77,7 @@ func (s *Service) RequestUpload(ctx context.Context, actor audit.Actor, centerID
 	if !allowedTypes[req.ContentType] {
 		return UploadDTO{}, apierr.Field("Недопустимый тип файла", "contentType", "png, jpeg или pdf")
 	}
-	return s.requestUpload(ctx, actor, centerID, nil, req)
+	return s.requestUpload(ctx, actor, centerID, owner{}, req, maxFileBytes)
 }
 
 // RequestStudentUpload — загрузка файла учеником для сдачи ДЗ (BR-047): файл попадает в хранилище
@@ -66,7 +87,7 @@ func (s *Service) RequestStudentUpload(ctx context.Context, actor audit.Actor, c
 		return UploadDTO{}, apierr.Field("Недопустимый тип файла", "contentType", "Изображение, PDF или документ Office")
 	}
 	req.Kind = KindHomework
-	return s.requestUpload(ctx, actor, centerID, &studentID, req)
+	return s.requestUpload(ctx, actor, centerID, owner{studentID: &studentID}, req, maxFileBytes)
 }
 
 // ConfirmStudentUpload подтверждает загрузку своего файла учеником; чужой файл — NOT_FOUND.
@@ -81,10 +102,32 @@ func (s *Service) ConfirmStudentUpload(ctx context.Context, actor audit.Actor, c
 	return s.ConfirmUpload(ctx, actor, centerID, fileID)
 }
 
-// requestUpload проверяет размер и квоту центра и выдаёт предподписанную ссылку; studentID — владелец-ученик или nil.
-func (s *Service) requestUpload(ctx context.Context, actor audit.Actor, centerID int64, studentID *int64, req UploadRequest) (UploadDTO, error) {
-	if req.SizeBytes <= 0 || req.SizeBytes > maxFileBytes {
-		return UploadDTO{}, apierr.Field("Размер файла — до 10 МБ", "sizeBytes", "1..10485760")
+// RequestTeacherUpload — загрузка преподавателем файла материала курса (BR-065): до 20 МБ, в квоте центра;
+// приложить файл к материалу может только загрузивший его преподаватель.
+func (s *Service) RequestTeacherUpload(ctx context.Context, actor audit.Actor, centerID, staffID int64, req UploadRequest) (UploadDTO, error) {
+	if !materialTypes[req.ContentType] {
+		return UploadDTO{}, apierr.Field("Недопустимый тип файла", "contentType", "PDF, документ Office, изображение, MP3, M4A или MP4")
+	}
+	req.Kind = KindMaterial
+	return s.requestUpload(ctx, actor, centerID, owner{staffID: &staffID}, req, maxMaterialBytes)
+}
+
+// ConfirmTeacherUpload подтверждает загрузку своего файла преподавателем; чужой файл — NOT_FOUND.
+func (s *Service) ConfirmTeacherUpload(ctx context.Context, actor audit.Actor, centerID, staffID, fileID int64) (FileDTO, error) {
+	f, err := s.repo.FindFile(ctx, s.repo.DB(), centerID, fileID)
+	if err != nil {
+		return FileDTO{}, err
+	}
+	if f.StaffID == nil || *f.StaffID != staffID {
+		return FileDTO{}, apierr.NotFound("Файл не найден")
+	}
+	return s.ConfirmUpload(ctx, actor, centerID, fileID)
+}
+
+// requestUpload проверяет размер и квоту центра и выдаёт предподписанную ссылку; own — владелец файла.
+func (s *Service) requestUpload(ctx context.Context, actor audit.Actor, centerID int64, own owner, req UploadRequest, maxBytes int64) (UploadDTO, error) {
+	if req.SizeBytes <= 0 || req.SizeBytes > maxBytes {
+		return UploadDTO{}, apierr.Field(fmt.Sprintf("Размер файла — до %d МБ", maxBytes>>20), "sizeBytes", fmt.Sprintf("1..%d", maxBytes))
 	}
 	limitGB, err := s.repo.CenterStorageLimitGB(ctx, centerID)
 	if err != nil {
@@ -112,7 +155,7 @@ func (s *Service) requestUpload(ctx context.Context, actor audit.Actor, centerID
 	}
 	f := &File{
 		CenterID: centerID, Kind: req.Kind, ContentType: req.ContentType, SizeBytes: req.SizeBytes,
-		StorageKey: key, Status: StatusPending, CreatedAt: time.Now().UTC(), StudentID: studentID, Name: sanitizeName(req.Name),
+		StorageKey: key, Status: StatusPending, CreatedAt: time.Now().UTC(), StudentID: own.studentID, StaffID: own.staffID, Name: sanitizeName(req.Name),
 	}
 	if err := s.repo.CreateFile(ctx, f); err != nil {
 		return UploadDTO{}, err

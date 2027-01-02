@@ -84,7 +84,10 @@ func run() error {
 	if err := seedActivity(ctx, db, cfg); err != nil {
 		return err
 	}
-	return seedMobileWorld(ctx, db, cfg, mediaStorage(cfg))
+	if err := seedMobileWorld(ctx, db, cfg, mediaStorage(cfg)); err != nil {
+		return err
+	}
+	return seedCenterAccess(ctx, db, cfg)
 }
 
 // mediaStorage — хранилище для картинок демо-данных (ADR 0019); nil — S3 не настроен, ссылки будут стаб-ссылками.

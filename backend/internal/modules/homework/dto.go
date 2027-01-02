@@ -28,17 +28,19 @@ type ReviewRequest struct {
 
 // HomeworkDTO — задание в ответах; My — сдача ученика (кабинеты ученика и родителя), иначе null.
 type HomeworkDTO struct {
-	ID         int64          `json:"id"`
-	GroupID    int64          `json:"groupId"`
-	LessonID   *int64         `json:"lessonId"`
-	Title      string         `json:"title"`
-	Body       string         `json:"body"`
-	Mode       string         `json:"mode"`
-	Deadline   *time.Time     `json:"deadline"`
-	AcceptLate bool           `json:"acceptLate"`
-	FromCourse bool           `json:"fromCourse"`
-	CreatedAt  time.Time      `json:"createdAt"`
-	My         *SubmissionDTO `json:"my"`
+	ID         int64      `json:"id"`
+	GroupID    int64      `json:"groupId"`
+	LessonID   *int64     `json:"lessonId"`
+	Title      string     `json:"title"`
+	Body       string     `json:"body"`
+	Mode       string     `json:"mode"`
+	Deadline   *time.Time `json:"deadline"`
+	AcceptLate bool       `json:"acceptLate"`
+	FromCourse bool       `json:"fromCourse"`
+	// SourceMaterialID — материал курса, из которого создано задание (задание урока, LRN-TCH-030); nil — своё.
+	SourceMaterialID *int64         `json:"sourceMaterialId"`
+	CreatedAt        time.Time      `json:"createdAt"`
+	My               *SubmissionDTO `json:"my"`
 }
 
 // SubmissionDTO — сдача ученика; Status — not_submitted, если строки нет.
@@ -86,7 +88,8 @@ type HomeworkListResponse struct {
 
 func homeworkToDTO(h Homework) HomeworkDTO {
 	return HomeworkDTO{ID: h.ID, GroupID: h.GroupID, LessonID: h.LessonID, Title: h.Title, Body: h.Body, Mode: h.Mode,
-		Deadline: h.Deadline, AcceptLate: h.AcceptLate, FromCourse: h.SourceCourseID != nil, CreatedAt: h.CreatedAt}
+		Deadline: h.Deadline, AcceptLate: h.AcceptLate, FromCourse: h.SourceCourseID != nil,
+		SourceMaterialID: h.SourceMaterialID, CreatedAt: h.CreatedAt}
 }
 
 func submissionToDTO(studentID int64, name string, sub *Submission) SubmissionDTO {

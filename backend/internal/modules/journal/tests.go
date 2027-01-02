@@ -19,13 +19,26 @@ type TestDTO struct {
 	IsExam    bool       `json:"isExam"`
 	Deadline  *time.Time `json:"deadline"`
 	Questions []Question `json:"questions"`
+	// Настройки выдачи (BR-048) и источник из курса (BR-066).
+	OpensAt          *string `json:"opensAt"`
+	MaxAttempts      int     `json:"maxAttempts"`
+	PassPct          *int    `json:"passPct"`
+	DrawCount        *int    `json:"drawCount"`
+	SourceCourseID   *int64  `json:"sourceCourseId"`
+	SourceMaterialID *int64  `json:"sourceMaterialId"`
 }
 
 func testToDTO(t Test) TestDTO {
-	return TestDTO{ID: t.ID, GroupID: t.GroupID, LessonID: t.LessonID, Title: t.Title, IsExam: t.IsExam, Deadline: t.Deadline, Questions: t.Questions}
+	var opens *string
+	if t.OpensAt != nil {
+		d := t.OpensAt.Format(dateLayout)
+		opens = &d
+	}
+	return TestDTO{ID: t.ID, GroupID: t.GroupID, LessonID: t.LessonID, Title: t.Title, IsExam: t.IsExam, Deadline: t.Deadline, Questions: t.Questions,
+		OpensAt: opens, MaxAttempts: t.MaxAttempts, PassPct: t.PassPct, DrawCount: t.DrawCount, SourceCourseID: t.SourceCourseID, SourceMaterialID: t.SourceMaterialID}
 }
 
-// CreateTestRequest — тело создания теста (LRN-TCH-030).
+// CreateTestRequest — тело создания теста (LRN-TCH-030); настройки выдачи необязательны (BR-048).
 type CreateTestRequest struct {
 	GroupID   *int64     `json:"groupId"`
 	LessonID  *int64     `json:"lessonId"`
@@ -33,6 +46,10 @@ type CreateTestRequest struct {
 	IsExam    bool       `json:"isExam"`
 	Deadline  *time.Time `json:"deadline"`
 	Questions []Question `json:"questions"`
+	TestSettings
+	DrawCount *int `json:"drawCount"`
+	// источник — только при выдаче теста курса (BR-066), из запроса не читается
+	sourceCourseID, sourceMaterialID *int64
 }
 
 // CreateTest создаёт тест с автопроверкой.
@@ -81,7 +98,16 @@ func (s *Service) createTestTx(ctx context.Context, tx *gorm.DB, centerID int64,
 				return apierr.Field("Занятие не из этой группы", "lessonId", "Не совпадает с группой")
 			}
 		}
-		t := &Test{CenterID: centerID, GroupID: req.GroupID, LessonID: req.LessonID, Title: title, IsExam: req.IsExam, Deadline: req.Deadline, Questions: req.Questions}
+		opens, maxAttempts, err := req.validate()
+		if err != nil {
+			return err
+		}
+		if err := validateDraw(req.DrawCount, len(req.Questions)); err != nil {
+			return err
+		}
+		t := &Test{CenterID: centerID, GroupID: req.GroupID, LessonID: req.LessonID, Title: title, IsExam: req.IsExam, Deadline: req.Deadline, Questions: req.Questions,
+			OpensAt: opens, MaxAttempts: maxAttempts, PassPct: req.PassPct, DrawCount: req.DrawCount,
+			SourceCourseID: req.sourceCourseID, SourceMaterialID: req.sourceMaterialID}
 		if err := s.repo.CreateTest(ctx, tx, t); err != nil {
 			return err
 		}
@@ -100,23 +126,28 @@ func (s *Service) GetTest(ctx context.Context, centerID, testID int64) (TestDTO,
 	return testToDTO(*t), nil
 }
 
-// SubmitRequest — тело сдачи теста.
+// SubmitRequest — тело сдачи теста: AttemptID — начатая попытка; без неё у теста без случайного набора
+// попытка начинается и сдаётся одним действием (BR-048).
 type SubmitRequest struct {
 	StudentID int64    `json:"studentId"`
-	Answers   []Answer `json:"answers"` // по вопросу: число, массив чисел, строка или null
+	AttemptID *int64   `json:"attemptId"`
+	Answers   []Answer `json:"answers"` // по вопросу попытки: число, массив чисел, строка или null
 }
 
-// SubmitResult — результат автопроверки.
+// SubmitResult — результат автопроверки попытки и лучший результат ученика.
 type SubmitResult struct {
-	TestID    int64 `json:"testId"`
-	StudentID int64 `json:"studentId"`
-	Correct   int   `json:"correct"`
-	Total     int   `json:"total"`
-	ScorePct  int   `json:"scorePct"`
+	TestID       int64 `json:"testId"`
+	StudentID    int64 `json:"studentId"`
+	Correct      int   `json:"correct"`
+	Total        int   `json:"total"`
+	ScorePct     int   `json:"scorePct"`
+	BestPct      int   `json:"bestPct"`
+	Passed       *bool `json:"passed"`
+	AttemptsLeft *int  `json:"attemptsLeft"` // nil — без ограничений
 }
 
-// SubmitTest принимает ответы ученика и автоматически считает результат (BR-048): одна попытка, срок, балл
-// считает сервер. Повторная сдача и сдача после срока — 409.
+// SubmitTest принимает ответы на попытку и считает результат (BR-048): в журнал идёт лучший результат,
+// сдача после срока, сверх попыток и повторная сдача той же попытки — 409.
 func (s *Service) SubmitTest(ctx context.Context, centerID, testID int64, req SubmitRequest) (SubmitResult, error) {
 	// Без поля answers (или answers: null) сдавать нечего: отказ до записи, попытка не расходуется.
 	// Неотвеченный вопрос передаётся как null внутри массива.
@@ -125,34 +156,27 @@ func (s *Service) SubmitTest(ctx context.Context, centerID, testID int64, req Su
 	}
 	var out SubmitResult
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		center, err := s.repo.Center(ctx, tx, centerID)
+		t, err := s.attemptGuard(ctx, tx, centerID, testID, req.StudentID, "сдавать тесты")
 		if err != nil {
 			return err
 		}
-		if err := writable(center, "сдавать тесты"); err != nil {
-			return err
+		var a *TestAttempt
+		if req.AttemptID != nil {
+			if a, err = s.repo.OpenAttemptByID(ctx, tx, testID, req.StudentID, *req.AttemptID); err != nil {
+				return err
+			}
+		} else {
+			if t.DrawCount != nil {
+				return apierr.Field("Начните попытку: у теста случайный набор вопросов", "attemptId", "Обязательно для теста со случайным набором")
+			}
+			if a, err = s.startAttemptTx(ctx, tx, t, req.StudentID); err != nil {
+				return err
+			}
 		}
-		t, err := s.repo.FindTest(ctx, tx, centerID, testID)
-		if err != nil {
-			return err
-		}
-		if exists, _, err := s.repo.StudentActive(ctx, tx, centerID, req.StudentID); err != nil {
-			return err
-		} else if !exists {
-			return apierr.NotFound("Ученик не найден")
-		}
-		if t.Deadline != nil && s.now().After(*t.Deadline) {
-			return apierr.Conflict("Срок сдачи теста истёк")
-		}
-		if done, err := s.repo.SubmissionExists(ctx, tx, testID, req.StudentID); err != nil {
-			return err
-		} else if done {
-			return apierr.Conflict("Тест уже сдан: у ученика одна попытка")
-		}
-		total := len(t.Questions)
+		total := len(a.QuestionIdx)
 		correct := 0
-		for i, q := range t.Questions {
-			if i < len(req.Answers) && q.correct(req.Answers[i]) {
+		for i, qi := range a.QuestionIdx {
+			if i < len(req.Answers) && qi >= 0 && qi < len(t.Questions) && t.Questions[qi].correct(req.Answers[i]) {
 				correct++
 			}
 		}
@@ -160,11 +184,20 @@ func (s *Service) SubmitTest(ctx context.Context, centerID, testID int64, req Su
 		if total > 0 {
 			score = int(float64(correct)/float64(total)*100 + 0.5)
 		}
-		sub := &TestSubmission{TestID: testID, StudentID: req.StudentID, Answers: req.Answers, ScorePct: score, GradedAt: s.now()}
-		if err := s.repo.CreateSubmission(ctx, tx, sub); err != nil {
+		now := s.now()
+		if err := s.repo.FinishAttempt(ctx, tx, a.ID, req.Answers, score, now); err != nil {
 			return err
 		}
-		out = SubmitResult{TestID: testID, StudentID: req.StudentID, Correct: correct, Total: total, ScorePct: score}
+		best, err := s.repo.SaveBest(ctx, tx, &TestSubmission{TestID: testID, StudentID: req.StudentID, Answers: req.Answers, ScorePct: score, GradedAt: now})
+		if err != nil {
+			return err
+		}
+		used, err := s.repo.AttemptsUsed(ctx, tx, testID, req.StudentID)
+		if err != nil {
+			return err
+		}
+		out = SubmitResult{TestID: testID, StudentID: req.StudentID, Correct: correct, Total: total, ScorePct: score, BestPct: best,
+			Passed: passedOf(t.PassPct, &best), AttemptsLeft: attemptsLeft(t.MaxAttempts, used)}
 		return nil
 	})
 	return out, err
@@ -215,4 +248,18 @@ func validateQuestion(q *Question) error {
 		return apierr.Field("Тип вопроса: один вариант, несколько вариантов или короткий ответ", "questions", "single | multi | short")
 	}
 	return nil
+}
+
+// ValidateQuestions проверяет банк вопросов теста курса (BR-048, BR-066): от 1 до 100 вопросов с автопроверкой
+// и набор N от 1 до числа вопросов; нормализует тип вопроса.
+func ValidateQuestions(questions []Question, drawCount *int) error {
+	if len(questions) < 1 || len(questions) > 100 {
+		return apierr.Field("В банке от 1 до 100 вопросов", "questions", "1..100")
+	}
+	for i := range questions {
+		if err := validateQuestion(&questions[i]); err != nil {
+			return err
+		}
+	}
+	return validateDraw(drawCount, len(questions))
 }

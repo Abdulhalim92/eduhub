@@ -35,6 +35,7 @@ import (
 	"github.com/line/eduhub-backend/internal/modules/invites"
 	"github.com/line/eduhub-backend/internal/modules/journal"
 	"github.com/line/eduhub-backend/internal/modules/marketplace"
+	"github.com/line/eduhub-backend/internal/modules/materials"
 	"github.com/line/eduhub-backend/internal/modules/messaging"
 	"github.com/line/eduhub-backend/internal/modules/moderation"
 	"github.com/line/eduhub-backend/internal/modules/modnotify"
@@ -96,8 +97,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	identitySvc := identity.NewService(identity.NewRepository(db), tokens, smsSender, rec)
 	guardians := identity.NewRepository(db) // проверка опеки для модулей кабинета родителя
 	identityH := identity.NewHandler(identitySvc)
-	identityH.RegisterPublic(public)                                          // /auth/otp/*
-	identityH.RegisterSelect(public.Group("", auth.SelectMiddleware(tokens))) // /auth/membership: только токен выбора
+	identityH.RegisterPublic(public)                                              // /auth/otp/*
+	identityH.RegisterSelect(public.Group("", auth.MembershipMiddleware(tokens))) // /auth/membership: токен выбора или сессии
 
 	// Публичный каталог филиалов и заявки на пробный урок (LRN-CAT-010, CTR-CRM-010).
 	catalogH := catalog.NewHandler(catalog.NewService(catalog.NewRepository(db), rec))
@@ -132,7 +133,7 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Режим поддержки (PLT-CTR-050, BR-022): SuperAdmin в кабинете центра — по сессии, только чтение, без финансов.
 	api.Use(access.SupportGate(db, func() time.Time { return time.Now().UTC() }))
 
-	identityH.RegisterProtected(api) // /auth/membership, /me
+	identityH.RegisterProtected(api) // /me
 	catalogH.RegisterProtected(api)  // управление заявками центра
 
 	dictionaries.NewHandler(dictionaries.NewService(db)).Register(api)
@@ -231,6 +232,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	// Заявки родителей о переводе (CTR-FIN-065, BR-053): подтверждение создаёт p2p-платёж кассы.
 	transfers.NewHandler(transfers.NewService(transfers.NewRepository(db), guardians, cashierSvc, rec, idem)).Register(api)
 	journalSvc.SetConductHook(cashier.NewHook(cashierRepo, rec))
+	// Прогноз дохода преподавателя берёт его расписание из журнала (BR-064).
+	cashierSvc.SetSchedule(journalSvc)
 	// Баллы лотами (CTR-FIN-030): начисление из журнала и кабинета создаёт лот через cashier.
 	journalSvc.SetPointsGranter(cashierSvc)
 	cabinetSvc.SetPointsGranter(cashierSvc)
@@ -268,6 +271,8 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 	notifySvc := notify.NewService(notify.NewRepository(db), notifyChannels, rec)
 	notifySvc.SetGate(integrationsSvc.IsEnabled)
 	notify.NewHandler(notifySvc).Register(api)
+	// Комментарий к отметке: уведомление родителю, сигнал центру о замечании (BR-063).
+	journalSvc.SetNotifier(notifySvc)
 	// Оценки занятия, курса и центра (LRN-PRN-040, BR-051); тревога директору — через notify.
 	feedback.NewHandler(feedback.NewService(feedback.NewRepository(db), guardians, notifySvc)).Register(api)
 	// Приглашения в штат (BR-041, SYS-ACC-040): резерв места по лимиту, права — после принятия.
@@ -288,6 +293,9 @@ func New(cfg config.Config, db *gorm.DB) *gin.Engine {
 
 	// Кабинет ученика (LRN-PRN-030, role=student): расписание и оценивание тестов — из журнала.
 	studentSvc := student.NewService(student.NewRepository(db), journalSvc, journalSvc, cashierSvc)
+	materialsSvc := materials.NewService(materials.NewRepository(db), filesSvc, notifySvc)
+	materials.NewHandler(materialsSvc).Register(api)
+	studentSvc.SetMaterials(materialsSvc)
 	student.NewHandler(studentSvc).Register(api)
 
 	// Кабинет преподавателя (LRN-TCH-010/020, role=teacher): /me/teacher/* поверх журнала.

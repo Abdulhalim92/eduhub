@@ -17,9 +17,16 @@ func Middleware(tokens *TokenService) gin.HandlerFunc {
 	return bearer(tokens.VerifyAccess)
 }
 
-// SelectMiddleware принимает только токен выбора членства (POST /auth/membership после входа по коду).
-func SelectMiddleware(tokens *TokenService) gin.HandlerFunc {
-	return bearer(tokens.VerifySelect)
+// MembershipMiddleware — для POST /auth/membership: токен выбора членства после входа по коду или access-токен открытой
+// сессии (смена центра и роли без нового кода, SYS-ACC-030). Refresh-токен не принимается; права на выбранное членство
+// проверяет сервис по членствам аккаунта, поэтому access-токен без аккаунта (вход по логину) дальше не пройдёт.
+func MembershipMiddleware(tokens *TokenService) gin.HandlerFunc {
+	return bearer(func(token string) (*Claims, error) {
+		if claims, err := tokens.VerifySelect(token); err == nil {
+			return claims, nil
+		}
+		return tokens.VerifyAccess(token)
+	})
 }
 
 func bearer(verify func(string) (*Claims, error)) gin.HandlerFunc {

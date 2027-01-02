@@ -5,6 +5,7 @@ package cashier
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/line/eduhub-backend/internal/audit"
 	"github.com/line/eduhub-backend/internal/idempotency"
@@ -21,6 +22,9 @@ type Service struct {
 	idem  *idempotency.Store
 	// secretKey — ключ secretbox для реквизитов выплат (NFR-SEC-040, ADR 0016); задаётся при сборке сервера.
 	secretKey []byte
+	// schedule — расписание преподавателя для прогноза дохода (BR-064); now — текущее время.
+	schedule ScheduleSource
+	now      func() time.Time
 }
 
 // SetSecretKey подключает ключ шифрования реквизитов выплат зарплаты (BR-054).
@@ -28,7 +32,7 @@ func (s *Service) SetSecretKey(key []byte) { s.secretKey = key }
 
 // NewService создаёт сервис кассы.
 func NewService(repo *Repository, rec *audit.Recorder, idem *idempotency.Store) *Service {
-	return &Service{db: repo.DB(), repo: repo, audit: rec, idem: idem}
+	return &Service{db: repo.DB(), repo: repo, audit: rec, idem: idem, now: time.Now}
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

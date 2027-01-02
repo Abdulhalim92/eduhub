@@ -47,10 +47,12 @@ type Attendance struct {
 	LateMin   int    `gorm:"column:late_min"`
 	Grade     *int   `gorm:"column:grade"`
 	// GradeScale — шкала, по которой поставлена оценка (5 или 100, BR-057); nil — оценки нет.
-	GradeScale *int      `gorm:"column:grade_scale"`
-	Tags       string    `gorm:"column:tags"`
-	CreatedAt  time.Time `gorm:"column:created_at"`
-	UpdatedAt  time.Time `gorm:"column:updated_at"`
+	GradeScale *int   `gorm:"column:grade_scale"`
+	Tags       string `gorm:"column:tags"`
+	// Comment — свой текст комментария к отметке, до 500 знаков (BR-063).
+	Comment   string    `gorm:"column:comment"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+	UpdatedAt time.Time `gorm:"column:updated_at"`
 }
 
 // TableName задаёт имя таблицы для GORM.
@@ -105,12 +107,36 @@ type Test struct {
 	IsExam    bool       `gorm:"column:is_exam"`  // «Экзамен» — отдельно в достижениях (BR-052)
 	Deadline  *time.Time `gorm:"column:deadline"` // срок сдачи; nil — без срока
 	CreatedAt time.Time  `gorm:"column:created_at"`
+	// Настройки выдачи (BR-048): дата открытия (Душанбе), попытки (0 — без ограничений), проходной балл.
+	OpensAt     *time.Time `gorm:"column:opens_at"`
+	MaxAttempts int        `gorm:"column:max_attempts"`
+	PassPct     *int       `gorm:"column:pass_pct"`
+	// DrawCount — случайные N вопросов на попытку (BR-066); nil — все вопросы.
+	DrawCount *int `gorm:"column:draw_count"`
+	// Источник — тест курса, из которого выдан тест (BR-066).
+	SourceCourseID   *int64 `gorm:"column:source_course_id"`
+	SourceMaterialID *int64 `gorm:"column:source_material_id"`
 }
 
 // TableName задаёт имя таблицы для GORM.
 func (Test) TableName() string { return "tests" }
 
-// TestSubmission — сдача теста учеником с автооценкой.
+// TestAttempt — попытка ученика (BR-048): индексы вопросов теста в порядке показа; Submitted — nil, пока не сдана.
+type TestAttempt struct {
+	ID          int64      `gorm:"column:id;primaryKey"`
+	TestID      int64      `gorm:"column:test_id"`
+	StudentID   int64      `gorm:"column:student_id"`
+	QuestionIdx []int      `gorm:"column:question_idx;type:jsonb;serializer:json"`
+	Answers     []Answer   `gorm:"column:answers;type:jsonb;serializer:json"`
+	ScorePct    *int       `gorm:"column:score_pct"`
+	StartedAt   time.Time  `gorm:"column:started_at"`
+	SubmittedAt *time.Time `gorm:"column:submitted_at"`
+}
+
+// TableName задаёт имя таблицы для GORM.
+func (TestAttempt) TableName() string { return "test_attempts" }
+
+// TestSubmission — лучший результат ученика по тесту (BR-048): одна строка на пару тест–ученик.
 type TestSubmission struct {
 	ID        int64     `gorm:"column:id;primaryKey"`
 	TestID    int64     `gorm:"column:test_id"`

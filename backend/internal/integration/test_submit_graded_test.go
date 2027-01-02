@@ -19,7 +19,7 @@ func TestSubmitTestSetsGradedAt(t *testing.T) {
 	ctx := context.Background()
 
 	mustExec(t, db, &cabinet.CoinRule{CenterID: center, Name: "Отличники", Scope: "group", Threshold: 80, Coin: 50, Active: true})
-	test := &journal.Test{CenterID: center, GroupID: &gid, Title: "Тест", CreatedAt: time.Now().UTC(),
+	test := &journal.Test{CenterID: center, GroupID: &gid, Title: "Тест", CreatedAt: time.Now().UTC(), MaxAttempts: 1,
 		Questions: []journal.Question{{Text: "2+2", Options: []string{"3", "4"}, Correct: 1}}}
 	mustExec(t, db, test)
 

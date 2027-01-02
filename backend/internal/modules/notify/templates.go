@@ -45,6 +45,18 @@ var templates = map[string]map[string]string{
 		"ru": "Низкая оценка ({{stars}} из 5): {{object}}. {{comment}}",
 		"tg": "Баҳои паст ({{stars}} аз 5): {{object}}. {{comment}}",
 	},
+	"journal.comment": {
+		"ru": "Комментарий преподавателя · {{student}}, {{group}}, {{date}}: {{text}}",
+		"tg": "Шарҳи омӯзгор · {{student}}, {{group}}, {{date}}: {{text}}",
+	},
+	"journal.remark": {
+		"ru": "Замечание ученику {{student}} ({{group}}, {{date}}): {{remarks}}",
+		"tg": "Эрод ба хонанда {{student}} ({{group}}, {{date}}): {{remarks}}",
+	},
+	"material.reminder": {
+		"ru": "Откройте материал «{{material}}» ({{group}})",
+		"tg": "Маводи «{{material}}»-ро кушоед ({{group}})",
+	},
 	"moderation.rejected": {
 		"ru": "Филиал «{{branch}}» отклонён: {{reason}}.",
 		"tg": "Филиали «{{branch}}» рад карда шуд: {{reason}}.",

@@ -68,6 +68,8 @@ type AttendanceDTO struct {
 	// GradeScale — шкала, по которой поставлена оценка (BR-057); null — оценки нет.
 	GradeScale *int   `json:"gradeScale"`
 	Tags       string `json:"tags"`
+	// Comment — свой текст комментария к отметке (BR-063).
+	Comment string `json:"comment"`
 }
 
 // LessonDetail — занятие с ростером и отметками.

@@ -28,13 +28,24 @@ type TeacherScheduleItem struct {
 	AdHoc       bool       `json:"adHoc"`
 	StartedAt   *time.Time `json:"startedAt"`
 	MovedFrom   *string    `json:"movedFrom"`
+	// Branch и Room — названия филиала и аудитории группы ("" — не заданы, CTR-SCH-020).
+	Branch string `json:"branch"`
+	Room   string `json:"room"`
+	// Substitute — преподаватель ведёт занятие не своей группы; MainTeacher — имя основного преподавателя
+	// группы при замене (иначе ""). Причина замены не отдаётся.
+	Substitute  bool   `json:"substitute"`
+	MainTeacher string `json:"mainTeacher"`
 }
 
-// TeacherStudentDTO — ученик в составе группы преподавателя (без телефонов родителей и долгов, LRN-TCH-040).
+// TeacherStudentDTO — ученик в составе группы преподавателя (без телефонов родителей и долгов, LRN-TCH-040)
+// с показателями по журналу группы (BR-062): nil — нет отметок или нет оценок.
 type TeacherStudentDTO struct {
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	Status string `json:"status"`
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	Status        string `json:"status"`
+	AttendancePct *int   `json:"attendancePct"`
+	AvgGradePct   *int   `json:"avgGradePct"`
+	Points        int    `json:"points"`
 }
 
 // TeacherGroupDTO — группа преподавателя.
@@ -129,27 +140,6 @@ func (s *Service) TeacherGroups(ctx context.Context, centerID, staffID int64) ([
 	return out, nil
 }
 
-// TeacherGroup возвращает свою группу с составом (id, имя, статус ученика).
-func (s *Service) TeacherGroup(ctx context.Context, centerID, staffID, groupID int64) (TeacherGroupDTO, error) {
-	if _, err := s.AuthorizeTeacherGroup(ctx, s.db, centerID, staffID, groupID); err != nil {
-		return TeacherGroupDTO{}, err
-	}
-	var row teacherGroupRow
-	if err := s.db.WithContext(ctx).Table("groups g").Select(teacherGroupSelect).Where("g.id = ?", groupID).Scan(&row).Error; err != nil {
-		return TeacherGroupDTO{}, fmt.Errorf("journal: teacher group: %w", err)
-	}
-	roster, err := s.repo.GroupRoster(ctx, groupID)
-	if err != nil {
-		return TeacherGroupDTO{}, err
-	}
-	dto := row.dto()
-	dto.Students = make([]TeacherStudentDTO, 0, len(roster))
-	for _, r := range roster {
-		dto.Students = append(dto.Students, TeacherStudentDTO(r))
-	}
-	return dto, nil
-}
-
 // TeacherGroupLessons — слоты занятий своей группы в диапазоне.
 func (s *Service) TeacherGroupLessons(ctx context.Context, centerID, staffID, groupID int64, from, to string) (LessonsRangeResponse, error) {
 	if _, err := s.AuthorizeTeacherGroup(ctx, s.db, centerID, staffID, groupID); err != nil {
@@ -195,12 +185,20 @@ func (s *Service) TeacherSchedule(ctx context.Context, centerID, staffID int64, 
 	if err != nil {
 		return nil, fmt.Errorf("journal: teacher schedule lessons: %w", err)
 	}
+	// Сохранённые занятия групп на дату заменяют слот, даже если их ведёт другой преподаватель (замена на занятие).
+	groupIDs := make([]int64, 0, len(groups))
+	for _, g := range groups {
+		groupIDs = append(groupIDs, g.ID)
+	}
+	have, err := s.repo.StoredLessonKeys(ctx, s.db, centerID, groupIDs, from, to)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]TeacherScheduleItem, 0, len(stored))
-	have := map[string]bool{}
 	for _, l := range stored {
 		id := l.ID
 		date := l.Date.Format(dateLayout)
-		have[fmt.Sprintf("%d|%s", l.GroupID, date)] = true
+		have[lessonKey(l.GroupID, date)] = true
 		items = append(items, TeacherScheduleItem{GroupID: l.GroupID, GroupName: l.GroupName, Date: date, Weekday: weekdayIndex(int(l.Date.Weekday())),
 			StartTime: l.StartTime, DurationMin: l.DurationMin, Status: l.Status, LessonID: &id, AdHoc: l.AdHoc, StartedAt: l.StartedAt})
 	}
@@ -211,7 +209,7 @@ func (s *Service) TeacherSchedule(ctx context.Context, centerID, staffID int64, 
 	for _, g := range groups {
 		for _, p := range exceptionsFor(exRows, g).slots(g, from, to) {
 			date := p.Date.Format(dateLayout)
-			if p.TeacherID == nil || *p.TeacherID != staffID || have[fmt.Sprintf("%d|%s", g.ID, date)] {
+			if p.TeacherID == nil || *p.TeacherID != staffID || have[lessonKey(g.ID, date)] {
 				continue
 			}
 			it := TeacherScheduleItem{GroupID: g.ID, GroupName: g.Name, Date: date, Weekday: weekdayIndex(int(p.Date.Weekday())),
@@ -232,6 +230,19 @@ func (s *Service) TeacherSchedule(ctx context.Context, centerID, staffID int64, 
 		}
 		return items[i].GroupID < items[j].GroupID
 	})
+	ids := make([]int64, 0, len(items))
+	seen := map[int64]bool{}
+	for _, it := range items {
+		if !seen[it.GroupID] {
+			seen[it.GroupID] = true
+			ids = append(ids, it.GroupID)
+		}
+	}
+	info, err := s.repo.ScheduleGroupInfo(ctx, s.db, centerID, ids)
+	if err != nil {
+		return nil, err
+	}
+	withGroupInfo(items, info, staffID)
 	return items, nil
 }
 

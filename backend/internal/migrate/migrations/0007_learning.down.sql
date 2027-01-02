@@ -1,3 +1,8 @@
+DROP TABLE IF EXISTS material_reminders;
+DROP TABLE IF EXISTS material_views;
+DROP TABLE IF EXISTS material_visibility;
+DROP INDEX IF EXISTS idx_files_staff;
+ALTER TABLE files DROP COLUMN IF EXISTS staff_id;
 ALTER TABLE files DROP CONSTRAINT IF EXISTS files_student_id_fkey;
 DROP INDEX IF EXISTS idx_files_student;
 DROP TABLE IF EXISTS homework_submission_files;
@@ -9,6 +14,7 @@ DROP TABLE IF EXISTS lesson_story_reactions;
 DROP TABLE IF EXISTS lesson_stories;
 DROP TABLE IF EXISTS homework_submissions;
 DROP TABLE IF EXISTS homeworks;
+DROP TABLE IF EXISTS test_attempts;
 DROP TABLE IF EXISTS test_submissions;
 DROP TABLE IF EXISTS tests;
 DROP TABLE IF EXISTS attendance;

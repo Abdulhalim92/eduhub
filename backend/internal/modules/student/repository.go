@@ -5,9 +5,7 @@ package student
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"github.com/line/eduhub-backend/internal/modules/branches"
 	"time"
@@ -71,60 +69,57 @@ func (r *Repository) Group(ctx context.Context, groupID int64) (*GroupInfo, bool
 	return &g, res.RowsAffected > 0, nil
 }
 
-// CourseContent возвращает программу курса группы (по названию; свой курс центра или платформенный).
-func (r *Repository) CourseContent(ctx context.Context, tenantID int64, courseTitle string) (json.RawMessage, bool, error) {
-	q := r.db.WithContext(ctx).Table("courses").Select("content").
+// CourseIDByTitle — курс центра (или платформы) по названию курса группы, когда курс не прикреплён; 0 — нет.
+func (r *Repository) CourseIDByTitle(ctx context.Context, tenantID int64, courseTitle string) (int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).Table("courses").Select("id").
 		Where("lower(title) = lower(?) AND owner_staff_id IS NULL AND (owner_center_id = ? OR owner_center_id IS NULL)", courseTitle, tenantID).
-		Order("owner_center_id NULLS LAST").Limit(1)
-	content, found, err := scanContent(q)
+		Order("owner_center_id NULLS LAST").Limit(1).Pluck("id", &ids).Error
 	if err != nil {
-		return nil, false, fmt.Errorf("student: course content: %w", err)
+		return 0, fmt.Errorf("student: course by title: %w", err)
 	}
-	return content, found, nil
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	return ids[0], nil
 }
 
-// CourseContentByID возвращает программу прикреплённого курса группы: курс центра ученика (свой, переданный
+// CourseAccessible — прикреплённый курс группы доступен центру ученика: курс центра (свой, переданный
 // или личный курс преподавателя центра) либо платформенный курс с активным доступом центра.
-func (r *Repository) CourseContentByID(ctx context.Context, tenantID, courseID int64) (json.RawMessage, bool, error) {
-	q := r.db.WithContext(ctx).Table("courses").Select("content").
+func (r *Repository) CourseAccessible(ctx context.Context, tenantID, courseID int64) (bool, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Table("courses").
 		Where("id = ? AND (owner_center_id = ? OR (owner_center_id IS NULL AND id IN (SELECT course_id FROM course_access WHERE center_id = ? AND status = 'active')))",
-			courseID, tenantID, tenantID).Limit(1)
-	content, found, err := scanContent(q)
+			courseID, tenantID, tenantID).Count(&n).Error
 	if err != nil {
-		return nil, false, fmt.Errorf("student: course content by id: %w", err)
+		return false, fmt.Errorf("student: course accessible: %w", err)
 	}
-	return content, found, nil
-}
-
-// scanContent читает одну колонку jsonb content. Scan GORM в json.RawMessage ([]byte) разбирает срез как набор
-// строк и падает на первой же строке, поэтому значение читается через Row().Scan в []byte.
-func scanContent(q *gorm.DB) (json.RawMessage, bool, error) {
-	var raw []byte
-	if err := q.Row().Scan(&raw); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-	return json.RawMessage(raw), true, nil
+	return n > 0, nil
 }
 
 // TestRow — тест в списке ученика со счётчиком вопросов и результатом ученика (если сдавал).
 type TestRow struct {
-	ID          int64      `gorm:"column:id"`
-	Title       string     `gorm:"column:title"`
-	Questions   int        `gorm:"column:questions"`
-	ScorePct    *int       `gorm:"column:score_pct"`
-	SubmittedAt *time.Time `gorm:"column:submitted_at"`
+	ID           int64      `gorm:"column:id"`
+	Title        string     `gorm:"column:title"`
+	Questions    int        `gorm:"column:questions"`
+	ScorePct     *int       `gorm:"column:score_pct"`
+	SubmittedAt  *time.Time `gorm:"column:submitted_at"`
+	AttemptsUsed int        `gorm:"column:attempts_used"`
+	MaxAttempts  int        `gorm:"column:max_attempts"`
+	PassPct      *int       `gorm:"column:pass_pct"`
+	Deadline     *time.Time `gorm:"column:deadline"`
 }
 
 // Tests возвращает тесты группы и центра с результатом ученика.
 func (r *Repository) Tests(ctx context.Context, tenantID, studentID int64, groupID *int64) ([]TestRow, error) {
 	q := r.db.WithContext(ctx).Table("tests AS t").
-		Select(`t.id, t.title, jsonb_array_length(t.questions) AS questions,
-			sub.score_pct, sub.graded_at AS submitted_at`).
+		Select(`t.id, t.title, COALESCE(t.draw_count, jsonb_array_length(t.questions)) AS questions,
+			sub.score_pct, sub.graded_at AS submitted_at, t.max_attempts, t.pass_pct, t.deadline,
+			GREATEST((SELECT count(*) FROM test_attempts ta WHERE ta.test_id = t.id AND ta.student_id = ?),
+				CASE WHEN sub.test_id IS NULL THEN 0 ELSE 1 END) AS attempts_used`, studentID).
 		Joins("LEFT JOIN test_submissions sub ON sub.test_id = t.id AND sub.student_id = ?", studentID).
-		Where("t.center_id = ?", tenantID)
+		// тест с датой открытия в будущем ученику не виден (BR-048)
+		Where("t.center_id = ? AND (t.opens_at IS NULL OR t.opens_at <= (now() AT TIME ZONE 'Asia/Dushanbe')::date)", tenantID)
 	if groupID != nil {
 		q = q.Where("t.group_id = ? OR t.group_id IS NULL", *groupID)
 	} else {
@@ -144,14 +139,18 @@ type TestDetailRow struct {
 	Questions   json.RawMessage `gorm:"column:questions"`
 	ScorePct    *int            `gorm:"column:score_pct"`
 	SubmittedAt *time.Time      `gorm:"column:submitted_at"`
+	DrawCount   *int            `gorm:"column:draw_count"`
+	MaxAttempts int             `gorm:"column:max_attempts"`
+	PassPct     *int            `gorm:"column:pass_pct"`
+	Deadline    *time.Time      `gorm:"column:deadline"`
 }
 
 // TestDetail возвращает тест ученика (ok=false — нет/не его группа).
 func (r *Repository) TestDetail(ctx context.Context, tenantID, studentID, testID int64, groupID *int64) (*TestDetailRow, bool, error) {
 	q := r.db.WithContext(ctx).Table("tests AS t").
-		Select(`t.id, t.title, t.questions, sub.score_pct, sub.graded_at AS submitted_at`).
+		Select(`t.id, t.title, t.questions, sub.score_pct, sub.graded_at AS submitted_at, t.draw_count, t.max_attempts, t.pass_pct, t.deadline`).
 		Joins("LEFT JOIN test_submissions sub ON sub.test_id = t.id AND sub.student_id = ?", studentID).
-		Where("t.id = ? AND t.center_id = ?", testID, tenantID)
+		Where("t.id = ? AND t.center_id = ? AND (t.opens_at IS NULL OR t.opens_at <= (now() AT TIME ZONE 'Asia/Dushanbe')::date)", testID, tenantID)
 	if groupID != nil {
 		q = q.Where("t.group_id = ? OR t.group_id IS NULL", *groupID)
 	} else {

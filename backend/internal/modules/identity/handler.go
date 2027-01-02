@@ -34,7 +34,7 @@ func (h *Handler) RegisterProtected(r gin.IRouter) {
 	r.DELETE("/centers/:id/students/:sid/guardians/:aid", ownerAdmin, h.detachGuardian)
 }
 
-// RegisterSelect подключает выбор членства: маршрут под SelectMiddleware (только токен выбора).
+// RegisterSelect подключает выбор членства: маршрут под auth.MembershipMiddleware (токен выбора после кода или сессии).
 func (h *Handler) RegisterSelect(r gin.IRoutes) {
 	r.POST("/auth/membership", h.selectMembership)
 }
@@ -69,7 +69,7 @@ func (h *Handler) otpVerify(c *gin.Context) {
 func (h *Handler) selectMembership(c *gin.Context) {
 	p, ok := auth.Principal(c)
 	if !ok || p.AccountID == nil {
-		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется токен выбора членства"))
+		httpx.Fail(c, apierr.New(apierr.CodeUnauthorized, "Требуется вход по номеру телефона"))
 		return
 	}
 	var req SelectMembershipInput

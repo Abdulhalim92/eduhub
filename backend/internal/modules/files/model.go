@@ -20,6 +20,8 @@ type File struct {
 	CreatedAt   time.Time `gorm:"column:created_at"`
 	// StudentID — ученик, загрузивший файл для сдачи ДЗ (BR-047); nil — файл загрузил сотрудник центра.
 	StudentID *int64 `gorm:"column:student_id"`
+	// StaffID — преподаватель, загрузивший файл материала курса (BR-065); nil — не сотрудник-преподаватель.
+	StaffID *int64 `gorm:"column:staff_id"`
 	// Name — имя файла для показа (sanitizeName); пустое — имя не передано.
 	Name string `gorm:"column:name"`
 }

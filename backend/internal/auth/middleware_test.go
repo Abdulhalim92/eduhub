@@ -33,7 +33,7 @@ func doBearer(h http.Handler, path, token string) int {
 	return rr.Code
 }
 
-func TestMiddlewareAcceptsOnlyAccessTokens(t *testing.T) {
+func TestMiddlewareTokenTypes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	ts := NewTokenService("secret", time.Minute, time.Hour)
 	access, refresh, _ := ts.Issue(User{ID: 1, Login: "a", Role: RoleSuperAdmin})
@@ -41,7 +41,7 @@ func TestMiddlewareAcceptsOnlyAccessTokens(t *testing.T) {
 
 	r := gin.New()
 	r.GET("/protected", Middleware(ts), func(c *gin.Context) { c.Status(http.StatusOK) })
-	r.GET("/select", SelectMiddleware(ts), func(c *gin.Context) { c.Status(http.StatusOK) })
+	r.GET("/select", MembershipMiddleware(ts), func(c *gin.Context) { c.Status(http.StatusOK) })
 
 	tests := []struct {
 		name  string
@@ -56,7 +56,7 @@ func TestMiddlewareAcceptsOnlyAccessTokens(t *testing.T) {
 		{"select на обычном маршруте", "/protected", sel, http.StatusUnauthorized},
 		{"без токена", "/protected", "", http.StatusUnauthorized},
 		{"select на маршруте выбора", "/select", sel, http.StatusOK},
-		{"access на маршруте выбора", "/select", access, http.StatusUnauthorized},
+		{"access на маршруте выбора (смена центра в сессии)", "/select", access, http.StatusOK},
 		{"refresh на маршруте выбора", "/select", refresh, http.StatusUnauthorized},
 	}
 	for _, tt := range tests {

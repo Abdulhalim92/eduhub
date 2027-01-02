@@ -16,10 +16,16 @@ type AttendanceEntry struct {
 	LateMin   int    `json:"lateMin"`
 	Grade     *int   `json:"grade"`
 	Tags      string `json:"tags"`
+	// Comment — свой текст комментария, до 500 знаков (BR-063).
+	Comment string `json:"comment"`
 }
 
 // setAttendance — общая реализация; teacherID != nil ограничивает занятие своими (проверка в той же транзакции).
 func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, teacherID *int64, entries []AttendanceEntry) (LessonDetail, error) {
+	var (
+		lesson *Lesson
+		events []commentEvent
+	)
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		center, err := s.repo.Center(ctx, tx, centerID)
 		if err != nil {
@@ -28,7 +34,6 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 		if err := writable(center, "отмечать посещаемость"); err != nil {
 			return err
 		}
-		var lesson *Lesson
 		if teacherID != nil {
 			lesson, err = s.AuthorizeTeacherLesson(ctx, tx, centerID, *teacherID, lessonID, true)
 		} else {
@@ -43,7 +48,7 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 			}
 			return apierr.Conflict("Журнал занятия закрыт")
 		}
-		for i, e := range entries {
+		for _, e := range entries {
 			if !attStatuses[e.Status] {
 				return apierr.Field("Неизвестный статус посещаемости", "status", "present | late | absent | excused")
 			}
@@ -51,6 +56,10 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 				return apierr.Field("Для статуса «Опоздал» укажите минуты", "lateMin", "От 1 минуты")
 			}
 			if err := checkGrade(e.Grade, center.GradeScale); err != nil {
+				return err
+			}
+			comment := strings.TrimSpace(e.Comment)
+			if err := validateComment(comment); err != nil {
 				return err
 			}
 			ok, err := s.repo.StudentInGroup(ctx, tx, centerID, lesson.GroupID, e.StudentID)
@@ -64,20 +73,27 @@ func (s *Service) setAttendance(ctx context.Context, centerID, lessonID int64, t
 			if e.Status == AttLate {
 				lateMin = e.LateMin
 			}
-			att := &Attendance{LessonID: lessonID, StudentID: e.StudentID, Status: e.Status, LateMin: lateMin, Grade: e.Grade, Tags: strings.TrimSpace(e.Tags)}
+			att := &Attendance{LessonID: lessonID, StudentID: e.StudentID, Status: e.Status, LateMin: lateMin, Grade: e.Grade, Tags: strings.TrimSpace(e.Tags), Comment: comment}
 			if e.Grade != nil {
 				scale := center.GradeScale
 				att.GradeScale = &scale
 			}
+			prev, err := s.repo.FindAttendance(ctx, tx, lessonID, e.StudentID)
+			if err != nil {
+				return err
+			}
 			if err := s.repo.UpsertAttendance(ctx, tx, att); err != nil {
 				return err
 			}
-			_ = i
+			if ev, ok := newCommentEvent(prev, *att); ok {
+				events = append(events, ev)
+			}
 		}
 		return nil
 	})
 	if err != nil {
 		return LessonDetail{}, err
 	}
+	s.sendCommentEvents(ctx, centerID, *lesson, events)
 	return s.GetLesson(ctx, centerID, lessonID)
 }

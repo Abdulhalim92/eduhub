@@ -56,9 +56,25 @@ type MaterialsResponse struct {
 type TestListItem struct {
 	ID          int64      `json:"id"`
 	Title       string     `json:"title"`
-	Questions   int        `json:"questions"`
-	ScorePct    *int       `json:"scorePct,omitempty"`
+	Questions   int        `json:"questions"`          // вопросов в попытке
+	ScorePct    *int       `json:"scorePct,omitempty"` // лучший результат (BR-048)
 	SubmittedAt *time.Time `json:"submittedAt,omitempty"`
+	TestAttemptsInfo
+}
+
+// TestAttemptsInfo — попытки и проходной балл теста для ученика (BR-048); MaxAttempts = 0 — без ограничений.
+type TestAttemptsInfo struct {
+	AttemptsUsed int        `json:"attemptsUsed"`
+	MaxAttempts  int        `json:"maxAttempts"`
+	PassPct      *int       `json:"passPct"`
+	Passed       *bool      `json:"passed"`
+	Deadline     *time.Time `json:"deadline"`
+}
+
+// AttemptDTO — попытка ученика с вопросами без эталонов.
+type AttemptDTO struct {
+	ID        int64          `json:"id"`
+	Questions []QuestionView `json:"questions"`
 }
 
 // QuestionView — вопрос без правильного ответа (ученику его не показываем).
@@ -72,9 +88,12 @@ type QuestionView struct {
 type TestDetailResponse struct {
 	ID          int64          `json:"id"`
 	Title       string         `json:"title"`
-	Questions   []QuestionView `json:"questions"`
+	Questions   []QuestionView `json:"questions"` // вопросы теста без случайного набора; при drawCount — []
 	ScorePct    *int           `json:"scorePct,omitempty"`
 	SubmittedAt *time.Time     `json:"submittedAt,omitempty"`
+	DrawCount   *int           `json:"drawCount"`
+	Attempt     *AttemptDTO    `json:"attempt"` // незавершённая попытка или null
+	TestAttemptsInfo
 }
 
 // AchievementDTO — запись истории баллов; amount со знаком (начисление +, списание −).

@@ -48,6 +48,8 @@ func (h *Handler) Register(r gin.IRouter) {
 	r.PATCH("/courses/:id/lessons/:lid", courseEditors, h.renameLesson)
 	r.DELETE("/courses/:id/lessons/:lid", courseEditors, h.removeLesson)
 	r.POST("/courses/:id/materials", courseEditors, h.addMaterial)
+	r.PATCH("/courses/:id/materials/:matid", courseEditors, h.updateMaterial)
+	r.PUT("/courses/:id/materials/:matid/quiz", courseEditors, h.updateQuiz)
 	r.DELETE("/courses/:id/materials/:matid", courseEditors, h.removeMaterial)
 
 	// Кабинет центра — администратор своего центра или SuperAdmin (режим поддержки).
@@ -359,6 +361,34 @@ func (h *Handler) addMaterial(c *gin.Context) {
 		return
 	}
 	res, err := h.svc.AddMaterial(c.Request.Context(), auth.ActorFrom(c), id, req.LessonID, caller(c), req.Type, req.Name, req.Questions)
+	httpx.Reply(c, res, err)
+}
+
+func (h *Handler) updateMaterial(c *gin.Context) {
+	id, matid, err := twoIDs(c, "id", "matid")
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var req MaterialContentPatch
+	if !bind(c, &req) {
+		return
+	}
+	res, err := h.svc.UpdateMaterialContent(c.Request.Context(), auth.ActorFrom(c), id, matid, caller(c), req)
+	httpx.Reply(c, res, err)
+}
+
+func (h *Handler) updateQuiz(c *gin.Context) {
+	id, matid, err := twoIDs(c, "id", "matid")
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	var req Quiz
+	if !bind(c, &req) {
+		return
+	}
+	res, err := h.svc.UpdateQuiz(c.Request.Context(), auth.ActorFrom(c), id, matid, caller(c), req)
 	httpx.Reply(c, res, err)
 }
 

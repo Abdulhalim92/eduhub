@@ -161,7 +161,7 @@ func (s *Service) GetLesson(ctx context.Context, centerID, lessonID int64) (Less
 	for _, r := range roster {
 		dto := AttendanceDTO{StudentID: r.ID, Name: r.Name, Status: AttAbsent}
 		if m, ok := byStudent[r.ID]; ok {
-			dto.Status, dto.LateMin, dto.Grade, dto.GradeScale, dto.Tags = m.Status, m.LateMin, m.Grade, m.GradeScale, m.Tags
+			dto.Status, dto.LateMin, dto.Grade, dto.GradeScale, dto.Tags, dto.Comment = m.Status, m.LateMin, m.Grade, m.GradeScale, m.Tags, m.Comment
 		}
 		students = append(students, dto)
 	}

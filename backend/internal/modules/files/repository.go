@@ -100,7 +100,21 @@ func (r *Repository) FindFile(ctx context.Context, tx *gorm.DB, centerID, id int
 // DeleteFile удаляет строку файла центра (чужой центр не затрагивается).
 // Файл, на который ссылается другая запись (картинка награды, сдача ДЗ, скриншот перевода,
 // подтверждение выплаты), не удаляется: внешний ключ запрещает это (23503), ответ — CONFLICT.
+// materialFilePath — jsonpath материала программы курса, ссылающегося на файл $fid (передаётся параметром:
+// GORM принимает «@» в тексте запроса за именованный параметр).
+const materialFilePath = `$.modules[*].lessons[*].materials[*] ? (@.fileId == $fid)`
+
 func (r *Repository) DeleteFile(ctx context.Context, tx *gorm.DB, centerID, id int64) error {
+	// Материал курса ссылается на файл из JSONB программы (BR-065): внешнего ключа нет, проверка явная.
+	var inMaterial int64
+	if err := tx.WithContext(ctx).Raw(`SELECT count(*) FROM courses WHERE owner_center_id = ?
+		AND jsonb_path_exists(content, CAST(? AS jsonpath), jsonb_build_object('fid', CAST(? AS bigint)))`,
+		centerID, materialFilePath, id).Scan(&inMaterial).Error; err != nil {
+		return fmt.Errorf("files: material reference: %w", err)
+	}
+	if inMaterial > 0 {
+		return apierr.Conflict("Файл используется и не может быть удалён")
+	}
 	res := tx.WithContext(ctx).Where("id = ? AND center_id = ?", id, centerID).Delete(&File{})
 	if res.Error != nil {
 		if foreignKeyViolation(res.Error) {
