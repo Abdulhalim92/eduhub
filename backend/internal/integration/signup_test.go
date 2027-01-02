@@ -102,7 +102,9 @@ func TestConnectRequestReview(t *testing.T) {
 	}
 	var status string
 	var centerID *int64
-	db.Raw("SELECT status, center_id FROM connect_requests WHERE id = ?", id1).Row().Scan(&status, &centerID)
+	if err := db.Raw("SELECT status, center_id FROM connect_requests WHERE id = ?", id1).Row().Scan(&status, &centerID); err != nil {
+		t.Fatal(err)
+	}
 	if status != signup.StatusProcessed || centerID == nil || *centerID != res.Center.ID {
 		t.Fatalf("заявка не отмечена processed с центром: %s / %v", status, centerID)
 	}
