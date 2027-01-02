@@ -81,8 +81,31 @@ func TestSeedMobileWorld(t *testing.T) {
 		t.Fatalf("в хранилище %d объектов из %d (бакет %v)", len(store.objects), len(mediaAssets), store.bucket)
 	}
 	tid := count(t, db, "SELECT owner_id FROM access_credentials WHERE owner_kind = 'staff' AND login = 'demo_teacher'")
-	if n := count(t, db, "SELECT count(*) FROM groups WHERE teacher_id = ? AND name IN ('Python Junior A2', 'English B1 (Замена)')", tid); n != 2 {
+	if n := count(t, db, "SELECT count(*) FROM groups WHERE teacher_id = ? AND name = 'Python Junior A2'", tid); n != 1 {
 		t.Fatalf("группы mobile у преподавателя: %d", n)
+	}
+	// Замены — настоящие (CTR-SCH-010): группа другого преподавателя, demo_teacher ведёт её на период по исключению
+	// расписания; занятия периода проведены им и начислены ему как замена, раньше — основным преподавателем.
+	for _, name := range []string{"Web Frontend Start", "English B1"} {
+		gid := count(t, db, "SELECT id FROM groups WHERE center_id = 1 AND name = ?", name)
+		if gid == 0 || count(t, db, "SELECT count(*) FROM groups WHERE id = ? AND teacher_id <> ?", gid, tid) != 1 {
+			t.Fatalf("%s: группа другого преподавателя", name)
+		}
+		if count(t, db, `SELECT count(*) FROM schedule_exceptions WHERE group_id = ? AND kind = 'substitute' AND substitute_teacher_id = ?
+			AND date <= CURRENT_DATE AND date_to >= CURRENT_DATE`, gid, tid) != 1 {
+			t.Fatalf("%s: нет замены на сегодня", name)
+		}
+		if count(t, db, "SELECT count(*) FROM lessons WHERE group_id = ? AND status = 'conducted' AND teacher_id = ?", gid, tid) == 0 ||
+			count(t, db, "SELECT count(*) FROM lessons WHERE group_id = ? AND status = 'conducted' AND teacher_id <> ?", gid, tid) == 0 {
+			t.Fatalf("%s: занятия и замены, и основного преподавателя", name)
+		}
+		if n := count(t, db, `SELECT count(*) FROM salary_accruals a JOIN lessons l ON l.id = a.lesson_id
+			WHERE l.group_id = ? AND a.teacher_id = ? AND l.teacher_id <> ?`, gid, tid, tid); n != 0 {
+			t.Fatalf("%s: начислено за чужие занятия: %d", name, n)
+		}
+	}
+	if n := count(t, db, "SELECT count(*) FROM groups WHERE name LIKE '%(Замена)%'"); n != 0 {
+		t.Fatalf("«(Замена)» в названии группы: %d", n)
 	}
 	if n := count(t, db, "SELECT count(*) FROM courses WHERE cover_file_id IS NOT NULL AND owner_center_id = 1"); n != int64(len(mobileCourses)) {
 		t.Fatalf("курсов с обложкой %d, нужно %d", n, len(mobileCourses))
@@ -103,7 +126,7 @@ func TestSeedMobileWorld(t *testing.T) {
 		"SELECT count(*) FROM homework_submissions s JOIN homeworks h ON h.id = s.homework_id JOIN groups g ON g.id = h.group_id WHERE g.name = 'English A1–A2'",
 		"SELECT count(*) FROM lesson_stories s JOIN groups g ON g.id = s.group_id WHERE g.name = 'Робототехника Arduino'",
 		"SELECT count(*) FROM salary_schemes s JOIN groups g ON g.id = s.group_id WHERE g.name = 'Алгебра 9-класс Профи'",
-		"SELECT count(*) FROM student_guardians sg JOIN students s ON s.id = sg.student_id JOIN groups g ON g.id = s.group_id WHERE g.name = 'Web Frontend Start (Замена)'",
+		"SELECT count(*) FROM student_guardians sg JOIN students s ON s.id = sg.student_id JOIN groups g ON g.id = s.group_id WHERE g.name = 'Web Frontend Start'",
 		"SELECT count(*) FROM group_point_budgets b JOIN groups g ON g.id = b.group_id WHERE g.name = 'Python Junior A2' AND b.period = 'week' AND b.amount = 400",
 	} {
 		if count(t, db, q) == 0 {

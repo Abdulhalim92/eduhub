@@ -50,6 +50,9 @@ type mediaStore interface {
 
 const mobileMarkerGroup = "Python Junior A2"
 
+// mobileMainTeacherPhone — телефон основного преподавателя групп с заменой.
+const mobileMainTeacherPhone = "+992900000031"
+
 func mediaKey(name string) string {
 	if strings.HasPrefix(name, "reward_") {
 		return "demo/rewards/" + name
@@ -120,6 +123,16 @@ func seedMobileWorld(ctx context.Context, db *gorm.DB, cfg config.Config, store 
 	}
 	slog.Info("demo mobile world seeded", "centerId", demoCenterID)
 	return nil
+}
+
+// mobileMainTeacher — основной преподаватель групп с заменой: свой преподаватель центра без других групп,
+// поэтому свободен в их время (BR-024). Повторный вызов возвращает того же.
+func (e *demoEnv) mobileMainTeacher() int64 {
+	if id := e.id(`SELECT COALESCE(max(id), 0) FROM staff WHERE center_id = ? AND phone = ?`, demoCenterID, mobileMainTeacherPhone); id > 0 || e.err != nil {
+		return id
+	}
+	return e.id(`INSERT INTO staff (center_id, name, role, phone, status) VALUES (?, 'Фарход Назаров', 'teacher', ?, 'active') RETURNING id`,
+		demoCenterID, mobileMainTeacherPhone)
 }
 
 // mediaFiles — записи files центра 1 для картинок; имя → id.
@@ -270,10 +283,11 @@ func mobileParentName(child string, i int) string {
 var mobileSalt = []int{10, 11, 12, 20, 21, 30, 31}
 
 type mobileLesson struct {
-	id    int64
-	date  time.Time
-	topic [2]string
-	att   []demoAtt
+	id      int64
+	date    time.Time
+	topic   [2]string
+	att     []demoAtt
+	teacher int64 // кто провёл занятие: при замене — заменяющий
 }
 
 func (e *demoEnv) mobileGroupBuild(gi int, courses map[string]int64) {
@@ -287,11 +301,28 @@ func (e *demoEnv) mobileGroupBuild(gi int, courses map[string]int64) {
 			course = c
 		}
 	}
+	// Группа с заменой принадлежит другому преподавателю; demo_teacher ведёт её с subFrom по subTo.
+	mainTeacher := e.teacherID
+	subFrom, subTo := e.today.AddDate(0, 0, -28), e.today.AddDate(0, 0, 28)
+	if spec.substitution {
+		mainTeacher = e.mobileMainTeacher()
+	}
+	lessonTeacher := func(d time.Time) int64 {
+		if spec.substitution && (d.Before(subFrom) || d.After(subTo)) {
+			return mainTeacher
+		}
+		return e.teacherID
+	}
 	gid := e.id(`INSERT INTO groups (center_id, name, course, branch_id, teacher_id, status, days, start_time, duration_min, hw_points,
 		visit_points, exam_day, exam_points, capacity, starts_at, ends_at, price_somoni, course_id)
 		VALUES (?, ?, ?, (SELECT min(id) FROM branches WHERE center_id = ?), ?, 'active', ?, ?, ?, 5, 1, 5, 50, ?, ?, ?, ?, ?) RETURNING id`,
-		demoCenterID, spec.name, course.title, demoCenterID, e.teacherID, spec.days, spec.start, spec.dur, spec.size+3,
+		demoCenterID, spec.name, course.title, demoCenterID, mainTeacher, spec.days, spec.start, spec.dur, spec.size+3,
 		e.today.AddDate(0, 0, -190), e.today.AddDate(0, 0, 120), money.FromSomoni(spec.priceSomoni), courses[spec.course])
+	if spec.substitution {
+		e.exec(`INSERT INTO schedule_exceptions (center_id, kind, group_id, date, date_to, substitute_teacher_id, reason, created_by)
+			VALUES (?, 'substitute', ?, ?, ?, ?, ?, 'seed')`, demoCenterID, gid, subFrom, subTo, e.teacherID,
+			"Основной преподаватель в отпуске")
+	}
 
 	// Бюджет баллов — как SeedGroups.budget в mobile/: чётный id группы — неделя, нечётный — месяц.
 	period, amount := "month", 1000+(mobileSalt[gi]%4)*200
@@ -340,14 +371,14 @@ func (e *demoEnv) mobileGroupBuild(gi int, courses map[string]int64) {
 		if !d.Before(e.today) {
 			e.exec(`INSERT INTO lessons (center_id, group_id, teacher_id, date, start_time, duration_min, status, ad_hoc)
 				VALUES (?, ?, ?, ?, ?, ?, 'planned', false) ON CONFLICT (group_id, date) DO NOTHING`,
-				demoCenterID, gid, e.teacherID, d, spec.start, spec.dur)
+				demoCenterID, gid, lessonTeacher(d), d, spec.start, spec.dur)
 			continue
 		}
 		topic := topics[n%len(topics)]
 		lid := e.id(`INSERT INTO lessons (center_id, group_id, teacher_id, date, start_time, duration_min, status, ad_hoc, started_at, conducted_at, topic)
 			VALUES (?, ?, ?, ?, ?, ?, 'conducted', false, ?, ?, ?) RETURNING id`,
-			demoCenterID, gid, e.teacherID, d, spec.start, spec.dur, start.Add(-2*time.Minute), start.Add(time.Duration(spec.dur)*time.Minute), topic[0])
-		l := &mobileLesson{id: lid, date: d, topic: topic}
+			demoCenterID, gid, lessonTeacher(d), d, spec.start, spec.dur, start.Add(-2*time.Minute), start.Add(time.Duration(spec.dur)*time.Minute), topic[0])
+		l := &mobileLesson{id: lid, date: d, topic: topic, teacher: lessonTeacher(d)}
 		for k, s := range students {
 			// Посещаемость и оценки — как SeedLessons в mobile/ (шкала 5).
 			h := (k*7 + n*13 + mobileSalt[gi]) % 100
@@ -386,6 +417,9 @@ func (e *demoEnv) mobileGroupBuild(gi int, courses map[string]int64) {
 		VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 		demoCenterID, e.teacherID, gid, sc.typ, money.FromDirams(sc.rate), sc.percent, money.FromDirams(sc.lessonPrice))
 	for _, l := range done {
+		if l.teacher != e.teacherID {
+			continue // занятия основного преподавателя группы с заменой начисляются не demo_teacher
+		}
 		present := 0
 		for _, a := range l.att {
 			if a.status == "present" || a.status == "late" {

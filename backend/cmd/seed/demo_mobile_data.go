@@ -211,17 +211,18 @@ type mgroup struct {
 	dur, size    int
 	priceSomoni  int64
 	scheme       demoScheme
+	// substitution — группа другого преподавателя: demo_teacher ведёт её по замене на период (CTR-SCH-010).
 	substitution bool
 }
 
 var mobileGroups = []mgroup{
 	{"Python Junior A2", "c101", "python", "0,2,4", "14:00", 90, 8, 400, demoScheme{typ: "perhead", rate: 2000}, false},
 	{"Алгебра 9-класс Профи", "c201", "math", "1,3,5", "18:00", 90, 6, 450, demoScheme{typ: "fixed", rate: 8500}, false},
-	{"Web Frontend Start (Замена)", "c206", "web", "0,3", "19:45", 90, 5, 400, demoScheme{typ: "revshare", percent: 40, lessonPrice: 4000}, true},
+	{"Web Frontend Start", "c206", "web", "0,3", "19:45", 90, 5, 400, demoScheme{typ: "revshare", percent: 40, lessonPrice: 4000}, true},
 	{"Робототехника Arduino", "c301", "robotics", "0,2", "11:00", 90, 7, 500, demoScheme{typ: "perhead", rate: 2500}, false},
 	{"Python Kids", "c202", "python", "1,3", "13:30", 90, 6, 350, demoScheme{typ: "fixed", rate: 12000}, false},
 	{"English A1–A2", "c302", "english", "0,2,4", "12:30", 90, 9, 350, demoScheme{typ: "revshare", percent: 35, lessonPrice: 3500}, false},
-	{"English B1 (Замена)", "c103", "english", "1,3", "10:00", 90, 5, 380, demoScheme{typ: "perhead", rate: 2600}, true},
+	{"English B1", "c103", "english", "1,3", "10:00", 90, 5, 380, demoScheme{typ: "perhead", rate: 2600}, true},
 }
 
 // mobileTopics — программы тем по предметам (mock_seed_catalog.dart): тема занятия и текст задания.
