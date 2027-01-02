@@ -331,7 +331,7 @@ func (s *Service) RemoveMaterial(ctx context.Context, actor audit.Actor, id, mat
 func materialSize(c *Course, matType string, questions int) string {
 	switch matType {
 	case "test":
-		return fmt.Sprintf("%d вопросов", questions)
+		return questionsLabel(questions)
 	case "video":
 		return fmt.Sprintf("%d МБ", 10+int(c.ContentSeq%70))
 	default:
