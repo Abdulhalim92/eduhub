@@ -25,7 +25,10 @@ type GroupInput struct {
 	Branch    string `json:"branch"`
 	TeacherID int64  `json:"teacherId"`
 	// RoomID — аудитория филиала группы (CTR-SCH-010): null при изменении — оставить прежнюю, 0 — снять.
-	RoomID      *int64       `json:"roomId"`
+	RoomID *int64 `json:"roomId"`
+	// Days — дни занятий 0..6 (Пн..Вс), от одного до семи, любой набор (CTR-GRP-010); nil — читается Schedule.
+	Days []int `json:"days"`
+	// Schedule — подписи дней через запятую («Вт, Чт», «Пн–Пт»), для совместимости; не читается, если передано Days.
 	Schedule    string       `json:"schedule"`
 	StartTime   string       `json:"startTime"`
 	DurationMin int          `json:"durationMin"`
@@ -182,9 +185,9 @@ func (s *Service) buildGroup(ctx context.Context, tx *gorm.DB, centerID int64, i
 	} else if !ok {
 		fields["teacherId"] = "Выберите преподавателя центра"
 	}
-	days, okSched := schedules[in.Schedule]
-	if !okSched {
-		fields["schedule"] = "Выберите дни занятий"
+	days, okDays := groupDays(in)
+	if !okDays {
+		fields["days"] = "Выберите дни занятий"
 	}
 	checkInt(fields, "hwPoints", in.HWPoints, 0, 100, "Баллы за ДЗ — от 0 до 100")
 	checkInt(fields, "visitPoints", in.VisitPoints, 0, 100, "Баллы за посещение — от 0 до 100")
